@@ -8,9 +8,9 @@ updated: 2026-12-07
 
 **Milestone Focus:** Milestone 1 (feasibility probes), plus the stack and approach for Milestones 2–4, since M1 builds no app. Confidence labels: **HIGH** (official docs), **MED** (several consistent secondary sources), **LOW** (anecdotal or conflicting).
 
-## Headline finding: Bluetooth probably cannot type the FileVault password, but SSH can
+## Headline finding: Bluetooth at the FileVault screen is uncertain, and SSH is a fallback
 
-1. **A phone acting as a Bluetooth keyboard most likely does NOT work at the Apple-silicon FileVault unlock screen.** *(MED-LOW: many consistent user reports, no Apple statement.)* The pre-boot environment loads only a minimal driver set. Third-party Bluetooth keyboards are widely reported dead until login, while USB keyboards and Apple's own keyboards work. Satechi's support page states its Bluetooth keyboard cannot enter the startup password. Reports vary by macOS version, so **M1 must still test it**, but the plan should not depend on it.
+1. **Whether a phone acting as a Bluetooth keyboard works at the Apple-silicon FileVault unlock screen is UNCERTAIN.** *(LOW.)* ⚠️ **Revised 2026-12-07 on operator evidence:** the operator's own regular Bluetooth travel keyboard **does** type the FileVault password on this Mac, so the forum pattern below is not a rule here. It most likely depends on the device (Apple keyboards and some third-party ones work). The phone is a third-party HID device, so WBS WP1.2 tests it directly with the travel keyboard as a positive control on the same boot. Original reading, kept for provenance: *(MED-LOW: many consistent user reports, no Apple statement.)* The pre-boot environment loads only a minimal driver set. Third-party Bluetooth keyboards are widely reported dead until login, while USB keyboards and Apple's own keyboards work. Satechi's support page states its Bluetooth keyboard cannot enter the startup password. Reports vary by macOS version, so **M1 must still test it**, but the plan should not depend on it.
 2. **macOS 26+ on Apple silicon can unlock FileVault over SSH after a restart** when Remote Login is on and the Mac has a network connection. *(HIGH: Apple Platform Security guide.)* Wi-Fi works as of macOS 26.5 per Jeff Geerling; earlier reports said wired only. This Mac runs **macOS 27.2.1 on an M4**, so it qualifies. ⚠️ **Remote Login is currently OFF on this Mac** (port 22 closed, checked 2026-12-07). It cannot be enabled for pre-boot alone: turning it on enables ordinary SSH too, which commentators flag as a new pre-auth attack surface.
 3. **A USB HID dongle is the third option.** An ESP32-S3 USB dongle (e.g. LilyGO T-Dongle-S3) left plugged into the Mac mini presents as a **USB** keyboard, which does work at the FileVault screen, and receives keystrokes from the phone over BLE. Open-source precedents exist (`blue_keyboard`, ToothPaste). *(MED.)* This breaks "phone only" by one permanently plugged-in, thumb-sized part.
 
@@ -67,7 +67,7 @@ updated: 2026-12-07
 
 ## Risks
 
-- **The FileVault-screen premise fails** (likely). Mitigation: the SSH path (macOS 26+) or the dongle; M1 decides.
+- **The FileVault-screen premise fails for the phone** (uncertain; the operator's travel keyboard works there). Mitigation: the SSH path (macOS 26+) or the dongle; M1 decides.
 - **The Mac drops Bluetooth LE HID devices** after macOS upgrades: there are developer-forum reports of BLE HID keyboard disconnects on macOS 27 *(LOW, anecdotal)*. Mitigation: auto-reconnect in `HidService`, and a soak test of disconnects per hour in M2. (Android's `BluetoothHidDevice` uses Classic Bluetooth HID, not BLE HOGP, which may sidestep these reports. To confirm in M1.)
 - **The Pixel 8a or OnePlus doesn't expose the HID-device role.** M1's first probe checks this. If the Pixel lacks it, the whole Bluetooth channel moves to the dongle.
 - **Keyboard-layout mismatch** garbles HID text. Mitigation: assume a US layout, check it in M1, and report untypable characters.

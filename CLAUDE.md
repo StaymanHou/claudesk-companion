@@ -107,20 +107,20 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 ## Current Milestone
 
 **Milestone 1: Feasibility probes** (no product app built). `workflow-system/product/wbs.md`:
-- **WP1:** the Pixel as a Bluetooth keyboard + mouse, via an off-the-shelf app. Pairing, Claudesk hotkeys, text fidelity, reconnect, soak.
-- **WP2:** unlocking before login: Bluetooth at the FileVault screen vs. **macOS 26+ pre-boot SSH unlock** (Remote Login is OFF today; turn it on only for the probe, with the operator's OK, then off again).
+- **WP1:** the Pixel as a Bluetooth keyboard + mouse, via an off-the-shelf app. **The FileVault-screen test comes first** (WP1.2), with the operator's travel keyboard as the positive control on the same cold boot. Then Claudesk hotkeys, text fidelity, reconnect, soak.
+- **WP2 (conditional):** **macOS 26+ pre-boot SSH unlock**, run only if the phone fails at the FileVault screen. Remote Login is OFF today; turn it on only for the probe, with the operator's OK, then off again.
 - **WP3:** Android toolchain + throwaway probe harness + the release signing key.
 - **WP4:** phone capabilities (StrongBox, Class 3 face + fingerprint, on-device speech, HID from our own code).
 - **WP5:** verdicts in `probes.md`, plus the operator's **D1** unlock-path decision.
 
-Critical path WP1 → WP2 → WP5 (operator-paced); WP3 → WP4 runs in parallel.
+Critical path WP1 → (WP2 only if needed) → WP5 (operator-paced); WP3 → WP4 runs in parallel.
 
 ## Key Decisions
 
 - **Native Kotlin + Compose**, not a cross-platform shell. The core is Android system APIs.
 - **Bluetooth HID only through Milestone 4, with zero Claudesk changes.** Claudesk's hotkeys (verified 2026-12-07): ⌘⇧1–⌘⇧9 promote filmstrip tile N; ⌘⇧O opens the Prompt panel; ⌘↵ sends a Prompt draft.
 - **Phone-side speech-to-text**, delivered as text. The phone is never a mic for the Mac (Android can't act as a Bluetooth headset).
-- **A Bluetooth keyboard probably can't type at the Apple-silicon FileVault screen** (widely reported), so **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator** from Milestone 1 evidence. It's a security tradeoff.
+- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator** from Milestone 1 evidence. It's a security tradeoff.
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.

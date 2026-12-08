@@ -24,7 +24,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
   - Can the phone, via an off-the-shelf Android Bluetooth-HID keyboard app, pair with the Mac as a keyboard + mouse?
   - **Does it type at the Apple-silicon FileVault unlock screen** after a cold boot? At the ordinary login window? At the lock screen after sleep?
   - Does the Mac **reconnect** to it after a reboot without anyone logged in?
-  - **SSH pre-boot FileVault unlock** (macOS 26+, Apple silicon; research 2026-12-07): with Remote Login on, can the phone unlock FileVault after a cold boot over Wi-Fi / the phone's hotspot? (Bench-test with an off-the-shelf Android SSH client.)
+  - **Only if the phone fails at the FileVault screen — SSH pre-boot FileVault unlock** (macOS 26+, Apple silicon; research 2026-12-07): with Remote Login on, can the phone unlock FileVault after a cold boot over Wi-Fi / the phone's hotspot? (Bench-test with an off-the-shelf Android SSH client.) The operator's own Bluetooth travel keyboard already works at the FileVault screen, so the Bluetooth path is tested first, with that keyboard as the control.
   - Only if both Bluetooth and SSH fail: an ESP32-S3 BLE→USB-HID dongle bench test (USB keyboards work at the FileVault screen).
   - Do Claudesk's hotkeys (⌘⇧O Prompt panel, ⌘⇧1–9 workspace switch), arrows and Enter work when sent over it?
   - Does text typed over HID survive intact (punctuation, quotes, backticks, non-ASCII), given the Mac's keyboard layout?

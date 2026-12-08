@@ -11,62 +11,64 @@ updated: 2026-12-07
 **Output of the whole milestone:** `workflow-system/product/probes.md` holds a verdict (**go / no-go / workaround**) for every premise in roadmap M1, each with its evidence. The milestone ends when the operator has chosen the FileVault unlock path (arch **D1**).
 
 **Design priors consulted:**
-- `[PRIOR: never-trade-mac-security-for-convenience]`: agrees with WP2's rule that Remote Login is turned on **only for the probe** and turned back off afterwards, and with leaving D1 to the operator.
+- `[PRIOR: never-trade-mac-security-for-convenience]`: agrees with making the SSH probe (WP2) conditional on the Bluetooth test failing, so Remote Login is turned on only if needed, only for the probe, and back off afterwards; and with leaving D1 to the operator.
 - `input-device-first` and `one-interface-no-app-switching` don't govern probe scoping (over-infer guard), so they're not applied.
 
 **Probe-note hygiene (all WPs):** no real hostnames, Tailscale names, Bluetooth device names or account names in `probes.md` or `probes/`. Use `<mac-mini>`, `<pixel>`, `<oneplus>`.
 
 ---
 
-### WP1: Probe — The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app)
+### WP1: Probe — The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app), FileVault screen first
 **Type:** probe
 **Milestone:** 1
 **Dependencies:** none
 **Size:** S
-**Learning objective:** Can the Pixel 8a act as a Classic-Bluetooth HID keyboard + mouse for this Mac mini (macOS 27.2.1) once the Mac is logged in? Does it type Claudesk's hotkeys and prompt text faithfully? Does it stay connected?
+**Learning objective:** Can the Pixel 8a act as a Classic-Bluetooth HID keyboard + mouse for this Mac mini (macOS 27.2.1)? **First and foremost: does it type at the FileVault unlock screen after a cold boot**, where the operator's regular Bluetooth travel keyboard already works? Then, once logged in: does it type Claudesk's hotkeys and prompt text faithfully, and does it stay connected?
 **Timebox:** half a day (plus a 1-hour soak running in the background)
 **Success criterion:** `probes.md` §WP1 records:
 - whether the HID-device role works on the Pixel 8a;
 - pairing steps;
+- **the FileVault-screen verdict for the phone, beside the travel keyboard's result on the same boot** (the positive control);
 - a pass/fail table for each hotkey and character class;
 - reconnect behaviour after a Mac reboot;
 - disconnects per hour.
 
 **Tasks:**
 - [ ] 1.1 Install an off-the-shelf Bluetooth HID keyboard/mouse app on the Pixel (one that says it needs no server on the computer, e.g. `com.bench.hid`). Pair it with the Mac and record the steps and any pairing code prompt. If the Pixel lacks the HID-device role, record that and repeat on the OnePlus when available.
-- [ ] 1.2 Hotkeys in Claudesk (installed build): ⌘⇧1–⌘⇧9 (switch workspace), ⌘⇧O (Prompt panel: does it **focus the editor** so typing lands in it, or only switch tabs?), ⌘↵ (send), arrows and Enter in the workspace picker and in a CC `AskUserQuestion` menu, Esc. Use a scratch workspace (`../claudesk-scratch/`), never a real project's session.
-- [ ] 1.3 Text fidelity: type a fixed corpus into (a) TextEdit and (b) Claudesk's Prompt panel: letters, digits, `` ` ~ ! @ # $ % ^ & * ( ) - _ = + [ ] { } \ | ; : ' " , . < > / ? ``, a multi-line block, and a non-ASCII sample (é, —, “”, emoji). Diff the result against the corpus and note any editor auto-pairing in the Prompt panel. The agent reads the TextEdit and Prompt results itself (file / Claudesk draft); the operator does the typing.
-- [ ] 1.4 Reconnect: reboot the Mac, log in **by hand**, and record whether the phone reconnects as a keyboard without re-pairing, and how long it takes.
-- [ ] 1.5 Soak: an hour of connected idle plus occasional typing. The agent counts disconnects from `log stream --predicate 'subsystem == "com.apple.bluetooth"'` (or `system_profiler SPBluetoothDataType` samples).
-- [ ] 1.6 Pointer baseline: a few minutes using the off-the-shelf app's touchpad and noting what feels wrong. This is input for M2's trackpoint curve, not a pass/fail item.
+- [ ] 1.2 **FileVault screen, with a positive control** (moved here from WP2 on 2026-12-07: the operator reports their regular Bluetooth travel keyboard already types the FileVault password on this Mac, which contradicts the forum reports research leaned on). **Operator-run**, because the agent's own host reboots: the agent writes the step list beforehand and records the result afterwards. With both the travel keyboard and the phone paired and in range, cold-boot the Mac. At the FileVault screen:
+  - (i) **control:** type a few characters on the travel keyboard and confirm the dots appear, then clear them;
+  - (ii) **subject:** type a few characters from the phone app and record whether dots appear, and how long after power-on the phone was usable;
+  - (iii) unlock normally (with either device).
 
-**WP1 → WP2 rationale:** WP2's FileVault-screen test needs a phone that is already paired, and if the Pixel can't do HID at all (WP1.1), WP2's Bluetooth arm is moot. Cheapest first, riskiest premise first.
+  Record the travel keyboard's make/model (no device names). Also try the lock screen after sleep with the phone. Verdicts:
+  - **control passes, phone passes** → Bluetooth HID is D1's leading path and WP2 is skipped;
+  - **control passes, phone fails** → the gap is phone-specific; run WP2, and note whether the phone shows as connected at all;
+  - **control fails** → this macOS build changed; record it, then run WP2.
+- [ ] 1.3 Hotkeys in Claudesk (installed build): ⌘⇧1–⌘⇧9 (switch workspace), ⌘⇧O (Prompt panel: does it **focus the editor** so typing lands in it, or only switch tabs?), ⌘↵ (send), arrows and Enter in the workspace picker and in a CC `AskUserQuestion` menu, Esc. Use a scratch workspace (`../claudesk-scratch/`), never a real project's session.
+- [ ] 1.4 Text fidelity: type a fixed corpus into (a) TextEdit and (b) Claudesk's Prompt panel: letters, digits, `` ` ~ ! @ # $ % ^ & * ( ) - _ = + [ ] { } \ | ; : ' " , . < > / ? ``, a multi-line block, and a non-ASCII sample (é, —, “”, emoji). Diff the result against the corpus and note any editor auto-pairing in the Prompt panel. The agent reads the TextEdit and Prompt results itself (file / Claudesk draft); the operator does the typing.
+- [ ] 1.5 Reconnect: reboot the Mac, log in **by hand**, and record whether the phone reconnects as a keyboard without re-pairing, and how long it takes.
+- [ ] 1.6 Soak: an hour of connected idle plus occasional typing. The agent counts disconnects from `log stream --predicate 'subsystem == "com.apple.bluetooth"'` (or `system_profiler SPBluetoothDataType` samples).
+- [ ] 1.7 Pointer baseline: a few minutes using the off-the-shelf app's touchpad and noting what feels wrong. This is input for M2's trackpoint curve, not a pass/fail item.
+
+**WP1 → WP2 rationale:** WP2 exists only for the case WP1.2 can't cover. If the phone types at the FileVault screen, the SSH path is unnecessary and Remote Login never needs to be turned on (prior `never-trade-mac-security-for-convenience`).
 
 ---
 
-### WP2: Probe — Unlocking the Mac before login: Bluetooth vs. SSH
+### WP2: Probe — Pre-boot SSH unlock (CONDITIONAL)
 **Type:** probe
 **Milestone:** 1
-**Dependencies:** WP1 (a paired phone)
-**Size:** M (most of it is operator-driven reboots)
-**Learning objective:** Which path can enter the FileVault password from the phone after a **cold boot** of this M4 Mac mini: (a) Bluetooth HID at the FileVault screen, or (b) macOS 26+ **pre-boot SSH unlock** over Wi-Fi and over the phone's hotspot? And for comparison: the lock screen after sleep.
+**Dependencies:** WP1.2. **Run only if** the phone failed at the FileVault screen (whether or not the travel keyboard passed). Skipped otherwise; record "skipped: WP1.2 passed" in `probes.md`.
+**Size:** S (operator-driven reboots)
+**Learning objective:** Can the phone unlock FileVault after a cold boot of this M4 Mac mini through **macOS 26+ pre-boot SSH unlock**, over a known Wi-Fi network and over the Pixel's hotspot?
 **Timebox:** half a day
-**Success criterion:** `probes.md` §WP2 has a verdict for each of:
-- (a) at the FileVault screen;
-- (a) at the lock screen after sleep;
-- (b) over a known Wi-Fi network;
-- (b) over the Pixel's hotspot.
-
-It also records the exact SSH steps that worked (client app, what the pre-boot prompt looked like, the disconnect/reconnect Apple describes) and the time from power-on to desktop for each working path.
+**Success criterion:** `probes.md` §WP2 has a verdict for Wi-Fi and for the hotspot. It records the exact steps that worked (client app, what the pre-boot prompt looked like, the disconnect/reconnect Apple describes) and the time from power-on to desktop.
 
 **Tasks:**
-- [ ] 2.1 (a) Cold-boot the Mac with the phone paired and in range. At the FileVault screen, try typing with the off-the-shelf app. Record whether keys register and whether the Mac even shows the phone as connected. **Operator-run** (the agent's own host reboots). The agent writes the step list beforehand and records the result afterwards.
-- [ ] 2.2 (a') Sleep → lock screen: type the password from the phone. Expected to work; it's the control for 2.1.
-- [ ] 2.3 (b) **With the operator's explicit OK**, turn on Remote Login (System Settings → General → Sharing). Note the pre-probe state (**off**, checked 2026-12-07). From an off-the-shelf Android SSH client on the Pixel, cold-boot and connect over the usual Wi-Fi, then over the Pixel's hotspot (the Mac must have joined the hotspot once beforehand). Record whether pre-boot SSH accepts the password and unlocks, and what the client sees.
-- [ ] 2.4 **Restore Remote Login to OFF** after the probe, unless the operator decides otherwise, and record the final state in `probes.md`. ⚠️ This is the step not to forget.
-- [ ] 2.5 If **both** (a) and (b) fail: write a short proposal for the USB-HID dongle path (ESP32-S3 board, firmware precedent, cost, lead time) instead of buying anything. Hardware purchase is the operator's call and becomes a new WP via SURFACE-IN.
+- [ ] 2.1 **With the operator's explicit OK**, turn on Remote Login (System Settings → General → Sharing). Note the pre-probe state (**off**, checked 2026-12-07). From an off-the-shelf Android SSH client on the Pixel, cold-boot and connect over the usual Wi-Fi, then over the Pixel's hotspot (the Mac must have joined the hotspot once beforehand). Record whether pre-boot SSH accepts the password and unlocks, and what the client sees.
+- [ ] 2.2 **Restore Remote Login to OFF** after the probe, unless the operator decides otherwise, and record the final state in `probes.md`. ⚠️ This is the step not to forget.
+- [ ] 2.3 If SSH also fails: write a short proposal for the USB-HID dongle path (ESP32-S3 board, firmware precedent, cost, lead time) instead of buying anything. Hardware purchase is the operator's call and becomes a new WP via SURFACE-IN.
 
-**WP2 → WP3 rationale:** the unlock verdict is the one finding that can reshape Milestone 3 and possibly the hardware story, so it comes before investing in the toolchain. WP3's environment work also depends on nothing in WP1–2, so it can run in parallel if the operator is busy with reboots.
+**WP2 → WP3 rationale:** the unlock verdict (WP1.2, plus WP2 if needed) is the one finding that can reshape Milestone 3 and possibly the hardware story, so it comes before investing in the toolchain. WP3's environment work depends on nothing in WP1–2, so it can run in parallel if the operator is busy with reboots.
 
 ---
 
@@ -115,7 +117,7 @@ It also records the exact SSH steps that worked (client app, what the pre-boot p
 ### WP5: Milestone-1 verdict and the unlock decision (D1)
 **Type:** build (docs + decision)
 **Milestone:** 1
-**Dependencies:** WP1, WP2, WP4
+**Dependencies:** WP1, WP2 (or its recorded skip), WP4
 **Size:** XS
 **Description:** Turn the probe evidence into decisions and re-plan the next milestones just-in-time.
 **Tasks:**
@@ -134,10 +136,14 @@ WP1 ──► WP2 ──┐
 WP3 ──► WP4 ──┘
 ```
 
-- **Critical path:** WP1 → WP2 → WP5 (operator-paced: pairing and cold boots).
+- **Critical path:** WP1 → (WP2 only if WP1.2 fails) → WP5 (operator-paced: pairing and cold boots).
 - **Parallel track:** WP3 → WP4 (agent-paced; needs the operator only for the biometric and speech moments in WP4).
 - **No 3rd-party API integrations** in M1 beyond Android/macOS platform APIs, which are themselves the probe subjects.
 - **No orchestration or async layer** in M1.
 - **No Claudesk-side work** in M1; nothing goes to its inbox yet.
 
 Future milestones (2–7) are tracked in `roadmap.md`.
+
+## Revision 2026-12-07 (operator input)
+
+The operator's regular Bluetooth travel keyboard already types the FileVault password on this Mac, which contradicts the forum reports research leaned on. The FileVault test moved from WP2 into **WP1.2**, right after pairing, with the travel keyboard as its positive control on the same boot. WP2 is now the **conditional** SSH probe, run only if the phone fails there.
