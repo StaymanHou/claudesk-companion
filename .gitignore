@@ -1,5 +1,31 @@
+# Machine-local / regenerable
 .DS_Store
-.claude/settings.local.json
-.claude/learnings/
-workflow-system/state/.session.md
+__pycache__/
+*.pyc
 tmp/
+tests/results/*.json
+.playwright-mcp/
+
+# Per-machine Claude Code state (NOT shared between developers)
+.claude/settings.local.json
+
+# Transient session pointer (deleted on resume)
+workflow-system/state/.session.md
+
+# Global-scope learning DRAFTS — parked for hand-porting to a source repo.
+.claude/learnings/
+
+# Android / Gradle build output and machine-local config
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys NEVER enter the repo (the release key lives outside it)
+*.jks
+*.keystore
