@@ -61,16 +61,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # wp3-android-toolchain-and-harness — 2026-12-08
 
-## SURFACE-2026-12-08-QUALITY-PERM-GUARD-SDK23
-- **Source:** feature:review-quality (ship df59a1f)
-- **Severity:** MAJOR
-- **Location:** probes/harness/check-permissions.sh:53
-- **Summary:** The permission parser matches only `^uses-permission: name=`. `aapt2 dump permissions` also prints `uses-permission-sdk-23: name='…'`, so INTERNET requested that way bypasses the "INTERNET always fails" guard.
-- **Why it matters:** this is the library-injection case the CLAUDE.md permission rule exists for, and the script is the likely template for M2's `scripts/check-manifest-permissions.sh`.
-- **Suggested action:** match `^uses-permission(-sdk-23)?: name=`; add a self-test case with an sdk-23 INTERNET line. Carry it into M2's guard.
-- **Priority:** medium
-- **Status:** open
-
 ## SURFACE-2026-12-08-QUALITY-GITIGNORE-P12
 - **Source:** feature:review-quality (ship df59a1f)
 - **Severity:** MAJOR
@@ -115,6 +105,38 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Location:** runtimes.md:9
 - **Summary:** The 144s "cold build" came from a first run that failed the AAR-metadata check after downloading everything, and the warm ~20s success isn't in History.
 - **Suggested action:** add the 20s warm observation to History, label the 144s as cold-with-downloads (failed at AAR check), and re-measure a true cold build at M2 setup.
+- **Priority:** low
+- **Status:** open
+
+# wp4-phone-platform-capabilities — 2026-12-08
+
+## SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED
+- **Source:** feature:review-quality (ship 7720921)
+- **Severity:** MINOR
+- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:111
+- **Summary:** If the 4 s timeout after `next()` fires before the last segment's `onResults`, `finish(r, "none")` logs it exactly like a normal finish, so words lost that way score as recognizer deletions.
+- **Why it matters:** the M3/M4 dictation reruns reuse this harness, and "dropped words" is the evidence behind never-auto-send.
+- **Suggested action:** log `finishedBy=timeout|result` on the dictate line; carry the distinction into M4's continuous-capture code.
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT
+- **Source:** feature:review-quality (ship 7720921)
+- **Severity:** MINOR
+- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt:38-40; ProbeLog.kt:27-41
+- **Summary:** `hid` is written on the main thread and read on the `hid-reports` thread; `registered`/`host` the reverse; `ProbeLog.result` touches the Compose list and the log file from both. No `@Volatile` or confinement.
+- **Why it matters:** fine for the throwaway probe, but M2's `HidService` and logger will start from this shape.
+- **Suggested action:** in M2, confine HID state to the single report-queue thread (or a state holder behind it) and post log lines to the main thread; don't copy the probe's field layout.
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-08-QUALITY-CHECK-PROBES-WER-FORMAT-HELPER
+- **Source:** feature:review-quality (ship 7720921)
+- **Severity:** MINOR
+- **Location:** probes/check-probes.sh:126, :146
+- **Summary:** The scorer-to-percent conversion (`sed … wer=0\.([0-9])([0-9])([0-9]) … | sed 's/^0//'`) is duplicated and silently assumes WER < 1 and a three-digit "NN.N %" form in the doc.
+- **Why it matters:** the M3/M4 reruns will add rows; a WER of 1.000 or a doc that writes "10 %" would mis-compare.
+- **Suggested action:** one `wer_pct()` helper (awk `printf "%.1f"`), used by both checks, plus a self-test case for WER ≥ 1.
 - **Priority:** low
 - **Status:** open
 

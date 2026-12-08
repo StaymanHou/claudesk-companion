@@ -94,3 +94,5 @@ Research found that Bluetooth keyboards are widely reported dead at the Apple-si
 ## Revision 2026-12-08 (operator: M3 deferred to last)
 
 Order is now M1 → M2 → M4 → M5 → M6 → M7 → **M3**. The biometric login key moved to the end (Group D) because its probes need the Pixel 8a, and the operator's main phone isn't to be a development or testing phone. Day-to-day development and testing run on the `<oneplus>` (Android 9). The Pixel only gets short, occasional USB installs, with debugging turned off afterwards. D1 moves with M3. Milestone numbers are unchanged, so references to "M3" still mean the biometric login key.
+
+**Update, later on 2026-12-08 (operator):** the **Pixel 8a is the development phone** after all. WP4 found the `<oneplus>` can't be a Bluetooth keyboard, so it can't test the product's core. M3 stays last on priority ("good to have"). Its Pixel probes no longer need a special session; they run whenever M3 starts.

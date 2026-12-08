@@ -189,7 +189,7 @@ WP4 runs on the development phone `<oneplus>` (OnePlus 3, Android 9, API 28) onl
 - **Library:** `androidx.biometric` 1.4.0 (current stable). `MainActivity` is a `FragmentActivity`, because `BiometricPrompt` needs one.
 - **Injected permission:** `androidx.biometric` adds `android.permission.USE_FINGERPRINT` to the merged manifest (for the pre-API 28 `FingerprintManager` path). The permission guard caught it. With minSdk 28 it's never used, so the harness removes it with `tools:node="remove"`. M2's product manifest needs the same (backlog SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT).
 - **Permission guard (`probes/harness/check-permissions.sh`):** it now also checks `uses-permission-sdk-23:` lines. Before, an INTERNET requested that way passed, exit 0. It accepts the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` only with `maxSdkVersion ≤ 30` (harness only, for HID on Android 9). Self-test: `probes/harness/test-check-permissions.sh`, 9 cases.
-- **Merged-manifest permissions (debug APK):** `USE_BIOMETRIC` plus the APK's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `INTERNET`, no `USE_FINGERPRINT`.
+- **Merged-manifest permissions (debug APK, final WP4 state):** `USE_BIOMETRIC`, `RECORD_AUDIO`, `BLUETOOTH` + `BLUETOOTH_ADMIN` (both `maxSdkVersion='30'`), `BLUETOOTH_CONNECT`, plus the APK's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. That's 6; no `INTERNET`, no `USE_FINGERPRINT`. Phase 1 had only the first and the last.
 
 ### Keystore and biometrics (WBS 4.1, 4.2)
 
@@ -206,8 +206,8 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
 ### Speech recognition (WBS 4.3, `<oneplus>`, 2026-12-08)
 
 - **Capabilities:** `PROBE speech-caps sdk=28 available=true onDevice=n/a(API28) services=com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService mic=true`. The default recognizer is the Google app (16.31). On-device recognition (`createOnDeviceSpeechRecognizer`, API 31) and audio-file input (`EXTRA_AUDIO_SOURCE`, API 33) don't exist on Android 9.
-- **Offline (airplane mode, switched by the agent over adb and restored):** **no.** All 3 prompts fail in 136–266 ms with `err=LANGUAGE_UNAVAILABLE` (error 13, an API 31 constant that the API 28 service returns anyway), before any speech, because there's no offline en-US pack. `EXTRA_PREFER_OFFLINE` changes nothing.
-- **The sample is modelled on the operator's real dictation.** Their Claude Code transcripts label every dictated block: 11 since 2026-10, median 104 words, p25 56, p75 248, max 1241. They are long, conversational and self-correcting. The 10 prompts (`probes/wp4/assets/dictation-prompts.txt`, 22 → 191 words, 907 in all) follow that style and length with the project's vocabulary. No transcript content was copied.
+- **Offline (airplane mode, switched by the agent over adb and restored):** **no.** All 3 prompts fail in 136–266 ms with `err=LANGUAGE_UNAVAILABLE` (error 13, an API 31 constant that the API 28 service returns anyway), before any speech, because there's no offline en-US pack. (`EXTRA_PREFER_OFFLINE` was set for these runs; its effect alone wasn't isolated.)
+- **The sample is modelled on the operator's real dictation.** Their Claude Code transcripts label every dictated block: 11 since 2026-10, median 104 words, p25 56, p75 248, max 1241. They are long, conversational and self-correcting. The 10 prompts (`probes/wp4/assets/dictation-prompts.txt`, 22 → 192 words, 908 in all (907 after the lenient folding)) follow that style and length with the project's vocabulary. No transcript content was copied.
 - **Long prompts need continuous capture.** One `SpeechRecognizer` session ends at the first pause, so the probe restarts the recognizer after every segment and joins the segments until the operator taps Next. The long prompts came in 1–7 segments each, with 0–1.1 s of total restart gap per prompt. The silence-length extras (3 s) didn't stop the splitting.
 - **Accuracy, online (operator reading, scored by `probes/wp4/score-dictation.sh`):**
 
@@ -228,7 +228,7 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
   - backlog → "background", "back clock"
   - skill → "scale"
   - prompts → "promise"
-- **Dropped words are the risky kind.** 42 of 907 words (4.6 %) were dropped, some at segment joins ("when I tapped the", "and then recommend one after that"). In prompt 9, "**don't** change anything yet" became "propose a change to the scale anything yet". Dropping a negation flips the instruction. This is direct evidence for the **never auto-send** rule: the operator has to read before pressing Send.
+- **Dropped words are the risky kind.** 42 of 907 words (4.6 %, lenient count) were dropped, some at segment joins ("when I tapped the", "and then recommend one after that"). In prompt 9, "**don't** change anything yet" became "propose a change to the scale anything yet". Dropping a negation flips the instruction. This is direct evidence for the **never auto-send** rule: the operator has to read before pressing Send.
 - **Logging gotcha:** Android 9's 1 MB main log buffer rolled over during the 7-minute session and lost prompts 1–4. They were recovered from the harness screen (`uiautomator dump`, then deleted from the phone). The harness now also appends every `PROBE` line to an app-private file: `adb shell run-as com.claudesk.companion.probe.debug cat files/probe.log`.
 - **Not measured here (Pixel, Milestone 3 / M4):** on-device recognition, the Pixel's default recognizer, `EXTRA_BIASING_STRINGS` (API 33 vocabulary hints).
 
@@ -260,6 +260,8 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
 | Streaming partial results | **supported** (216 partials / prompt) | not measured | expected yes |
 | Bluetooth HID device role | **not** (no `HidDeviceService` in the BT stack) | **supported** (WP1, off-the-shelf app, incl. the FileVault screen) | expected yes; one check on first session |
 | HID from our own code + ⌘ chords | n/a (no HID role) | dropped by the operator: WP1's open-source app is the proof; exercised in M2 | (same) |
+
+_Update, later on 2026-12-08 (operator): the **Pixel 8a is the dev phone**. The Pixel 7a plan is dropped, and the 8a column now describes the dev phone._
 
 ### WP5 inputs (facts, no decision)
 

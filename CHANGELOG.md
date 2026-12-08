@@ -4,6 +4,10 @@
 
 - **Feature shipped:** WP3: the Mac now builds, signs and installs Android apps, proven by a throwaway Kotlin/Compose probe harness running on the OnePlus test phone and signed with the operator's newly created, backed-up and pinned release key.
 - **Milestone:** WP3: Environment — Android toolchain and probe harness
+- **Feature shipped:** WP4: phone capability probes ran on the OnePlus test phone. It can't be a Bluetooth keyboard or hold the unlock key; Google's online dictation scored 12–14 % WER on the operator's long-prompt style, with streaming working and no offline mode; the Pixel 8a becomes the development phone and the biometric login key (M3) moves to the end of the roadmap.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-PERM-GUARD-SDK23 — the harness permission guard now checks `uses-permission-sdk-23` lines, with a 9-case self-test (WP4 Phase 1).
+- **Backlog resolved:** SURFACE-2026-12-08-ARCH-DEV-PHONE-HAS-NO-HID-DEVICE — the operator made the Pixel 8a the development phone; its adb setup is tracked by SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP.
+- **Milestone:** WP4: Probe — Phone platform capabilities
 
 ## 2026-12-07
 

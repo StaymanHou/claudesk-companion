@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP4: Probe: phone platform capabilities (re-scoped to the `<oneplus>`)
 
 **Workflow:** feature
-**State:** ship (complete) — commit 7720921 on main (local; no remote). Full suite: reused the last-phase codify run (`Test scope: full — last phase`, all green); fast checks re-run before commit (check-probes OK, shellcheck OK)
+**State:** Completed 2026-12-08 (ship 7720921; finalize archived)
 **Created:** 2026-12-08
 **WBS:** Milestone 1 → WP4 (`workflow-system/product/wbs.md`; re-scoped 2026-12-08)
 
@@ -164,11 +164,59 @@ WP5's product-minSdk decision and Milestones 2/4 need to know what the developme
 **verify-auto gate for every phase** (there is no `scripts/verify-auto.sh` until M2; Gradle via `zsh -lc` so `ANDROID_HOME` loads): `cd probes/harness && ./gradlew assembleDebug lintDebug` + `probes/harness/check-permissions.sh` + `probes/harness/test-check-permissions.sh` + `shellcheck` on the changed scripts + `probes/check-probes.sh` + `probes/test-check-probes.sh` (+ `probes/wp4/test-score-dictation.sh` from Phase 2). **verify-codify** adds `wp4-p<N>` structure checks to `probes/check-probes.sh` (as WP1/WP3 did) and appends the phase id to `probes/completed-phases`.
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** feature-review-quality against ship commit 7720921
+- **Path:** Feature > done (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT, SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (both note-and-continue)
+
+## Code-Quality Review
+
+## Code-Quality Review — wp4-phone-platform-capabilities
+_Reviewer subagent, ship 7720921 vs base ae4186d, 2026-12-08. drive_mode autopilot → 0 CRITICAL, 1 MAJOR, 6 MINOR._
+
+### Strengths
+- The recorded numbers are checked by script: wp4-p2/p3 rerun `score-dictation.sh` on the saved raw PROBE lines and fail if `probes.md` drifts (14.2 / 12.0 / 16.7 % reproduced by the reviewer).
+- A real permission-guard bypass was closed (an INTERNET via `uses-permission-sdk-23` passed with exit 0), plus the capped-legacy-Bluetooth rule, with a 9-case self-test run inside `test-check-probes.sh`. A good template for M2's `scripts/check-manifest-permissions.sh`.
+- Failures are logged as results instead of crashing (gen-error with its root cause, bind-timeout with a hint, LANGUAGE_UNAVAILABLE), and negative findings name their cause.
+- Hygiene and security: HidProbe logs device class only; the keystore probe only ever uses DUMMY_SECRET; the injected USE_FINGERPRINT was caught and removed.
+- ProbeLog writes one format to logcat and a file; the dictation prompts were modelled on the operator's dictation without copying any.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [CLAUDE.md:5, :65, :96, :128] CLAUDE.md contradicted itself on the Pixel 8a's role (the device policy said "not a dev phone"; Prerequisites/Conventions still assumed it was one) and listed the dropped HID scope under WP4. — **Resolved in place 2026-12-08, before finalize:** the operator then made the Pixel 8a the dev phone. The device-policy line, the WP4 status, Remaining and the overview were rewritten, and Prerequisites (line 65) and Conventions (line 96) are now correct as written. No backlog entry.
+
+**MINOR**
+- [SpeechProbe.kt:111] When the 4 s timeout after `next()` fires before the last `onResults`, it logs exactly like a normal finish, so harness losses read as recognizer deletions. → backlogged (SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED).
+- [probes.md:210, :216, :231] 907 vs 908 word counts. — **Fixed in place:** "908 in all (907 after the lenient folding)"; "42 of 907 (lenient count)".
+- [probes.md:192] Stale Phase 1 merged-manifest permissions bullet. — **Fixed in place:** now lists the final 6 permissions.
+- [probes.md:209] "`EXTRA_PREFER_OFFLINE` changes nothing" was beyond the evidence. — **Fixed in place:** "its effect alone wasn't isolated".
+- [HidProbe.kt:38-40, ProbeLog.kt:27-41] Cross-thread state (`hid`, `registered`, `host`, ProbeLog's list and file) has no confinement or `@Volatile`, and M2's HidService/logger would start from this shape. → backlogged (SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT).
+- [check-probes.sh:126, :146] The duplicated WER-to-percent `sed` handles only WER < 1 and a three-digit format. → backlogged (SURFACE-2026-12-08-QUALITY-CHECK-PROBES-WER-FORMAT-HELPER).
+
+### Assessment
+For a throwaway harness this is well built and the evidence can be trusted: every headline number is recomputed from saved raw output by a guard, the permission-guard bypass was fixed with a self-test, and the negative findings record their root cause. The shell work is a suitable template for M2's `scripts/`. The only things M2 could inherit wrongly are the loose cross-thread state and logging. The main debt was in the docs (CLAUDE.md contradictions, a few `probes.md` slips), now fixed.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The OnePlus 3 test phone can't be a Bluetooth keyboard: its stack has no HID Device service, a vendor switch no app can turn on. It has no StrongBox, its fingerprint sensor is dead, and it has no on-device or offline speech, so it can show layout and feel at most until M5's network link. That flipped the device strategy twice in one day and ended with the **Pixel 8a as the dev phone**.
+  - The operator dictates **long** prompts (median ~100 words; their transcripts label every dictated block). One SpeechRecognizer session ends at the first pause, so dictation needs continuous capture.
+  - Google's online recognizer: 12–14 % WER on that style, "good enough" with streaming and a separate Send. It drops words, including a "don't", which is the concrete evidence for never-auto-send. Product names fail consistently.
+  - The operator wants streaming (live text to fix a bad word on the spot) and token keys. Measured from 8,808 typed prompts: `1`–`5`, `A`–`C`, `vh`, newline.
+- **Assumptions that held:** the platform APIs behave as documented on API 28 (StrongBox fallback, per-use auth via `-1`, partial results); the merged-manifest guard catches library-injected permissions (it caught `USE_FINGERPRINT`); agent-driven probes over adb extras + logcat keep operator time to touches and speech.
+- **Assumptions that were wrong:**
+  - That the Pixel was available for probes. It was the main phone; the operator first deferred M3, then made it the dev phone after all.
+  - That any Android 9 phone can act as a HID device. It's vendor-optional.
+  - That short command-style prompts were a fair dictation sample.
+  - That `svc bluetooth enable` works from adb on Android 9. It crashes as the shell user.
+  - That logcat keeps a 7-minute session. Android 9's 1 MB buffer rolled over; the screen and a new `probe.log` file saved the data.
+- **Approach delta:** the plan was revised mid-build (F23) to run on the OnePlus only, with M3 + D1 deferred to the end of the roadmap. Dictation moved from single-shot to continuous mode with transcript-modelled prompts, and airplane mode was collected by the agent. HID-from-our-code and the chords were dropped (WP1 is the proof); streaming (P3.6) was added. Three code-quality MINORs went to the backlog, and the MAJOR plus three doc MINORs were fixed before finalize.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

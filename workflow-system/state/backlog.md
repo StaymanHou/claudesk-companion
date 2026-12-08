@@ -10,17 +10,6 @@
 - **Priority:** medium
 - **Status:** pending
 
-## SURFACE-2026-12-08-ARCH-DEV-PHONE-HAS-NO-HID-DEVICE
-- **Source:** feature:build (WP4 Phase 3)
-- **Target level:** product:arch
-- **Type:** gap
-- **Summary:** The development phone `<oneplus>` (OnePlus 3, Android 9) has no Bluetooth HID Device service (`dumpsys bluetooth_manager`: HidHostService only; `registerApp` never binds). No app can make it a keyboard or mouse, so the product's core (M2 keyboard/mouse, M4 companion keys and chords) can't be built or tested on it. The only phone known to work as HID is the Pixel 8a (WP1), the operator's main phone, which they don't want as a dev phone.
-- **Context:** `probes.md` §WP4 HID from our own code. It feeds the WP5 product-minSdk decision (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE): if the OnePlus can't test HID, there's little reason to lower minSdk for it.
-- **Decision (operator, 2026-12-08):** a **Pixel 7a** (freed up from the household) becomes the development phone; the operator gets a new main phone and the Pixel 8a is passed on.
-- **Suggested action:** first session on the 7a (M2 start): enable USB debugging; one quick confirmation that its HID device role works (the harness's `hid-register`, or the WP1 app). The operator considers WP1's open-source app proof that an ordinary app can drive HID, so our-code typing and the ⌘ chords are not separate probes; they're exercised by M2 itself. Then `keystore`, `crypt` (fingerprint; face is expected weak on the 7a) and `speech-caps` for M3. Update CLAUDE.md's test-device lines then.
-- **Priority:** high
-- **Status:** pending
-
 ## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
 - **Source:** feature:build (WP4 Phase 2)
 - **Target level:** product:wbs (Milestone 4: Dictate key)
@@ -54,18 +43,18 @@
 - **Summary:** The operator says the `<oneplus>` (OnePlus 3, Android 9 / API 28, security patch 2019-10) will be the main testing device, but arch sets the product's minSdk at 31, so the product app can't install on it.
 - **Context:** minSdk 31 came from `createOnDeviceSpeechRecognizer` and the Android 12 Bluetooth permission model. Lowering it to 28 brings in the legacy BLUETOOTH/BLUETOOTH_ADMIN permissions (the manifest allowlist changes) and leaves on-device speech best-effort. The OnePlus 3 very likely has no StrongBox, and its 2019 patches fail stored-password condition 1, so `[PRIOR: never-trade-mac-security-for-convenience]` applies: the unlock key can't be honestly tested there. The harness was set to minSdk 28 for WP3 (operator, 2026-12-08); the product is unchanged.
 - **WP4 evidence (2026-12-08):** `probes.md` §WP4 capability table + "WP5 inputs". The `<oneplus>` has no Bluetooth HID Device service, no StrongBox, a dead fingerprint sensor and no on-device/offline speech, so it can test UI and online dictation only. The operator plans a Pixel 7a as the dev phone (Android 13+), which installs minSdk 31.
-- **Operator's view (2026-12-08, WP4 verify-human):** "that's really no good then with oneplus". The OnePlus can't exercise the companion keys end to end before M5. This points toward keeping minSdk 31 with the Pixel 7a as the dev phone; WP5 records the decision.
+- **Operator's view (2026-12-08, WP4 verify-human):** "that's really no good then with oneplus". The OnePlus can't exercise the companion keys end to end before M5. With the Pixel 8a as the dev phone (decided later that day), this points toward keeping minSdk 31; WP5 records the decision.
 - **Suggested action:** WP4 builds a capability table for both phones (StrongBox, biometric class, on-device speech, HID registerApp). At WP5, next to D1, the operator decides: product minSdk 28 with feature gating (unlock key disabled without StrongBox), or keep 31 and treat the OnePlus as a harness-only test device.
 - **Priority:** medium
 - **Status:** pending
 
 ## SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP
-- **Source:** feature:build (WP3 Phase 1); retargeted 2026-12-08 (WP4 re-scope)
-- **Target level:** product:wbs (Milestone 3)
+- **Source:** feature:build (WP3 Phase 1); retargeted 2026-12-08 (WP4 re-scope; then the Pixel 8a became the dev phone)
+- **Target level:** product:wbs (Milestone 2 start)
 - **Type:** gap
-- **Summary:** The Pixel 8a has never been on adb, and on 2026-12-08 the operator ruled out making it a development phone. Its capability probes (StrongBox, fingerprint + face as `BIOMETRIC_STRONG`, invalidation on new enrollment, on-device speech, developer verification of a release install) moved from WP4 to Milestone 3, which is now last on the roadmap.
-- **Context:** the probes exist in the harness (`keystore`, `crypt`; `probes.md` §WP4). The operator doesn't want the main phone tied up, or USB debugging left on for long.
-- **Suggested action:** M3's first WP is **one short Pixel session, USB only** (no Wireless debugging): USB debugging on → install the harness (debug + release; the release install answers developer verification) → keystore, fingerprint crypt, face crypt, the enroll-a-test-fingerprint invalidation check, speech-caps → uninstall the harness, turn USB debugging off, revoke the USB authorizations. Batch every operator touch into that one sitting. Then D1.
+- **Summary:** The Pixel 8a, now the development phone (operator, 2026-12-08), has never been on adb.
+- **Context:** WP3's toolchain and harness are device-independent. The WP4 harness already has the M3 probes (`keystore`, `crypt`, `speech-caps`) and `hid-register` for whenever they're wanted.
+- **Suggested action:** first step of M2: Developer options → USB debugging (+ Wireless debugging if wanted) → `adb devices` lists `Pixel_8a`. Then three agent-only checks deferred from WP4 (proposed 2026-12-08; the operator can veto): (1) install the debug harness and run `hid-register` (our own code gets the HID role on the 8a's Android version); (2) `speech-caps` (on-device / offline recognition available? feeds M4 Dictate); (3) build and `adb install` the **release**-signed harness and record any developer-verification prompt (old WBS 4.5; decides how the product gets installed in M2). Record them in `probes.md` as a WP4 addendum. Not reopened: the M3 key and biometric probes (they stay with M3) and re-measuring dictation accuracy (M4). Set `ANDROID_SERIAL` when both phones are attached.
 - **Priority:** medium
 - **Status:** pending
 
@@ -86,8 +75,14 @@
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 6 open findings: 3 MAJOR (the permission guard misses `uses-permission-sdk-23`; `.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 3 MINOR (an empty fingerprint pin passes; the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at finalize. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Pointer:** 5 open findings: 2 MAJOR (`.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 3 MINOR (an empty fingerprint pin passes; the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize; the sdk-23 MAJOR was resolved by WP4. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** pending
-- **Pickup shape:** one small task before WP4 reuses check-permissions.sh: the two MAJOR fixes are one-liners plus self-test cases. The serial in df59a1f needs a decision before any first push.
+- **Pickup shape:** the `*.p12` fix is a one-liner plus a self-test case. The serial in df59a1f needs a decision before any first push.
+
+## Code-quality findings — wp4-phone-platform-capabilities (2026-12-08)
+- **Pointer:** 3 open MINOR findings (the speech-finish timeout isn't marked in the log; the HID probe has no thread confinement (an M2 HidService shape warning); a duplicated WER-to-percent helper in check-probes.sh) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** the HID confinement note belongs in M2 planning; the other two are one small task before the M3/M4 dictation reruns.
 

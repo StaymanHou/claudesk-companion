@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Claudesk Companion** is a personal Android app (first device: a Pixel 8a; a retired OnePlus for testing) that lets the operator travel with **only a Mac mini, a portable monitor and a phone**: no Bluetooth keyboard, mouse or headset. It is a companion to **Claudesk** (the operator's macOS "cockpit for parallel Claude Code sessions", sibling repo `../claudesk`).
+**Claudesk Companion** is a personal Android app (device: the operator's Pixel 8a, which is also the development phone; a retired OnePlus 3 can show layout but can't act as a Bluetooth keyboard) that lets the operator travel with **only a Mac mini, a portable monitor and a phone**: no Bluetooth keyboard, mouse or headset. It is a companion to **Claudesk** (the operator's macOS "cockpit for parallel Claude Code sessions", sibling repo `../claudesk`).
 
 **One app, one interface, three modes** (one tap apart):
 1. **Keyboard & mouse**: the phone presents itself to the Mac as a Bluetooth HID keyboard + a TrackPoint-style pointer. It works with no Mac software installed. It includes a **biometric unlock key** that enters the Mac password after a cold boot and a **launch Claudesk** macro.
@@ -74,10 +74,10 @@ adb logcat -s Companion:*                 # the app's log tag
 ./gradlew assembleRelease                 # release build, signed with the operator's key
 ```
 
-Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. Until `app/` exists, build the harness with `cd probes/harness && ./gradlew …`; its timeouts are in `runtimes.md`.
+Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. **⚠️ The agent's Bash tool doesn't load `~/.zprofile`**, so a plain `./gradlew …` fails with "SDK location not found". Run Gradle (and anything else needing `ANDROID_HOME` or `JAVA_HOME`, such as `probes/harness/check-permissions.sh`) as `zsh -lc './gradlew …'`. Until `app/` exists, build the harness with `cd probes/harness && ./gradlew …`; its timeouts are in `runtimes.md`.
 
 **Test devices and adb gotchas:**
-- **The development and test phone is `<oneplus>`, a OnePlus 3 on Android 9 (API 28).** Its fingerprint sensor doesn't work and it has no StrongBox. **The Pixel 8a is the operator's main phone, not a dev phone** (operator, 2026-12-08). Don't ask for Developer options, Wireless debugging or long-lived USB debugging on it. It gets only short USB installs, with debugging turned off and the authorization revoked afterwards. Its capability probes moved to Milestone 3, which is now last on the roadmap. **The `<oneplus>` can't be a Bluetooth keyboard** (no HID Device service; WP4), so HID work waits for the planned dev phone, a **Pixel 7a** (operator, 2026-12-08; not in hand yet).
+- **The development phone is the Pixel 8a** (operator, 2026-12-08, reversing that morning's "not a dev phone" and a later Pixel 7a plan). Developer options and USB debugging on it are fine. The `<oneplus>` (OnePlus 3, Android 9) is a secondary phone only: it can't be a Bluetooth keyboard (no HID Device service), has no StrongBox and a dead fingerprint sensor, so it can show layout and feel at most (WP4).
 - The product's minSdk 31 doesn't install on the test phone. That is open until WP5 (backlog SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE).
 - When more than one transport is attached, set `ANDROID_SERIAL` (read it from `adb devices`; never write the serial into the repo).
 - Quote logcat filters (`'Companion:*'`): zsh globs the bare form.
@@ -125,10 +125,10 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Release key created and pinned.
   - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
   - Evidence: `probes.md` §WP3.
-- **WP4:** phone capabilities on the `<oneplus>`: permission guard, dictation (default recognizer), HID + ⌘ chords from our own code. The Pixel-only questions (StrongBox, face + fingerprint, on-device speech) moved to Milestone 3.
+- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes (StrongBox, face + fingerprint, on-device speech) belong to Milestone 3. Evidence: `probes.md` §WP4.
 - **WP5:** verdicts in `probes.md`, plus the operator's product-minSdk decision (D1 deferred with M3).
 
-Remaining: WP4 (re-scoped 2026-12-08 to the `<oneplus>` only) → WP5 (verdicts + the product-minSdk decision; **D1 is deferred with Milestone 3**, now last on the roadmap).
+Remaining: WP5 (verdicts + the product-minSdk decision; **D1 is deferred with Milestone 3**, now last on the roadmap).
 
 ## Key Decisions
 
