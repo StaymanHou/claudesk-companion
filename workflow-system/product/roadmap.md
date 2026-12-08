@@ -24,12 +24,14 @@ Sequencing logic: prove each risky premise on real hardware before building on i
   - Can the phone, via an off-the-shelf Android Bluetooth-HID keyboard app, pair with the Mac as a keyboard + mouse?
   - **Does it type at the Apple-silicon FileVault unlock screen** after a cold boot? At the ordinary login window? At the lock screen after sleep?
   - Does the Mac **reconnect** to it after a reboot without anyone logged in?
+  - **SSH pre-boot FileVault unlock** (macOS 26+, Apple silicon; research 2026-12-07): with Remote Login on, can the phone unlock FileVault after a cold boot over Wi-Fi / the phone's hotspot? (Bench-test with an off-the-shelf Android SSH client.)
+  - Only if both Bluetooth and SSH fail: an ESP32-S3 BLE→USB-HID dongle bench test (USB keyboards work at the FileVault screen).
   - Do Claudesk's hotkeys (⌘⇧O Prompt panel, ⌘⇧1–9 workspace switch), arrows and Enter work when sent over it?
   - Does text typed over HID survive intact (punctuation, quotes, backticks, non-ASCII), given the Mac's keyboard layout?
   - Pixel 8a: which biometric (fingerprint / face) counts as strong for a Keystore key; StrongBox availability.
   - Android developer-verification rules for a personal sideloaded app on a Pixel, as of now.
 - A go / no-go / workaround verdict per premise.
-**Exit Criteria:** every premise above has a recorded verdict. If HID does **not** work at the FileVault screen, Milestone 3 is re-scoped (e.g. to the login-window/lock-screen case only) before it starts.
+**Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's.
 
 ### Milestone 2: Keyboard & mouse mode
 **Goal:** the operator's own app replaces the travel keyboard and mouse after login.
@@ -44,9 +46,9 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 ### Milestone 3: Biometric login key
 **Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security.
 **Deliverables:**
-- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; typed only over HID to the paired Mac and **never followed by an automatic Enter**.
+- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; delivered only to the paired Mac (over HID, or to its pinned SSH host key on the SSH path) and **never followed by an automatic Enter** on the HID path.
 - A set / replace / delete flow for the stored password.
-**Exit Criteria:** cold boot → FileVault (or login window, per M1's verdict) unlocked from the phone → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
+**Exit Criteria:** cold boot → FileVault unlocked from the phone by the path M1 chose → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
 
 ## Group B — Claudesk integration
 
@@ -81,3 +83,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - The Claudesk link (M5) and session mode (M6) reachable over Tailscale only; Tailscale on the phone; Tailscale on the Mac starting at boot.
 - Graceful behaviour when the link drops (no lost prompt, a visible "disconnected" state).
 **Exit Criteria:** a session driven from another room or building for an hour: status, focus, dictation, and answering a question, with the listener unreachable from outside the tailnet.
+
+## Revision 2026-12-07 (research refinement, not a back-loop)
+
+Research found that Bluetooth keyboards are widely reported dead at the Apple-silicon FileVault screen, and that macOS 26+ can unlock FileVault over SSH. M1 gained the SSH probe (plus a conditional dongle bench test) and its exit criterion now ends with the operator choosing M3's unlock path. M3's delivery wording widened to cover the SSH path. Milestone order and count are unchanged.
