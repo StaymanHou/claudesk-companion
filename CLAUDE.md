@@ -47,7 +47,7 @@ claudesk-companion/
 └── scripts/                      # verify-auto.sh, check-manifest-permissions.sh
 ```
 
-(`app/` and `scripts/` arrive with Milestone 2; `probes/` with Milestone 1.)
+(`app/` and `scripts/` arrive with Milestone 2; `probes/` with Milestone 1. The throwaway WP3 harness lives in `probes/harness/`, a standalone Gradle project with its own wrapper, archived at WP5.4.)
 
 ## Dev Environment
 
@@ -63,7 +63,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 - **JDK 17+** (e.g. Temurin via Homebrew).
 - **Android command-line tools** (`sdkmanager`: `platform-tools`, `platforms;android-<compileSdk>`, `build-tools`), or Android Studio. `ANDROID_HOME` set in the shell profile. `adb` is at `/opt/homebrew/bin/adb`.
 - Pixel 8a with developer options, USB debugging and wireless debugging on.
-- The operator's **release signing key**, stored **outside the repo**, with path and passwords in `~/.gradle/gradle.properties`. ⚠️ **Never rotate or lose it**: Android refuses an update signed with a different key, and the uninstall that follows wipes the stored password and pairing.
+- The operator's **release signing key** (created 2026-12-08): PKCS12 at `~/Keys/claudesk-companion-release.p12`, outside the repo and backed up in the operator's password manager. The path and password are read only from `~/.gradle/gradle.properties` as `CLAUDESK_RELEASE_STORE_FILE` / `_STORE_PASSWORD` / `_KEY_ALIAS` / `_KEY_PASSWORD`. Its public certificate SHA-256 is pinned in `probes/harness/release-cert.sha256`; `probes/harness/check-release-signing.sh` fails any release APK signed by another key. **Never read or print `~/.gradle/gradle.properties`** (use `keytool -storepass:env`). ⚠️ **Never rotate or lose it**: Android refuses an update signed with a different key, and the uninstall that follows wipes the stored password and pairing.
 
 ### Setup
 
@@ -74,7 +74,16 @@ adb logcat -s Companion:*                 # the app's log tag
 ./gradlew assembleRelease                 # release build, signed with the operator's key
 ```
 
-Milestone 1 sets up the toolchain (WBS WP3). Until then only `adb` exists on this host.
+Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. Until `app/` exists, build the harness with `cd probes/harness && ./gradlew …`; its timeouts are in `runtimes.md`.
+
+**Test devices and adb gotchas:**
+- **The operator's main test phone is `<oneplus>`, a OnePlus 3 on Android 9 (API 28).** The Pixel 8a is the target device for capability probes (WP4).
+- The product's minSdk 31 doesn't install on the test phone. That is open until WP5 (backlog SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE).
+- When more than one transport is attached, set `ANDROID_SERIAL` (read it from `adb devices`; never write the serial into the repo).
+- Quote logcat filters (`'Companion:*'`): zsh globs the bare form.
+- Inside a heredoc script, give every `adb shell` `</dev/null`, or it eats the script's stdin.
+- The test phone is set to stay awake while plugged in (`stay_on_while_plugged_in 3`). `am start -W` hangs while the screen sleeps behind the lock screen.
+- Android 9 has no Wireless debugging. Wi-Fi adb there means `adb tcpip 5555`, which leaves a port open on the LAN, so close it afterwards with `adb usb`.
 
 ## Development Conventions
 
@@ -110,11 +119,16 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 **Milestone 1: Feasibility probes** (no product app built). `workflow-system/product/wbs.md`:
 - **WP1: ✅ done 2026-12-07, verdict go.** The Pixel types at the FileVault screen after a cold boot (travel keyboard as control). ASCII text is faithful; non-ASCII isn't deliverable through a plain HID keyboard app; the link is on-demand (~1 s wake). Evidence: `workflow-system/product/probes.md` §WP1.
 - **WP2: skipped** (WP1.2 passed). Remote Login stays OFF.
-- **WP3:** Android toolchain + throwaway probe harness + the release signing key.
+- **WP3: ✅ done 2026-12-08.**
+  - Toolchain: JDK 21 + SDK 37.
+  - Harness: `probes/harness/` (minSdk 28), building and running on the `<oneplus>`, with no INTERNET permission.
+  - Release key created and pinned.
+  - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
+  - Evidence: `probes.md` §WP3.
 - **WP4:** phone capabilities (StrongBox, Class 3 face + fingerprint, on-device speech, HID from our own code).
 - **WP5:** verdicts in `probes.md`, plus the operator's **D1** unlock-path decision.
 
-Remaining: WP3 → WP4 → WP5 (D1 decision; Bluetooth HID is the leading path).
+Remaining: WP4 (starts by connecting the Pixel over adb) → WP5 (D1 decision; Bluetooth HID is the leading path; also the product-minSdk question).
 
 ## Key Decisions
 

@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # WBS — Milestone 1: Feasibility probes
@@ -72,18 +72,20 @@ updated: 2026-12-07
 
 ---
 
-### WP3: Environment — Android toolchain and probe harness
+### WP3: Environment — Android toolchain and probe harness ✅ SHIPPED 2026-12-08 (commit df59a1f)
 **Type:** build (environment)
 **Milestone:** 1
 **Dependencies:** none (can run in parallel with WP1–2)
 **Size:** S
 **Description:** Prove the host-based Android toolchain end to end, as arch "Dev Environment" describes, and stand up the throwaway **probe harness** app that WP4 needs. The harness is not the product app: it lives in `probes/harness/`, is never shipped, and is deleted or archived at M1 close.
 **Tasks:**
-- [ ] 3.1 Install the JDK (17+), the Android command-line tools and SDK packages (`platform-tools`, a current `platforms;android-<N>`, `build-tools`). Set `ANDROID_HOME`. Record exact versions in `probes.md` §Environment. `adb` is already present.
-- [ ] 3.2 Pixel: enable developer options plus USB and wireless debugging. `adb devices` lists it, over both USB and Wi-Fi.
-- [ ] 3.3 Generate the minimal harness (Kotlin + Compose, minSdk 31) with the Gradle wrapper. `./gradlew assembleDebug installDebug` runs, the harness opens on the Pixel, and `adb logcat -s Companion:*` shows its start line.
-- [ ] 3.4 Create the operator's **release signing key** (stored outside the repo; path and passwords in `~/.gradle/gradle.properties`) and confirm a release-signed harness build installs. **The operator keeps the key.** Losing or rotating it forces an uninstall later.
-- [ ] 3.5 Add a `runtimes.md` entry for the first full Gradle build, which is the long one.
+- [x] 3.1 Install the JDK (17+), the Android command-line tools and SDK packages (`platform-tools`, a current `platforms;android-<N>`, `build-tools`). Set `ANDROID_HOME`. Record exact versions in `probes.md` §Environment. `adb` is already present.
+- [x] 3.2 Pixel: enable developer options plus USB and wireless debugging. `adb devices` lists it, over both USB and Wi-Fi.
+- [x] 3.3 Generate the minimal harness (Kotlin + Compose, minSdk 31) with the Gradle wrapper. `./gradlew assembleDebug installDebug` runs, the harness opens on the Pixel, and `adb logcat -s Companion:*` shows its start line.
+- [x] 3.4 Create the operator's **release signing key** (stored outside the repo; path and passwords in `~/.gradle/gradle.properties`) and confirm a release-signed harness build installs. **The operator keeps the key.** Losing or rotating it forces an uninstall later.
+- [x] 3.5 Add a `runtimes.md` entry for the first full Gradle build, which is the long one.
+
+**As shipped (2026-12-08):** this ran on the operator's test phone `<oneplus>` (a OnePlus 3 on Android 9), not the Pixel. The harness is therefore minSdk 28, and the product stays at 31. Wi-Fi adb used the legacy `adb tcpip` route, since Android 9 has no Wireless debugging. 3.2's Pixel adb setup moves to WP4 (backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP). JDK: Homebrew `openjdk@21`, because the Temurin cask needs sudo. Release key: PKCS12 `.p12` under `~/Keys/`, backed up; the fingerprint is pinned in `probes/harness/release-cert.sha256`. Evidence: `probes.md` §Environment + §WP3.
 
 **WP3 → WP4 rationale:** WP4's platform-capability checks (StrongBox, biometric class, on-device speech) can only be answered by code calling the APIs, so they need the harness.
 

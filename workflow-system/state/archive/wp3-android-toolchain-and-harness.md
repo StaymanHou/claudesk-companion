@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP3: Android toolchain, probe harness and release signing key
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-08 (ship df59a1f; finalize archived)
 **Created:** 2026-12-08
 **WBS:** Milestone 1 → WP3 (`workflow-system/product/wbs.md`)
 
@@ -18,7 +18,7 @@ Milestone 1 still needs an Android build path. WP4's capability checks (StrongBo
 - **The harness's application id is `com.claudesk.companion.probe`** (debug: `…probe.debug` via `applicationIdSuffix`). It must never collide with the product's `com.claudesk.companion`, and the debug and release harness builds can be installed side by side without a signature-mismatch uninstall.
 - **The harness requests no permissions in WP3.** WP4 adds the Bluetooth, mic and biometric ones as it needs them. The merged manifest is checked for `INTERNET` (forbidden) from the start, so libraries can't add it unnoticed.
 - **The hygiene scan must skip gitignored build output.** `probes/check-probes.sh` greps all of `probes/`. Gradle output (`build/`, `.gradle/`, `.kotlin/`) and `local.properties` contain absolute paths with the account name, so without the exclusion the scan fails as soon as the harness builds. P2.1 adds the exclusion (with a self-test case). The wider scope finding (SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE) stays a separate backlog item and is not folded in here.
-- **[Operator 2026-12-08] WP3 runs on the `<oneplus>`, not the Pixel.** WP3 proves the toolchain and the harness, and any Android 12+ phone does that. WP4's capability probes must still run on the Pixel (the target device), so connecting the Pixel over adb (USB + Wi-Fi) moves to the start of WP4. Where the outcomes below say "the Pixel", read `<oneplus>`. The one extra check is that its Android version is ≥ 12 (API 31, the harness's minSdk).
+- **[Operator 2026-12-08] WP3 runs on the `<oneplus>`, not the Pixel.** WP3 proves the toolchain and the harness, and any Android 12+ phone does that. WP4's capability probes must still run on the Pixel (the target device), so connecting the Pixel over adb (USB + Wi-Fi) moves to the start of WP4. Where the outcomes below say "the Pixel", read `<oneplus>`. The one extra check was its Android version. _[Superseded 2026-12-08: it runs Android 9, so the harness minSdk is 28; see the next decision.]_
 - **[Operator 2026-12-08] The `<oneplus>` is a OnePlus 3 on Android 9 (API 28, patch 2019-10), and it will be the main testing device. The harness's minSdk is 28** (the product's stays 31 per arch). This supersedes the minSdk 31 in Phase 2's outcome. WP4's API 30/31 calls go behind `Build.VERSION.SDK_INT` checks. The product-minSdk question is logged for arch (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE) and decided at WP5 with WP4 evidence. Wi-Fi adb on Android 9 uses the legacy `adb tcpip 5555` + `adb connect` route; the "Wireless debugging" toggle and `adb pair` need Android 11+.
 - **The operator types the signing-key passwords; the agent never sees or chooses them.** The operator runs `keytool` interactively in their own terminal and fills the password values in `~/.gradle/gradle.properties` themselves. The agent writes only the property *names* and the Gradle `signingConfig` that reads them. Passwords never appear in the transcript, the repo or a log. Only the certificate's SHA-256 fingerprint, which is public, is recorded.
 
@@ -30,14 +30,14 @@ Milestone 1 still needs an Android build path. WP4's capability checks (StrongBo
   - CLI: in a fresh login shell (`zsh -lc`), `echo $ANDROID_HOME` prints a non-empty path that exists, and `sdkmanager --list_installed` lists `platform-tools`, one `platforms;android-<N>` and one `build-tools;<ver>`, all exiting 0.
   - CLI: `zsh -lc 'command -v adb'` prints `/opt/homebrew/bin/adb`. One `adb` stays first on `PATH`, so the SDK's copy doesn't shadow it.
   - CLI: `adb devices -l` lists the Pixel as `device` (not `unauthorized`) over **USB**, and in a separate check over **Wi-Fi** (an `adb-…._adb-tls-connect._tcp` or `ip:port` serial). `adb -s <serial> shell getprop ro.product.model` prints `Pixel 8a` both ways.
-    _[Amended 2026-12-08, operator: the device is the `<oneplus>`. `ro.product.manufacturer` is OnePlus and `ro.build.version.sdk` ≥ 31, both ways. The Pixel adb check moves to WP4.]_
+    _[Amended 2026-12-08, operator: the device is the `<oneplus>`. `ro.product.manufacturer` is OnePlus and `ro.build.version.sdk` is 28 (Android 9; harness minSdk 28), both ways. The Pixel adb check moves to WP4.]_
   - CLI: `probes/check-probes.sh` exits 0, and `probes.md` §Environment's `**Toolchain:**` line holds the exact JDK, command-line tools, platform, build-tools and platform-tools versions, not the `_recorded in WP3.1_` stub.
   **Alignment questions:**
   - none (the version picks are recorded with reasons; the Pixel's debugging toggles are a physical step, not a judgement)
   - [x] P1.1 Install the JDK: `brew install --cask temurin@21` (check the current AGP's JDK requirement first). Confirm via `java_home -v 21`.  <!-- done 2026-12-08: DEVIATION: the temurin@21 cask is a .pkg needing sudo, so used Homebrew `openjdk@21` 21.0.13.1 (same OpenJDK 21, no sudo), registered with java_home by a user-level symlink ~/Library/Java/JavaVirtualMachines/openjdk-21.jdk; `java_home -v 21` → exit 0 -->
-  - [ ] P1.2 Install the SDK: `brew install --cask android-commandlinetools`; accept licenses (`yes | sdkmanager --licenses`); `sdkmanager "platforms;android-<N>" "build-tools;<ver>" "platform-tools"` with N = current stable compileSdk. Add `ANDROID_HOME` (and `JAVA_HOME` pinned to the chosen JDK) to `~/.zprofile` (declared change outside the repo). Keep `/opt/homebrew/bin/adb` first on `PATH`.  <!-- done 2026-12-08: cmdline-tools 22.0 (cask build 15859902; sdkmanager prints a deprecation notice pointing at the new `android sdk` CLI, still works); platforms;android-37.0 r2, build-tools;37.0.0, platform-tools 37.0.3 in $ANDROID_HOME=/opt/homebrew/share/android-commandlinetools; ~/.zprofile appended (JAVA_HOME via java_home -v 21, ANDROID_HOME; no PATH change needed: the cask links sdkmanager/apkanalyzer into /opt/homebrew/bin); zsh -lc → adb=/opt/homebrew/bin/adb; backup of the old ~/.zprofile in the session scratchpad -->
+  - [x] P1.2 Install the SDK: `brew install --cask android-commandlinetools`; accept licenses (`yes | sdkmanager --licenses`); `sdkmanager "platforms;android-<N>" "build-tools;<ver>" "platform-tools"` with N = current stable compileSdk. Add `ANDROID_HOME` (and `JAVA_HOME` pinned to the chosen JDK) to `~/.zprofile` (declared change outside the repo). Keep `/opt/homebrew/bin/adb` first on `PATH`.  <!-- done 2026-12-08: cmdline-tools 22.0 (cask build 15859902; sdkmanager prints a deprecation notice pointing at the new `android sdk` CLI, still works); platforms;android-37.0 r2, build-tools;37.0.0, platform-tools 37.0.3 in $ANDROID_HOME=/opt/homebrew/share/android-commandlinetools; ~/.zprofile appended (JAVA_HOME via java_home -v 21, ANDROID_HOME; no PATH change needed: the cask links sdkmanager/apkanalyzer into /opt/homebrew/bin); zsh -lc → adb=/opt/homebrew/bin/adb; backup of the old ~/.zprofile in the session scratchpad -->
   - [x] P1.3 Pixel over USB: the operator plugs in the Pixel (developer options + USB debugging on) and taps **Allow** on the RSA prompt. The agent confirms `adb devices -l`.  <!-- done 2026-12-08 on the <oneplus>: `adb devices -l` → `device usb:… model:ONEPLUS_A3000 device:OnePlus3T`; manufacturer OnePlus, Android 9, sdk 28, patch 2019-10-01 -->
-  - [x] P1.4 Pixel over Wi-Fi: the operator opens Developer options → Wireless debugging → "Pair device with pairing code" and reads out the code + port. The agent runs `adb pair` / `adb connect` and confirms with the USB cable unplugged.  <!-- done 2026-12-08 on the <oneplus>, legacy route (Android 9 has no Wireless debugging): `adb tcpip 5555` over USB, `adb connect <ip>:5555` → `device`, `adb -s <ip>:5555 shell getprop ro.build.version.sdk` → 28 over the TCP transport. The port stays open on the LAN until the phone reboots or `adb usb`; close it at WP3 end. Gotcha: `adb shell` inside a heredoc script eats the script's stdin, so use </dev/null -->
+  - [x] P1.4 Pixel over Wi-Fi: the operator opens Developer options → Wireless debugging → "Pair device with pairing code" and reads out the code + port. The agent runs `adb pair` / `adb connect` and confirms with the USB cable unplugged.  <!-- done 2026-12-08 on the <oneplus>, legacy route (Android 9 has no Wireless debugging): `adb tcpip 5555` over USB, `adb connect <ip>:5555` → `device`, `adb -s <ip>:5555 shell getprop ro.build.version.sdk` → 28 over the TCP transport. The port stays open on the LAN until the phone reboots or `adb usb`. Closed at finalize 2026-12-08: `adb usb` → reconnect refused, service.adb.tcp.port=0. Gotcha: `adb shell` inside a heredoc script eats the script's stdin, so use </dev/null -->
   - [x] P1.5 Record the exact versions in `probes.md` §Environment (no host or device names).  <!-- done 2026-12-08: §Environment Toolchain + Test phone lines; check-probes.sh exit 0 (7 runtime names: 5 BT devices + host/account names minus allow-listed stock models) -->
   - [x] verify-auto  <!-- done 2026-12-08 -->
     — evidence: `zsh -n ~/.zprofile` → exit 0
@@ -70,7 +70,7 @@ Milestone 1 still needs an Android build path. WP4's capability checks (StrongBo
   - [x] P2.1 Make `probes/check-probes.sh` skip gitignored build output (`build/`, `.gradle/`, `.kotlin/`, `local.properties`) and add the self-test case to `probes/test-check-probes.sh`.  <!-- done 2026-12-08: grep --exclude-dir=build/.gradle/.kotlin --exclude=local.properties, and -I (binary files: the first real build showed gradle-wrapper.jar surfacing as "Binary file <path-with-account> matches"); self-test 2b: build output, local.properties and a name-bearing binary skipped, the name in tracked harness source caught. Mutation check: dropping -I fails the test -->
   - [x] P2.2 Generate the harness by hand under `probes/harness/`: `settings.gradle.kts`, root + `:app` `build.gradle.kts`, `gradle/libs.versions.toml` (current stable AGP, Kotlin, Compose BOM), wrapper (current stable Gradle; generated via a one-off `gradle wrapper` from Homebrew or the distribution zip), `MainActivity` with a dark M3 theme and a `Log.i("Companion", …)` start line. Its own `.gitignore` is not needed (the root one covers it).  <!-- done 2026-12-08: AGP 9.5.3 (built-in Kotlin), Kotlin Compose plugin 2.4.21, Compose BOM 2026.12.00, activity-compose 1.13.0, Gradle 9.9.3 wrapper (generated from a sha256-verified distribution in the scratchpad, distributionSha256Sum pinned). minSdk 28 (operator), targetSdk 37, compileSdk 37.2 via `release(37) { minorApiLevel = 2 }` (Compose 2026.12 needs 37.1+), buildToolsVersion 37.0.0 -->
   - [x] P2.3 First cold `./gradlew assembleDebug` with an explicit long timeout (Rule 1 estimate: no registry yet; it downloads Gradle + dependencies). Record the wall-clock time in a new `runtimes.md`.  <!-- done 2026-12-08: cold 144s (43s wrapper/plugins + 101s first build, which failed the AAR-metadata compileSdk check after downloading everything); after the compileSdk fix, 20s warm → BUILD SUCCESSFUL. runtimes.md created (Use timeout 276000) -->
-  - [x] P2.4 `installDebug`, launch, read logcat; check merged-manifest permissions; add a `## WP3: Environment and probe harness` section to `probes.md` (harness id, build and run evidence, permissions).  <!-- done 2026-12-08: installDebug → Installed on 1 device; am start -W → Status: ok, TotalTime 1234; logcat → `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe.debug sdk=28`; permissions → only …DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, no INTERNET; screenshot tmp/wp3-harness-debug.png. State change beyond the plan: `svc power stayon usb` on the test phone (am start -W hangs while it's asleep behind the lock screen); undo with `svc power stayon false` -->
+  - [x] P2.4 `installDebug`, launch, read logcat; check merged-manifest permissions; add a `## WP3: Environment and probe harness` section to `probes.md` (harness id, build and run evidence, permissions).  <!-- done 2026-12-08: installDebug → Installed on 1 device; am start -W → Status: ok, TotalTime 1234; logcat → `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe.debug sdk=28`; permissions → only …DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, no INTERNET; screenshot tmp/wp3-harness-debug.png. State change beyond the plan: stay-awake while plugged in on the test phone (am start -W hangs while it's asleep behind the lock screen). Kept by the operator. Final value `settings put global stay_on_while_plugged_in 3` (AC+USB, set in P3.3); undo with value 0 -->
   - [x] verify-auto  <!-- done 2026-12-08 -->
     — evidence: `shellcheck probes/check-probes.sh probes/test-check-probes.sh` → exit 0
     — evidence: `cd probes/harness && ./gradlew assembleDebug lintDebug` → exit 0; lint 0 errors, 3 warnings, all accepted for the throwaway harness: NewerVersionAvailable (Kotlin 2.5.0, deliberately not taken), DataExtractionRules (allowBackup deprecated on 12+; the product already must add dataExtractionRules per arch Security model #4), MissingApplicationIcon
@@ -142,11 +142,67 @@ Milestone 1 still needs an Android build path. WP4's capability checks (StrongBo
     — evidence: `probes/test-check-probes.sh` → 23 passed, 0 failed
     — evidence: `shellcheck` on all 4 probe scripts → exit 0
 
+## Retrospect
+- **What changed in our understanding:**
+  - The operator's main test device is a OnePlus 3 on Android 9, not the Pixel. That splits the work: the harness is minSdk 28, and the product's minSdk 31 becomes an open WP5 question.
+  - Current Compose (BOM 2026.12) needs compileSdk 37.1+, which AGP 9 expresses as `release(37) { minorApiLevel = 2 }`.
+  - Some phones report a Mac's USB-C port as an AC charger, so "stay awake on USB" doesn't hold.
+- **Assumptions that held:**
+  - The host-based toolchain installs and works end to end without Android Studio.
+  - A hand-written Gradle project with a pinned wrapper builds first try, once the compileSdk was fixed.
+  - The operator can create the release key without the agent ever seeing the password.
+  - The merged manifest stays INTERNET-free.
+- **Assumptions that were wrong:**
+  - That the Temurin cask installs without sudo (it's a `.pkg`).
+  - That the Pixel would be the WP3 device. The OnePlus has no Wireless debugging (Android 11+).
+  - That model `ONEPLUS A3000` is a 3T (it's a OnePlus 3; the firmware codename misled us).
+  - That `am start -W` returns with the screen off.
+  - That `grep -r` output always has `file:line:` shape (binary files print "Binary file … matches").
+- **Approach delta:**
+  - The JDK came from Homebrew `openjdk@21`, not Temurin.
+  - Wi-Fi adb used the legacy `tcpip` route; the Pixel adb setup moved to WP4.
+  - The keystore is PKCS12 `.p12`, not `.jks`.
+  - Two guards were added beyond the plan: the merged-manifest permission guard and the pinned-signature guard, both with self-tests.
+  - The hygiene scan now skips build output and binaries.
+
+## Closure
+> **Feature complete:** WP3 (Android toolchain, probe harness and release signing key) has shipped. This Mac can now build, sign and install Android apps: a throwaway harness runs on the OnePlus test phone, and the operator's release key is created, backed up and pinned. To see it in action, run `cd probes/harness && ./gradlew installDebug`; evidence is in `probes.md` §WP3.
+
+Requester = operator — closure notice for self-record.
+
+## Code-Quality Review
+<!-- feature-review-quality 2026-12-08, ship df59a1f; drive_mode=autopilot → MAJOR + MINOR auto-backlogged (backlog-quality-findings.md § wp3-android-toolchain-and-harness — 2026-12-08). Dismiss a finding by marking it [DISMISSED] before finalize archives this file. -->
+
+### Strengths
+- Release signingConfig always attached and read only from ~/.gradle/gradle.properties, so a missing key fails loudly at validateSigningRelease (verified live).
+- Secret handling: no-echo operator prompts, `-storepass:env` checks, only the public fingerprint committed and pinned twice (signing guard + check-probes).
+- Both new guards take saved tool output (`--from-dump` / `--from-output`), so the self-test covers pass and fail paths without a device. Plus a mutation check on `-I`.
+- Supply chain pinned (wrapper distributionSha256Sum, buildToolsVersion); comments explain the why.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/harness/check-permissions.sh:53] The parser matches only `^uses-permission:`, so `uses-permission-sdk-23: name='…INTERNET'` slips past the "INTERNET always fails" guard, and M2 will likely copy the gap. → backlog SURFACE-2026-12-08-QUALITY-PERM-GUARD-SDK23
+- [.gitignore:30-31] It ignores `*.jks` / `*.keystore` but not `*.p12`, the format actually in use. → backlog SURFACE-2026-12-08-QUALITY-GITIGNORE-P12
+- [WIP verify-self O4 + elsewhere] The test phone's real adb serial (a hardware identifier) is in the WIP and in commit df59a1f (local-only, unpushed). → backlog SURFACE-2026-12-08-QUALITY-ADB-SERIAL-IN-WIP. **[REDACTED in place 2026-12-08 at finalize; df59a1f still holds the serial, so rewrite or squash it before any first push.]**
+
+**MINOR**
+- [probes/check-probes.sh:103-104] A missing or empty release-cert.sha256 makes `grep -qF ""` pass, so the fingerprint check checks nothing. → backlog
+- [probes/check-probes.sh:147-149] `--exclude-dir=build/.gradle/.kotlin` matches directory names, not gitignore; scanning `git ls-files -co --exclude-standard` would match the comment. → backlog
+- [WIP] Stale entries: P1.2 left `[ ]` under a `[x]` Phase 1; the API-31 wording at lines 21/33; the old `svc power stayon false` undo. → resolved in place at finalize
+- [WIP P1.4] The legacy `adb tcpip 5555` port: no record that it was closed. → closed at finalize (`adb usb`)
+- [runtimes.md:9] The 144s figure came from a run that failed the AAR check; the warm ~20s run isn't in History. → backlog
+
+### Assessment
+Well built for throwaway M1 work: a small, current Gradle project, and reusable read-only guards with clear exit codes and test seams, which make good seeds for M2's verify-auto. The real debt is in those guards' edges (the sdk-23 permission lines, the empty-pin pass, name-based exclusion) and in the repo safety nets lagging build-time decisions (`.p12` not ignored, a hardware serial in the WIP). Fix these before M2 copies the guards.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** feature-review-quality (against the ship commit)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none (archived)
 - **Blocked:** none
-- **Unvisited:** none after Phase 3
+- **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP (note-and-continue); SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE (deferred to WP5 with WP4 evidence; not blocking WP3)
 
 ## Discoveries

@@ -35,3 +35,10 @@
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** pending
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
+
+## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
+- **Pointer:** 6 open findings: 3 MAJOR (the permission guard misses `uses-permission-sdk-23`; `.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 3 MINOR (an empty fingerprint pin passes; the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at finalize. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** one small task before WP4 reuses check-permissions.sh: the two MAJOR fixes are one-liners plus self-test cases. The serial in df59a1f needs a decision before any first push.
+
