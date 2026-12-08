@@ -1,0 +1,4 @@
+# Phases whose probe evidence is approved (appended at each phase's verify-codify).
+wp1-p1
+wp1-p2
+wp1-p3

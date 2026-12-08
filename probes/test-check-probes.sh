@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Self-test for probes/check-probes.sh. It runs the check against a scratch copy
+# of the notes, so the real repo is never modified. It needs no device: the
+# account name stands in for "a real name" because it is always present at
+# runtime. Exit 0 = all cases pass.
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/.." && pwd)"
+check="$here/check-probes.sh"
+acct="$(id -un)"
+pass=0 failn=0
+
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+
+fresh() {
+  rm -rf "${scratch:?}"/*
+  mkdir -p "$scratch/workflow-system/product"
+  cp -R "$repo/probes" "$scratch/probes"
+  cp "$repo/workflow-system/product/probes.md" "$scratch/workflow-system/product/probes.md"
+}
+run() { CHECK_PROBES_ROOT="$scratch" "$check" "$@"; }
+expect() { # <name> <want-exit> <got-exit> [extra-condition-result]
+  if [[ "$2" == "$3" && "${4:-0}" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else
+    echo "FAIL - $1 (want exit $2, got $3)"; failn=$((failn + 1)); fi
+}
+
+# 1. The real notes pass, with every approved phase enforced.
+"$check" >/dev/null; expect "real notes pass" 0 $?
+
+# 2. A planted real name is caught, and the report never prints the name.
+fresh; printf 'leak: %s\n' "$acct" >>"$scratch/probes/wp1/cold-boot-steps.md"
+out="$(run)"; rc=$?
+printf '%s' "$out" | grep -qF -- "$acct"; leaked=$?
+printf '%s' "$out" | grep -q 'probes/wp1/cold-boot-steps.md:'; located=$?
+expect "planted name caught" 1 $rc
+expect "report names file:line" 0 $located
+expect "report does not print the name" 1 $leaked
+
+# 3. A <placeholder> equal to a real name is allowed.
+fresh; printf 'host: <%s>\n' "$acct" >>"$scratch/workflow-system/product/probes.md"
+run >/dev/null; expect "<placeholder> allowed" 0 $?
+
+# 4. An approved phase's verdict can't be silently dropped.
+fresh; sed -i '' '/^\*\*FileVault verdict:\*\*/d' "$scratch/workflow-system/product/probes.md"
+run >/dev/null; expect "dropped wp1-p1 verdict caught" 1 $?
+
+# 5. Unknown phase id is a usage error.
+run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
+
+# 6–10. diff-corpus.sh (WP1.4) on synthetic typed files.
+dc="$here/wp1/diff-corpus.sh"; corpus="$here/wp1/corpus.txt"
+"$dc" "$corpus" "$corpus" | grep -q '^overall *PASS'; expect "diff: identical → overall PASS" 0 $?
+python3 -I - "$corpus" "$scratch/typed.txt" <<'PY'
+import sys
+l = open(sys.argv[1], encoding="utf-8").read().split("\n")
+l[1] = "0" + l[1]                       # doubled key
+l[3] = l[3].replace("'", "\u2019")     # smart quote
+open(sys.argv[2], "w", encoding="utf-8").write("\n".join(l[:7]))  # line 8 missing
+PY
+out="$("$dc" "$corpus" "$scratch/typed.txt")"
+printf '%s' "$out" | grep -q '^digits *FAIL'; expect "diff: doubled key caught" 0 $?
+printf '%s' "$out" | grep -q 'symbols-2\] line 4:  substitution?'; expect "diff: smart quote tagged substitution" 0 $?
+printf '%s' "$out" | grep -q 'line 8: MISSING'; expect "diff: missing line reported" 0 $?
+"$dc" "$corpus" >/dev/null 2>&1; expect "diff: usage error → exit 2" 2 $?
+
+echo "$pass passed, $failn failed"
+[[ $failn -eq 0 ]]
