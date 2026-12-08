@@ -18,7 +18,7 @@ updated: 2026-12-07
 
 ---
 
-### WP1: Probe — The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app), FileVault screen first
+### WP1: Probe — The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app), FileVault screen first ✅ SHIPPED 2026-12-07 (commit 1d84a88)
 **Type:** probe
 **Milestone:** 1
 **Dependencies:** none
@@ -34,8 +34,8 @@ updated: 2026-12-07
 - disconnects per hour.
 
 **Tasks:**
-- [ ] 1.1 Install an off-the-shelf Bluetooth HID keyboard/mouse app on the Pixel (one that says it needs no server on the computer, e.g. `com.bench.hid`). Pair it with the Mac and record the steps and any pairing code prompt. If the Pixel lacks the HID-device role, record that and repeat on the OnePlus when available.
-- [ ] 1.2 **FileVault screen, with a positive control** (moved here from WP2 on 2026-12-07: the operator reports their regular Bluetooth travel keyboard already types the FileVault password on this Mac, which contradicts the forum reports research leaned on). **Operator-run**, because the agent's own host reboots: the agent writes the step list beforehand and records the result afterwards. With both the travel keyboard and the phone paired and in range, cold-boot the Mac. At the FileVault screen:
+- [x] 1.1 Install an off-the-shelf Bluetooth HID keyboard/mouse app on the Pixel (one that says it needs no server on the computer, e.g. `com.bench.hid`; used: `io.github.jqssun.btremote`). Pair it with the Mac and record the steps and any pairing code prompt. If the Pixel lacks the HID-device role, record that and repeat on the OnePlus when available.
+- [x] 1.2 **FileVault screen, with a positive control** (moved here from WP2 on 2026-12-07: the operator reports their regular Bluetooth travel keyboard already types the FileVault password on this Mac, which contradicts the forum reports research leaned on). **Operator-run**, because the agent's own host reboots: the agent writes the step list beforehand and records the result afterwards. With both the travel keyboard and the phone paired and in range, cold-boot the Mac. At the FileVault screen:
   - (i) **control:** type a few characters on the travel keyboard and confirm the dots appear, then clear them;
   - (ii) **subject:** type a few characters from the phone app and record whether dots appear, and how long after power-on the phone was usable;
   - (iii) unlock normally (with either device).
@@ -44,17 +44,17 @@ updated: 2026-12-07
   - **control passes, phone passes** → Bluetooth HID is D1's leading path and WP2 is skipped;
   - **control passes, phone fails** → the gap is phone-specific; run WP2, and note whether the phone shows as connected at all;
   - **control fails** → this macOS build changed; record it, then run WP2.
-- [ ] 1.3 Hotkeys in Claudesk (installed build): ⌘⇧1–⌘⇧9 (switch workspace), ⌘⇧O (Prompt panel: does it **focus the editor** so typing lands in it, or only switch tabs?), ⌘↵ (send), arrows and Enter in the workspace picker and in a CC `AskUserQuestion` menu, Esc. Use a scratch workspace (`../claudesk-scratch/`), never a real project's session.
-- [ ] 1.4 Text fidelity: type a fixed corpus into (a) TextEdit and (b) Claudesk's Prompt panel: letters, digits, `` ` ~ ! @ # $ % ^ & * ( ) - _ = + [ ] { } \ | ; : ' " , . < > / ? ``, a multi-line block, and a non-ASCII sample (é, —, “”, emoji). Diff the result against the corpus and note any editor auto-pairing in the Prompt panel. The agent reads the TextEdit and Prompt results itself (file / Claudesk draft); the operator does the typing.
-- [ ] 1.5 Reconnect: reboot the Mac, log in **by hand**, and record whether the phone reconnects as a keyboard without re-pairing, and how long it takes.
-- [ ] 1.6 Soak: an hour of connected idle plus occasional typing. The agent counts disconnects from `log stream --predicate 'subsystem == "com.apple.bluetooth"'` (or `system_profiler SPBluetoothDataType` samples).
-- [ ] 1.7 Pointer baseline: a few minutes using the off-the-shelf app's touchpad and noting what feels wrong. This is input for M2's trackpoint curve, not a pass/fail item.
+- [x] 1.3 Hotkeys in Claudesk (installed build): ⌘⇧1–⌘⇧9 (switch workspace), ⌘⇧O (Prompt panel: does it **focus the editor** so typing lands in it, or only switch tabs?), ⌘↵ (send), arrows and Enter in the workspace picker and in a CC `AskUserQuestion` menu, Esc. Use a scratch workspace (`../claudesk-scratch/`), never a real project's session. **Re-scoped 2026-12-07:** recorded by HID equivalence (the app had no ⌘ key); the phone-side ⌘⇧O/⌘↵ check moved to 4.4.
+- [x] 1.4 Text fidelity: type a fixed corpus into (a) TextEdit and (b) Claudesk's Prompt panel: letters, digits, `` ` ~ ! @ # $ % ^ & * ( ) - _ = + [ ] { } \ | ; : ' " , . < > / ? ``, a multi-line block, and a non-ASCII sample (é, —, “”, emoji). Diff the result against the corpus and note any editor auto-pairing in the Prompt panel. **Re-scoped 2026-12-07:** (b) skipped by the operator; auto-pairing ruled out from Claudesk's source. The agent reads the TextEdit and Prompt results itself (file / Claudesk draft); the operator does the typing.
+- [x] 1.5 Reconnect: reboot the Mac, log in **by hand**, and record whether the phone reconnects as a keyboard without re-pairing, and how long it takes. **Re-scoped 2026-12-07:** answered by the 1.2 cold boot (no re-pair; on-demand ~1 s wake).
+- [x] 1.6 Soak: an hour of connected idle plus occasional typing. The agent counts disconnects from `log stream --predicate 'subsystem == "com.apple.bluetooth"'` (or `system_profiler SPBluetoothDataType` samples). **Re-scoped 2026-12-07: deferred to M2** (the link is on demand, so idle disconnects measure nothing; soak our own `HidService`). Backlog SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE.
+- [x] 1.7 Pointer baseline: a few minutes using the off-the-shelf app's touchpad and noting what feels wrong. This is input for M2's trackpoint curve, not a pass/fail item. **Re-scoped 2026-12-07: deferred to M2** (same backlog item).
 
 **WP1 → WP2 rationale:** WP2 exists only for the case WP1.2 can't cover. If the phone types at the FileVault screen, the SSH path is unnecessary and Remote Login never needs to be turned on (prior `never-trade-mac-security-for-convenience`).
 
 ---
 
-### WP2: Probe — Pre-boot SSH unlock (CONDITIONAL)
+### WP2: Probe — Pre-boot SSH unlock (CONDITIONAL) ⏭ SKIPPED 2026-12-07 (WP1.2 passed: the phone types at the FileVault screen; Remote Login stays OFF)
 **Type:** probe
 **Milestone:** 1
 **Dependencies:** WP1.2. **Run only if** the phone failed at the FileVault screen (whether or not the travel keyboard passed). Skipped otherwise; record "skipped: WP1.2 passed" in `probes.md`.

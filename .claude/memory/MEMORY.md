@@ -1,0 +1,2 @@
+- [Bash tool is zsh](bash-tool-is-zsh.md) — unquoted $var doesn't split, no PIPESTATUS; use `bash <<'EOF'`; /bin/bash is 3.2
+- [Lead with agent evidence](operator-time-lead-with-agent-evidence.md) — operator is time-constrained; physical steps only when nothing else answers

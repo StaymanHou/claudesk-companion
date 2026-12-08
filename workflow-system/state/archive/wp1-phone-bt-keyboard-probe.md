@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP1 probe: the Pixel as a Bluetooth keyboard and mouse (FileVault screen first)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** Completed 2026-12-07 (ship 1d84a88; finalize archived)
 **Created:** 2026-12-07
 **WBS:** Milestone 1 → WP1 (`workflow-system/product/wbs.md`)
 
@@ -150,12 +150,46 @@ The whole product assumes the Pixel 8a can act as a Classic-Bluetooth HID keyboa
 **verify-auto for this feature:** `scripts/verify-auto.sh` doesn't exist until Milestone 2. Until then, verify-auto here = `shellcheck probes/**/*.sh` (if shellcheck is installed; otherwise `bash -n`) plus `probes/check-probes.sh`.
 **verify-codify for this feature:** there is no product code to codify. Codify = `probes/check-probes.sh` pins each completed phase's sections and verdict lines, so a later edit can't silently drop evidence.
 
+## Retrospect
+- **What changed in our understanding:** The phone types at the FileVault screen, so research's forum-based worry didn't apply to this Mac, and the travel-keyboard control made the result unambiguous. Bluetooth HID is now D1's leading path and the SSH probe (and Remote Login) is unnecessary. macOS treats the phone as an **on-demand** HID link (idles off, wakes in ~1 s) with minor type "Mobile Phone", not a steady "Keyboard". A plain HID keyboard app can't deliver non-ASCII (`é — “”` not offered; emoji silently dropped), which is a concrete requirement for M2's `KeyMapper`/`TypeResult`.
+- **Assumptions that held:** pairing works with no Mac software; printable ASCII arrives faithfully; Claudesk's Prompt editor doesn't auto-pair (confirmed from its source); the cold boot is operator-run and the result is recorded afterwards.
+- **Assumptions that were wrong:** the plan expected a keyboard minor type and a steady Connected state (corrected at verify-self); expected the off-the-shelf app to have ⌘ (it didn't, so hotkeys were recorded by equivalence and moved to WP4.4); expected a 1-hour disconnect soak to be meaningful (it isn't for an on-demand link, so it was deferred to M2's own `HidService`); expected first-letter differences to be HID loss (they were macOS auto-capitalisation).
+- **Approach delta:** the operator trimmed the phone-side work three times for time (Prompt-panel corpus, second-app hotkeys, soak/pointer), each replaced by cheaper evidence (Claudesk source, HID equivalence, Phase 1 cold-boot data) and recorded as a dated deviation. The hygiene check grew placeholder stripping, a stock-name allow-list and a `completed-phases` ratchet; the code-quality review flagged its scope as narrower than the convention (backlogged).
+
+## Closure
+> **Feature complete:** WP1 (Pixel 8a as a Bluetooth keyboard + mouse) is done: verdict **go**. The phone types at the Mac's FileVault screen after a cold boot, so the SSH unlock probe is skipped and Remote Login stays off. Evidence: `workflow-system/product/probes.md` §WP1; `probes/check-probes.sh` re-checks it.
+
+Requester = operator — closure notice for self-record.
+
+## Code-Quality Review
+
+### Code-Quality Review — wp1-phone-bt-keyboard-probe (2026-12-07, ship 1d84a88, drive_mode=autopilot)
+
+**Strengths:** name-hygiene design (runtime names, file:line-only reporting, ENVIRON-passed needle, line-text-only match, self-tested non-printing); `completed-phases` ratchet; self-test on a scratch copy (mktemp + trap + `${scratch:?}`); bash-3.2 care (empty-array expansion under `set -u`, `--` before patterns, whitespace-excluding placeholder strip); `diff-corpus` code-point output, CLASSES/line-count guard, `python3 -I`.
+
+**CRITICAL:** none
+
+**MAJOR**
+- [probes/check-probes.sh:110-112] The hygiene scan covers only probes.md + probes/; the WIP/archive, backlog and commit messages (where raw command output lands) aren't scanned. They're clean today (reviewer counted matches without printing). → backlog SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE
+
+**MINOR**
+- [probes/check-probes.sh:93-100] Fails open when name sources (jq/system_profiler/tailscale) fail; only the "checked N names" count hints at it. → backlog
+- [probes/check-probes.sh:98-100] Tailscale: Self.HostName only, not the tailnet suffix or peers (matters from M7). → backlog
+- [probes/wp1/diff-corpus.sh:48-55] `substitution?` tag ignores insert/delete opcodes, so it can hide a doubled key on a line that also has a smart quote; the case-flip rule isn't anchored to line start. → backlog
+- [probes/check-probes.sh:32] `--complete` with no argument exits 1 (check-failed), not 2 (usage). → backlog
+- [probes/wp1/bt-snapshot.sh:14-17,39] A malformed baseline is silently treated as empty (every device shows as "new"); a missing address prints `XX:XX:XX:XX::`. → backlog
+- [WIP Current Node] Stale "Open discoveries" pointer. **[RESOLVED in place 2026-12-07]**: Current Node rewritten before finalize.
+
+**Assessment:** well built for throwaway M1 probe helpers; the hygiene guard is deliberately designed and self-tested. Its main debt is coverage that is narrower than the convention, and failing open on name sources. Cheap fixes that matter as it becomes the standing gate for WP3/WP4. The `diff-corpus` mis-tag should be fixed before reuse for M2 `KeyMapper`/`TypeResult` validation. Net: adds useful infrastructure, not debt.
+
+**If you disagree:** mark a finding `[DISMISSED]` here before finalize archives this file.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (commit needs the operator's OK)
+- **Path:** Feature > complete (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** ship, review-quality, finalize
-- **Open discoveries:** Phase 2: the HID app has no ⌘ key (see SURFACED node under Phase 2)
+- **Unvisited:** none
+- **Open discoveries:** none (⌘-key gap settled in Phase 2: hotkeys by equivalence, phone-side test moved to WBS WP4.4; soak + pointer → backlog SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE)
 
 ## Discoveries
 [PLAN-CORRECTION-2026-12-07] Phase 1 O1: outcome assumed a keyboard minor type and a steady Connected state; macOS reports 'Mobile Phone' and an on-demand link. Corrected in place (dated); the substantive HID check moves to a live ioreg capture at verify-human.

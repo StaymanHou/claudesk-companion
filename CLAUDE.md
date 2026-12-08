@@ -89,10 +89,11 @@ Milestone 1 sets up the toolchain (WBS WP3). Until then only `adb` exists on thi
 - **Dark only.** No light theme, no `isSystemInDarkTheme()` branching.
 - **Verification: what the agent can and cannot see.**
   - The agent can install over `adb`, read `logcat`, and check the Mac side with `system_profiler SPBluetoothDataType`, `log stream --predicate 'subsystem == "com.apple.bluetooth"'`, or text the phone typed into a scratch file/TextEdit.
+  - **To confirm the phone is a live HID keyboard/mouse, read `ioreg -r -c IOHIDDevice`** (one Bluetooth-transport device, vendor `0x00E0`, usage pairs (1,6) keyboard + (1,2) mouse), **captured while the phone is sending input.** `system_profiler` lists the phone as minor type "Mobile Phone" (not "Keyboard") and shows it *not connected* whenever idle. That's normal: the link is on demand and wakes in ~1 s on input (WP1, `probes.md` §Pairing/§Reconnect). `probes/wp1/bt-snapshot.sh` gives the redacted `system_profiler` view.
   - **Pointer feel, biometric prompts, speech, and anything at the FileVault screen are operator-only** (verify-human). A **cold boot reboots the agent's own host**: write the steps out first, let the operator run them, and record the result afterwards.
   - Claudesk checks run against a **scratch workspace** (`../claudesk-scratch/`), never a real project's session.
 - **Security posture.** Follow the five stored-password conditions in `arch.md` → "Security model" exactly: StrongBox key; per-use strong biometric; invalidated on new enrollment; no backup; delivered only to the paired Mac. **Never put the real Mac password in a probe or a test.** Any change to the Mac's own security settings (e.g. turning Remote Login on for a probe) needs the operator's explicit OK and is reverted afterwards unless they decide otherwise.
-- **Repo hygiene.** No real hostnames, Tailscale names, Bluetooth device names or account names in docs, probe notes, code or commits. Use placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`), so the repo can go public later at no cost.
+- **Repo hygiene.** No real hostnames, Tailscale names, Bluetooth device names or account names in docs, probe notes, code or commits. Use placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`), so the repo can go public later at no cost. `probes/check-probes.sh` checks probe notes against the machine's real names, read at runtime; `probes/.hygiene-allow` lists stock model names that are fine. Its scope doesn't yet cover the WIP, backlog or commits (backlog: SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE).
 
 ## Cross-workspace collaboration with Claudesk
 
@@ -107,13 +108,13 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 ## Current Milestone
 
 **Milestone 1: Feasibility probes** (no product app built). `workflow-system/product/wbs.md`:
-- **WP1:** the Pixel as a Bluetooth keyboard + mouse, via an off-the-shelf app. **The FileVault-screen test comes first** (WP1.2), with the operator's travel keyboard as the positive control on the same cold boot. Then Claudesk hotkeys, text fidelity, reconnect, soak.
-- **WP2 (conditional):** **macOS 26+ pre-boot SSH unlock**, run only if the phone fails at the FileVault screen. Remote Login is OFF today; turn it on only for the probe, with the operator's OK, then off again.
+- **WP1: ✅ done 2026-12-07, verdict go.** The Pixel types at the FileVault screen after a cold boot (travel keyboard as control). ASCII text is faithful; non-ASCII isn't deliverable through a plain HID keyboard app; the link is on-demand (~1 s wake). Evidence: `workflow-system/product/probes.md` §WP1.
+- **WP2: skipped** (WP1.2 passed). Remote Login stays OFF.
 - **WP3:** Android toolchain + throwaway probe harness + the release signing key.
 - **WP4:** phone capabilities (StrongBox, Class 3 face + fingerprint, on-device speech, HID from our own code).
 - **WP5:** verdicts in `probes.md`, plus the operator's **D1** unlock-path decision.
 
-Critical path WP1 → (WP2 only if needed) → WP5 (operator-paced); WP3 → WP4 runs in parallel.
+Remaining: WP3 → WP4 → WP5 (D1 decision; Bluetooth HID is the leading path).
 
 ## Key Decisions
 
