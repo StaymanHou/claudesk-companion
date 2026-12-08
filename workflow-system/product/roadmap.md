@@ -1,0 +1,83 @@
+---
+stage: roadmap
+state: complete
+updated: 2026-12-07
+---
+
+# Roadmap — Claudesk Companion
+
+Sequencing logic: prove each risky premise on real hardware before building on it (vision principle 3). Ship what works over Bluetooth alone, with **no Claudesk change**, before asking Claudesk for a network listener (principle 4). Session mode comes before remote use (grill 2026-12-07).
+
+**Design priors consulted:**
+- `[PRIOR: one-interface-no-app-switching]` leaning **one app with a mode switcher from Milestone 2 on**, every later capability added as a mode of it. A clustered first cut (Milestone 4) is allowed by the prior's own text. Flag if wrong.
+- `[PRIOR: input-device-first]` agrees with the common-sense order: control surface (M4, M5) before content (M6). Remote (M7) comes after session mode, per the grill.
+- `[PRIOR: never-trade-mac-security-for-convenience]` agrees with putting the stored-password key in its own milestone (M3) with its five conditions as exit criteria, and with M5's pairing/auth landing **before** any phone-to-Claudesk command.
+
+**Cross-repo dependency:** Milestones 5–7 need Claudesk-side work (a network listener). This repo never edits Claudesk. Each need goes as a `feature-request` to `../claudesk/workflow-system/inbox/` when its milestone's arch is settled, and Claudesk schedules it. Milestones 1–4 need nothing from Claudesk.
+
+## Group A — The phone as a keyboard and mouse
+
+### Milestone 1: Feasibility probes (no app built)
+**Goal:** settle the premises everything else rests on, using off-the-shelf tools on the Pixel 8a and this Mac mini.
+**Deliverables:**
+- A probe log (in `workflow-system/product/research.md` or an archive note) answering each, with evidence:
+  - Can the phone, via an off-the-shelf Android Bluetooth-HID keyboard app, pair with the Mac as a keyboard + mouse?
+  - **Does it type at the Apple-silicon FileVault unlock screen** after a cold boot? At the ordinary login window? At the lock screen after sleep?
+  - Does the Mac **reconnect** to it after a reboot without anyone logged in?
+  - Do Claudesk's hotkeys (⌘⇧O Prompt panel, ⌘⇧1–9 workspace switch), arrows and Enter work when sent over it?
+  - Does text typed over HID survive intact (punctuation, quotes, backticks, non-ASCII), given the Mac's keyboard layout?
+  - Pixel 8a: which biometric (fingerprint / face) counts as strong for a Keystore key; StrongBox availability.
+  - Android developer-verification rules for a personal sideloaded app on a Pixel, as of now.
+- A go / no-go / workaround verdict per premise.
+**Exit Criteria:** every premise above has a recorded verdict. If HID does **not** work at the FileVault screen, Milestone 3 is re-scoped (e.g. to the login-window/lock-screen case only) before it starts.
+
+### Milestone 2: Keyboard & mouse mode
+**Goal:** the operator's own app replaces the travel keyboard and mouse after login.
+**Deliverables:**
+- Android app skeleton with a **mode switcher** (one tap between modes; only this mode exists yet), signed with the operator's release key, installed by `adb`.
+- Bluetooth HID registration and pairing with the Mac; reconnect on app launch.
+- Typing via the phone's own keyboard (incl. the modifier keys, Esc, Tab, arrows, Enter that a soft keyboard lacks).
+- An on-screen **trackpoint** (TrackPoint "red dot" feel: pressure/offset → pointer velocity), left/right click, scroll.
+- A **launch Claudesk** key (a macro: ⌘Space, "Claudesk", ↵).
+**Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched.
+
+### Milestone 3: Biometric login key
+**Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security.
+**Deliverables:**
+- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; typed only over HID to the paired Mac and **never followed by an automatic Enter**.
+- A set / replace / delete flow for the stored password.
+**Exit Criteria:** cold boot → FileVault (or login window, per M1's verdict) unlocked from the phone → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
+
+## Group B — Claudesk integration
+
+### Milestone 4: Companion mode over Bluetooth (clustered)
+**Goal:** a Codex-Micro-inspired control surface for Claudesk that works today with **no Claudesk change**, to learn what the button set should be.
+**Deliverables:**
+- Companion mode in the mode switcher: agent keys 1–9 (send ⌘⇧1–9; labelled by slot, no live status yet), a prompt key (⌘⇧O), arrow keys, Enter, Esc.
+- A **dictation key**: phone-side speech-to-text (Pixel recognizer), the text typed over HID into the Prompt panel after focusing it.
+- A note of which buttons were used, missed, or never touched over real use.
+**Exit Criteria:** one real working day (or a conference day) driving Claudesk from the phone, prompts entered by dictation, without a headset or physical keyboard.
+
+### Milestone 5: Claudesk link (local)
+**Goal:** live status on the agent keys and direct prompt delivery, over a paired, authenticated link to Claudesk.
+**Deliverables:**
+- A `feature-request` to Claudesk's inbox for a companion listener: workspace list + live four-state status stream, focus-a-workspace, deliver-text-to-Prompt-panel, all behind explicit pairing and authentication, never on an open network.
+- Phone side: pairing flow; agent keys showing each open workspace's **name + status dot**, matching Claudesk's filmstrip; press to focus; dictation delivered over the link (HID typing as the fallback when the link is down).
+- Transport for the local case (Bluetooth LE alongside HID vs. LAN/hotspot vs. Tailscale-even-locally) is a research/arch decision.
+**Exit Criteria:** a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, and a security check that an unpaired device on the same network cannot reach the listener.
+
+### Milestone 6: Session mode (local)
+**Goal:** read and answer one workspace's Claude Code session on the phone: the left panel, as is.
+**Deliverables:**
+- A Claudesk-side stream of one workspace's CC pane (requested via inbox) and input into it.
+- Session mode in the switcher: one workspace full-screen, readable and typeable (incl. CC's option menus).
+**Exit Criteria:** answer a pending `AskUserQuestion` and send a follow-up prompt entirely from the phone, reading the options on the phone.
+
+## Group C — Beyond the room
+
+### Milestone 7: Remote over Tailscale
+**Goal:** the conference-room case: the Mac in another room, the phone the only screen.
+**Deliverables:**
+- The Claudesk link (M5) and session mode (M6) reachable over Tailscale only; Tailscale on the phone; Tailscale on the Mac starting at boot.
+- Graceful behaviour when the link drops (no lost prompt, a visible "disconnected" state).
+**Exit Criteria:** a session driven from another room or building for an hour: status, focus, dictation, and answering a question, with the listener unreachable from outside the tailnet.
