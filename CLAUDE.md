@@ -77,7 +77,7 @@ adb logcat -s Companion:*                 # the app's log tag
 Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. Until `app/` exists, build the harness with `cd probes/harness && ./gradlew …`; its timeouts are in `runtimes.md`.
 
 **Test devices and adb gotchas:**
-- **The operator's main test phone is `<oneplus>`, a OnePlus 3 on Android 9 (API 28).** The Pixel 8a is the target device for capability probes (WP4).
+- **The development and test phone is `<oneplus>`, a OnePlus 3 on Android 9 (API 28).** Its fingerprint sensor doesn't work and it has no StrongBox. **The Pixel 8a is the operator's main phone, not a dev phone** (operator, 2026-12-08). Don't ask for Developer options, Wireless debugging or long-lived USB debugging on it. It gets only short USB installs, with debugging turned off and the authorization revoked afterwards. Its capability probes moved to Milestone 3, which is now last on the roadmap. **The `<oneplus>` can't be a Bluetooth keyboard** (no HID Device service; WP4), so HID work waits for the planned dev phone, a **Pixel 7a** (operator, 2026-12-08; not in hand yet).
 - The product's minSdk 31 doesn't install on the test phone. That is open until WP5 (backlog SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE).
 - When more than one transport is attached, set `ANDROID_SERIAL` (read it from `adb devices`; never write the serial into the repo).
 - Quote logcat filters (`'Companion:*'`): zsh globs the bare form.
@@ -125,17 +125,17 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Release key created and pinned.
   - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
   - Evidence: `probes.md` §WP3.
-- **WP4:** phone capabilities (StrongBox, Class 3 face + fingerprint, on-device speech, HID from our own code).
-- **WP5:** verdicts in `probes.md`, plus the operator's **D1** unlock-path decision.
+- **WP4:** phone capabilities on the `<oneplus>`: permission guard, dictation (default recognizer), HID + ⌘ chords from our own code. The Pixel-only questions (StrongBox, face + fingerprint, on-device speech) moved to Milestone 3.
+- **WP5:** verdicts in `probes.md`, plus the operator's product-minSdk decision (D1 deferred with M3).
 
-Remaining: WP4 (starts by connecting the Pixel over adb) → WP5 (D1 decision; Bluetooth HID is the leading path; also the product-minSdk question).
+Remaining: WP4 (re-scoped 2026-12-08 to the `<oneplus>` only) → WP5 (verdicts + the product-minSdk decision; **D1 is deferred with Milestone 3**, now last on the roadmap).
 
 ## Key Decisions
 
 - **Native Kotlin + Compose**, not a cross-platform shell. The core is Android system APIs.
 - **Bluetooth HID only through Milestone 4, with zero Claudesk changes.** Claudesk's hotkeys (verified 2026-12-07): ⌘⇧1–⌘⇧9 promote filmstrip tile N; ⌘⇧O opens the Prompt panel; ⌘↵ sends a Prompt draft.
 - **Phone-side speech-to-text**, delivered as text. The phone is never a mic for the Mac (Android can't act as a Bluetooth headset).
-- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator** from Milestone 1 evidence. It's a security tradeoff.
+- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator**. It's a security tradeoff. _Deferred 2026-12-08 with Milestone 3 (now last): it's decided when M3 starts, after one short Pixel probe session._
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.

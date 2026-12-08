@@ -176,3 +176,95 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 - **Release build:** `./gradlew assembleRelease` → `app-release.apk`. `apksigner verify --print-certs` → `Verifies`, v2 scheme, 1 signer, certificate SHA-256 `63b6f010…19dfcd`, the same as the keystore. Permission guard → OK (only the APK's own DYNAMIC_RECEIVER permission).
 - **Install on `<oneplus>`:** `adb install -r app-release.apk` → `Performing Streamed Install` / `Success`, with no developer-verification prompt or warning. Android 9 predates developer verification; the Pixel answers that question at WP4.5. `pm list packages` shows both `com.claudesk.companion.probe` and `com.claudesk.companion.probe.debug`. The release build launches (`Status: ok`) and logs `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe sdk=28`. Package flags: `HAS_CODE ALLOW_CLEAR_USER_DATA` (not `DEBUGGABLE`).
 
+
+## WP4: Phone platform capabilities
+
+### Scope (re-scoped 2026-12-08, operator)
+
+WP4 runs on the development phone `<oneplus>` (OnePlus 3, Android 9, API 28) only. The Pixel 8a is the operator's main phone, not a development phone: no Developer options, Wireless debugging or long-lived USB debugging. Its questions (StrongBox, fingerprint + face as strong biometrics, invalidation on new enrollment, on-device speech, developer verification) were all stored-password questions. They moved to **Milestone 3, now last on the roadmap**, together with **D1**. The harness's `keystore` / `crypt` probes are kept for that Pixel session.
+
+### Probe harness additions
+
+- **Driving:** every probe runs from a button, or from adb: `adb shell am start -n com.claudesk.companion.probe.debug/com.claudesk.companion.probe.MainActivity --es probe <name>`. The activity is `singleTop`, so a probe sent to a running harness arrives via `onNewIntent` (am prints "intent has been delivered to currently running top-most instance"). Each step logs one `PROBE <name> key=value …` line under the `Companion` tag. Spaces in values become `_`. An unknown name logs `PROBE dispatch result=unknown-probe`.
+- **Library:** `androidx.biometric` 1.4.0 (current stable). `MainActivity` is a `FragmentActivity`, because `BiometricPrompt` needs one.
+- **Injected permission:** `androidx.biometric` adds `android.permission.USE_FINGERPRINT` to the merged manifest (for the pre-API 28 `FingerprintManager` path). The permission guard caught it. With minSdk 28 it's never used, so the harness removes it with `tools:node="remove"`. M2's product manifest needs the same (backlog SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT).
+- **Permission guard (`probes/harness/check-permissions.sh`):** it now also checks `uses-permission-sdk-23:` lines. Before, an INTERNET requested that way passed, exit 0. It accepts the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` only with `maxSdkVersion ≤ 30` (harness only, for HID on Android 9). Self-test: `probes/harness/test-check-permissions.sh`, 9 cases.
+- **Merged-manifest permissions (debug APK):** `USE_BIOMETRIC` plus the APK's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `INTERNET`, no `USE_FINGERPRINT`.
+
+### Keystore and biometrics (WBS 4.1, 4.2)
+
+The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that needs a strong biometric on every use (`setUserAuthenticationValidityDurationSeconds(-1)` on API 28; `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` on API 30+) and is invalidated by new enrollment. It only ever protects the dummy string `wp4-dummy-secret`.
+
+- **`<oneplus>`, 2026-12-08:** `PROBE keystore sdk=28 canAuthStrong=NONE_ENROLLED featStrongbox=false featFingerprint=true featFace=n/a(API28) result=gen-error exception=InvalidAlgorithmParameterException cause=IllegalStateException msg=At_least_one_fingerprint_must_be_enrolled_to_create_keys_requiring_user_authentication_for_every_use`.
+  - No StrongBox (`FEATURE_STRONGBOX_KEYSTORE` false).
+  - Fingerprint hardware is declared, but the sensor doesn't work (operator), so nothing can be enrolled. Android then refuses to create a per-use-auth key at all.
+  - No face (the API 29 feature flag doesn't exist on API 28).
+  - `crypt` → `result=no-key`.
+  - **Verdict:** the `<oneplus>` can't hold the unlock key, because stored-password conditions 1 and 2 fail. The first run crashed the harness on that exception. The probe now logs it as a result.
+- **Pixel 8a:** deferred to Milestone 3.
+
+### Speech recognition (WBS 4.3, `<oneplus>`, 2026-12-08)
+
+- **Capabilities:** `PROBE speech-caps sdk=28 available=true onDevice=n/a(API28) services=com.google.android.googlequicksearchbox/com.google.android.voicesearch.serviceapi.GoogleRecognitionService mic=true`. The default recognizer is the Google app (16.31). On-device recognition (`createOnDeviceSpeechRecognizer`, API 31) and audio-file input (`EXTRA_AUDIO_SOURCE`, API 33) don't exist on Android 9.
+- **Offline (airplane mode, switched by the agent over adb and restored):** **no.** All 3 prompts fail in 136–266 ms with `err=LANGUAGE_UNAVAILABLE` (error 13, an API 31 constant that the API 28 service returns anyway), before any speech, because there's no offline en-US pack. `EXTRA_PREFER_OFFLINE` changes nothing.
+- **The sample is modelled on the operator's real dictation.** Their Claude Code transcripts label every dictated block: 11 since 2026-10, median 104 words, p25 56, p75 248, max 1241. They are long, conversational and self-correcting. The 10 prompts (`probes/wp4/assets/dictation-prompts.txt`, 22 → 191 words, 907 in all) follow that style and length with the project's vocabulary. No transcript content was copied.
+- **Long prompts need continuous capture.** One `SpeechRecognizer` session ends at the first pause, so the probe restarts the recognizer after every segment and joins the segments until the operator taps Next. The long prompts came in 1–7 segments each, with 0–1.1 s of total restart gap per prompt. The silence-length extras (3 s) didn't stop the splitting.
+- **Accuracy, online (operator reading, scored by `probes/wp4/score-dictation.sh`):**
+
+| Condition | Prompts | Words | Errors | WER (raw) | WER (lenient¹) | Substitutions / deletions / insertions (lenient) | Exact |
+|---|---|---|---|---|---|---|---|
+| Default recognizer, online | 10 | 908 | 129 | **14.2 %** | **12.0 %** | 51 / 42 / 16 | 0 |
+| Default recognizer, airplane | 3 | 113 | n/a | 100 % (error 13) | n/a | n/a | 0 |
+
+¹ Lenient folds spelling-only variants: "one plus" = "oneplus", "track point", "hand off", "key store", "log in", "okay" = "ok", "we will" = "we'll". To reproduce: `probes/wp4/score-dictation.sh [--lenient] probes/wp4/assets/dictation-prompts.txt probes/wp4/results-2026-12-08.log` (raw `PROBE` lines saved there). The substitution/deletion/insertion split comes from an alignment backtrace in the agent's one-off analysis, not from the script.
+
+- **Per prompt (lenient WER, segments):** 1: 18 % (1), 2: 11 % (2), 3: 9 % (1), 4: 7 % (2), 5: 23 % (4), 6: 9 % (4), 7: 14 % (2), 8: 9 % (4), 9: 12 % (7), 10: 12 % (4). There's no length trend: the 191-word prompt scored like the 36-word one.
+- **Product names fail consistently:**
+  - Claudesk → "come out to pass", "cloud desk"
+  - Claude → "cloud", "cold"
+  - FileVault → "profile vault", "file about"
+  - Tailscale → "tail scale", "tile scale"
+  - adb logcat → "a tv"
+  - backlog → "background", "back clock"
+  - skill → "scale"
+  - prompts → "promise"
+- **Dropped words are the risky kind.** 42 of 907 words (4.6 %) were dropped, some at segment joins ("when I tapped the", "and then recommend one after that"). In prompt 9, "**don't** change anything yet" became "propose a change to the scale anything yet". Dropping a negation flips the instruction. This is direct evidence for the **never auto-send** rule: the operator has to read before pressing Send.
+- **Logging gotcha:** Android 9's 1 MB main log buffer rolled over during the 7-minute session and lost prompts 1–4. They were recovered from the harness screen (`uiautomator dump`, then deleted from the phone). The harness now also appends every `PROBE` line to an app-private file: `adb shell run-as com.claudesk.companion.probe.debug cat files/probe.log`.
+- **Not measured here (Pixel, Milestone 3 / M4):** on-device recognition, the Pixel's default recognizer, `EXTRA_BIASING_STRINGS` (API 33 vocabulary hints).
+
+### HID from our own code (WBS 4.4, `<oneplus>`, 2026-12-08)
+
+- **Harness:** `HidProbe`: profile proxy `HID_DEVICE` → `registerApp` with one keyboard (report 1) + mouse (report 2) descriptor, `SUBCLASS1_COMBO`; one serialized report queue thread; probes `bt-enable`, `hid-register`, `hid-connect`, `hid-type`, `hid-chord` (`cmd-shift-o`, `cmd-enter`). Permissions: `BLUETOOTH` + `BLUETOOTH_ADMIN` capped `maxSdkVersion 30`, `BLUETOOTH_CONNECT`; the guard passes on the real APK (6 permissions, no INTERNET).
+- **`<oneplus>`: the phone can't be a Bluetooth keyboard at all.** `PROBE hid-register proxy=bind-timeout hint=no_HidDeviceService_in_this_BT_stack`. The system logs `E BluetoothHidDevice: Could not bind to Bluetooth HID Device Service with Intent { act=android.bluetooth.IBluetoothHidDevice }`, and `dumpsys bluetooth_manager` lists `HidHostService` but **no `HidDeviceService`**. The HID *device* role is a vendor build switch (`profile_supported_hidd`), not a permission, so no app on this phone can act as a keyboard or mouse. That also means the ⌘⇧O / ⌘↵ chords can't be sent from it.
+- **Bluetooth was off on the phone.** `adb shell svc bluetooth enable` crashes on Android 9 (the shell user lacks `BLUETOOTH_ADMIN`). The harness switches it on itself (`probe=bt-enable`, `BluetoothAdapter.enable()`, allowed without a dialog up to API 32).
+- **Pixel 8a:** WP1 showed its HID device role works (off-the-shelf app, including at the FileVault screen). `registerApp` from our own code on it isn't measured yet.
+
+### Streaming dictation (operator request, `<oneplus>`, 2026-12-08)
+
+- **Why:** the operator wants Mac-dictation-style streaming: the recognized text shows in near-real time, so a disastrously wrong key word can be corrected on the spot.
+- **Probe:** `EXTRA_PARTIAL_RESULTS` → `onPartialResults`, shown live as a "heard:" line above the prompt. Prompt 7 read once: `segments=4 empties=9 gapMs=1585 partials=216 err=none`, lenient WER 16.7 % (`probes/wp4/results-2026-12-08-streaming.log`).
+- **Verdict:** **go.** The default recognizer streams partials on Android 9: 216 updates over one 108-word prompt, several per second. The operator says the "heard:" line "shows the desired shape of the experience". `firstPartialMs=33410` is not a latency: the clock started at the first beginning-of-speech event, which background noise triggered while the phone waited before the operator began reading.
+- **UX lesson (operator):** the live line grew until it pushed the text being read off-screen. The M4 live transcript needs a **bounded, auto-scrolling area** that shows the newest words, never one that grows into the rest of the screen.
+
+### WP4 capability table
+
+| Capability | `<oneplus>` (OnePlus 3, Android 9, measured) | Pixel 8a (operator's main phone, being passed on) | Pixel 7a (planned dev phone, not in hand) |
+|---|---|---|---|
+| StrongBox key | **not** (`featStrongbox=false`) | deferred to M3 | expected yes (Titan M2) |
+| Per-use strong biometric key | **not** (fingerprint sensor dead → `NONE_ENROLLED`, keygen refused) | deferred to M3 | expected yes (fingerprint) |
+| Fingerprint as `BIOMETRIC_STRONG` | **not** (sensor doesn't work) | deferred to M3 | expected yes |
+| Face as `BIOMETRIC_STRONG` | n/a (no face hardware flag on API 28) | deferred to M3 (expected yes, Pixel 8 series) | expected **no** (7-series face is weak) |
+| Default speech, online | **supported**: WER 14.2 % raw / 12.0 % lenient on the operator's long-prompt style; "good enough" (operator) | not measured | not measured |
+| Default speech, offline | **not** (`LANGUAGE_UNAVAILABLE`, no offline en-US pack) | not measured | not measured |
+| On-device speech (API 31+) | n/a (API 28) | deferred to M3 | expected yes |
+| Streaming partial results | **supported** (216 partials / prompt) | not measured | expected yes |
+| Bluetooth HID device role | **not** (no `HidDeviceService` in the BT stack) | **supported** (WP1, off-the-shelf app, incl. the FileVault screen) | expected yes; one check on first session |
+| HID from our own code + ⌘ chords | n/a (no HID role) | dropped by the operator: WP1's open-source app is the proof; exercised in M2 | (same) |
+
+### WP5 inputs (facts, no decision)
+
+- The `<oneplus>` can run UI work and online dictation. It **can't** be a Bluetooth keyboard, can't hold the unlock key, and has no on-device or offline speech. Lowering the product's minSdk to 28 for it would buy UI and dictation testing only, not the core.
+- HID development needs a HID-capable phone. The operator plans a **Pixel 7a** as the dev phone (Android 13+, so minSdk 31 installs there).
+- **D1 is deferred** with Milestone 3 (now last). WP1 already showed Bluetooth HID types at the FileVault screen.
+- **Operator's read of this table (2026-12-08):** "that's really no good then with oneplus". Through M4 the companion keys act by sending Bluetooth keystrokes, so on the OnePlus they'd light up and nothing would happen in Claudesk. It can show layout and feel only, until M5's network link.
+- M4 Dictate inputs are in backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: continuous capture, streaming in a bounded live view, a vocabulary fix-up map, never auto-send, token keys `1`–`5` / `A`–`C` / `vh` / newline.

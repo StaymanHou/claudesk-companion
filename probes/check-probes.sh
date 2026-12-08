@@ -30,7 +30,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3]..." >&2; exit 2 ;;
   esac
 done
 
@@ -102,6 +102,52 @@ else
         need_line '^- \*\*Install on `<oneplus>`:\*\*.*`Success`' "the release-install line"
         pin="$(tr -d '[:space:]' <"$root/probes/harness/release-cert.sha256" 2>/dev/null | tr '[:lower:]' '[:upper:]' | sed -E 's/(..)/\1:/g; s/:$//')"
         grep -qF "$pin" "$notes" || err "probes.md's release fingerprint differs from probes/harness/release-cert.sha256"
+        ;;
+      wp4-p1)
+        need_heading "WP4: .*"
+        need_heading "Scope .*"
+        need_heading "Keystore and biometrics .*"
+        need_line '^- \*\*`<oneplus>`, [0-9]{4}-[0-9]{2}-[0-9]{2}:\*\* `PROBE keystore sdk=[0-9]+ canAuthStrong=[A-Z_]+ featStrongbox=(true|false) .*result=' \
+          "the <oneplus> raw PROBE keystore line"
+        need_line '^- \*\*Pixel 8a:\*\* deferred to Milestone 3' "the Pixel row deferred to Milestone 3"
+        need_line '`uses-permission-sdk-23:`' "the permission-guard sdk-23 note"
+        need_line 'USE_FINGERPRINT.*tools:node="remove"' "the USE_FINGERPRINT injection note"
+        ;;
+      wp4-p2)
+        need_heading "Speech recognition .*"
+        need_line '^- \*\*Offline \(airplane mode.*\*\*no\.\*\*.*LANGUAGE_UNAVAILABLE' "the offline verdict line (no, LANGUAGE_UNAVAILABLE)"
+        need_line '^\| Default recognizer, online \| 10 \| [0-9]+ \| [0-9]+ \| \*\*[0-9.]+ %\*\* \| \*\*[0-9.]+ %\*\*' "the online dictation table row (raw + lenient WER)"
+        need_line 'never auto-send' "the dropped-words / never-auto-send line"
+        # The table's WERs must be what the scorer computes from the saved raw lines.
+        prompts="$root/probes/wp4/assets/dictation-prompts.txt" results="$root/probes/wp4/results-2026-12-08.log"
+        if [[ -f "$prompts" && -f "$results" ]]; then
+          for mode in raw lenient; do
+            flag=(); [[ $mode == lenient ]] && flag=(--lenient)
+            wer="$("$root/probes/wp4/score-dictation.sh" "${flag[@]+"${flag[@]}"}" "$prompts" "$results" | sed -nE 's/^condition=online .* wer=0\.([0-9])([0-9])([0-9]).*/\1\2.\3/p' | sed 's/^0//')"
+            row="$(grep -E '^\| Default recognizer, online \|' "$notes")"
+            [[ -n "$wer" && "$row" == *"**$wer %**"* ]] || err "probes.md's $mode online WER differs from score-dictation.sh on the saved results (scorer: ${wer:-none} %)"
+          done
+        else
+          err "missing probes/wp4 dictation prompts or saved results"
+        fi
+        ;;
+      wp4-p3)
+        need_heading "HID from our own code .*"
+        need_line 'no `HidDeviceService`' "the <oneplus> no-HID-device-service finding"
+        need_heading "Streaming dictation .*"
+        need_line '^- \*\*Verdict:\*\* \*\*(go|no-go|workaround)\.\*\*' "the streaming verdict line"
+        need_heading "WP4 capability table"
+        need_line '^\| Capability \| `<oneplus>`.*\| Pixel 8a.*\| Pixel 7a' "the capability table header (<oneplus> / Pixel 8a / Pixel 7a)"
+        need_line '^\| Bluetooth HID device role \| \*\*not\*\*' "the HID device role row"
+        need_heading "WP5 inputs .*"
+        # The streaming WER quoted in probes.md must be what the scorer computes from the saved line.
+        sres="$root/probes/wp4/results-2026-12-08-streaming.log"
+        if [[ -f "$sres" ]]; then
+          swer="$("$root/probes/wp4/score-dictation.sh" --lenient "$root/probes/wp4/assets/dictation-prompts.txt" "$sres" | sed -nE 's/^condition=online .* wer=0\.([0-9])([0-9])([0-9]).*/\1\2.\3/p' | sed 's/^0//')"
+          grep -qF "lenient WER $swer %" "$notes" || err "probes.md's streaming WER differs from score-dictation.sh on the saved line (scorer: ${swer:-none} %)"
+        else
+          err "missing probes/wp4/results-2026-12-08-streaming.log"
+        fi
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;
     esac

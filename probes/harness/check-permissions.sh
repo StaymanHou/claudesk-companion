@@ -3,7 +3,10 @@
 # manifest requests a permission outside the allowlist, and always fails on INTERNET.
 # The allowlist is CLAUDE.md's Milestone 1-4 list plus the APK's own AndroidX
 # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (signature-level, declared by androidx.core).
-# WP4 adds a permission here only when a capability probe needs it.
+# Harness only (WP4): the legacy BLUETOOTH / BLUETOOTH_ADMIN pair is accepted only when
+# capped with maxSdkVersion <= 30, so HID can be probed on the Android 9 test phone.
+# The product allowlist is unchanged until the WP5 minSdk decision.
+# Both `uses-permission:` and `uses-permission-sdk-23:` lines are checked.
 #
 #   probes/harness/check-permissions.sh                    # checks the debug APK (build it first)
 #   probes/harness/check-permissions.sh <apk>              # checks another APK (e.g. release)
@@ -39,18 +42,32 @@ pkg="$(printf '%s\n' "$dump" | sed -n 's/^package: //p' | head -1)"
 [[ -n "$pkg" ]] || { echo "no 'package:' line in the dump" >&2; exit 2; }
 allowed+=("$pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
 
+legacy_capped=(
+  android.permission.BLUETOOTH
+  android.permission.BLUETOOTH_ADMIN
+)
+
 fail=0 n=0
-while IFS= read -r perm; do
+# Each record is "<name> <maxSdkVersion or ->".
+while read -r perm maxsdk; do
   [[ -z "$perm" ]] && continue
   n=$((n + 1))
-  ok=0
+  ok=0 legacy=0
   for a in "${allowed[@]}"; do [[ "$perm" == "$a" ]] && ok=1; done
+  for a in "${legacy_capped[@]}"; do [[ "$perm" == "$a" ]] && legacy=1; done
   if [[ "$perm" == "android.permission.INTERNET" ]]; then
     echo "FAIL: INTERNET is forbidden (arch: only if D1 picks SSH)"; fail=1
+  elif [[ $legacy -eq 1 ]]; then
+    if [[ "$maxsdk" =~ ^[0-9]+$ ]] && ((maxsdk <= 30)); then :; else
+      echo "FAIL: $perm must be capped with maxSdkVersion <= 30 (got: $maxsdk)"; fail=1
+    fi
   elif [[ $ok -eq 0 ]]; then
     echo "FAIL: not on the allowlist: $perm"; fail=1
   fi
-done < <(printf '%s\n' "$dump" | sed -nE "s/^uses-permission: name='([^']+)'.*/\1/p")
+done < <(printf '%s\n' "$dump" | sed -nE \
+  -e "s/^uses-permission(-sdk-23)?: name='([^']+)'.*maxSdkVersion='([^']+)'.*/\2 \3/p" \
+  -e "t" \
+  -e "s/^uses-permission(-sdk-23)?: name='([^']+)'.*/\2 -/p")
 
 echo "checked $n requested permission(s) for $pkg"
 [[ $fail -eq 0 ]] && echo "OK" || echo "check-permissions: FAILED"

@@ -1,14 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Requests no permissions in WP3. WP4 adds only what each capability probe needs. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- WP4 adds only what each capability probe needs; check-permissions.sh enforces the allowlist. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- WP4.1/4.2: BiometricPrompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- androidx.biometric injects USE_FINGERPRINT for the pre-API 28 FingerprintManager
+         path. minSdk is 28, so it is never used; removed to keep the allowlist exact. -->
+    <uses-permission
+        android:name="android.permission.USE_FINGERPRINT"
+        tools:node="remove" />
+    <!-- WP4.3: SpeechRecognizer (granted over adb: pm grant … RECORD_AUDIO). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- WP4.4: HID device role. Android 9-11 need the legacy pair (capped at API 30; the
+         guard rejects them uncapped); Android 12+ needs BLUETOOTH_CONNECT. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- API 30+ package visibility, so speech-caps can list RecognitionService providers. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
         android:label="Companion probe"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- singleTop: an adb "am start" with a probe extra reaches a running harness via onNewIntent. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

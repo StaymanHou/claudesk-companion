@@ -51,6 +51,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // WP4.3: the dictation prompts live next to the scoring script in probes/wp4/.
+    sourceSets {
+        getByName("main") {
+            assets.directories.add("../../wp4/assets")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -62,4 +69,5 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
 }

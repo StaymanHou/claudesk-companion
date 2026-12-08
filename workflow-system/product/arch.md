@@ -18,7 +18,7 @@ updated: 2026-12-07
 - **SSH (only if D1 picks the SSH path):** a JVM SSH client library chosen at that point (candidates: Apache MINA SSHD, sshj), confined to the `unlock` package.
 - **Build:** Gradle (Kotlin DSL) with the wrapper checked in, Android Gradle Plugin current stable, version catalog (`gradle/libs.versions.toml`). **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable.
 - **Lint and format:** Android Lint + ktlint (Gradle plugin). Warnings are errors in the verify gate.
-- **Tests:** JUnit 5 + `kotlin.test` for pure JVM logic. Device-level checks run on the Pixel 8a (see "Verification"). The emulator has no Bluetooth HID, so it isn't a verification target for HID.
+- **Tests:** JUnit 5 + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone `<oneplus>` (see "Verification"). _[2026-12-08, operator: the Pixel 8a is the main phone, not a development phone. It gets only short USB installs, with debugging turned off afterwards; its own probes run with Milestone 3.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
 - **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 unless D1 picks SSH.
 - **Application id:** `com.claudesk.companion`.
 
@@ -135,7 +135,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 ## Verification
 
 - **verify-auto:** `./scripts/verify-auto.sh` (lint, ktlint, unit tests, assemble, merged-manifest permission guard).
-- **verify-self:** the agent installs on the Pixel over `adb` and reads `adb logcat`. It **cannot** observe the Mac side of HID by itself, except through Mac-side instruments it can run:
+- **verify-self:** the agent installs on the development phone (`<oneplus>`; the Pixel only for Milestone 3) over `adb` and reads `adb logcat`. It **cannot** observe the Mac side of HID by itself, except through Mac-side instruments it can run:
   - `system_profiler SPBluetoothDataType` for the paired and connected state;
   - a scratch text file or a `TextEdit` window it reads back after phone-typed input;
   - `log stream --predicate 'subsystem == "com.apple.bluetooth"'` for drops.

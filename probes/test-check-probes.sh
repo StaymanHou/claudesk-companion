@@ -61,6 +61,29 @@ run >/dev/null; expect "dropped wp1-p1 verdict caught" 1 $?
 fresh; sed -i '' 's/^- \*\*Toolchain:\*\* .*/- **Toolchain:** _recorded in WP3.1_./' "$scratch/workflow-system/product/probes.md"
 run >/dev/null; expect "reverted wp3-p1 toolchain line caught" 1 $?
 
+# 4c. WP4 Phase 1: the Pixel deferral and the <oneplus> PROBE record can't be dropped.
+fresh; sed -i '' '/^- \*\*Pixel 8a:\*\* deferred to Milestone 3/d' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p1 >/dev/null; expect "dropped wp4-p1 Pixel deferral caught" 1 $?
+# The backtick is a literal Markdown code span, not an expansion.
+fresh
+# shellcheck disable=SC2016
+sed -i '' 's/`PROBE keystore sdk=28 /`keystore sdk=28 /' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p1 >/dev/null; expect "mangled wp4-p1 PROBE line caught" 1 $?
+
+# 4d. WP4 Phase 2: the dictation table must match what the scorer computes from the saved results.
+fresh; sed -i '' 's/| \*\*14\.2 %\*\* |/| **9.9 %** |/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p2 >/dev/null; expect "edited wp4-p2 WER (≠ scorer) caught" 1 $?
+fresh; sed -i '' '/^- \*\*Offline (airplane mode/d' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p2 >/dev/null; expect "dropped wp4-p2 offline verdict caught" 1 $?
+
+# 4e. WP4 Phase 3: the HID finding and the streaming WER can't drift.
+fresh
+# shellcheck disable=SC2016  # literal Markdown backticks
+sed -i '' 's/no `HidDeviceService`/a HidDeviceService/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p3 >/dev/null; expect "softened wp4-p3 HID finding caught" 1 $?
+fresh; sed -i '' 's/lenient WER 16\.7 %/lenient WER 6.7 %/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4-p3 >/dev/null; expect "edited wp4-p3 streaming WER caught" 1 $?
+
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
@@ -90,6 +113,12 @@ printf '%s' "$out" | grep -q 'INTERNET is forbidden'; expect "perm: INTERNET cau
 printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_LOCATION'\n" >"$scratch/loc.dump"
 "$cp" --from-dump "$scratch/loc.dump" >/dev/null; expect "perm: off-allowlist caught" 1 $?
 "$cp" --from-dump /nonexistent >/dev/null 2>&1; expect "perm: usage error → exit 2" 2 $?
+
+# 14b. The permission guard's own self-test (WP4.1: sdk-23 lines, capped legacy Bluetooth).
+"$here/harness/test-check-permissions.sh" >/dev/null; expect "perm: test-check-permissions.sh passes" 0 $?
+
+# 14c. The dictation scorer's own self-test (WP4.3).
+"$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/harness/check-release-signing.sh"

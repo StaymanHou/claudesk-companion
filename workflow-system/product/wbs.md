@@ -92,6 +92,9 @@ updated: 2026-12-08
 ---
 
 ### WP4: Probe — Phone platform capabilities (Pixel 8a)
+
+**Re-scoped 2026-12-08 (operator):** WP4 runs on the `<oneplus>` only. The Pixel 8a is the operator's main phone and isn't to be a development or testing phone. The Pixel-only questions (4.1 StrongBox key, 4.2 fingerprint + face, on-device speech, 4.5 developer verification) move to Milestone 3, which is now last on the roadmap. The harness's keystore/crypt probes are kept for that. What WP4 still answers, on the `<oneplus>`: the permission guard (sdk-23 + capped legacy Bluetooth), that the OnePlus can't hold the unlock key (no StrongBox; fingerprint sensor not working), dictation accuracy with the default recognizer (online, plus a short airplane-mode check), and HID `registerApp` + typing + the ⌘⇧O / ⌘↵ chords from our own code. The original text follows.
+
 **Type:** probe
 **Milestone:** 1
 **Dependencies:** WP3
@@ -124,7 +127,7 @@ updated: 2026-12-08
 **Description:** Turn the probe evidence into decisions and re-plan the next milestones just-in-time.
 **Tasks:**
 - [ ] 5.1 Finish `probes.md`: one go / no-go / workaround verdict per roadmap-M1 premise, each linked to its evidence section.
-- [ ] 5.2 Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
+- [ ] 5.2 _[Deferred 2026-12-08 with Milestone 3; WP5 instead puts the **product-minSdk** decision to the operator (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE), now that the `<oneplus>` (API 28) is the development phone.]_ Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
 - [ ] 5.3 Update `roadmap.md` M3 (and M2 if WP1 surfaced reconnect or drop problems) from the verdicts.
 - [ ] 5.4 Archive or delete `probes/harness/`, keeping only notes.
 

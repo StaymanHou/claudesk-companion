@@ -1,2 +1,3 @@
 - [Bash tool is zsh](bash-tool-is-zsh.md) — unquoted $var doesn't split, no PIPESTATUS; use `bash <<'EOF'`; /bin/bash is 3.2
 - [Lead with agent evidence](operator-time-lead-with-agent-evidence.md) — operator is time-constrained; physical steps only when nothing else answers
+- [Dictates long prompts](operator-dictates-long-prompts.md) — median ~100 words; transcripts label dictated blocks; size dictation tests for long paused speech
