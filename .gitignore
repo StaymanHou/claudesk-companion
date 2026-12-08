@@ -1,0 +1,5 @@
+.DS_Store
+.claude/settings.local.json
+.claude/learnings/
+workflow-system/state/.session.md
+tmp/
