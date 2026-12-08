@@ -1,0 +1,143 @@
+---
+stage: wbs
+state: complete
+updated: 2026-12-07
+---
+
+# WBS — Milestone 1: Feasibility probes
+
+**Scope:** Milestone 1 only. Milestones 2–7 are tracked in `roadmap.md` and are decomposed just-in-time when M1 closes.
+
+**Output of the whole milestone:** `workflow-system/product/probes.md` holds a verdict (**go / no-go / workaround**) for every premise in roadmap M1, each with its evidence. The milestone ends when the operator has chosen the FileVault unlock path (arch **D1**).
+
+**Design priors consulted:**
+- `[PRIOR: never-trade-mac-security-for-convenience]`: agrees with WP2's rule that Remote Login is turned on **only for the probe** and turned back off afterwards, and with leaving D1 to the operator.
+- `input-device-first` and `one-interface-no-app-switching` don't govern probe scoping (over-infer guard), so they're not applied.
+
+**Probe-note hygiene (all WPs):** no real hostnames, Tailscale names, Bluetooth device names or account names in `probes.md` or `probes/`. Use `<mac-mini>`, `<pixel>`, `<oneplus>`.
+
+---
+
+### WP1: Probe — The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app)
+**Type:** probe
+**Milestone:** 1
+**Dependencies:** none
+**Size:** S
+**Learning objective:** Can the Pixel 8a act as a Classic-Bluetooth HID keyboard + mouse for this Mac mini (macOS 27.2.1) once the Mac is logged in? Does it type Claudesk's hotkeys and prompt text faithfully? Does it stay connected?
+**Timebox:** half a day (plus a 1-hour soak running in the background)
+**Success criterion:** `probes.md` §WP1 records:
+- whether the HID-device role works on the Pixel 8a;
+- pairing steps;
+- a pass/fail table for each hotkey and character class;
+- reconnect behaviour after a Mac reboot;
+- disconnects per hour.
+
+**Tasks:**
+- [ ] 1.1 Install an off-the-shelf Bluetooth HID keyboard/mouse app on the Pixel (one that says it needs no server on the computer, e.g. `com.bench.hid`). Pair it with the Mac and record the steps and any pairing code prompt. If the Pixel lacks the HID-device role, record that and repeat on the OnePlus when available.
+- [ ] 1.2 Hotkeys in Claudesk (installed build): ⌘⇧1–⌘⇧9 (switch workspace), ⌘⇧O (Prompt panel: does it **focus the editor** so typing lands in it, or only switch tabs?), ⌘↵ (send), arrows and Enter in the workspace picker and in a CC `AskUserQuestion` menu, Esc. Use a scratch workspace (`../claudesk-scratch/`), never a real project's session.
+- [ ] 1.3 Text fidelity: type a fixed corpus into (a) TextEdit and (b) Claudesk's Prompt panel: letters, digits, `` ` ~ ! @ # $ % ^ & * ( ) - _ = + [ ] { } \ | ; : ' " , . < > / ? ``, a multi-line block, and a non-ASCII sample (é, —, “”, emoji). Diff the result against the corpus and note any editor auto-pairing in the Prompt panel. The agent reads the TextEdit and Prompt results itself (file / Claudesk draft); the operator does the typing.
+- [ ] 1.4 Reconnect: reboot the Mac, log in **by hand**, and record whether the phone reconnects as a keyboard without re-pairing, and how long it takes.
+- [ ] 1.5 Soak: an hour of connected idle plus occasional typing. The agent counts disconnects from `log stream --predicate 'subsystem == "com.apple.bluetooth"'` (or `system_profiler SPBluetoothDataType` samples).
+- [ ] 1.6 Pointer baseline: a few minutes using the off-the-shelf app's touchpad and noting what feels wrong. This is input for M2's trackpoint curve, not a pass/fail item.
+
+**WP1 → WP2 rationale:** WP2's FileVault-screen test needs a phone that is already paired, and if the Pixel can't do HID at all (WP1.1), WP2's Bluetooth arm is moot. Cheapest first, riskiest premise first.
+
+---
+
+### WP2: Probe — Unlocking the Mac before login: Bluetooth vs. SSH
+**Type:** probe
+**Milestone:** 1
+**Dependencies:** WP1 (a paired phone)
+**Size:** M (most of it is operator-driven reboots)
+**Learning objective:** Which path can enter the FileVault password from the phone after a **cold boot** of this M4 Mac mini: (a) Bluetooth HID at the FileVault screen, or (b) macOS 26+ **pre-boot SSH unlock** over Wi-Fi and over the phone's hotspot? And for comparison: the lock screen after sleep.
+**Timebox:** half a day
+**Success criterion:** `probes.md` §WP2 has a verdict for each of:
+- (a) at the FileVault screen;
+- (a) at the lock screen after sleep;
+- (b) over a known Wi-Fi network;
+- (b) over the Pixel's hotspot.
+
+It also records the exact SSH steps that worked (client app, what the pre-boot prompt looked like, the disconnect/reconnect Apple describes) and the time from power-on to desktop for each working path.
+
+**Tasks:**
+- [ ] 2.1 (a) Cold-boot the Mac with the phone paired and in range. At the FileVault screen, try typing with the off-the-shelf app. Record whether keys register and whether the Mac even shows the phone as connected. **Operator-run** (the agent's own host reboots). The agent writes the step list beforehand and records the result afterwards.
+- [ ] 2.2 (a') Sleep → lock screen: type the password from the phone. Expected to work; it's the control for 2.1.
+- [ ] 2.3 (b) **With the operator's explicit OK**, turn on Remote Login (System Settings → General → Sharing). Note the pre-probe state (**off**, checked 2026-12-07). From an off-the-shelf Android SSH client on the Pixel, cold-boot and connect over the usual Wi-Fi, then over the Pixel's hotspot (the Mac must have joined the hotspot once beforehand). Record whether pre-boot SSH accepts the password and unlocks, and what the client sees.
+- [ ] 2.4 **Restore Remote Login to OFF** after the probe, unless the operator decides otherwise, and record the final state in `probes.md`. ⚠️ This is the step not to forget.
+- [ ] 2.5 If **both** (a) and (b) fail: write a short proposal for the USB-HID dongle path (ESP32-S3 board, firmware precedent, cost, lead time) instead of buying anything. Hardware purchase is the operator's call and becomes a new WP via SURFACE-IN.
+
+**WP2 → WP3 rationale:** the unlock verdict is the one finding that can reshape Milestone 3 and possibly the hardware story, so it comes before investing in the toolchain. WP3's environment work also depends on nothing in WP1–2, so it can run in parallel if the operator is busy with reboots.
+
+---
+
+### WP3: Environment — Android toolchain and probe harness
+**Type:** build (environment)
+**Milestone:** 1
+**Dependencies:** none (can run in parallel with WP1–2)
+**Size:** S
+**Description:** Prove the host-based Android toolchain end to end, as arch "Dev Environment" describes, and stand up the throwaway **probe harness** app that WP4 needs. The harness is not the product app: it lives in `probes/harness/`, is never shipped, and is deleted or archived at M1 close.
+**Tasks:**
+- [ ] 3.1 Install the JDK (17+), the Android command-line tools and SDK packages (`platform-tools`, a current `platforms;android-<N>`, `build-tools`). Set `ANDROID_HOME`. Record exact versions in `probes.md` §Environment. `adb` is already present.
+- [ ] 3.2 Pixel: enable developer options plus USB and wireless debugging. `adb devices` lists it, over both USB and Wi-Fi.
+- [ ] 3.3 Generate the minimal harness (Kotlin + Compose, minSdk 31) with the Gradle wrapper. `./gradlew assembleDebug installDebug` runs, the harness opens on the Pixel, and `adb logcat -s Companion:*` shows its start line.
+- [ ] 3.4 Create the operator's **release signing key** (stored outside the repo; path and passwords in `~/.gradle/gradle.properties`) and confirm a release-signed harness build installs. **The operator keeps the key.** Losing or rotating it forces an uninstall later.
+- [ ] 3.5 Add a `runtimes.md` entry for the first full Gradle build, which is the long one.
+
+**WP3 → WP4 rationale:** WP4's platform-capability checks (StrongBox, biometric class, on-device speech) can only be answered by code calling the APIs, so they need the harness.
+
+---
+
+### WP4: Probe — Phone platform capabilities (Pixel 8a)
+**Type:** probe
+**Milestone:** 1
+**Dependencies:** WP3
+**Size:** S
+**Learning objective:** On the Pixel 8a's Android version, can we:
+- (i) get a **StrongBox**-backed AES key bound to a **per-use strong biometric**, invalidated by new enrollment;
+- (ii) authenticate with **both** fingerprint and face as `BIOMETRIC_STRONG`;
+- (iii) use **on-device** `SpeechRecognizer` (available? works offline? accurate on the operator's technical dictation?);
+- (iv) register as a `BluetoothHidDevice` from our own code (the HID-device profile proxy connects, `registerApp` succeeds)?
+
+**Timebox:** half a day
+**Success criterion:** `probes.md` §WP4 holds a capability table (supported / not / degraded, with the API result values logged by the harness) plus a dictation accuracy sample (10 prompts in the operator's normal vocabulary, recognized text vs. intended, on-device vs. default, online vs. airplane mode).
+
+**Tasks:**
+- [ ] 4.1 Harness screen "Keystore": generate an AES-GCM key with `setIsStrongBoxBacked(true)`, `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`. Log whether StrongBox was granted (`KeyInfo.securityLevel`). Encrypt and decrypt a dummy secret through `BiometricPrompt` + `CryptoObject` (never the real password in M1).
+- [ ] 4.2 `BiometricManager.canAuthenticate(BIOMETRIC_STRONG)`. The operator completes a prompt with the fingerprint, then with the face, and the harness logs which modality succeeded. Then enroll a new fingerprint, confirm the key reports `KeyPermanentlyInvalidatedException`, and remove the test fingerprint afterwards.
+- [ ] 4.3 Speech: log `isOnDeviceRecognitionAvailable` and `checkRecognitionSupport(en-US)`. Run the 10-prompt sample through on-device and default recognizers, online and in airplane mode. The operator speaks; the agent scores the text.
+- [ ] 4.4 HID from our own code: profile proxy for `BluetoothProfile.HID_DEVICE`, `registerApp` with a minimal keyboard descriptor, and type one character to the paired Mac. This confirms that what WP1's off-the-shelf app did is reachable from our code with the permissions arch allows.
+- [ ] 4.5 Record the Pixel's Android version and security-patch level, and whether installing the release-signed harness triggered any developer-verification prompt.
+
+**WP4 → WP5 rationale:** D1 needs both the unlock evidence (WP2) and the phone-side security capabilities (WP4: whether the stored-password conditions are achievable at all).
+
+---
+
+### WP5: Milestone-1 verdict and the unlock decision (D1)
+**Type:** build (docs + decision)
+**Milestone:** 1
+**Dependencies:** WP1, WP2, WP4
+**Size:** XS
+**Description:** Turn the probe evidence into decisions and re-plan the next milestones just-in-time.
+**Tasks:**
+- [ ] 5.1 Finish `probes.md`: one go / no-go / workaround verdict per roadmap-M1 premise, each linked to its evidence section.
+- [ ] 5.2 Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
+- [ ] 5.3 Update `roadmap.md` M3 (and M2 if WP1 surfaced reconnect or drop problems) from the verdicts.
+- [ ] 5.4 Archive or delete `probes/harness/`, keeping only notes.
+
+---
+
+## Dependency map
+
+```
+WP1 ──► WP2 ──┐
+              ├──► WP5
+WP3 ──► WP4 ──┘
+```
+
+- **Critical path:** WP1 → WP2 → WP5 (operator-paced: pairing and cold boots).
+- **Parallel track:** WP3 → WP4 (agent-paced; needs the operator only for the biometric and speech moments in WP4).
+- **No 3rd-party API integrations** in M1 beyond Android/macOS platform APIs, which are themselves the probe subjects.
+- **No orchestration or async layer** in M1.
+- **No Claudesk-side work** in M1; nothing goes to its inbox yet.
+
+Future milestones (2–7) are tracked in `roadmap.md`.
