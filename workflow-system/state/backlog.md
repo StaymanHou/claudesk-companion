@@ -1,5 +1,25 @@
 # Backlog
 
+## SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE
+- **Source:** feature:build (WP3 Phase 1)
+- **Target level:** product:arch
+- **Type:** gap
+- **Summary:** The operator says the `<oneplus>` (OnePlus 3, Android 9 / API 28, security patch 2019-10) will be the main testing device, but arch sets the product's minSdk at 31, so the product app can't install on it.
+- **Context:** minSdk 31 came from `createOnDeviceSpeechRecognizer` and the Android 12 Bluetooth permission model. Lowering it to 28 brings in the legacy BLUETOOTH/BLUETOOTH_ADMIN permissions (the manifest allowlist changes) and leaves on-device speech best-effort. The OnePlus 3 very likely has no StrongBox, and its 2019 patches fail stored-password condition 1, so `[PRIOR: never-trade-mac-security-for-convenience]` applies: the unlock key can't be honestly tested there. The harness was set to minSdk 28 for WP3 (operator, 2026-12-08); the product is unchanged.
+- **Suggested action:** WP4 builds a capability table for both phones (StrongBox, biometric class, on-device speech, HID registerApp). At WP5, next to D1, the operator decides: product minSdk 28 with feature gating (unlock key disabled without StrongBox), or keep 31 and treat the OnePlus as a harness-only test device.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP
+- **Source:** feature:build (WP3 Phase 1)
+- **Target level:** product:wbs
+- **Type:** gap
+- **Summary:** WP3 ran on the `<oneplus>` (operator's choice, 2026-12-08), so the Pixel was never connected over adb. WBS 3.2's Pixel step (developer options, USB + wireless debugging, `adb devices` both ways) must run at the start of WP4.
+- **Context:** WP4's capability probes (StrongBox, biometric class, on-device speech, HID from our code) must run on the target device, the Pixel 8a. The toolchain and harness are device-independent, so they were proven on the OnePlus.
+- **Suggested action:** add it as WP4.0 when WP4 is planned. Install the debug and release harness on the Pixel too: the release install also answers WP4.5's developer-verification question on the target device.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE
 - **Source:** feature:build (WP1 probe, Phase 3)
 - **Target level:** product:wbs

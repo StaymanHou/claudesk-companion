@@ -1,7 +1,7 @@
 ---
 stage: probes
 state: in-progress
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Milestone 1 probes: evidence and verdicts
@@ -12,7 +12,14 @@ One section per WBS work package (`wbs.md`). Every roadmap-M1 premise ends with 
 
 - **Mac:** `<mac-mini>`, Apple silicon (M4), macOS 27.2.1 (build 26B131).
 - **Phone:** `<pixel>` (Pixel 8a). Android version / patch level: _recorded in WP4.5_.
-- **Toolchain:** _recorded in WP3.1_.
+- **Test phone:** `<oneplus>` (OnePlus 3, model `ONEPLUS A3000`; its firmware reports device codename `OnePlus3T`, shared with the 3T). Android 9 (API 28), security patch 2019-10-01. The operator's main testing device from WP3 on. It runs the probe harness (minSdk 28); the product's minSdk 31 doesn't install on it (open question for WP5).
+- **Toolchain:** (recorded 2026-12-08, WP3.1)
+  - JDK: OpenJDK 21.0.13.1 (Homebrew `openjdk@21`; the Temurin cask needs sudo). Registered with `java_home` through a user-level symlink in `~/Library/Java/JavaVirtualMachines/`. `JAVA_HOME` comes from `/usr/libexec/java_home -v 21` in `~/.zprofile`.
+  - Android SDK: Homebrew cask `android-commandlinetools` (cmdline-tools 22.0, cask build 15859902). `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`. `sdkmanager` now prints a deprecation notice pointing at the new `android sdk` CLI, but still works.
+  - SDK packages: `platforms;android-37.0` (rev 2), `build-tools;37.0.0`, `platform-tools` 37.0.3.
+  - `adb` on `PATH`: Homebrew `android-platform-tools` 37.0.1 (`/opt/homebrew/bin/adb`). The SDK's own copy isn't on `PATH`.
+  - adb transport to the `<oneplus>`: USB, and Wi-Fi by the legacy `adb tcpip 5555` + `adb connect <ip>:5555` route. Android 9 has no "Wireless debugging" toggle or `adb pair` (those are Android 11+).
+  - Gradle / AGP / Kotlin (probe harness, WP3.3): Gradle 9.9.3 (wrapper, distribution SHA-256 pinned), AGP 9.5.3 (built-in Kotlin), Kotlin Compose plugin 2.4.21, Compose BOM 2026.12.00, activity-compose 1.13.0. compileSdk 37.2: Compose 2026.12 needs 37.1+, and AGP installed `platforms;android-37.2` on demand. `buildToolsVersion` is pinned to 37.0.0; left unset, AGP downloads its own default, build-tools 36.0.0.
 
 ## WP1: The Pixel as a Bluetooth keyboard and mouse (off-the-shelf app)
 
@@ -140,3 +147,32 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 - **WP1.7 Pointer baseline:** deferred to M2 (feel notes against our trackpoint).
 
 **WP1 verdict:** go. The Pixel 8a works as a Bluetooth HID keyboard + mouse for this Mac, including at the FileVault screen after a cold boot. Bluetooth HID is the leading D1 path; WP2 (SSH) is skipped and Remote Login stays off. Carry into M2: a real ⌘ modifier, non-ASCII handling, on-demand reconnect.
+
+## WP3: Environment and probe harness
+
+### Harness
+
+- **Where:** `probes/harness/` is a standalone Gradle project, throwaway, never shipped, and archived or deleted at WP5.4.
+- **Identity:** application id `com.claudesk.companion.probe`. The debug build is `…probe.debug` (`applicationIdSuffix`), so debug and release can sit side by side. It never uses the product's `com.claudesk.companion`.
+- **SDK levels:** minSdk 28, because the operator's test phone `<oneplus>` runs Android 9; the product stays at 31. targetSdk 37, compileSdk 37.2.
+- **UI:** Kotlin + Compose Material 3, dark only. A single screen titled "Companion probe harness", showing the API level and version.
+- **Merged-manifest permissions (debug APK, `apkanalyzer manifest permissions`):** only `com.claudesk.companion.probe.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. AndroidX core declares that signature-level permission for itself; it isn't a platform permission. **No `INTERNET`.**
+
+### Build and run (`<oneplus>`, 2026-12-08)
+
+- `./gradlew assembleDebug`: the cold first build took 144s (wrapper + dependency download); a warm rebuild takes about 20s. Both are logged in `runtimes.md`. The debug APK is about 33 MB (no minification).
+- `./gradlew installDebug` (with `ANDROID_SERIAL` set, because the phone is attached over both USB and Wi-Fi) → `Installed on 1 device`.
+- `am start -W -n com.claudesk.companion.probe.debug/com.claudesk.companion.probe.MainActivity` → `Status: ok`, TotalTime 1234 ms.
+- `adb logcat -s 'Companion:*'` → `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe.debug sdk=28`.
+- **Gotchas:** `am start -W` hangs while the screen is asleep behind the lock screen (it waits for the first draw). The test phone stays awake while plugged in (`settings put global stay_on_while_plugged_in 3`, AC + USB). The operator chose to keep that while it's the test phone (2026-12-08). The first try, `svc power stayon usb` (value 2), didn't hold, because the phone reports the Mac's USB-C port as an **AC** charger (`mPlugType=1`). Undo with `stay_on_while_plugged_in 0`. Quote the logcat filter (`'Companion:*'`): zsh treats the bare form as a glob.
+
+### Release signing (WP3.4, 2026-12-08)
+
+- **Key:** created by the operator in their own terminal (`probes/wp3/signing-key-steps.md`); the agent never saw the password. PKCS12 keystore with one `PrivateKeyEntry`, alias `claudesk-companion`, RSA 4096, certificate self-signed SHA384withRSA, DN `CN=Claudesk Companion`. Valid 2026-12-08 → 2054-04-25 (10 000 days).
+- **Backup:** the operator confirmed (2026-12-08) one password-manager entry with the password, the `.p12` file and the alias.
+- **Where:** `~/Keys/` (mode 700; the keystore itself is mode 600), outside every repo and not iCloud-synced. Path and password come only from `~/.gradle/gradle.properties` (mode 600), as `CLAUDESK_RELEASE_STORE_FILE` / `_STORE_PASSWORD` / `_KEY_ALIAS` / `_KEY_PASSWORD`. PKCS12 uses one password for both store and key.
+- **Certificate SHA-256 (public):** `63:B6:F0:10:4E:02:81:B5:1E:76:1B:C1:1A:7D:01:A2:1F:B7:35:4C:E4:CB:E0:D6:5C:D4:75:7A:E7:19:DF:CD`. Every future product build must carry this fingerprint.
+- **Harness wiring:** the `release` `signingConfig` reads the four properties and is always attached. Without them, `assembleRelease` fails at `:app:validateSigningRelease` ("Keystore file not set for signing config release"), so the build never silently produces an unsigned APK.
+- **Release build:** `./gradlew assembleRelease` → `app-release.apk`. `apksigner verify --print-certs` → `Verifies`, v2 scheme, 1 signer, certificate SHA-256 `63b6f010…19dfcd`, the same as the keystore. Permission guard → OK (only the APK's own DYNAMIC_RECEIVER permission).
+- **Install on `<oneplus>`:** `adb install -r app-release.apk` → `Performing Streamed Install` / `Success`, with no developer-verification prompt or warning. Android 9 predates developer verification; the Pixel answers that question at WP4.5. `pm list packages` shows both `com.claudesk.companion.probe` and `com.claudesk.companion.probe.debug`. The release build launches (`Status: ok`) and logs `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe sdk=28`. Package flags: `HAS_CODE ALLOW_CLEAR_USER_DATA` (not `DEBUGGABLE`).
+

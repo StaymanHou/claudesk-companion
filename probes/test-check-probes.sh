@@ -38,6 +38,17 @@ expect "planted name caught" 1 $rc
 expect "report names file:line" 0 $located
 expect "report does not print the name" 1 $leaked
 
+# 2b. Gitignored build output is skipped; the same name in tracked harness source is caught.
+fresh; mkdir -p "$scratch/probes/harness/app/build/tmp" "$scratch/probes/harness/.gradle" "$scratch/probes/harness/app/src"
+printf 'path: /Users/%s/x\n' "$acct" >"$scratch/probes/harness/app/build/tmp/out.txt"
+printf 'path: /Users/%s/x\n' "$acct" >"$scratch/probes/harness/.gradle/cache.txt"
+printf 'sdk.dir=/Users/%s/sdk\n' "$acct" >"$scratch/probes/harness/local.properties"
+printf 'PK\003\004\000\000binary' >"$scratch/probes/harness/${acct}-wrapper.jar"
+run >/dev/null; expect "build output / local.properties / binary files skipped" 0 $?
+printf '// %s\n' "$acct" >"$scratch/probes/harness/app/src/Main.kt"
+out="$(run)"; rc=$?
+printf '%s' "$out" | grep -q 'probes/harness/app/src/Main.kt:'; expect "name in tracked harness source caught" 1 $rc $?
+
 # 3. A <placeholder> equal to a real name is allowed.
 fresh; printf 'host: <%s>\n' "$acct" >>"$scratch/workflow-system/product/probes.md"
 run >/dev/null; expect "<placeholder> allowed" 0 $?
@@ -45,6 +56,10 @@ run >/dev/null; expect "<placeholder> allowed" 0 $?
 # 4. An approved phase's verdict can't be silently dropped.
 fresh; sed -i '' '/^\*\*FileVault verdict:\*\*/d' "$scratch/workflow-system/product/probes.md"
 run >/dev/null; expect "dropped wp1-p1 verdict caught" 1 $?
+
+# 4b. WP3 Phase 1: the toolchain record can't revert to the stub.
+fresh; sed -i '' 's/^- \*\*Toolchain:\*\* .*/- **Toolchain:** _recorded in WP3.1_./' "$scratch/workflow-system/product/probes.md"
+run >/dev/null; expect "reverted wp3-p1 toolchain line caught" 1 $?
 
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
@@ -64,6 +79,30 @@ printf '%s' "$out" | grep -q '^digits *FAIL'; expect "diff: doubled key caught" 
 printf '%s' "$out" | grep -q 'symbols-2\] line 4:  substitution?'; expect "diff: smart quote tagged substitution" 0 $?
 printf '%s' "$out" | grep -q 'line 8: MISSING'; expect "diff: missing line reported" 0 $?
 "$dc" "$corpus" >/dev/null 2>&1; expect "diff: usage error → exit 2" 2 $?
+
+# 11–14. Harness permission guard (WP3.3) on synthetic aapt2 dumps.
+cp="$here/harness/check-permissions.sh"
+printf "package: x.probe\nuses-permission: name='x.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\nuses-permission: name='android.permission.RECORD_AUDIO'\n" >"$scratch/ok.dump"
+"$cp" --from-dump "$scratch/ok.dump" >/dev/null; expect "perm: allowlisted only → ok" 0 $?
+printf "package: x.probe\nuses-permission: name='android.permission.INTERNET'\n" >"$scratch/net.dump"
+out="$("$cp" --from-dump "$scratch/net.dump")"; rc=$?
+printf '%s' "$out" | grep -q 'INTERNET is forbidden'; expect "perm: INTERNET caught" 1 $rc $?
+printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_LOCATION'\n" >"$scratch/loc.dump"
+"$cp" --from-dump "$scratch/loc.dump" >/dev/null; expect "perm: off-allowlist caught" 1 $?
+"$cp" --from-dump /nonexistent >/dev/null 2>&1; expect "perm: usage error → exit 2" 2 $?
+
+# 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
+rs="$here/harness/check-release-signing.sh"
+pin="$(tr -d '[:space:]' <"$here/harness/release-cert.sha256")"
+printf 'Verifies\nV2 Signer: certificate DN: CN=x\nV2 Signer: certificate SHA-256 digest: %s\n' "$pin" >"$scratch/good.sig"
+"$rs" --from-output "$scratch/good.sig" >/dev/null; expect "sig: pinned key → ok" 0 $?
+printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %064d\n' 0 >"$scratch/other.sig"
+out="$("$rs" --from-output "$scratch/other.sig")"; rc=$?
+printf '%s' "$out" | grep -q 'different key'; expect "sig: other key caught" 1 $rc $?
+printf 'DOES NOT VERIFY\n' >"$scratch/bad.sig"
+"$rs" --from-output "$scratch/bad.sig" >/dev/null; expect "sig: unverifiable APK caught" 1 $?
+printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: certificate SHA-256 digest: %064d\n' "$pin" 1 >"$scratch/two.sig"
+"$rs" --from-output "$scratch/two.sig" >/dev/null; expect "sig: two signers caught" 1 $?
 
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]
