@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP4: Probe: phone platform capabilities (re-scoped to the `<oneplus>`)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete) — commit 7720921 on main (local; no remote). Full suite: reused the last-phase codify run (`Test scope: full — last phase`, all green); fast checks re-run before commit (check-probes OK, shellcheck OK)
 **Created:** 2026-12-08
 **WBS:** Milestone 1 → WP4 (`workflow-system/product/wbs.md`; re-scoped 2026-12-08)
 
@@ -164,10 +164,10 @@ WP5's product-minSdk decision and Milestones 2/4 need to know what the developme
 **verify-auto gate for every phase** (there is no `scripts/verify-auto.sh` until M2; Gradle via `zsh -lc` so `ANDROID_HOME` loads): `cd probes/harness && ./gradlew assembleDebug lintDebug` + `probes/harness/check-permissions.sh` + `probes/harness/test-check-permissions.sh` + `shellcheck` on the changed scripts + `probes/check-probes.sh` + `probes/test-check-probes.sh` (+ `probes/wp4/test-score-dictation.sh` from Phase 2). **verify-codify** adds `wp4-p<N>` structure checks to `probes/check-probes.sh` (as WP1/WP3 did) and appends the phase id to `probes/completed-phases`.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** feature-ship
+- **Path:** Feature > review-quality
+- **Active scope:** feature-review-quality against ship commit 7720921
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT, SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (both note-and-continue)
 
 ## Discoveries
