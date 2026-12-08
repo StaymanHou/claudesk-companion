@@ -119,6 +119,15 @@ updated: 2026-12-08
 
 ---
 
+### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08)
+**Type:** probe · **Milestone:** 1 · **Dependencies:** WP4 · **Size:** XS (one session)
+**Why:** WP4 ran on the `<oneplus>` while the Pixel wasn't a dev phone; the operator then made the 8a the dev phone and restored M3 to its slot, so the WP4 Pixel probes whose slot passed are caught up in a dedicated session before WP5 (operator: "dedicate next session to catch up").
+**Tasks:**
+- [ ] 4b.1 Pixel 8a on adb (Developer options, USB debugging; Wireless debugging optional) — backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP.
+- [ ] 4b.2 Agent-only: `keystore` (StrongBox granted? security level), `speech-caps` (on-device / offline), `hid-register` (our code gets the HID role), release-signed harness install (developer-verification prompt; old 4.5), Android version + patch level.
+- [ ] 4b.3 Operator touches: `crypt` with fingerprint, then with face; enroll a test fingerprint → `crypt` expects `KeyPermanentlyInvalidatedException` → remove it → `keystore regen=true` → `crypt` ok (old 4.1/4.2). Batch all touches in one sitting.
+- [ ] 4b.4 Record in `probes.md` §WP4 (Pixel 8a column) — the D1 evidence for WP5.
+
 ### WP5: Milestone-1 verdict and the unlock decision (D1)
 **Type:** build (docs + decision)
 **Milestone:** 1
@@ -127,7 +136,7 @@ updated: 2026-12-08
 **Description:** Turn the probe evidence into decisions and re-plan the next milestones just-in-time.
 **Tasks:**
 - [ ] 5.1 Finish `probes.md`: one go / no-go / workaround verdict per roadmap-M1 premise, each linked to its evidence section.
-- [ ] 5.2 _[Deferred 2026-12-08 with Milestone 3; WP5 instead puts the **product-minSdk** decision to the operator (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE), now that the `<oneplus>` (API 28) is the development phone.]_ Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
+- [ ] 5.2 _[2026-12-08: briefly deferred with M3, then **restored** (operator). Also put the **product-minSdk** decision (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE). Needs the Pixel catch-up probes first (below).]_ Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
 - [ ] 5.3 Update `roadmap.md` M3 (and M2 if WP1 surfaced reconnect or drop problems) from the verdicts.
 - [ ] 5.4 Archive or delete `probes/harness/`, keeping only notes.
 
@@ -136,9 +145,9 @@ updated: 2026-12-08
 ## Dependency map
 
 ```
-WP1 ──► WP2 ──┐
-              ├──► WP5
-WP3 ──► WP4 ──┘
+WP1 ──► WP2 ──────────┐
+                      ├──► WP5
+WP3 ──► WP4 ──► WP4b ─┘
 ```
 
 - **Critical path:** WP1 → (WP2 only if WP1.2 fails) → WP5 (operator-paced: pairing and cold boots).

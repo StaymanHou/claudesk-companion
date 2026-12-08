@@ -31,7 +31,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
   - Pixel 8a: which biometric (fingerprint / face) counts as strong for a Keystore key; StrongBox availability.
   - Android developer-verification rules for a personal sideloaded app on a Pixel, as of now.
 - A go / no-go / workaround verdict per premise.
-**Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. _[Amended 2026-12-08: D1 is deferred with Milestone 3 (see Group D); M1 instead closes with the product-minSdk decision.]_ That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's.
+**Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. _[2026-12-08: D1 was briefly deferred with M3, then restored. M1 closes with D1 **and** the product-minSdk decision, after a Pixel 8a catch-up probe session.]_ That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's.
 
 ### Milestone 2: Keyboard & mouse mode
 **Goal:** the operator's own app replaces the travel keyboard and mouse after login.
@@ -42,6 +42,14 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - An on-screen **trackpoint** (TrackPoint "red dot" feel: pressure/offset → pointer velocity), left/right click, scroll.
 - A **launch Claudesk** key (a macro: ⌘Space, "Claudesk", ↵).
 **Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched.
+
+### Milestone 3: Biometric login key
+**History:** deferred to last on 2026-12-08 while the Pixel 8a wasn't a dev phone; **restored to this slot the same day** (operator) once the 8a became the dev phone. Its Pixel probes and D1 are caught up in the session after WP4 (see the revision note below).
+**Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security.
+**Deliverables:**
+- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; delivered only to the paired Mac (over HID, or to its pinned SSH host key on the SSH path) and **never followed by an automatic Enter** on the HID path.
+- A set / replace / delete flow for the stored password.
+**Exit Criteria:** cold boot → FileVault unlocked from the phone by the path M1 chose → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
 
 ## Group B — Claudesk integration
 
@@ -77,16 +85,6 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - Graceful behaviour when the link drops (no lost prompt, a visible "disconnected" state).
 **Exit Criteria:** a session driven from another room or building for an hour: status, focus, dictation, and answering a question, with the listener unreachable from outside the tailnet.
 
-## Group D — Deferred
-
-### Milestone 3: Biometric login key (deferred: runs last, after Milestone 7)
-**Deferred 2026-12-08 (operator):** good to have, but its evidence (StrongBox, fingerprint + face as strong biometrics, invalidation on new enrollment) can only come from the Pixel 8a, the operator's main phone, which isn't to be a development phone or carry USB debugging for long. It keeps its number so existing references stay valid. Its unlock-path decision (D1) and the Pixel capability probes move here with it: when M3 starts, its first work package probes the Pixel in one short session (the WP4 harness code for it exists), then the operator decides D1. WP1 already showed the phone types at the FileVault screen over Bluetooth HID.
-**Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security.
-**Deliverables:**
-- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; delivered only to the paired Mac (over HID, or to its pinned SSH host key on the SSH path) and **never followed by an automatic Enter** on the HID path.
-- A set / replace / delete flow for the stored password.
-**Exit Criteria:** cold boot → FileVault unlocked from the phone by the path M1 chose → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
-
 ## Revision 2026-12-07 (research refinement, not a back-loop)
 
 Research found that Bluetooth keyboards are widely reported dead at the Apple-silicon FileVault screen, and that macOS 26+ can unlock FileVault over SSH. M1 gained the SSH probe (plus a conditional dongle bench test) and its exit criterion now ends with the operator choosing M3's unlock path. M3's delivery wording widened to cover the SSH path. Milestone order and count are unchanged.
@@ -96,3 +94,5 @@ Research found that Bluetooth keyboards are widely reported dead at the Apple-si
 Order is now M1 → M2 → M4 → M5 → M6 → M7 → **M3**. The biometric login key moved to the end (Group D) because its probes need the Pixel 8a, and the operator's main phone isn't to be a development or testing phone. Day-to-day development and testing run on the `<oneplus>` (Android 9). The Pixel only gets short, occasional USB installs, with debugging turned off afterwards. D1 moves with M3. Milestone numbers are unchanged, so references to "M3" still mean the biometric login key.
 
 **Update, later on 2026-12-08 (operator):** the **Pixel 8a is the development phone** after all. WP4 found the `<oneplus>` can't be a Bluetooth keyboard, so it can't test the product's core. M3 stays last on priority ("good to have"). Its Pixel probes no longer need a special session; they run whenever M3 starts.
+
+**Update 2 (operator, 2026-12-08):** **M3 is back in its original slot** (after M2). Order: M1 → M2 → M3 → M4 → M5 → M6 → M7. The work whose slot has already passed gets a dedicated catch-up session next, before WP5 closes M1: the Pixel 8a capability probes (originally WP4: StrongBox key, fingerprint + face as strong biometrics, invalidation on new enrollment, on-device speech, release-install developer verification, HID registration from our code). Then WP5 puts **D1** to the operator as originally planned.

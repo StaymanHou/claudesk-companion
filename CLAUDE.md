@@ -125,17 +125,18 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Release key created and pinned.
   - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
   - Evidence: `probes.md` §WP3.
-- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes (StrongBox, face + fingerprint, on-device speech) belong to Milestone 3. Evidence: `probes.md` §WP4.
-- **WP5:** verdicts in `probes.md`, plus the operator's product-minSdk decision (D1 deferred with M3).
+- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes (StrongBox, face + fingerprint, on-device speech) are caught up in **WP4b**, the next session. Evidence: `probes.md` §WP4.
+- **WP4b (next session, catch-up):** the Pixel 8a capability probes (StrongBox, fingerprint/face key, enrollment invalidation, on-device speech, release install, HID registration).
+- **WP5:** verdicts in `probes.md`, plus the operator's **D1** and product-minSdk decisions.
 
-Remaining: WP5 (verdicts + the product-minSdk decision; **D1 is deferred with Milestone 3**, now last on the roadmap).
+Remaining: **WP4b** (Pixel 8a catch-up probes; next session) → WP5 (verdicts, **D1**, product minSdk). M3 is back in its original slot after M2 (operator, 2026-12-08).
 
 ## Key Decisions
 
 - **Native Kotlin + Compose**, not a cross-platform shell. The core is Android system APIs.
 - **Bluetooth HID only through Milestone 4, with zero Claudesk changes.** Claudesk's hotkeys (verified 2026-12-07): ⌘⇧1–⌘⇧9 promote filmstrip tile N; ⌘⇧O opens the Prompt panel; ⌘↵ sends a Prompt draft.
 - **Phone-side speech-to-text**, delivered as text. The phone is never a mic for the Mac (Android can't act as a Bluetooth headset).
-- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator**. It's a security tradeoff. _Deferred 2026-12-08 with Milestone 3 (now last): it's decided when M3 starts, after one short Pixel probe session._
+- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator**. It's a security tradeoff. _(Briefly deferred on 2026-12-08, then restored to WP5; the Pixel evidence comes from WP4b.)_
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.

@@ -50,11 +50,11 @@
 
 ## SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP
 - **Source:** feature:build (WP3 Phase 1); retargeted 2026-12-08 (WP4 re-scope; then the Pixel 8a became the dev phone)
-- **Target level:** product:wbs (Milestone 2 start)
+- **Target level:** product:wbs (WP4b, the next session: Pixel 8a catch-up probes)
 - **Type:** gap
 - **Summary:** The Pixel 8a, now the development phone (operator, 2026-12-08), has never been on adb.
 - **Context:** WP3's toolchain and harness are device-independent. The WP4 harness already has the M3 probes (`keystore`, `crypt`, `speech-caps`) and `hid-register` for whenever they're wanted.
-- **Suggested action:** first step of M2: Developer options → USB debugging (+ Wireless debugging if wanted) → `adb devices` lists `Pixel_8a`. Then three agent-only checks deferred from WP4 (proposed 2026-12-08; the operator can veto): (1) install the debug harness and run `hid-register` (our own code gets the HID role on the 8a's Android version); (2) `speech-caps` (on-device / offline recognition available? feeds M4 Dictate); (3) build and `adb install` the **release**-signed harness and record any developer-verification prompt (old WBS 4.5; decides how the product gets installed in M2). Record them in `probes.md` as a WP4 addendum. Not reopened: the M3 key and biometric probes (they stay with M3) and re-measuring dictation accuracy (M4). Set `ANDROID_SERIAL` when both phones are attached.
+- **Suggested action:** WP4b's first step (next session, operator 2026-12-08): Developer options → USB debugging (+ Wireless debugging if wanted) → `adb devices` lists `Pixel_8a`. Then three agent-only checks deferred from WP4 (proposed 2026-12-08; the operator can veto): (1) install the debug harness and run `hid-register` (our own code gets the HID role on the 8a's Android version); (2) `speech-caps` (on-device / offline recognition available? feeds M4 Dictate); (3) build and `adb install` the **release**-signed harness and record any developer-verification prompt (old WBS 4.5; decides how the product gets installed in M2). Record them in `probes.md` as a WP4 addendum. With M3 restored to its slot, WP4b also runs the M3 key/biometric probes (keystore, fingerprint + face crypt, enrollment invalidation; see wbs.md WP4b). Still not reopened: re-measuring dictation accuracy (M4). Set `ANDROID_SERIAL` when both phones are attached.
 - **Priority:** medium
 - **Status:** pending
 

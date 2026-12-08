@@ -263,6 +263,8 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
 
 _Update, later on 2026-12-08 (operator): the **Pixel 8a is the dev phone**. The Pixel 7a plan is dropped, and the 8a column now describes the dev phone._
 
+_Update 2 (operator, 2026-12-08): **M3 is back in its original slot**, and the Pixel 8a column's "deferred to M3" cells are caught up next session in **WP4b** (before WP5 and D1)._
+
 ### WP5 inputs (facts, no decision)
 
 - The `<oneplus>` can run UI work and online dictation. It **can't** be a Bluetooth keyboard, can't hold the unlock key, and has no on-device or offline speech. Lowering the product's minSdk to 28 for it would buy UI and dictation testing only, not the core.
