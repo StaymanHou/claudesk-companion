@@ -37,7 +37,7 @@ updated: 2026-12-09
 
 **WP1 → WP2 rationale:** the spike needs an installable app on the Pixel and the gate it'll be checked against. The scaffold is low-risk and proves the AGP 9 toolchain (the youngest part of the stack) before any product code depends on it.
 
-### WP2: Probe — the soft-keyboard bridge with Gboard on the Pixel
+### WP2: Probe — the soft-keyboard bridge with Gboard on the Pixel ✅ SHIPPED 2026-12-09 (commit 646a112)
 **Type:** probe
 **Milestone:** 2
 **Dependencies:** WP1
@@ -53,12 +53,13 @@ updated: 2026-12-09
 
 Does it compose or auto-correct anyway?
 **Timebox:** half a day
+**Result:** design A works (`probes.md` §M2 WP2); the operator kept the visible-password variation (no glide, no auto-correct). The sentinel isn't needed.
 **Success criterion:** `probes.md` gains §M2 WP2 with a call log table (keystroke → `InputConnection` calls) and a verdict: **design A works** (each keystroke is a prompt `commitText` or a delete/key event, and an empty-editor Backspace is covered, natively or with the sentinel) **or fall back to B** (the diffed `BasicTextField`), with the reason. The bridge code that WP4 builds on is kept, not thrown away.
 **Tasks:**
-- [ ] 2.1 A logging `HidInputConnection` (no HID): every `InputConnection` call and its arguments go to logcat under tag `Companion`.
-- [ ] 2.2 Run the keystroke list on the Pixel with Gboard. The agent drives what `adb shell input` can (text, keyevents); the operator types the rest for a few minutes (glide, long-press, emoji, clipboard).
-- [ ] 2.3 Try the empty-editor sentinel if Backspace is silent on an empty editor.
-- [ ] 2.4 Record the table and the verdict in `probes.md`. If B wins, update arch's "KeyboardMode" section (a P12 SURFACE-IN to arch, small).
+- [x] 2.1 A logging `HidInputConnection` (no HID): every `InputConnection` call and its arguments go to logcat under tag `Companion`.
+- [x] 2.2 Run the keystroke list on the Pixel with Gboard. The agent drives what `adb shell input` can (text, keyevents); the operator types the rest for a few minutes (glide, long-press, emoji, clipboard).
+- [x] 2.3 Try the empty-editor sentinel if Backspace is silent on an empty editor.
+- [x] 2.4 Record the table and the verdict in `probes.md`. If B wins, update arch's "KeyboardMode" section (a P12 SURFACE-IN to arch, small).
 
 **WP2 → WP3 rationale:** the IME bridge is the riskiest unknown in M2 (research headline 2). The HID link was already proven from our own code in M1 (WP4b), so it carries less risk and goes second. WP3 and the tail of WP2 can overlap if the probe waits on the operator.
 

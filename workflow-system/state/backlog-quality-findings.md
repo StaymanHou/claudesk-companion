@@ -204,3 +204,56 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Wire it when the 'last mode' DataStore setting lands (WP3 or later), or drop it until then.
 - **Priority:** low
 - **Status:** pending
+
+# m2-wp2-ime-bridge-probe — 2026-12-09
+
+## SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS
+- **Source:** feature:review-quality (ship 646a112)
+- **Severity:** MAJOR
+- **Location:** scripts/check-ime-bridge.sh:104-123; probes/check-probes.sh (m2wp2-p2 pins scan only drive-gboard.sh)
+- **Summary:** The live mode taps "Type here" and Gboard's "a" without the focus guard the driver now has, and relaunches with `am force-stop` + `am start` (which briefly surfaces whatever app is behind) instead of the clear-task relaunch.
+- **Why it matters:** The same incident class as 2026-12-09 (injected input reaching a chat app that came to the front). This is the regression check verify-self runs on the operator's phone, so it runs again and again.
+- **Suggested action:** Share `guard()` (e.g. `scripts/lib-adb-guard.sh`) between the driver and this script; relaunch with `-f 0x10008000`; extend the m2wp2-p2 safety pins (or a scripts-level check) to every script that runs `adb shell input`. **Do it before `check-ime-bridge.sh` next runs.**
+- **Priority:** high
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-PROBE-FLAGS-IN-KEPT-BRIDGE
+- **Source:** feature:review-quality (ship 646a112)
+- **Severity:** MAJOR
+- **Location:** ui/keyboard/HidInputConnection.kt:33-42, HidTextInput.kt:23-92, EditorFlags.kt:35-42, KeyboardMode.kt:49,98
+- **Summary:** The bridge kept for WP4 still threads both probe variants: the empty-editor `sentinel` and the `visiblePassword=false` input type. arch says no sentinel, and the operator kept the visible-password variation. `sentinel=` is also in the `SessionStart` log format and `check-ime-bridge.sh`'s parser.
+- **Why it matters:** WP4 builds on this code; two dead flags on every constructor and modifier call obscure the seam.
+- **Suggested action:** WP4.2: drop `sentinel` and `INPUT_TYPE_NO_PASSWORD_VARIATION` / `visiblePassword` (and the debug switches), adjust `SessionStart` and `check-ime-bridge.sh --check-log`. Keep the WP2 driver runnable from tag/commit 646a112 if the probe is ever re-run.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-EDITS-SECTION-HEADER
+- **Source:** feature:review-quality (ship 646a112)
+- **Severity:** MINOR
+- **Location:** ui/keyboard/HidInputConnection.kt:72,111
+- **Summary:** The "edits: what WP4 turns into HID reports" header also covers `commitCorrection`, `commitCompletion`, `commitContent`, `setSelection`, `setComposingRegion` and `performContextMenuAction`. `commitCorrection` is informational (the text arrives via `commitText`).
+- **Why it matters:** Read as WP4's translation contract, it would double-send corrected text.
+- **Suggested action:** Split the section: translated edits vs. consumed-and-logged calls; say `commitCorrection` is informational.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN
+- **Source:** feature:review-quality (ship 646a112)
+- **Severity:** MINOR
+- **Location:** ProbeClip.kt:23, ui/keyboard/KeyboardMode.kt:47
+- **Summary:** The probe hook and debug switches live in `src/main`, gated by a runtime `FLAG_DEBUGGABLE` check duplicated in two places, rather than in a `src/debug` source set or behind `BuildConfig.DEBUG`.
+- **Why it matters:** Release ships a dead hook, and the check is copy-pasted; a debug source set fits the security-minimal posture.
+- **Suggested action:** Move ProbeClip (and any surviving probe UI) to `src/debug`, or one shared `isDebuggable()` helper.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-GUARD-PIN-PREFIX
+- **Source:** feature:review-quality (ship 646a112)
+- **Severity:** MINOR
+- **Location:** probes/check-probes.sh:277-278
+- **Summary:** The guard-adjacency awk only recognises `sh input (tap|motionevent DOWN)`, while the text-injection grep matches any prefix.
+- **Why it matters:** An edit written as `adb shell input tap …` would skip the guard check silently.
+- **Suggested action:** Match `input (tap|motionevent DOWN)` regardless of prefix; add a self-test fixture.
+- **Priority:** low
+- **Status:** pending
+

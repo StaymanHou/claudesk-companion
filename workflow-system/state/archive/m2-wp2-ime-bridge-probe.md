@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP2 — Probe: the soft-keyboard bridge with Gboard on the Pixel
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-09 (shipped 646a112)
 **Created:** 2026-12-09
 
 ## Problem Statement
@@ -98,9 +98,50 @@ Keyboard mode (WP4) has to forward every soft-keyboard keystroke to the Mac with
     — evidence: `bash probes/test-check-probes.sh` → 64 passed, 0 failed (9 m2wp2-p2 cases: real tree passes; bad verdict, missing row, table call not in the log, missing log, missing operator line, unguarded tap, text injection, another app launched all caught)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (AppInfo 1, EditorFlags 4, HidInputConnection 8, ImeCall 6, Mode 4: all pass); consuming surface: `./scripts/check-ime-bridge.sh com.claudesk.companion.debug` → exit 0 (`checked 9 IME line(s)`)
 
+## Code-Quality Review
+
+**Review — m2-wp2-ime-bridge-probe (ship 646a112, 2026-12-09):** 0 CRITICAL, 2 MAJOR, 3 MINOR. All auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` § m2-wp2-ime-bridge-probe — 2026-12-09 (pointer in `backlog.md`).
+
+### Strengths
+- `ImeCall` makes every `InputConnection` call plain data with a pure, unit-tested `logLine()` (escaping, code points).
+- The probe evidence is checked mechanically: the table ↔ raw-log cross-check, with negative self-tests that prove the pins bite.
+- The response to the safety incident was structural: a guard before every touch-down, a clear-task relaunch, `ProbeClip`, enforced pins with injected-violation tests.
+- Gboard keys are found by accessibility label, never by coordinates; one helper serves the check and the driver.
+- The platform quirks WP4 needs are documented where it will read them (fresh connection per call, batch-depth floor, arch KeyboardMode).
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [scripts/check-ime-bridge.sh:104-123] Live taps without the focus guard, and a force-stop relaunch; the safety pins scan only the driver. Same incident class. → SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS (high)
+- [ui/keyboard/*] Probe-only flags (sentinel, no-password variant) still threaded through the bridge kept for WP4. → SURFACE-2026-12-09-QUALITY-PROBE-FLAGS-IN-KEPT-BRIDGE
+
+**MINOR**
+- [HidInputConnection.kt:72,111] The "edits" header includes informational calls (`commitCorrection`). → SURFACE-2026-12-09-QUALITY-EDITS-SECTION-HEADER
+- [ProbeClip.kt, KeyboardMode.kt] Probe hooks in `src/main`, behind a duplicated runtime debuggable check. → SURFACE-2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN
+- [probes/check-probes.sh:277-278] The guard pin only matches the `sh input` prefix. → SURFACE-2026-12-09-QUALITY-GUARD-PIN-PREFIX
+
+### Assessment
+The bridge code is small and well-structured, with the `ImeCallSink` seam where WP4 needs it, and the probe infrastructure is unusually disciplined. Two debts: the incident lessons were applied to only one of the two scripts that send real taps (fix before `check-ime-bridge.sh` runs again), and probe-only branches are still threaded through code arch has retired. Both are cheap; neither blocks WP3/WP4.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before feature-finalize archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:** the password-style variation (`VISIBLE_PASSWORD`), not `NO_SUGGESTIONS`, is what keeps Gboard key-like: without it Gboard auto-corrects and shows suggestions anyway, rewriting text it remembers typing even though the editor reports none. Gboard sends Backspace and Enter as key events and Shift as key events too. Every Gboard keystroke, paste included, is agent-drivable (`uiautomator dump --windows` labels the keys).
+- **Assumptions that held:** design A (our own `InputConnection`, no local text); no composing under the arch flags; long-press alternates arrive precomposed.
+- **Assumptions that were wrong:** the empty-editor Backspace trap (research LOW) didn't occur: no sentinel needed. The plan assumed the operator had to type the paste/glide/long-press sample: the agent drove all of it. And the plan assumed `adb shell input` was a harmless way to seed the clipboard: it typed into another app (the safety incident).
+- **Approach delta:** added a debug flag-variant switch (config B) to show the glide/auto-correct trade-off, which became the operator's decision. The probe driver needed several hardening rounds, each caught by a fresh verify-self runner: the logcat ring buffer overflowed, the device shell re-parses `log` arguments, the empty-editor step wasn't fresh, stale UI dumps silently ran B as A, the Settings detour was replaced by `ProbeClip`, and every touch is now focus-guarded. Verify-self re-ran three times via the in-place shortcut.
+
+## Closure
+> **Feature complete:** M2 WP2 (soft-keyboard bridge probe) has shipped. Gboard drives our own `InputConnection` key by key under the arch flags (design A), so WP4 builds keyboard mode on `ui/keyboard/` as is. Evidence: `probes.md` §M2 WP2 and `scripts/check-ime-bridge.sh` on the Pixel.
+
+Requester = operator — closure notice for self-record.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (shipped; full suite reused from the last-phase codify run)
+- **Path:** Feature > finalized (archived)
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none (Phase 2 is the last phase)
 - **Open discoveries:** SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT; SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL (operator idea, roadmap)

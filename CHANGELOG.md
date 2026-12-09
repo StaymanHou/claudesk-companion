@@ -21,6 +21,8 @@
 - **Backlog resolved:** SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS — the product shell applies `safeDrawing` insets, and `scripts/check-ui-safe-area.sh` verifies on the Pixel that nothing sits under a system bar.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-DOCS-DEBUG-ID-AND-SAFE-AREA-GUARD — CLAUDE.md and arch now document the `.debug` package id, the safe-area guard and the secure-keyguard gotcha.
 - **Milestone:** WP1: App scaffold, verify gate and UI shell (Milestone 2)
+- **Feature shipped:** WP2: the soft-keyboard bridge probe found that Gboard drives our own `InputConnection` key by key under the arch flags (design A): each keystroke is an immediate `commitText` or a Backspace/Enter key event, with no composing, no auto-correct and no sentinel needed. The operator kept the visible-password variation over glide typing.
+- **Milestone:** WP2: Probe — the soft-keyboard bridge with Gboard on the Pixel
 
 ## 2026-12-08
 

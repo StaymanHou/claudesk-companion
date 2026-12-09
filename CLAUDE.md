@@ -40,7 +40,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # Milestone 1 probe notes + checks (the harness app is archived at tag m1-probe-harness)
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the Gboard driver + call log); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground), KeyMapper (pure), HidDescriptor, ReportQueue
@@ -50,7 +50,7 @@ claudesk-companion/
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), test-*.sh (their self-tests)
+└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), test-*.sh (their self-tests)
 ```
 
 (`app/` was scaffolded by M2 WBS WP1 (2026-12-09). M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the gate and its guards (the release-signing and merged-manifest permission guards moved there from the probe harness at WP5.4). The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
@@ -77,6 +77,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 ./gradlew assembleDebug installDebug     # build + deploy to the connected phone
 adb logcat -s 'Companion:*'               # the app's log tag
 ./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"   # app in front, phone unlocked: no control under a system bar
+./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default: tap "Type here" + Gboard's "a" reach our InputConnection
 bash probes/test-check-probes.sh          # all guard self-tests (the gate doesn't run them yet: backlog SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS)
 ./scripts/verify-auto.sh                  # the per-phase verify-auto gate (see below)
 ./gradlew assembleRelease                 # release build, signed with the operator's key
@@ -94,6 +95,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - The test phone is set to stay awake while plugged in (`stay_on_while_plugged_in 3`). `am start -W` hangs while the screen sleeps behind the lock screen.
 - **The Pixel's keyguard is secure:** adb can't dismiss it, and a `uiautomator dump` taken while it shows is the lock screen, not the app. Check `adb shell dumpsys window | grep isKeyguardShowing` before trusting a dump (`check-ui-safe-area.sh` refuses a locked phone), and ask the operator to unlock it when it's `true`.
 - Android 9 has no Wireless debugging. Wi-Fi adb there means `adb tcpip 5555`, which leaves a port open on the LAN, so close it afterwards with `adb usb`.
+- **Long on-device runs (M2 WP2, 2026-12-09):** `adb logcat -d` loses lines once the ring buffer wraps, about 3 minutes on a busy phone. For a multi-minute run (e.g. the WP6 soak's wake count), stream `adb logcat -s 'Companion:*' > file &` for the whole run. `adb shell log …` arguments are re-parsed by the device shell, so single-quote them (`(` and `->` break). A failed `uiautomator dump` leaves the previous `/sdcard` file in place, so delete it before each dump, or a stale tree passes as fresh.
 
 ## Development Conventions
 
@@ -112,6 +114,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
   - **To confirm the phone is a live HID keyboard/mouse, read `ioreg -r -c IOHIDDevice`** (one Bluetooth-transport device, vendor `0x00E0`, usage pairs (1,6) keyboard + (1,2) mouse), **captured while the phone is sending input.** `system_profiler` lists the phone as minor type "Mobile Phone" (not "Keyboard") and shows it *not connected* whenever idle. That's normal: the link is on demand and wakes in ~1 s on input (WP1, `probes.md` §Pairing/§Reconnect). `probes/wp1/bt-snapshot.sh` gives the redacted `system_profiler` view.
   - **Pointer feel, biometric prompts, speech, and anything at the FileVault screen are operator-only** (verify-human). A **cold boot reboots the agent's own host**: write the steps out first, let the operator run them, and record the result afterwards.
   - Claudesk checks run against a **scratch workspace** (`../claudesk-scratch/`), never a real project's session.
+  - **⚠️ Injected adb input goes to whatever window has focus**, and Gboard is shared by every app. Any script that sends `adb shell input …` checks first that the app's own window has focus (`dumpsys window` → `mCurrentFocus`) and aborts otherwise. It never types into, or routes input through, another app (seed the clipboard from the debug app instead: `am start … --es probeClip <text>`). It relaunches with clear-task (`-f 0x10008000`), not force-stop, so nothing else surfaces in between. (2026-12-09: a driver's Settings-search detour left a draft in the operator's chat app.) `scripts/check-ime-bridge.sh` doesn't guard yet: backlog SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS.
 - **Security posture.** Follow the five stored-password conditions in `arch.md` → "Security model" exactly: StrongBox key; per-use strong biometric; invalidated on new enrollment; no backup; delivered only to the paired Mac. **Never put the real Mac password in a probe or a test.** Any change to the Mac's own security settings (e.g. turning Remote Login on for a probe) needs the operator's explicit OK and is reverted afterwards unless they decide otherwise.
 - **Repo hygiene.** No real hostnames, Tailscale names, Bluetooth device names or account names in docs, probe notes, code or commits. Use placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`), so the repo can go public later at no cost. `probes/check-probes.sh` checks probe notes against the machine's real names, read at runtime; `probes/.hygiene-allow` lists stock model names that are fine. Its scope doesn't yet cover the WIP, backlog or commits (backlog: SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE).
 
@@ -129,7 +132,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 **Milestone 2: Keyboard & mouse mode.** The operator's own app replaces the travel keyboard and mouse after login. Plan: `workflow-system/product/wbs.md` (WP1–WP6); design: `arch.md` → "Milestone 2 design detail"; research: `research.md`.
 - **WP1: ✅ shipped 2026-12-09** (commit 24ed201). The scaffold on AGP 9.5.3 / Kotlin 2.4.21 / Compose BOM 2026.12.00, the verify gate, release signing, and the edge-to-edge dark shell with the mode switcher (operator approved the frame). Also delivered: the on-device safe-area guard and the guard paydown.
-- **WP2 (probe):** The soft-keyboard bridge with Gboard. Our own `InputConnection` (design A), or fall back to a diffed text field (B). **This is M2's riskiest unknown**, so it runs right after the scaffold.
+- **WP2: ✅ shipped 2026-12-09** (commit 646a112). The soft-keyboard bridge probe: **design A works**. Under the arch flags Gboard sends each keystroke as an immediate `commitText` or a `KEYCODE_DEL` / `KEYCODE_ENTER` key event, with no composing and no auto-correct, and the empty-editor Backspace needs no sentinel. The operator kept the visible-password variation (it costs glide typing and the emoji panel). Evidence: `probes.md` §M2 WP2; the bridge (`ui/keyboard/`) is kept for WP4.
 - **WP3:** `HidService`: one HID thread; Mac-initiated pairing; wake on demand, with input buffered and a 3 s timeout drop; the wake log; the first phone-side ⌘⇧O / ⌘↵ in `../claudesk-scratch`.
 - **WP4:** Keyboard mode: `KeyMapper` with macOS Option sequences and `TypeResult`, the sticky modifier row (the real ⌘), and Launch Claudesk.
 - **WP5:** Trackpoint: a plateau curve with optional negative inertia, about 100 reports/s, clicks/drag/scroll, and the keyboard ↔ pointer layout.
@@ -155,6 +158,6 @@ Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 star
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **M2 HID code is our own + Apache-2.0 WearMouse, no GPL** (operator, M2 arch, 2026-12-09). It starts from the M1 harness (`HidProbe.kt` at tag `m1-probe-harness`), copies from Google's WearMouse sample with its notice kept, and only reads GPL-3.0 Bluetooth Remote, so the repo's licence stays open.
-- **The soft keyboard is bridged through our own `InputConnection`, not key events** (M2 arch): Gboard commits text rather than sending key events. No local text buffer: the Mac's field is the document. WP2 spikes it; a diffed text field is the fallback.
+- **The soft keyboard is bridged through our own `InputConnection`, not key events** (M2 arch, confirmed by WP2 2026-12-09): Gboard commits text rather than sending key events. No local text buffer: the Mac's field is the document. The visible-password variation stays (operator): without it Gboard auto-corrects despite `NO_SUGGESTIONS`.
 - **Wake on demand buffers input with a timeout** (M2 arch): the first key after idle arrives about 1 s late rather than being lost. After 3 s the buffer is dropped with a visible notice, so stale keys never arrive.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.
