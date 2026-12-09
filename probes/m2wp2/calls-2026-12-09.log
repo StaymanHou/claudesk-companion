@@ -1,0 +1,250 @@
+# M2 WP2 Gboard call log (probes/m2wp2/drive-gboard.sh), 2026-12-09
+# Gboard 18.6.8.1002251336-release-arm64-v8a
+# Android 17, Pixel 8a
+12-09 16:45:11.702  6934  6934 I Companion: MARK run start 2026-12-09T16:45:09
+12-09 16:45:19.328  6992  6992 I Companion: MARK A/config visible-password=on sentinel=off
+12-09 16:45:22.319 27526 27526 D Companion: IME session start inputType=0x80091 imeOptions=0x11000001 sentinel=off
+12-09 16:45:22.321 27526 27526 D Companion: IME session start inputType=0x80091 imeOptions=0x11000001 sentinel=off
+12-09 16:45:22.321 27526 27526 D Companion: IME closeConnection()
+12-09 16:45:22.377 27526 27526 D Companion: IME requestCursorUpdates(2) -> false
+12-09 16:45:22.378 27526 27526 D Companion: IME getTextBeforeCursor(600, 1) -> ""
+12-09 16:45:22.378 27526 27526 D Companion: IME getTextAfterCursor(600, 1) -> ""
+12-09 16:45:22.378 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:45:27.265  7073  7073 I Companion: MARK A/backspace-empty
+12-09 16:45:30.799 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:45:30.800 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:30.800 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:45:30.800 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:31.416  7198  7198 I Companion: MARK A/paste from the clipboard bar
+12-09 16:45:35.022 27526 27526 D Companion: IME commitText("pasted-probe-A", 1)
+12-09 16:45:35.023 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:35.743  7253  7253 I Companion: MARK A/letters h i
+12-09 16:45:39.352 27526 27526 D Companion: IME commitText("h", 1)
+12-09 16:45:39.354 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:43.457 27526 27526 D Companion: IME commitText("i", 1)
+12-09 16:45:43.459 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:44.101  7352  7352 I Companion: MARK A/shift a
+12-09 16:45:47.704 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_SHIFT_LEFT(59))
+12-09 16:45:47.705 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:47.730 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_SHIFT_LEFT(59) meta=0x1)
+12-09 16:45:47.730 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:51.792 27526 27526 D Companion: IME commitText("A", 1)
+12-09 16:45:51.793 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:45:52.426  7417  7417 I Companion: MARK A/digits 1 2
+12-09 16:45:56.006 27526 27526 D Companion: IME commitText("1", 1)
+12-09 16:45:56.008 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:00.096 27526 27526 D Companion: IME commitText("2", 1)
+12-09 16:46:00.097 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:00.756  7476  7476 I Companion: MARK A/symbols @ #
+12-09 16:46:08.422 27526 27526 D Companion: IME commitText("@", 1)
+12-09 16:46:08.423 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:12.548 27526 27526 D Companion: IME commitText("#", 1)
+12-09 16:46:12.549 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:17.389  7615  7615 I Companion: MARK A/space
+12-09 16:46:20.921 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:46:20.923 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:21.562  7646  7646 I Companion: MARK A/backspace-after-x
+12-09 16:46:25.165 27526 27526 D Companion: IME commitText("x", 1)
+12-09 16:46:25.165 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:29.252 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:46:29.254 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:29.254 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:46:29.254 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:29.875  7757  7757 I Companion: MARK A/enter
+12-09 16:46:33.509 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_ENTER(66))
+12-09 16:46:33.510 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:33.510 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_ENTER(66))
+12-09 16:46:33.510 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:34.161  7795  7795 I Companion: MARK A/period
+12-09 16:46:37.793 27526 27526 D Companion: IME commitText(".", 1)
+12-09 16:46:37.795 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:38.425  7832  7832 I Companion: MARK A/double-space
+12-09 16:46:42.059 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:46:42.060 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:46.221 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:46:46.221 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:46.857  7898  7898 I Companion: MARK A/typo t e h space
+12-09 16:46:50.440 27526 27526 D Companion: IME commitText("t", 1)
+12-09 16:46:50.441 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:54.652 27526 27526 D Companion: IME commitText("e", 1)
+12-09 16:46:54.653 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:46:58.780 27526 27526 D Companion: IME commitText("h", 1)
+12-09 16:46:58.782 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:02.768 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:47:02.770 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:03.396  8025  8025 I Companion: MARK A/long-press e (default alternate)
+12-09 16:47:08.427 27526 27526 D Companion: IME commitText("é" [U+00E9], 1)
+12-09 16:47:08.428 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:09.157  8100  8100 I Companion: MARK A/long-press e -> è
+12-09 16:47:17.937 27526 27526 D Companion: IME commitText("è" [U+00E8], 1)
+12-09 16:47:17.938 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:18.688  8199  8199 I Companion: MARK A/emoji
+12-09 16:47:39.744  8356  8356 I Companion: MARK A/emoji-panel-refused
+12-09 16:47:39.845  8360  8360 I Companion: MARK A/glide hello
+12-09 16:47:45.753 27526 27526 D Companion: IME commitText("o", 1)
+12-09 16:47:45.755 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:47.398  8483  8483 I Companion: MARK A/glide then space
+12-09 16:47:50.948 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:47:50.951 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:47:51.582  8522  8522 I Companion: MARK A/end
+12-09 16:47:51.858 27526 27526 D Companion: IME closeConnection()
+12-09 16:47:51.867 27526 27526 D Companion: IME session end
+12-09 16:48:22.408  8720  8720 I Companion: MARK B/config visible-password=off sentinel=off
+12-09 16:48:25.396 27526 27526 D Companion: IME session start inputType=0x80001 imeOptions=0x11000001 sentinel=off
+12-09 16:48:25.398 27526 27526 D Companion: IME session start inputType=0x80001 imeOptions=0x11000001 sentinel=off
+12-09 16:48:25.399 27526 27526 D Companion: IME closeConnection()
+12-09 16:48:25.415 27526 27526 D Companion: IME requestCursorUpdates(2) -> false
+12-09 16:48:25.434 27526 27526 D Companion: IME getTextBeforeCursor(600, 1) -> ""
+12-09 16:48:25.434 27526 27526 D Companion: IME getTextAfterCursor(600, 1) -> ""
+12-09 16:48:25.434 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:48:25.440 27526 27526 D Companion: IME finishComposingText()
+12-09 16:48:25.440 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:30.111  8769  8769 I Companion: MARK B/backspace-empty
+12-09 16:48:33.735 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:48:33.736 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:33.736 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:48:33.736 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:34.374  8802  8802 I Companion: MARK B/paste from the clipboard bar
+12-09 16:48:46.088 27526 27526 D Companion: IME finishComposingText()
+12-09 16:48:46.089 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:46.096 27526 27526 D Companion: IME commitText("pasted-probe-B", 1)
+12-09 16:48:46.097 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:50.758  8914  8914 I Companion: MARK B/letters h i
+12-09 16:48:54.382 27526 27526 D Companion: IME commitText("h", 1)
+12-09 16:48:54.384 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:58.456 27526 27526 D Companion: IME commitText("i", 1)
+12-09 16:48:58.457 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:48:59.106  8972  8972 I Companion: MARK B/shift a
+12-09 16:49:02.684 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_SHIFT_LEFT(59))
+12-09 16:49:02.686 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:02.695 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_SHIFT_LEFT(59) meta=0x1)
+12-09 16:49:02.696 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:06.887 27526 27526 D Companion: IME commitText("A", 1)
+12-09 16:49:06.888 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:07.513  9034  9034 I Companion: MARK B/digits 1 2
+12-09 16:49:11.199 27526 27526 D Companion: IME commitText("q", 1)
+12-09 16:49:11.200 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:15.318 27526 27526 D Companion: IME commitText("w", 1)
+12-09 16:49:15.319 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:15.943  9101  9101 I Companion: MARK B/symbols @ #
+12-09 16:49:23.563 27526 27526 D Companion: IME commitText("@", 1)
+12-09 16:49:23.565 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:27.663 27526 27526 D Companion: IME commitText("#", 1)
+12-09 16:49:27.664 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:32.317  9240  9240 I Companion: MARK B/space
+12-09 16:49:35.903 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:49:35.905 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:36.545  9288  9288 I Companion: MARK B/backspace-after-x
+12-09 16:49:40.076 27526 27526 D Companion: IME commitText("x", 1)
+12-09 16:49:40.077 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:44.183 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:49:44.184 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:44.184 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:49:44.184 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:44.817  9398  9398 I Companion: MARK B/enter
+12-09 16:49:48.352 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:48.352 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:48.352 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:48.355 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:48.355 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:48.356 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:48.358 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_ENTER(66))
+12-09 16:49:48.359 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:48.359 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_ENTER(66))
+12-09 16:49:48.359 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:49.012  9459  9459 I Companion: MARK B/period
+12-09 16:49:52.545 27526 27526 D Companion: IME commitText(".", 1)
+12-09 16:49:52.546 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:52.547 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:52.547 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:52.548 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:52.566 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:52.566 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:52.566 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:52.580 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:52.580 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:52.580 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:52.583 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:52.583 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:52.583 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:53.216  9506  9506 I Companion: MARK B/double-space
+12-09 16:49:56.844 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:49:56.846 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:49:56.847 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:56.848 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:56.848 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:49:56.853 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:49:56.854 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:49:56.854 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:50:00.971 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:50:00.971 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:00.972 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:50:00.972 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:50:00.972 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:50:00.976 27526 27526 D Companion: IME getTextBeforeCursor(4096, 1) -> ""
+12-09 16:50:00.976 27526 27526 D Companion: IME getTextAfterCursor(4096, 1) -> ""
+12-09 16:50:00.976 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:50:01.625  9568  9568 I Companion: MARK B/typo t e h space
+12-09 16:50:05.189 27526 27526 D Companion: IME commitText("t", 1)
+12-09 16:50:05.190 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:09.267 27526 27526 D Companion: IME commitText("e", 1)
+12-09 16:50:09.268 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:13.382 27526 27526 D Companion: IME commitText("h", 1)
+12-09 16:50:13.382 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:17.407 27526 27526 D Companion: IME beginBatchEdit()
+12-09 16:50:17.411 27526 27526 D Companion: IME deleteSurroundingText(3, 0)
+12-09 16:50:17.412 27526 27526 D Companion: IME commitCorrection(CorrectionInfo{#25 "" -> "the "})
+12-09 16:50:17.412 27526 27526 D Companion: IME commitText("the ", 1)
+12-09 16:50:17.412 27526 27526 D Companion: IME endBatchEdit()
+12-09 16:50:17.412 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:18.054  9786  9786 I Companion: MARK B/long-press e (default alternate)
+12-09 16:50:23.006 27526 27526 D Companion: IME commitText("3", 1)
+12-09 16:50:23.006 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:23.747  9931  9931 I Companion: MARK B/long-press e -> è
+12-09 16:50:32.391 27526 27526 D Companion: IME commitText("è" [U+00E8], 1)
+12-09 16:50:32.393 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:33.140 10005 10005 I Companion: MARK B/emoji
+12-09 16:50:41.318 10059 10059 I Companion: MARK B/emoji-panel-opened
+12-09 16:50:41.659 27526 27526 D Companion: IME commitText("😀" [U+1F600], 1)
+12-09 16:50:41.660 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:46.704 10109 10109 I Companion: MARK B/glide hello
+12-09 16:50:52.652 27526 27526 D Companion: IME commitText(" hello", 1)
+12-09 16:50:52.653 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:54.219 10222 10222 I Companion: MARK B/glide then space
+12-09 16:50:57.800 27526 27526 D Companion: IME commitText(" ", 1)
+12-09 16:50:57.801 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:58.462 10273 10273 I Companion: MARK B/end
+12-09 16:50:58.796 27526 27526 D Companion: IME finishComposingText()
+12-09 16:50:58.796 27526 27526 D Companion: IME -> updateSelection(0, 0)
+12-09 16:50:58.796 27526 27526 D Companion: IME closeConnection()
+12-09 16:50:59.204 27526 27526 D Companion: IME session end
+12-09 16:51:09.789 10359 10359 I Companion: MARK C/config visible-password=on sentinel=on
+12-09 16:51:12.775 27526 27526 D Companion: IME session start inputType=0x80091 imeOptions=0x11000001 sentinel=on
+12-09 16:51:12.788 27526 27526 D Companion: IME session start inputType=0x80091 imeOptions=0x11000001 sentinel=on
+12-09 16:51:12.788 27526 27526 D Companion: IME closeConnection()
+12-09 16:51:12.806 27526 27526 D Companion: IME getTextBeforeCursor(600, 1) -> " "
+12-09 16:51:12.806 27526 27526 D Companion: IME getTextAfterCursor(600, 1) -> ""
+12-09 16:51:12.806 27526 27526 D Companion: IME getSelectedText(1) -> null
+12-09 16:51:12.806 27526 27526 D Companion: IME requestCursorUpdates(2) -> false
+12-09 16:51:17.733 10421 10421 I Companion: MARK C/backspace-empty
+12-09 16:51:21.315 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:51:21.317 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:21.318 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:51:21.318 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:21.946 10453 10453 I Companion: MARK C/letters h i
+12-09 16:51:25.622 27526 27526 D Companion: IME commitText("h", 1)
+12-09 16:51:25.623 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:29.604 27526 27526 D Companion: IME commitText("i", 1)
+12-09 16:51:29.605 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:30.251 10521 10521 I Companion: MARK C/backspace-after-i
+12-09 16:51:33.959 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:51:33.961 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:33.961 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:51:33.961 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:34.603 10552 10552 I Companion: MARK C/backspace-again
+12-09 16:51:37.989 27526 27526 D Companion: IME sendKeyEvent(DOWN KEYCODE_DEL(67))
+12-09 16:51:37.990 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:37.990 27526 27526 D Companion: IME sendKeyEvent(UP KEYCODE_DEL(67))
+12-09 16:51:37.990 27526 27526 D Companion: IME -> updateSelection(1, 1)
+12-09 16:51:38.642 10589 10589 I Companion: MARK C/end
+12-09 16:51:38.749 10592 10592 I Companion: MARK run end

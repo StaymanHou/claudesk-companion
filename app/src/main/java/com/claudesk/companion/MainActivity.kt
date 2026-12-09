@@ -1,5 +1,6 @@
 package com.claudesk.companion
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,5 +13,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { CompanionTheme { CompanionApp() } }
+        ProbeClip.handle(this, intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ProbeClip.handle(this, intent)
     }
 }

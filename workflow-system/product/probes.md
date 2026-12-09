@@ -4,9 +4,9 @@ state: complete
 updated: 2026-12-09
 ---
 
-# Milestone 1 probes: evidence and verdicts
+# Probes: evidence and verdicts (Milestones 1–2)
 
-One section per WBS work package (`archive/milestone-1-feasibility-probes/wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict (or **not run** for a conditional probe whose trigger never fired) and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
+One section per probe work package: Milestone 1's WPs (`archive/milestone-1-feasibility-probes/wbs.md`), then Milestone 2's probe WPs (`wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict (or **not run** for a conditional probe whose trigger never fired) and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
 
 ## Milestone 1 verdicts
 
@@ -334,3 +334,62 @@ _Update 2 (operator, 2026-12-08): **M3 is back in its original slot**, and the P
 - **Install path:** sideloading the release-signed build over `adb` on Android 17 shows no developer-verification step.
 - **Operator's read of this table (2026-12-08):** "that's really no good then with oneplus". Through M4 the companion keys act by sending Bluetooth keystrokes, so on the OnePlus they'd light up and nothing would happen in Claudesk. It can show layout and feel only, until M5's network link.
 - M4 Dictate inputs are in backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: continuous capture, streaming in a bounded live view, a vocabulary fix-up map, never auto-send, token keys `1`–`5` / `A`–`C` / `vh` / newline.
+
+## M2 WP2: Soft-keyboard bridge (Gboard, Pixel 8a)
+
+**Question (WBS WP2):** with our own `InputConnection` and the arch's flags, what exactly does Gboard call per keystroke? Does it compose or auto-correct anyway, and does Backspace on an empty editor send anything?
+
+- **Setup (2026-12-09):** the debug app's Keyboard & mouse mode, a "Type here" surface on `HidInputConnection` (`app/src/main/java/com/claudesk/companion/ui/keyboard/`), which keeps no local text and logs every call (`IME …`, tag `Companion`). Gboard 18.6.8, Android 17, Pixel 8a.
+- **Method:** `probes/m2wp2/drive-gboard.sh` drives Gboard itself. Keys are found by their accessibility labels in `uiautomator dump --windows`. Taps, long-presses and glides are real touch events (`input tap` / `input motionevent`) on Gboard's window, so Gboard handles them as keystrokes. The paste comes from Gboard's clipboard: the debug app puts the probe string on the clipboard itself (`--es probeClip`), and the driver taps the clip in Gboard's toolbar when it's offered (config A) or in Gboard's clipboard panel otherwise (config B). Each step is bracketed by a `MARK` line in the same log, and each configuration is confirmed from its own `session start` line before any keystroke. Every keystroke in the WBS list was agent-driven, so no operator typing session was needed.
+- **Safety:** `adb shell input` types into whatever has focus, and Gboard is shared by every app, so the driver checks before every input action that the app's own window has focus, and aborts otherwise. It never opens another app. (An earlier version filled the clipboard through the Settings search field, and its keystrokes left a draft in a chat app that came to the front; that version was replaced, and its log discarded.)
+- **Raw log:** `probes/m2wp2/calls-2026-12-09.log` (one run of the three configurations; the table below quotes it).
+- **Configurations** (debug switches in the app):
+  - **A, the design flags:** `inputType=0x80091` (`TEXT | VISIBLE_PASSWORD | NO_SUGGESTIONS`), `imeOptions=0x11000001` (`ACTION_NONE | NO_PERSONALIZED_LEARNING | NO_EXTRACT_UI`).
+  - **B, without the visible-password variation:** `inputType=0x80001`, to see what that variation buys and costs.
+  - **C, A plus the empty-editor sentinel:** the getters report one space before the cursor.
+
+### Call-log table
+
+Calls as logged, in order. Every edit is followed by our own `-> updateSelection(0, 0)` report (left out here). Gboard's getter calls (`getTextBeforeCursor(4096, 1)` and the like, all answered `""`) are left out too.
+
+| Keystroke | A: design flags | B: no visible-password variation | C: sentinel on |
+|---|---|---|---|
+| letters (`h`, `i`) | `commitText("h", 1)`, `commitText("i", 1)` | same as A | same as A |
+| Shift, then `A` | `sendKeyEvent(DOWN KEYCODE_SHIFT_LEFT(59))`, `sendKeyEvent(UP KEYCODE_SHIFT_LEFT(59) meta=0x1)`, `commitText("A", 1)` | same as A | not run |
+| digits (`1`, `2`) | `commitText("1", 1)`, `commitText("2", 1)` | no number row: the taps hit the `q`/`w` digit hints → `commitText("q", 1)`, `commitText("w", 1)` | not run |
+| symbols (`@`, `#`, via `?123`) | `commitText("@", 1)`, `commitText("#", 1)` | same as A | not run |
+| space | `commitText(" ", 1)` | same as A | not run |
+| Backspace with text (after `x`) | `commitText("x", 1)`, then `sendKeyEvent(DOWN KEYCODE_DEL(67))`, `sendKeyEvent(UP KEYCODE_DEL(67))` | same as A | after `i`: same key events |
+| Backspace on an empty editor (fresh session) | `sendKeyEvent(DOWN KEYCODE_DEL(67))`, `sendKeyEvent(UP KEYCODE_DEL(67))` | same as A | same as A |
+| Enter | `sendKeyEvent(DOWN KEYCODE_ENTER(66))`, `sendKeyEvent(UP KEYCODE_ENTER(66))` | same as A | not run |
+| period | `commitText(".", 1)` | same as A | not run |
+| double space | `commitText(" ", 1)` twice (no auto-period) | same as A | not run |
+| typo `teh` + space | `commitText("t", 1)` … `commitText("h", 1)`, `commitText(" ", 1)` (**not corrected**) | `commitText("t", 1)` … `commitText("h", 1)`, then **auto-corrected:** `beginBatchEdit()`, `deleteSurroundingText(3, 0)`, `commitCorrection(CorrectionInfo{#25 "" -> "the "})`, `commitText("the ", 1)`, `endBatchEdit()` | not run |
+| long-press alternate (`e`, popup default) | `commitText("é" [U+00E9], 1)` | the default is the digit hint: `commitText("3", 1)` | not run |
+| long-press alternate (`e`, slide to `è`) | `commitText("è" [U+00E8], 1)` | same as A | not run |
+| emoji | **refused:** the emoji key shows "This app does not support images here" and no panel opens | the panel opens (bottom-row emoji key); 😀 → `commitText("😀" [U+1F600], 1)` | not run |
+| glide (`h-e-l-o`) | **off:** only the key under the finger at release, `commitText("o", 1)` | **works:** `commitText(" hello", 1)` (one call, with a leading space) | not run |
+| paste from the clipboard bar | `commitText("pasted-probe-A", 1)` | `finishComposingText()`, `commitText("pasted-probe-B", 1)` | not run |
+
+### Findings
+
+- **No composing in any configuration.** Under A and B every keystroke is a prompt `commitText` or a key event. `setComposingText` was never called. (B adds stray `finishComposingText()` calls: at session start, before the paste, and when the session ends.)
+- **No auto-correct under A.** `teh ` stays `teh `, and a double space stays two spaces. Under B Gboard shows a suggestion strip after typing and auto-corrects, both *despite* `NO_SUGGESTIONS`, rewriting text it remembers typing: we report an empty editor, yet it sends `deleteSurroundingText(3, 0)`. So **the visible-password variation is what keeps Gboard key-like.**
+- **Backspace is always a key event:** `KEYCODE_DEL` down/up, on an empty editor too, with or without the sentinel (C behaves exactly like A). **The sentinel isn't needed** (WBS 2.3 not triggered).
+- **Enter is a key event** (`KEYCODE_ENTER`), not `performEditorAction`, under `IME_ACTION_NONE`.
+- **Shift is reported as key events** (`KEYCODE_SHIFT_LEFT` down/up) before the already-upper-case `commitText("A", 1)`.
+- **Long-press alternates commit precomposed characters** (`é` U+00E9, `è` U+00E8), never `e` + a combining accent.
+- **What A costs:** glide typing and Gboard's emoji panel are off. B gets both back (an emoji arrives as one `commitText`), but brings auto-correct, loses the number row, and long-pressing `e` gives a digit.
+- **Session plumbing:** a session start calls `createInputConnection` twice and closes the first connection at once (in the recorded run, two `session start` lines per configuration; earlier runs logged more, from extra session restarts), so each call gets its own `HidInputConnection`.
+
+### What WP4 takes from this
+
+- `commitText(text)` → `HidService.sendText(text)` (a paste is one call carrying the whole string). Non-ASCII from long-press goes through `KeyMapper`'s Option sequences (é = ⌥E e), and an emoji is reported by `TypeResult` as untypable.
+- `KEYCODE_DEL` → Backspace; `KEYCODE_ENTER` → Return. **Modifier-only key events (`KEYCODE_SHIFT_*`) are dropped**: the case is already in the committed text, and the real ⌘ ⌥ ⌃ ⇧ come from the modifier row.
+- `deleteSurroundingText(n, 0)` → n Backspaces. Not seen under A, but cheap and correct if Gboard ever sends it.
+- No sentinel and no composing handling needed. The probe's debug switches (sentinel, visible-password variation) go in WP4.
+
+**Verdict:** design A works. Under the arch's flags Gboard sends each keystroke as a prompt `commitText` or a `KEYCODE_DEL` / `KEYCODE_ENTER` key event, with no composing and no auto-correct, and Backspace on an empty editor is covered natively. The cost is no glide typing and no emoji panel (emoji aren't typable over HID anyway).
+
+**Operator (2026-12-09, WP2 verify-human):** A, keeping the visible-password variation: no glide, and no auto-correct reaching prompts or shell commands.
+

@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# On-device check of the soft-keyboard bridge (M2 WP2): tapping the Keyboard & mouse mode's
+# "Type here" surface opens a text input session on OUR InputConnection with the pinned EditorInfo
+# flags, and a real Gboard key tap reaches it as `commitText("a", 1)`. Keys are found by their
+# accessibility labels (`uiautomator dump --windows` lists Gboard's keys by content-desc), never by
+# hard-coded coordinates.
+#
+#   scripts/check-ime-bridge.sh <package>
+#       live: one adb device, unlocked, Gboard as the keyboard. Force-stops and starts <package>,
+#       taps "Type here", then Gboard's "a" key, and checks logcat (tag Companion).
+#   scripts/check-ime-bridge.sh --find <ui.xml> <package> <label>
+#       prints "x y", the centre of the smallest node of <package> whose text or content-desc is
+#       exactly <label> (exit 1 if none). Reused by the WP2 probe driver.
+#   scripts/check-ime-bridge.sh --check-log <logcat.txt>
+#       checks a saved `adb logcat -d -s 'Companion:*'` capture (self-test).
+#
+# Exit codes: 0 ok, 1 check failed, 2 usage / environment (no device, phone locked, no Gboard).
+set -uo pipefail
+
+INPUT_TYPE=0x80091      # EditorFlags.INPUT_TYPE (pinned by EditorFlagsTest)
+IME_OPTIONS=0x11000001  # EditorFlags.IME_OPTIONS
+GBOARD=com.google.android.inputmethod.latin
+
+usage() { sed -n '2,19p' "$0" >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+
+find_node() { # <ui.xml> <package> <label>
+  python3 -I - "$1" "$2" "$3" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+path, pkg, label = sys.argv[1:4]
+try:
+    root = ET.parse(path).getroot()
+except (ET.ParseError, OSError) as e:
+    print(f"cannot read {path}: {e}", file=sys.stderr); sys.exit(2)
+B = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+best = None
+for n in root.iter("node"):
+    if n.get("package") != pkg or label not in (n.get("text"), n.get("content-desc")):
+        continue
+    m = B.search(n.get("bounds") or "")
+    if not m:
+        continue
+    l, t, r, b = map(int, m.groups())
+    area = (r - l) * (b - t)
+    if area > 0 and (best is None or area < best[0]):
+        best = (area, (l + r) // 2, (t + b) // 2)
+if best is None:
+    sys.exit(1)
+print(best[1], best[2])
+PY
+}
+
+check_log() { # <logcat.txt>
+  python3 -I - "$1" "$INPUT_TYPE" "$IME_OPTIONS" <<'PY'
+import re, sys
+path, itype, iopts = sys.argv[1:4]
+try:
+    lines = [l for l in open(path, encoding="utf-8", errors="replace") if " Companion: IME " in l]
+except OSError as e:
+    print(f"cannot read {path}: {e}", file=sys.stderr); sys.exit(2)
+fail = 0
+start = next((i for i, l in enumerate(lines)
+              if re.search(rf"IME session start inputType={itype} imeOptions={iopts} ", l)), None)
+if start is None:
+    print(f"FAIL: no 'IME session start inputType={itype} imeOptions={iopts}' line"); fail = 1
+    others = [l.strip() for l in lines if "IME session start" in l]
+    if others:
+        print(f"      saw instead: {others[0]}")
+elif not any('IME commitText("a", 1)' in l for l in lines[start + 1:]):
+    print('FAIL: no IME commitText("a", 1) after the session start'); fail = 1
+print(f"checked {len(lines)} IME line(s)")
+print("OK" if not fail else "check-ime-bridge: FAILED")
+sys.exit(fail)
+PY
+}
+
+case "$1" in
+  --find) [[ $# -eq 4 ]] || usage; find_node "$2" "$3" "$4"; exit $? ;;
+  --check-log) [[ $# -eq 2 ]] || usage; check_log "$2"; exit $? ;;
+  -*) usage ;;
+esac
+[[ $# -eq 1 ]] || usage
+pkg="$1"
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/check-ime-bridge.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+dump() { # <out.xml> [--windows]
+  adb shell uiautomator dump ${2:-} /sdcard/check-ime-bridge.xml </dev/null >/dev/null 2>&1
+  adb pull /sdcard/check-ime-bridge.xml "$1" </dev/null >/dev/null 2>&1
+  local rc=$?
+  adb shell rm -f /sdcard/check-ime-bridge.xml </dev/null >/dev/null 2>&1
+  return $rc
+}
+
+adb shell dumpsys window </dev/null >"$work/window.txt" 2>/dev/null || { echo "adb: no device" >&2; exit 2; }
+if grep -q 'isKeyguardShowing=true' "$work/window.txt"; then
+  echo "the phone is locked (secure keyguard): unlock it first" >&2; exit 2
+fi
+adb shell settings get secure default_input_method </dev/null 2>/dev/null | grep -q "^$GBOARD/" \
+  || { echo "Gboard is not the default keyboard" >&2; exit 2; }
+
+adb shell am force-stop "$pkg" </dev/null >/dev/null 2>&1
+adb shell am start -W -n "$pkg/com.claudesk.companion.MainActivity" </dev/null >/dev/null 2>&1 \
+  || { echo "cannot start $pkg" >&2; exit 2; }
+adb logcat -c </dev/null
+
+target=""
+for _ in 1 2 3 4 5; do
+  dump "$work/app.xml" && target="$(find_node "$work/app.xml" "$pkg" "Type here")" && break
+  sleep 1
+done
+[[ -n "$target" ]] || { echo "FAIL: 'Type here' not on screen"; exit 1; }
+adb shell input tap $target </dev/null
+
+key=""
+for _ in 1 2 3 4 5; do
+  sleep 1
+  dump "$work/all.xml" --windows && key="$(find_node "$work/all.xml" "$GBOARD" "a")" && break
+done
+[[ -n "$key" ]] || { echo "FAIL: Gboard did not come up (no 'a' key on screen)"; exit 1; }
+adb shell input tap $key </dev/null
+sleep 1
+adb logcat -d -s 'Companion:*' </dev/null >"$work/log.txt" 2>/dev/null
+check_log "$work/log.txt"

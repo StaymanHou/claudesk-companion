@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.claudesk.companion.ui.keyboard.KeyboardMode
 
 /**
  * The app frame: the mode switcher on top, the active mode in the middle, the connection strip at the
@@ -43,7 +44,7 @@ fun CompanionApp() {
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
             when (mode) {
-                Mode.KeyboardMouse -> KeyboardMousePlaceholder()
+                Mode.KeyboardMouse -> KeyboardMode()
             }
         }
     }
@@ -90,13 +91,4 @@ fun ConnectionStrip() {
             style = MaterialTheme.typography.bodyMedium,
         )
     }
-}
-
-@Composable
-private fun KeyboardMousePlaceholder() {
-    Text(
-        "Keyboard & mouse arrives in WP3–WP5",
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyLarge,
-    )
 }

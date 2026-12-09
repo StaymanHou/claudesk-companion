@@ -1,5 +1,25 @@
 # Backlog
 
+## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
+- **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
+- **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)
+- **Type:** gap
+- **Summary:** Instead of building Session mode (M6), use the official Claude mobile app. The companion gets a button that turns on Claude Code **Remote Control** for one chosen session, then opens the Claude app, ideally straight to that session. Operator: "could be a good enough solution for me so that we don't have to build it out ourselves."
+- **Context:** M6 as planned needs a Claudesk-side stream of one workspace's CC pane plus input into it (an inbox feature-request), and the phone-side rendering. The idea swaps that for (1) a way to enable Remote Control on a specific session from the phone, which probably needs Claudesk (M5's link, or a hotkey/slash command in that session); (2) launching the Claude app, plus a deep link to the session, whose existence is unverified. **Conflicts with `[PRIOR: one-interface-no-app-switching]`**, which says never "go use the other tool for that", even when it's cheaper to build. The operator's own words now favour build cost for this content mode, so the prior may need narrowing (e.g. "controls stay in one app; a full content view may hand off to the official app"), or this stays a stopgap. Also touches `input-device-first` (session mode is the secondary content mode) and M7 (Remote Control may already cover remote use).
+- **Suggested action:** at M6 planning (or sooner, in a roadmap revision): (a) quick-research whether Claude Code Remote Control can be enabled per session non-interactively and whether the Claude Android app has a session deep link; (b) put the prior conflict to the operator: narrow the prior, or keep M6 native; (c) if adopted, M6 shrinks to "enable + open" and M7 may shrink too.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT
+- **Source:** feature:verify-self (M2 WP2 Phase 1)
+- **Target level:** product:wbs (M2 WP4.2: `HidInputConnection` → `HidService`)
+- **Type:** gap
+- **Summary:** WP2's probe sink logs every `InputConnection` call with its text (`IME commitText("a", 1)`) to logcat under `Companion`, in every build type. Keyboard mode will type whatever the operator types on the Mac, including passwords after login.
+- **Context:** Logging the text is the WP2 probe's purpose (the call-log table). The bridge code is kept for WP4 (WBS WP2 success criterion), so the sink travels with it unless WP4 changes it. logcat is readable over adb and in bug reports.
+- **Suggested action:** WP4.2 replaces the logging sink with the `HidService` one; any remaining IME log line carries call kinds and lengths only (e.g. `commitText(len=1)`), never the text, and full-text logging is debug-only behind an explicit switch.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING
 - **Source:** feature:build (WP4b Phase 2)
 - **Target level:** product:wbs (M3 unlock key)

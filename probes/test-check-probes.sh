@@ -138,6 +138,25 @@ fresh; rm "$scratch/scripts/check-release-signing.sh"
 run --complete wp5-p3 >/dev/null; expect "wp5-p3 missing scripts/ guard caught" 1 $?
 fresh; sed -i '' '/^- \*\*Tag:\*\* .m1-probe-harness./d' "$scratch/workflow-system/product/probes.md"
 run --complete wp5-p3 >/dev/null; expect "wp5-p3 dropped tag line caught" 1 $?
+
+# M2 WP2 (m2wp2-p2): the bridge probe's section, verdict, rows, and table <-> raw-log cross-check.
+fresh; run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 on the real tree passes" 0 $?
+fresh; sed -i '' 's/^\*\*Verdict:\*\* design A works\./**Verdict:** maybe./' "$scratch/workflow-system/product/probes.md"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 verdict outside the vocabulary caught" 1 $?
+fresh; sed -i '' '/^| glide (/d' "$scratch/workflow-system/product/probes.md"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing keystroke row caught" 1 $?
+fresh; sed -i '' 's/`commitText("A", 1)`/`commitText("Z", 1)`/' "$scratch/workflow-system/product/probes.md"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 table call absent from the raw log caught" 1 $?
+fresh; rm "$scratch/probes/m2wp2/calls-2026-12-09.log"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing raw log caught" 1 $?
+fresh; sed -i '' '/^\*\*Operator (2026-12-09, WP2 verify-human)/d' "$scratch/workflow-system/product/probes.md"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing operator decision line caught" 1 $?
+fresh; sed -i '' 's/^tap() { local xy; xy="$(key "$1")" || return 1; guard; sh input tap/tap() { local xy; xy="$(key "$1")" || return 1; sh input tap/' "$scratch/probes/m2wp2/drive-gboard.sh"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded tap in the driver caught" 1 $?
+fresh; printf '%s\n' 'sh input text "x"' >>"$scratch/probes/m2wp2/drive-gboard.sh"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 text injection in the driver caught" 1 $?
+fresh; printf '%s\n' 'sh am start -a android.settings.SETTINGS' >>"$scratch/probes/m2wp2/drive-gboard.sh"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 another app launched by the driver caught" 1 $?
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
@@ -172,6 +191,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/../scripts/test-check-manifest-permissions.sh" >/dev/null; expect "perm: test-check-manifest-permissions.sh passes" 0 $?
 "$here/../scripts/test-verify-auto.sh" >/dev/null; expect "gate: test-verify-auto.sh passes" 0 $?
 "$here/../scripts/test-check-ui-safe-area.sh" >/dev/null; expect "ui: test-check-ui-safe-area.sh passes" 0 $?
+"$here/../scripts/test-check-ime-bridge.sh" >/dev/null; expect "ime: test-check-ime-bridge.sh passes" 0 $?
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?

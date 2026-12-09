@@ -141,14 +141,16 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`
 - **Non-ASCII → macOS Option sequences**, as a table: `é` = ⌥E then E (dead key), `ñ` = ⌥N then N, and the same pattern for ⌥U (diaeresis), ⌥\` (grave), ⌥I (circumflex); `—` ⌥⇧-, `–` ⌥-, `“ ”` ⌥[ / ⌥⇧[, `‘ ’` ⌥] / ⌥⇧], `…` ⌥;. ⌥E and ⌥N are confirmed by Apple's docs; the rest are confirmed in Keyboard Viewer during M2 and pinned as unit tests. Characters with no sequence (emoji, CJK, …) come back in `TypeResult.Untypable`, which the UI shows. **Never dropped silently.**
 
 ### KeyboardMode: the soft-keyboard bridge
-- **The design (subject to a spike in M2's first phase):** a Compose input node built on `PlatformTextInputModifierNode` → `establishTextInputSession { startInputMethod(request) }`, whose `createInputConnection(EditorInfo)` returns our own `HidInputConnection`. It keeps **no local text**: the Mac's focused field is the document.
+- **The design (spiked in M2 WP2, 2026-12-09: design A confirmed with Gboard, `probes.md` §M2 WP2):** a Compose input node built on `PlatformTextInputModifierNode` → `establishTextInputSession { startInputMethod(request) }`, whose `createInputConnection(EditorInfo)` returns our own `HidInputConnection`. It keeps **no local text**: the Mac's focused field is the document.
   - `commitText(t)` → `sendText(t)`, applying any armed sticky modifiers to its first character (⌘ armed + `s` = ⌘S).
   - `deleteSurroundingText(n, 0)` and `KEYCODE_DEL` → n× Backspace.
-  - Enter key or IME action → Return.
-  - `setComposingText`: flush-on-commit (only committed text is sent). The flags below should keep Gboard from composing at all.
-- **EditorInfo flags:** `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS | TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, **no** `CAP_SENTENCES`, `IME_FLAG_NO_PERSONALIZED_LEARNING | IME_FLAG_NO_EXTRACT_UI`. Leaving out auto-capitalisation removes the Android half of WP1's `Hello`; macOS's own auto-capitalisation is a Mac setting we don't touch.
-- **Empty-editor Backspace:** if the spike shows Gboard sends nothing when the editor reports no text, the connection reports a one-character sentinel before the cursor, so Backspace always has something to delete.
-- **Fallback (only if the spike fails):** a `BasicTextField` whose edits are diffed into backspaces + new characters, cleared periodically.
+  - Enter key (`KEYCODE_ENTER`; Gboard sends a key event under `IME_ACTION_NONE`) or IME action → Return.
+  - Modifier-only key events (`KEYCODE_SHIFT_*`, which Gboard sends around a shifted letter) are dropped: the case is already in the committed text, and the real modifiers come from the modifier row.
+  - Each `createInputConnection` call gets its own connection (the framework calls it twice per session start and closes the first).
+  - `setComposingText`: flush-on-commit (only committed text is sent). Under the flags below Gboard never composed (WP2).
+- **EditorInfo flags:** `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS | TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, **no** `CAP_SENTENCES`, `IME_ACTION_NONE | IME_FLAG_NO_PERSONALIZED_LEARNING | IME_FLAG_NO_EXTRACT_UI`. **The visible-password variation is what keeps Gboard key-like** (WP2): without it Gboard auto-corrects despite `NO_SUGGESTIONS` and drops its number row. Its cost: no glide typing and no emoji panel. Leaving out auto-capitalisation removes the Android half of WP1's `Hello`; macOS's own auto-capitalisation is a Mac setting we don't touch.
+- **Empty-editor Backspace:** covered natively. Gboard sends `KEYCODE_DEL` even when the editor reports no text (WP2), so no sentinel.
+- **Fallback (not needed, WP2):** a `BasicTextField` whose edits are diffed into backspaces + new characters, cleared periodically.
 - **The modifier row** (always on screen above the IME): ⌘ ⌥ ⌃ ⇧ as sticky toggles (one tap = next key; a long press locks it), Esc, Tab, ← ↑ ↓ →, Return, Delete. Row keys go straight to `sendChord`.
 - **Launch Claudesk:** a macro queued as items: ⌘Space → wait 300 ms → `sendText("Claudesk")` → wait 300 ms → Return. Waits are queue items, so nothing interleaves. The values are tunable after the first real use.
 

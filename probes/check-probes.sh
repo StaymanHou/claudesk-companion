@@ -33,7 +33,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2]..." >&2; exit 2 ;;
   esac
 done
 
@@ -241,6 +241,48 @@ else
         for s in check-manifest-permissions.sh test-check-manifest-permissions.sh check-release-signing.sh; do
           [[ -x "$root/scripts/$s" ]] || err "scripts/$s is missing or not executable"
         done
+        ;;
+      m2wp2-p2)
+        # M2 WP2: the soft-keyboard bridge probe. The section, its verdict, one table row per WBS
+        # keystroke, and every call the table quotes must appear in the raw log.
+        need_heading "M2 WP2: Soft-keyboard bridge \(Gboard, Pixel 8a\)"
+        need_line '^\*\*Verdict:\*\* (design A works|fall back to B)\.' "the M2 WP2 verdict line (design A works | fall back to B)"
+        tsect="$(sed -n '/^### Call-log table$/,/^### /p' "$notes")"
+        [[ -n "$tsect" ]] || err "probes.md lacks the M2 WP2 call-log table"
+        for k in 'letters' 'digits' 'symbols' 'space' 'Backspace with text' 'Backspace on an empty editor' \
+                 'Enter' 'long-press alternate' 'emoji' 'glide' 'paste from the clipboard bar'; do
+          printf '%s\n' "$tsect" | grep -qE "^\| $k" || err "the M2 WP2 call-log table has no '$k' row"
+        done
+        mraw="$root/probes/m2wp2/calls-2026-12-09.log"
+        if [[ -f "$mraw" ]]; then
+          grep -qE '^# Gboard [0-9]' "$mraw" || err "probes/m2wp2/calls-2026-12-09.log lacks its '# Gboard <version>' header"
+          # A quoted call is a code span that starts with a method name and an opening parenthesis.
+          while IFS= read -r q; do
+            grep -qF -- "IME $q" "$mraw" || err "the M2 WP2 table quotes '$q', which isn't in probes/m2wp2/calls-2026-12-09.log"
+          done < <(printf '%s\n' "$tsect" | grep -oE '`[a-zA-Z]+\([^`]*\)`' | tr -d '`' | sort -u)
+        else
+          err "missing probes/m2wp2/calls-2026-12-09.log"
+        fi
+        need_line '^\*\*Operator \([0-9]{4}-[0-9]{2}-[0-9]{2}, WP2 verify-human\):\*\* (A|B)' "the operator's WP2 verdict decision line"
+        # Driver safety (2026-12-09 incident: injected keystrokes reached a chat app that came to the front):
+        # no text or key injection at all, no other app launched, and every tap / touch-down is guarded.
+        drv="$root/probes/m2wp2/drive-gboard.sh"
+        if [[ -f "$drv" ]]; then
+          grep -nE 'input (text|keyevent|keycombination|swipe|press|roll)' "$drv" | grep -v '^[0-9]*: *#' | grep -q . \
+            && err "drive-gboard.sh injects text or keys (input text/keyevent/keycombination/…)"
+          grep -nE 'am start' "$drv" | grep -v '^[0-9]*: *#' | grep -v 'com.claudesk.companion.MainActivity' | grep -q . \
+            && err "drive-gboard.sh starts an activity other than the app's own"
+          awk '
+            /^[[:space:]]*#/ { next }
+            /sh input (tap|motionevent DOWN)/ {
+              line = $0; sub(/sh input (tap|motionevent DOWN).*/, "", line)
+              if (line !~ /guard;[[:space:]]*$/ && prev !~ /^[[:space:]]*guard[[:space:]]*$/) { printf "%d\n", NR; bad = 1 }
+            }
+            NF { prev = $0 }
+            END { exit bad }' "$drv" >/dev/null || err "drive-gboard.sh has an input tap / touch-down not directly preceded by guard"
+        else
+          err "missing probes/m2wp2/drive-gboard.sh"
+        fi
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;
     esac
