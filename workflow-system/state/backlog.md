@@ -10,16 +10,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-## SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS
-- **Source:** feature:build (WP4b Phase 1)
-- **Target level:** product:wbs (M2 UI shell)
-- **Type:** gap
-- **Summary:** On the Pixel 8a (Android 17, API 37) the harness title draws under the status bar: target SDK 35+ enforces edge-to-edge, and the harness applies no window insets.
-- **Context:** `probes.md` §WP4 "Pixel 8a catch-up (WP4b)", screenshot from the release-install check. The product targets the current SDK, so every Compose screen (ModeSwitcher, keyboard, trackpoint, companion keys) is drawn edge-to-edge too. A trackpoint or key under the gesture bar or a cutout would be hard to hit.
-- **Suggested action:** in M2's UI-shell work, wrap screens in `Scaffold`/`safeDrawingPadding()` (or `WindowInsets.safeDrawing`) and check on the Pixel that the top and bottom controls clear the status and gesture bars.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 ## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
 - **Source:** feature:build (WP4 Phase 2)
 - **Target level:** product:wbs (Milestone 4: Dictate key)
@@ -63,10 +53,10 @@
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 4 open findings: 2 MAJOR (`.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 2 MINOR (the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, and the empty-pin MINOR by WP5. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Pointer:** 3 open findings: 1 MAJOR (the adb serial is in commit df59a1f) and 2 MINOR (the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** the `*.p12` fix is a one-liner plus a self-test case. The serial in df59a1f needs a decision before any first push.
+- **Pickup shape:** the serial in df59a1f needs a decision before any first push.
 
 ## Code-quality findings — wp4b-pixel-8a-catch-up-probes (2026-12-09)
 - **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
@@ -82,9 +72,10 @@
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the HID confinement note belongs in M2 planning; the other two are one small task before the M3/M4 dictation reruns.
 
-
-## Code-quality findings — wp5-m1-verdict-and-d1 (2026-12-09)
-- **Pointer:** 2 open MINOR findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): a self-test fixture that depends on section order, and dead `maxSdkVersion` parsing in the permission guard. Resolved: the stale CLAUDE.md line (WP5 finalize); the `wp5-p2` MAJOR and the arch description drift (M1 product-finalize).
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** one small task before M2's `verify-auto.sh`.
+## Code-quality findings — m2-wp1-app-scaffold (2026-12-09)
+- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the docs MAJOR was resolved at WP1 finalize):
+  - 1 MAJOR: the gate doesn't run its guards' self-tests.
+  - 3 MINOR: the safe-area guard ignores side insets; it breaks its exit-code contract on edge inputs; `Mode.fromName` has no production caller.
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.

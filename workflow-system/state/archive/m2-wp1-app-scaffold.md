@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M2 WP1: App scaffold, verify gate and UI shell
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** finalize (complete)
+**Completed:** 2026-12-09 (ship commit 24ed201)
 **Created:** 2026-12-09
 
 ## Problem Statement
@@ -97,11 +98,41 @@ There's no HID, no keyboard and no trackpoint yet. Design source: `arch.md` → 
     — evidence: verify-auto.sh → exit 0; test-check-probes.sh → "54 passed, 0 failed"; test-verify-auto.sh → "25 passed"; test-check-ui-safe-area.sh → "10 passed"; check-probes.sh → OK
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality against the WP1 ship commit ("M2 WP1: app scaffold…")
+- **Path:** Feature > done (archived)
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 2 MAJOR + 3 MINOR auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
-- **Open discoveries:** none
+- **Unvisited:** none
+- **Open discoveries:** 5 code-quality findings (backlog-quality-findings.md § m2-wp1-app-scaffold)
+
+## Code-Quality Review
+
+## Code-Quality Review — m2-wp1-app-scaffold (ship 24ed201, 2026-12-09)
+
+### Strengths
+- Release signing fails loudly: `app/build.gradle.kts:37` always attaches the release config, read only from `CLAUDESK_RELEASE_*` Gradle properties, so a missing property breaks `assembleRelease` instead of producing an unsigned or debug-signed APK. The `.debug` suffix keeps debug installs from replacing the release app.
+- The comments explain why, not what (compileSdk 37.2, the disabled lint nags, the safe-area guard skipping containers).
+- `scripts/check-ui-safe-area.sh` is a well-built reusable tool: clear exit codes, it refuses a locked phone, `--from-files` makes it testable, and it has a 10-case self-test.
+- The guard fixes landed before the gate depended on them (fixture 4i was already failing on the live docs).
+- `scripts/test-verify-auto.sh` pins security settings the APK-level guard can't see, and was mutation-checked.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [scripts/verify-auto.sh:15-18, probes/test-check-probes.sh:174-175] The gate doesn't run the self-tests for its own guards. `test-verify-auto.sh`, `test-check-ui-safe-area.sh` and `test-check-manifest-permissions.sh` run only inside the M1 probe self-test runner. CLAUDE.md says to run only `verify-auto.sh`, so nothing on the normal path notices the gate being weakened. → SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS
+- [CLAUDE.md:18, :53, :76-80; arch.md:23] The docs aren't updated for the `.debug` package id or the new `scripts/check-ui-safe-area.sh` guard. Both live only in the WIP build notes, so a later session could launch the stale release build by the documented id. → SURFACE-2026-12-09-QUALITY-DOCS-DEBUG-ID-AND-SAFE-AREA-GUARD
+
+**MINOR**
+- [scripts/check-ui-safe-area.sh:58-64, :78] Only the top and bottom insets are checked; side insets (cutout or nav bar in landscape, side gesture zones) and `rotation` are ignored. → SURFACE-2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS
+- [scripts/check-ui-safe-area.sh:26, :53, :78] A node without `bounds` crashes with exit 1 (should be 2); with several adb devices attached it reports "adb: no device". → SURFACE-2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT
+- [ui/Mode.kt:17] `Mode.fromName` has no production caller (only `ModeTest`); it's a speculative hook for the DataStore "last mode" setting. → SURFACE-2026-12-09-QUALITY-MODE-FROMNAME-UNUSED
+
+### Assessment
+The scaffold is well built and adds little debt. The Gradle setup is minimal and pinned; the security settings are each put in place and pinned by a structural check; the Compose shell is small and clear. The weakness is where the new pieces are hooked up: the self-tests hang off an M1 probe runner instead of the gate people are told to run, and the debug package id and the reusable safe-area guard live only in a WIP about to be archived, not in CLAUDE.md. Both fixes are cheap.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Build notes (Phase 1, 2026-12-09)
 - **Pins:** the plan said "resolve the newest stable patch versions". The M1 harness had already proven **AGP 9.5.3 / Kotlin 2.4.21 / Compose BOM 2026.12.00** (newer than research's 2026.08.00) and the Gradle 9.9.3 wrapper on this machine, so those were reused; the wrapper was restored byte-exact from tag `m1-probe-harness`. New: ktlint-gradle 15.0.0, JUnit 5.14.5 (kept on 5.x to match the docs; 6.1.3 exists), kotlin-test-junit5 2.4.21, activity-compose 1.13.0. compileSdk is `release(37) { minorApiLevel = 2 }`: BOM 2026.12 needs 37.1+ (a harness finding).
@@ -120,3 +151,24 @@ There's no HID, no keyboard and no trackpoint yet. Design source: `arch.md` → 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:**
+  - The M1 harness had already proven a newer toolchain (AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00) than research found online (BOM 2026.08), so our own archived code was the better version source.
+  - The Pixel's secure keyguard silently turns a `uiautomator dump` into a dump of the lock screen.
+- **Assumptions that held:**
+  - AGP 9's built-in Kotlin with ktlint-gradle 15 and plain JUnit 5 (`useJUnitPlatform`) worked first time with no third-party Android test plugin.
+  - The permission guard catches INTERNET end to end through the gate.
+  - `safeDrawing` insets keep the shell off the system bars on API 37.
+- **Assumptions that were wrong:**
+  - Fixture 4i's fragility wasn't hypothetical: this cycle's own arch revision had already broken it.
+  - "Every node inside the safe area" needed a definition, because edge-to-edge containers legitimately span the screen.
+  - A one-segment switcher wrapped its label. Only the on-device look caught it.
+- **Approach delta:**
+  - Gained a debug `applicationIdSuffix`, an adaptive icon (lint's MissingApplicationIcon), three disabled version-nag lint checks, and a reusable `check-ui-safe-area.sh` with a self-test (codified from the verify-self procedure for WP4/WP5).
+  - One physical step from the operator: unlocking the phone.
+
+## Closure
+> **Feature complete:** M2 WP1 (app scaffold, verify gate and UI shell) has shipped. The product app now builds on the M2 toolchain behind a single verify gate, release-signs with the pinned key, and shows the dark, edge-to-edge shell with the mode switcher on the Pixel. To see it: `zsh -lc './scripts/verify-auto.sh'`, then open "Claudesk Companion" (debug) on the Pixel.
+
+Requester = operator: closure notice for self-record.

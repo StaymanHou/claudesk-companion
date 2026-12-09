@@ -61,16 +61,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # wp3-android-toolchain-and-harness — 2026-12-08
 
-## SURFACE-2026-12-08-QUALITY-GITIGNORE-P12
-- **Source:** feature:review-quality (ship df59a1f)
-- **Severity:** MAJOR
-- **Location:** .gitignore:30-31
-- **Summary:** "Signing keys NEVER enter the repo" ignores `*.jks` / `*.keystore` but not `*.p12`, and the release key is PKCS12 `.p12`.
-- **Why it matters:** if the never-rotate key is ever copied into the tree, `git add -A` would commit it.
-- **Suggested action:** add `*.p12` (and `*.pfx`) to the signing-keys block.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 ## SURFACE-2026-12-08-QUALITY-ADB-SERIAL-IN-WIP
 - **Source:** feature:review-quality (ship df59a1f)
 - **Severity:** MAJOR
@@ -173,24 +163,44 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-# wp5-m1-verdict-and-d1 — 2026-12-09
+# m2-wp1-app-scaffold — 2026-12-09
 
-## SURFACE-2026-12-09-QUALITY-WP5-OPEN-DECISIONS-FIXTURE-ORDER
-- **Source:** feature:review-quality (ship c92cd5d)
-- **Severity:** MINOR
-- **Location:** probes/test-check-probes.sh (4i, "D1 back under Open decisions")
-- **Summary:** the negative case appends its line at the end of `arch.md`, so it's caught only because `## Open decisions` happens to be the file's last section.
-- **Why it matters:** adding a section after Open decisions would break the self-test for a reason unrelated to the guard.
-- **Suggested action:** insert the fixture line right after the `## Open decisions` heading (`sed '/^## Open decisions/a\'`).
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
+## SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS
+- **Source:** feature:review-quality (ship 24ed201)
+- **Severity:** MAJOR
+- **Location:** scripts/verify-auto.sh:15-18; probes/test-check-probes.sh:174-175
+- **Summary:** The gate doesn't run the self-tests for its own guards: `test-verify-auto.sh`, `test-check-ui-safe-area.sh` and `test-check-manifest-permissions.sh` run only as cases inside the M1 probe self-test runner, `probes/test-check-probes.sh`.
+- **Why it matters:** CLAUDE.md says `verify-auto.sh` is the gate and is the one command to run, so the checks that would notice the gate being weakened (e.g. the guard call dropped) never run day to day.
+- **Suggested action:** Add a `scripts/` self-test step to `verify-auto.sh` (they are file-only and fast), or give them a documented entry point outside `probes/`.
+- **Priority:** medium
+- **Status:** pending
 
-## SURFACE-2026-12-09-QUALITY-PERM-GUARD-DEAD-MAXSDK-PARSE
-- **Source:** feature:review-quality (ship c92cd5d)
+## SURFACE-2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS
+- **Source:** feature:review-quality (ship 24ed201)
 - **Severity:** MINOR
-- **Location:** scripts/check-manifest-permissions.sh (the `while read` loop and its two-branch `sed`)
-- **Summary:** `maxSdkVersion` is still captured, through a two-branch `sed` with `-e "t"`, only to be thrown away as `_maxsdk`.
-- **Why it matters:** this is dead parsing in the guard M2's `verify-auto.sh` will depend on.
-- **Suggested action:** a single `s/^uses-permission(-sdk-23)?: name='([^']+)'.*/\2/p` and `while read -r perm`; the self-test stays green.
+- **Location:** scripts/check-ui-safe-area.sh:58-64, :78
+- **Summary:** Only top and bottom insets are kept; left/right insets (a cutout or nav bar on the side in landscape, the side gesture zones) and the dump's `rotation` are ignored, and left/right are checked against the screen edges only.
+- **Why it matters:** In landscape a control under a side cutout passes with OK; the trackpoint WP may use landscape.
+- **Suggested action:** Collect side-hinted frames (`sideHint=LEFT/RIGHT`) for cutout/navigationBars too, and test a landscape fixture.
 - **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT
+- **Source:** feature:review-quality (ship 24ed201)
+- **Severity:** MINOR
+- **Location:** scripts/check-ui-safe-area.sh:26, :53, :78
+- **Summary:** A node without `bounds` makes `box()` return None and crashes Python (exit 1 = 'layout fail' instead of 2); with several adb devices and no `ANDROID_SERIAL`, stderr is suppressed and it says 'adb: no device'.
+- **Why it matters:** The script's value is a clear diagnosis; several devices is a documented real setup (CLAUDE.md).
+- **Suggested action:** Skip nodes without bounds (or exit 2); check `adb get-state` and report 'more than one device: set ANDROID_SERIAL'.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-09-QUALITY-MODE-FROMNAME-UNUSED
+- **Source:** feature:review-quality (ship 24ed201)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/Mode.kt:17
+- **Summary:** `Mode.fromName` has no production caller; `CompanionApp` saves the enum via `rememberSaveable`, and only `ModeTest` calls it.
+- **Why it matters:** A speculative hook for the DataStore 'last mode' setting, whose fallback may need reshaping when the setting arrives.
+- **Suggested action:** Wire it when the 'last mode' DataStore setting lands (WP3 or later), or drop it until then.
+- **Priority:** low
+- **Status:** pending

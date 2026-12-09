@@ -15,7 +15,7 @@ Audience: the single operator. A personal tool, sideloaded, no Play Store. The r
 
 ## Tech Stack
 
-- **Kotlin** + **Jetpack Compose** (Material 3, **dark only**), single `:app` module, application id `com.claudesk.companion`, **minSdk 31**.
+- **Kotlin** + **Jetpack Compose** (Material 3, **dark only**), single `:app` module, application id `com.claudesk.companion`, **minSdk 31**. **Debug builds install as `com.claudesk.companion.debug`**, a separate app beside the release one, so launch/check the id that matches the build you just installed (`am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity` for debug; `com.claudesk.companion/.MainActivity` for release).
 - **Bluetooth HID:** platform `android.bluetooth.BluetoothHidDevice` (Classic HID device role), one keyboard + mouse report descriptor. No third-party Bluetooth library.
 - **Secrets:** `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key (StrongBox when available).
 - **Speech:** platform `SpeechRecognizer`, on-device when available.
@@ -50,10 +50,10 @@ claudesk-companion/
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-└── scripts/                      # check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256 (verify-auto.sh from M2)
+└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), test-*.sh (their self-tests)
 ```
 
-(`app/` arrives with Milestone 2: WBS WP1 scaffolds it. M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the release-signing and merged-manifest permission guards, moved there from the probe harness at WP5.4; `verify-auto.sh` joins them in M2. The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
+(`app/` was scaffolded by M2 WBS WP1 (2026-12-09). M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the gate and its guards (the release-signing and merged-manifest permission guards moved there from the probe harness at WP5.4). The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
 
 ## Dev Environment
 
@@ -75,7 +75,9 @@ Commands run directly on the host. Standard setup and tooling apply.
 
 ```bash
 ./gradlew assembleDebug installDebug     # build + deploy to the connected phone
-adb logcat -s Companion:*                 # the app's log tag
+adb logcat -s 'Companion:*'               # the app's log tag
+./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"   # app in front, phone unlocked: no control under a system bar
+bash probes/test-check-probes.sh          # all guard self-tests (the gate doesn't run them yet: backlog SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS)
 ./scripts/verify-auto.sh                  # the per-phase verify-auto gate (see below)
 ./gradlew assembleRelease                 # release build, signed with the operator's key
 ```
@@ -90,12 +92,14 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - Inside a heredoc script, give every `adb shell` `</dev/null`, or it eats the script's stdin.
 - If the phone is on the Mac's USB bus but `adb devices` stays empty, and `$TMPDIR/adb.501.log` repeats `usb_read failed with status: e00002ed`, restarting the adb server won't help. Ask the operator to turn **USB debugging off and on** and replug (seen on the Pixel 8a, 2026-12-09). No new prompt appears if "Always allow" was ticked before.
 - The test phone is set to stay awake while plugged in (`stay_on_while_plugged_in 3`). `am start -W` hangs while the screen sleeps behind the lock screen.
+- **The Pixel's keyguard is secure:** adb can't dismiss it, and a `uiautomator dump` taken while it shows is the lock screen, not the app. Check `adb shell dumpsys window | grep isKeyguardShowing` before trusting a dump (`check-ui-safe-area.sh` refuses a locked phone), and ask the operator to unlock it when it's `true`.
 - Android 9 has no Wireless debugging. Wi-Fi adb there means `adb tcpip 5555`, which leaves a port open on the LAN, so close it afterwards with `adb usb`.
 
 ## Development Conventions
 
 - **Workflow system.** This project follows the workflow system in `~/.claude/CLAUDE.md` (Product → Feature/Task/Incident). Use `/session-start` to be routed; WIP files go in `workflow-system/state/wip/` (Work Tree format); discoveries go in `workflow-system/state/backlog.md`; closes append to `CHANGELOG.md`; long-command timeouts live in `runtimes.md`.
-- **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` and then the **merged-manifest permission guard**.
+- **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` (lint warnings are errors; three version-nag checks are off so a library release can't turn the gate red overnight) and then the **merged-manifest permission guard**.
+- **On-device layout is checked, not eyeballed.** Screens are edge-to-edge (enforced from target SDK 36), so after any UI change run `scripts/check-ui-safe-area.sh <package> "<expected text>"` with the app in front: every text-bearing or clickable node must sit inside the safe area read from `dumpsys window`.
 - **⚠️ Permission minimalism is enforced, not hoped for.** Through Milestone 4 the merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden** (D1 = Bluetooth HID, so no network need through M4). Check the *merged* manifest, because libraries inject permissions.
 - **`ClaudeskActions` is the stable seam.** Companion UI never calls `HidService` directly. Milestone 5 swaps in a network-link implementation behind the same interface.
 - **One serialized HID report queue.** Every key, chord, text and pointer report goes through `HidService`'s single queue, so a held modifier can never leak between chords.
@@ -124,7 +128,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 ## Current Milestone
 
 **Milestone 2: Keyboard & mouse mode.** The operator's own app replaces the travel keyboard and mouse after login. Plan: `workflow-system/product/wbs.md` (WP1–WP6); design: `arch.md` → "Milestone 2 design detail"; research: `research.md`.
-- **WP1:** App scaffold, the verify gate (`scripts/verify-auto.sh`) and the edge-to-edge UI shell with the mode switcher. Also pays down the wp5 guard MINORs first.
+- **WP1: ✅ shipped 2026-12-09** (commit 24ed201). The scaffold on AGP 9.5.3 / Kotlin 2.4.21 / Compose BOM 2026.12.00, the verify gate, release signing, and the edge-to-edge dark shell with the mode switcher (operator approved the frame). Also delivered: the on-device safe-area guard and the guard paydown.
 - **WP2 (probe):** The soft-keyboard bridge with Gboard. Our own `InputConnection` (design A), or fall back to a diffed text field (B). **This is M2's riskiest unknown**, so it runs right after the scaffold.
 - **WP3:** `HidService`: one HID thread; Mac-initiated pairing; wake on demand, with input buffered and a 3 s timeout drop; the wake log; the first phone-side ⌘⇧O / ⌘↵ in `../claudesk-scratch`.
 - **WP4:** Keyboard mode: `KeyMapper` with macOS Option sequences and `TypeResult`, the sticky modifier row (the real ⌘), and Launch Claudesk.

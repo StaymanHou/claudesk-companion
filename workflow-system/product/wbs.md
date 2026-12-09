@@ -21,19 +21,19 @@ updated: 2026-12-09
 
 ---
 
-### WP1: App scaffold, verify gate and UI shell
+### WP1: App scaffold, verify gate and UI shell ✅ SHIPPED 2026-12-09 (commit 24ed201)
 **Description:** The product's `:app` module on the M2 toolchain, with the verify-auto gate that every later WP runs and the edge-to-edge UI shell with the mode switcher. No HID yet.
 **Milestone:** 2
 **Dependencies:** none
 **Size:** M
 **Tasks:**
-- [ ] 1.1 Pay down the two wp5 quality MINORs in the guards before `verify-auto.sh` depends on them: the self-test fixture that depends on section order; the dead `maxSdkVersion` parsing in `check-manifest-permissions.sh` (`backlog-quality-findings.md` § wp5-m1-verdict-and-d1).
-- [ ] 1.2 Gradle project: wrapper, version catalog with exact pins, AGP 9.5.x with built-in Kotlin, the Compose compiler plugin, Compose BOM (≥ 2026.08.00), `compileSdk`/`targetSdk` 37, `minSdk` 31, `applicationId com.claudesk.companion`, `org.jlleitschuh.gradle.ktlint` 15.x, plain JUnit Jupiter with `useJUnitPlatform()`. One trivial JVM test proves the test wiring.
-- [ ] 1.3 Release signing from `~/.gradle/gradle.properties` (`CLAUDESK_RELEASE_*`, never read or printed by the agent); `assembleRelease` passes `scripts/check-release-signing.sh`. Add `*.p12` to `.gitignore` while here (the wp3 quality MAJOR: the release key is PKCS12, and only `*.jks` / `*.keystore` are ignored today).
-- [ ] 1.4 `scripts/verify-auto.sh`: `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then `check-manifest-permissions.sh` on the built APK. Lint warnings are errors. Add a `runtimes.md` entry after the first timed run.
-- [ ] 1.5 Manifest: `allowBackup="false"` + `dataExtractionRules` excluding everything (needed by M3 anyway, costs nothing now). No `INTERNET`, no `androidx.biometric`.
-- [ ] 1.6 UI shell: one `Activity`, Material 3 **dark only**, `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)`, a `ModeSwitcher` with the one mode (Keyboard & mouse), and a placeholder connection strip. Resolves SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS.
-- [ ] 1.7 Install on the Pixel (debug and release builds); screenshot shows nothing under the status bar, cutout or gesture bar.
+- [x] 1.1 Pay down the two wp5 quality MINORs in the guards before `verify-auto.sh` depends on them: the self-test fixture that depends on section order; the dead `maxSdkVersion` parsing in `check-manifest-permissions.sh` (`backlog-quality-findings.md` § wp5-m1-verdict-and-d1).
+- [x] 1.2 Gradle project: wrapper, version catalog with exact pins, AGP 9.5.x with built-in Kotlin, the Compose compiler plugin, Compose BOM (≥ 2026.08.00), `compileSdk`/`targetSdk` 37, `minSdk` 31, `applicationId com.claudesk.companion`, `org.jlleitschuh.gradle.ktlint` 15.x, plain JUnit Jupiter with `useJUnitPlatform()`. One trivial JVM test proves the test wiring.
+- [x] 1.3 Release signing from `~/.gradle/gradle.properties` (`CLAUDESK_RELEASE_*`, never read or printed by the agent); `assembleRelease` passes `scripts/check-release-signing.sh`. Add `*.p12` to `.gitignore` while here (the wp3 quality MAJOR: the release key is PKCS12, and only `*.jks` / `*.keystore` are ignored today).
+- [x] 1.4 `scripts/verify-auto.sh`: `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then `check-manifest-permissions.sh` on the built APK. Lint warnings are errors. Add a `runtimes.md` entry after the first timed run.
+- [x] 1.5 Manifest: `allowBackup="false"` + `dataExtractionRules` excluding everything (needed by M3 anyway, costs nothing now). No `INTERNET`, no `androidx.biometric`.
+- [x] 1.6 UI shell: one `Activity`, Material 3 **dark only**, `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)`, a `ModeSwitcher` with the one mode (Keyboard & mouse), and a placeholder connection strip. Resolves SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS.
+- [x] 1.7 Install on the Pixel (debug and release builds); screenshot shows nothing under the status bar, cutout or gesture bar.
 
 **WP1 → WP2 rationale:** the spike needs an installable app on the Pixel and the gate it'll be checked against. The scaffold is low-risk and proves the AGP 9 toolchain (the youngest part of the stack) before any product code depends on it.
 

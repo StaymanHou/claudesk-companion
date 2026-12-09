@@ -20,7 +20,7 @@ updated: 2026-12-09
 - **Lint and format:** Android Lint + ktlint via `org.jlleitschuh.gradle.ktlint` (15.x, which supports built-in Kotlin; its `ktlintCheck` task is the one `verify-auto.sh` runs). Warnings are errors in the verify gate.
 - **Tests:** JUnit 5 (plain JUnit Jupiter, `testOptions.unitTests.all { it.useJUnitPlatform() }`, no third-party Android JUnit plugin, since every planned test is a local JVM test) + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone, the **Pixel 8a** (see "Verification"). _[2026-12-08, operator, final: the Pixel 8a is the dev phone. An earlier same-day plan used the `<oneplus>`, but WP4 found it can't be a Bluetooth keyboard.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
 - **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 (D1 = Bluetooth HID).
-- **Application id:** `com.claudesk.companion`.
+- **Application id:** `com.claudesk.companion`. Debug builds install as `com.claudesk.companion.debug` (`applicationIdSuffix`), a separate app beside the release one, so a debug install never replaces the release app whose key must never change.
 
 ## Dev Environment
 
@@ -30,7 +30,8 @@ updated: 2026-12-09
 - **Canonical commands** (all from the repo root):
   - `./scripts/verify-auto.sh`: the **single per-phase verify-auto gate**. Runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then the manifest-permission guard (see "Security model").
   - `./gradlew installDebug` (or `adb install -r app/build/outputs/apk/debug/app-debug.apk`) to deploy.
-  - `adb logcat -s Companion:*` to read the app's log tag.
+  - `adb logcat -s 'Companion:*'` to read the app's log tag.
+  - `scripts/check-ui-safe-area.sh <package> "<expected text>"`: the on-device layout guard (app in front, phone unlocked). Every text-bearing or clickable node must lie inside the safe area read from `dumpsys window`. Self-tested from fixtures by `scripts/test-check-ui-safe-area.sh`.
   - Release: `./gradlew assembleRelease`, signed by the operator's release key. The keystore path and passwords come from `~/.gradle/gradle.properties` and **never enter the repo**.
 
 ## System Design
@@ -188,6 +189,8 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
   - `ioreg -r -c IOHIDDevice`, captured **while the phone is sending input**, to confirm a live HID keyboard + mouse (`system_profiler SPBluetoothDataType` shows the phone as "Mobile Phone" and not connected whenever it's idle, because the link is on demand: M1 WP1);
   - a scratch text file or a `TextEdit` window it reads back after phone-typed input;
   - `log stream --predicate 'subsystem == "com.apple.bluetooth"'` for drops.
+
+  - `scripts/check-ui-safe-area.sh` after any UI change (edge-to-edge: no control under the status, cutout or gesture bar). The Pixel's keyguard is secure, so the guard refuses a locked phone rather than check the lock screen.
 
   Pointer feel, biometric prompts and the FileVault screen are **operator-only** checks (verify-human).
 - **A cold-boot check needs the operator:** it reboots the Mac the agent runs on, so the agent can't do it.

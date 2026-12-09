@@ -14,6 +14,13 @@
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-ARCH-GUARD-DESCRIPTION-DRIFT — arch.md now says the permission guard reads the built APK via `aapt2`, and both layouts list the release-signing guard and its pin.
 - **Product cycle complete:** Milestone 1 (feasibility probes): the Pixel 8a works as this Mac's Bluetooth keyboard and mouse, including at the FileVault screen; it meets the stored-password conditions; dictation is good enough; D1 is Bluetooth HID and minSdk stays 31, so Milestone 2 (keyboard & mouse mode) can start on proven ground.
 - **Backlog resolved:** SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE — at M2 arch the operator chose our own HID code plus Apache-2.0 WearMouse, with GPL-3.0 Bluetooth Remote read for reference only, so the repo's licence stays open.
+- **Feature shipped:** M2 WP1: the product app builds on AGP 9.5 / Compose with one verify gate (ktlint, lint as errors, JUnit 5, the merged-manifest permission guard), release-signs with the pinned key, and shows a dark, edge-to-edge shell with the mode switcher on the Pixel 8a, checked by a new on-device safe-area guard.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-WP5-OPEN-DECISIONS-FIXTURE-ORDER — fixture 4i now inserts its line right under `## Open decisions`, so it no longer depends on section order (it had already broken on this cycle's arch revision).
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-PERM-GUARD-DEAD-MAXSDK-PARSE — the permission guard now parses one field per permission, with no dead `maxSdkVersion` capture.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-GITIGNORE-P12 — `*.p12` and `*.pfx` are gitignored with the other signing keys, pinned by `scripts/test-verify-auto.sh`.
+- **Backlog resolved:** SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS — the product shell applies `safeDrawing` insets, and `scripts/check-ui-safe-area.sh` verifies on the Pixel that nothing sits under a system bar.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-DOCS-DEBUG-ID-AND-SAFE-AREA-GUARD — CLAUDE.md and arch now document the `.debug` package id, the safe-area guard and the secure-keyguard gotcha.
+- **Milestone:** WP1: App scaffold, verify gate and UI shell (Milestone 2)
 
 ## 2026-12-08
 
