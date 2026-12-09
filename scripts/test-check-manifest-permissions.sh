@@ -42,6 +42,11 @@ case_ "(a) sdk-23 INTERNET fails" 1 \
   "uses-permission-sdk-23: name='android.permission.INTERNET'"
 case_ "sdk-23 unlisted permission fails" 1 \
   "uses-permission-sdk-23: name='android.permission.CAMERA'"
+case_ "sdk-23 allowlisted permission passes (name parsed from the sdk-23 form)" 0 \
+  "$dyn" \
+  "uses-permission-sdk-23: name='android.permission.BLUETOOTH_CONNECT'"
+case_ "USE_FINGERPRINT fails (androidx.biometric injects it; M3 must strip it with tools:node=remove)" 1 \
+  "uses-permission: name='android.permission.USE_FINGERPRINT'"
 case_ "(b) BLUETOOTH without maxSdkVersion fails" 1 \
   "uses-permission: name='android.permission.BLUETOOTH'"
 case_ "(c) BLUETOOTH with maxSdkVersion 31 fails" 1 \

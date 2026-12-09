@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Self-test for scripts/check-ui-safe-area.sh, from synthetic dumps (no device). Exit 0 = all pass.
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+check="$here/check-ui-safe-area.sh"
+pass=0 failn=0
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-ui-safe-area-test.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+pkg=com.example.app
+
+# A 1080x2400 portrait phone: status bar + cutout to y 121, navigation bar from y 2337.
+cat >"$scratch/win" <<'W'
+      InsetsSource id=1 type=navigationBars frame=[0,2337][1080,2400] visible=true
+      InsetsSource id=2 type=displayCutout frame=[0,0][1080,121] visible=true
+      InsetsSource id=3 type=statusBars frame=[0,0][1080,121] visible=true
+      InsetsSource id=4 type=ime frame=[0,0][0,0] visible=false
+W
+
+ui() { # <child node lines...>: a dump whose full-screen root container is the app's
+  { echo "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">"
+    echo "<node text=\"\" package=\"$pkg\" clickable=\"false\" bounds=\"[0,0][1080,2400]\">"
+    printf '%s\n' "$@"
+    echo "</node></hierarchy>"; } >"$scratch/ui"
+}
+n() { # <text> <bounds> [clickable]
+  echo "<node text=\"$1\" content-desc=\"\" package=\"${pkg_override:-$pkg}\" clickable=\"${3:-false}\" bounds=\"$2\" />"
+}
+case_() { # <name> <want-exit> [expected-text ...]
+  local name="$1" want="$2"; shift 2
+  "$check" --from-files "$scratch/ui" "$scratch/win" "$pkg" "$@" >"$scratch/out" 2>&1
+  local got=$?
+  if [[ "$got" == "$want" ]]; then echo "ok   - $name"; pass=$((pass + 1)); else
+    echo "FAIL - $name (want exit $want, got $got)"; sed 's/^/       /' "$scratch/out"; failn=$((failn + 1)); fi
+}
+
+ui "$(n 'Mode' '[391,175][757,237]')" "$(n 'Not connected' '[42,2243][1038,2305]')"
+case_ "shell inside the safe area passes (full-screen root container ignored)" 0 "Mode" "Not connected"
+case_ "a missing expected text fails" 1 "Trackpoint"
+
+ui "$(n 'Mode' '[391,60][757,120]')"
+case_ "text under the status bar fails" 1
+
+ui "$(n 'Not connected' '[42,2300][1038,2360]')"
+case_ "text over the navigation bar fails" 1
+
+ui "$(n '' '[0,2340][200,2400]' true)"
+case_ "an unlabelled clickable node over the navigation bar fails" 1
+
+ui "$(n 'edge' '[0,121][1080,2337]')"
+case_ "a node exactly on the safe-area edges passes" 0
+
+pkg_override=com.android.systemui; clock="$(n 'Clock' '[0,0][200,100]')"; unset pkg_override
+ui "$clock" "$(n 'Mode' '[391,175][757,237]')"
+case_ "other packages' nodes are ignored" 0 "Mode"
+
+ui
+pkg=com.other.app case_ "the app absent from the dump fails" 1
+pkg=com.example.app
+
+printf 'not xml' >"$scratch/ui"
+case_ "an unparseable dump is a usage error" 2
+"$check" --from-files >/dev/null 2>&1; got=$?
+if [[ $got == 2 ]]; then echo "ok   - usage error → exit 2"; pass=$((pass + 1)); else echo "FAIL - usage error → exit 2 (got $got)"; failn=$((failn + 1)); fi
+
+echo "$pass passed, $failn failed"
+[[ $failn -eq 0 ]]

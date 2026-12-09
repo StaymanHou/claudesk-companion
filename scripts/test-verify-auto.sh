@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Structural self-test for the verify-auto gate and the repo's build-security posture (M2 WP1).
+# Reads files only: no Gradle, no APK, no device. Exit 0 = all cases pass.
+# The guard's own logic is covered by test-check-manifest-permissions.sh; this pins that the gate
+# still RUNS it, and that the posture the gate can't see from an APK stays in place.
+set -uo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root" || exit 2
+pass=0 failn=0
+ok() { # <name> <exit-of-check>
+  if [[ "$2" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else echo "FAIL - $1"; failn=$((failn + 1)); fi
+}
+
+gate=scripts/verify-auto.sh
+grep -q '^set -euo pipefail' "$gate"; ok "gate: set -euo pipefail (a failing step stops it)" $?
+grep -Eq '^\./gradlew .*ktlintCheck lintDebug testDebugUnitTest assembleDebug' "$gate"; ok "gate: runs ktlintCheck lintDebug testDebugUnitTest assembleDebug" $?
+grep -Eq '^\./scripts/check-manifest-permissions\.sh app/build/outputs/apk/debug/app-debug\.apk' "$gate"; ok "gate: runs the permission guard on the debug APK" $?
+[[ -x "$gate" ]]; ok "gate: executable" $?
+
+for f in x.p12 x.pfx x.jks x.keystore; do
+  git check-ignore -q "$f"; ok "gitignore: signing key $f is ignored" $?
+done
+
+m=app/src/main/AndroidManifest.xml
+grep -q 'android:allowBackup="false"' "$m"; ok "manifest: allowBackup=false" $?
+grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$m"; ok "manifest: dataExtractionRules set" $?
+! grep -q 'android.permission.INTERNET' "$m"; ok "manifest: no INTERNET in the source manifest" $?
+for d in cloud-backup device-transfer; do
+  awk "/<$d>/,/<\/$d>/" app/src/main/res/xml/data_extraction_rules.xml | grep -q '<exclude domain="root" path="\."'
+  ok "data_extraction_rules: $d excludes root" $?
+done
+
+! grep -Eq '"[^"]*(\+|latest)[^"]*"' gradle/libs.versions.toml; ok "catalog: exact pins only (no + / latest)" $?
+
+# Dark only (CLAUDE.md): no light scheme and no system-theme branching outside comments.
+src=app/src/main/java
+! grep -rhv '^\s*//' "$src" | grep -Eq 'isSystemInDarkTheme|lightColorScheme'; ok "theme: dark only (no light scheme / isSystemInDarkTheme)" $?
+grep -rq 'enableEdgeToEdge()' "$src/com/claudesk/companion/MainActivity.kt"; ok "shell: MainActivity enables edge-to-edge" $?
+grep -rq 'contentWindowInsets = WindowInsets.safeDrawing' "$src"; ok "shell: Scaffold content uses the safe-drawing insets" $?
+
+b=app/build.gradle.kts
+grep -q 'warningsAsErrors = true' "$b"; ok "lint: warningsAsErrors" $?
+grep -q 'signingConfig = signingConfigs.getByName("release")' "$b"; ok "release: always uses the release signing config" $?
+for k in STORE_FILE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+  grep -q "providers.gradleProperty(\"CLAUDESK_RELEASE_$k\")" "$b"; ok "release: $k comes from a Gradle property" $?
+done
+! grep -Eq 'storePassword *= *"' "$b"; ok "release: no literal password in the build file" $?
+! grep -Eq '^[^#]*CLAUDESK_RELEASE' gradle.properties; ok "release: no CLAUDESK_RELEASE_* setting in the repo's gradle.properties" $?
+
+echo "$pass passed, $failn failed"
+[[ $failn -eq 0 ]]

@@ -5,6 +5,12 @@ updated: 2026-12-09
 
 # Runtime Registry
 
+## ./scripts/verify-auto.sh
+- **Last:** 53s (2026-12-09), cold: the first product build on this host (Gradle 9.9.3 wrapper already cached by the M1 harness; the ktlint-gradle and JUnit downloads included). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
+- **Use timeout:** 140000
+- **History:**
+  - 53s — 2026-12-09 (cold)
+
 ## cd probes/harness && ./gradlew assembleDebug
 - **Last:** 144s (2026-12-08), cold: first-ever build on this host (43s wrapper/plugin resolution + 101s dependency download and build). A warm rebuild takes ~20s.
 - **Use timeout:** 276000

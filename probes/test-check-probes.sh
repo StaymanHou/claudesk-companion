@@ -117,7 +117,10 @@ fresh; sed -i '' '/^\*\*Milestone 1 verdict: go\.\*\*/d' "$scratch/workflow-syst
 run --complete wp5-p1 >/dev/null; expect "dropped wp5-p1 overall verdict caught" 1 $?
 # 4i. WP5 Phase 2: D1 + minSdk stay decided and consistent across arch, roadmap and CLAUDE.md.
 fresh; run --complete wp5-p2 >/dev/null; expect "wp5-p2 on the real docs passes" 0 $?
-fresh; printf -- '- **D1 — FileVault unlock path** (open)\n' >>"$scratch/workflow-system/product/arch.md"
+# Insert right under the heading, so the case holds whatever section follows Open decisions.
+fresh; sed -i '' '/^## Open decisions/a\
+- **D1 — FileVault unlock path** (open)
+' "$scratch/workflow-system/product/arch.md"
 run --complete wp5-p2 >/dev/null; expect "wp5-p2 D1 back under Open decisions caught" 1 $?
 fresh; sed -i '' 's/^\(- \*\*Build:\*\*.*\)\*\*minSdk 31\*\*/\1**minSdk 28**/' "$scratch/workflow-system/product/arch.md"
 run --complete wp5-p2 >/dev/null; expect "wp5-p2 arch minSdk drift caught" 1 $?
@@ -167,6 +170,8 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 
 # 14b. The permission guard's own self-test (WP4.1 sdk-23 lines; WP5.4: legacy Bluetooth now rejected).
 "$here/../scripts/test-check-manifest-permissions.sh" >/dev/null; expect "perm: test-check-manifest-permissions.sh passes" 0 $?
+"$here/../scripts/test-verify-auto.sh" >/dev/null; expect "gate: test-verify-auto.sh passes" 0 $?
+"$here/../scripts/test-check-ui-safe-area.sh" >/dev/null; expect "ui: test-check-ui-safe-area.sh passes" 0 $?
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?

@@ -44,8 +44,8 @@ pkg="$(printf '%s\n' "$dump" | sed -n 's/^package: //p' | head -1)"
 allowed+=("$pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
 
 fail=0 n=0
-# Each record is "<name> <maxSdkVersion or ->".
-while read -r perm _maxsdk; do  # maxSdkVersion is parsed but no longer used (no capped legacy permissions at minSdk 31)
+# One permission name per line (maxSdkVersion isn't needed: at minSdk 31 no capped legacy permission is accepted).
+while read -r perm; do
   [[ -z "$perm" ]] && continue
   n=$((n + 1))
   ok=0
@@ -55,10 +55,7 @@ while read -r perm _maxsdk; do  # maxSdkVersion is parsed but no longer used (no
   elif [[ $ok -eq 0 ]]; then
     echo "FAIL: not on the allowlist: $perm"; fail=1
   fi
-done < <(printf '%s\n' "$dump" | sed -nE \
-  -e "s/^uses-permission(-sdk-23)?: name='([^']+)'.*maxSdkVersion='([^']+)'.*/\2 \3/p" \
-  -e "t" \
-  -e "s/^uses-permission(-sdk-23)?: name='([^']+)'.*/\2 -/p")
+done < <(printf '%s\n' "$dump" | sed -nE "s/^uses-permission(-sdk-23)?: name='([^']+)'.*/\2/p")
 
 echo "checked $n requested permission(s) for $pkg"
 [[ $fail -eq 0 ]] && echo "OK" || echo "check-manifest-permissions: FAILED"

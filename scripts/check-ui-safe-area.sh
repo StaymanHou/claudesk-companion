@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# On-device layout guard: every text-bearing or clickable node of the app lies inside the safe area
+# (below the status bar / cutout, above the navigation / gesture bar), and the expected texts are on
+# screen. Edge-to-edge is enforced from target SDK 36, so a control under a system bar is easy to
+# ship by accident (M2 WP1; reused by the keyboard and trackpoint WPs).
+#
+#   scripts/check-ui-safe-area.sh <package> [expected-text ...]
+#       live: needs one adb device, unlocked, with <package> in the foreground (start it first)
+#   scripts/check-ui-safe-area.sh --from-files <ui.xml> <dumpsys-window.txt> <package> [expected-text ...]
+#       offline: checks a saved `uiautomator dump` + `dumpsys window` (self-test)
+#
+# Exit codes: 0 ok, 1 a node outside the safe area or an expected text missing, 2 usage / environment
+# (no device, phone locked, nothing dumped).
+set -uo pipefail
+
+usage() { sed -n '2,13p' "$0" >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+
+if [[ "$1" == "--from-files" ]]; then
+  [[ $# -ge 4 && -f "$2" && -f "$3" ]] || usage
+  ui="$2" win="$3"; shift 3
+else
+  work="$(mktemp -d "${TMPDIR:-/tmp}/check-ui-safe-area.XXXXXX")"
+  trap 'rm -rf "$work"' EXIT
+  ui="$work/ui.xml" win="$work/window.txt"
+  adb shell dumpsys window </dev/null >"$win" 2>/dev/null || { echo "adb: no device" >&2; exit 2; }
+  if grep -q 'isKeyguardShowing=true' "$win"; then
+    echo "the phone is locked (secure keyguard): unlock it and bring the app to the foreground" >&2; exit 2
+  fi
+  adb shell uiautomator dump /sdcard/check-ui-safe-area.xml </dev/null >/dev/null 2>&1
+  adb pull /sdcard/check-ui-safe-area.xml "$ui" </dev/null >/dev/null 2>&1 || { echo "uiautomator dump failed" >&2; exit 2; }
+  adb shell rm -f /sdcard/check-ui-safe-area.xml </dev/null >/dev/null 2>&1
+fi
+
+python3 -I - "$ui" "$win" "$@" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+
+ui_path, win_path, pkg, expected = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+B = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+
+def box(s):
+    m = B.search(s or "")
+    return tuple(map(int, m.groups())) if m else None
+
+try:
+    root = ET.parse(ui_path).getroot()
+except ET.ParseError as e:
+    print(f"cannot parse {ui_path}: {e}", file=sys.stderr); sys.exit(2)
+nodes = list(root.iter("node"))
+if not nodes:
+    print("empty UI dump", file=sys.stderr); sys.exit(2)
+screen = box(nodes[0].get("bounds"))
+width, height = screen[2], screen[3]
+
+# Insets: the deepest top inset (status bar, cutout) and the highest bottom one (navigation bar).
+top, bottom = 0, height
+for kind, frame in re.findall(r"type=(statusBars|displayCutout|navigationBars) frame=(\[[^]]*\]\[[^]]*\])", open(win_path).read()):
+    l, t, r, b = box(frame)
+    if r - l <= 0 or b - t <= 0:
+        continue  # an empty source: not on screen
+    if t == 0 and b < height / 2:
+        top = max(top, b)
+    elif b == height and t > height / 2:
+        bottom = min(bottom, t)
+
+fail = 0
+mine = [n for n in nodes if n.get("package") == pkg]
+if not mine:
+    print(f"FAIL: no node of {pkg} on screen (is it in the foreground?)"); sys.exit(1)
+checked = 0
+for n in mine:
+    label = n.get("text") or n.get("content-desc") or ""
+    if not label and n.get("clickable") != "true":
+        continue  # containers legitimately span the screen edge-to-edge
+    checked += 1
+    l, t, r, b = box(n.get("bounds"))
+    if t < top or b > bottom or l < 0 or r > width:
+        print(f"FAIL: {label or n.get('class')!r} at [{l},{t}][{r},{b}] is outside the safe area y {top}-{bottom}")
+        fail = 1
+texts = [n.get("text") or "" for n in mine] + [n.get("content-desc") or "" for n in mine]
+for want in expected:
+    if not any(want in t for t in texts):
+        print(f"FAIL: expected text not on screen: {want!r}"); fail = 1
+
+print(f"checked {checked} node(s) of {pkg} against safe area y {top}-{bottom} (screen {width}x{height})")
+print("OK" if not fail else "check-ui-safe-area: FAILED")
+sys.exit(fail)
+PY
