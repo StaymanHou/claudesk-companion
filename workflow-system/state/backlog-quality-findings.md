@@ -181,7 +181,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Location:** scripts/check-ui-safe-area.sh:58-64, :78
 - **Summary:** Only top and bottom insets are kept; left/right insets (a cutout or nav bar on the side in landscape, the side gesture zones) and the dump's `rotation` are ignored, and left/right are checked against the screen edges only.
 - **Why it matters:** In landscape a control under a side cutout passes with OK; the trackpoint WP may use landscape.
-- **Suggested action:** Collect side-hinted frames (`sideHint=LEFT/RIGHT`) for cutout/navigationBars too, and test a landscape fixture.
+- **Suggested action:** Collect side-hinted frames (`sideHint=LEFT/RIGHT`) for cutout/navigationBars too, and test a landscape fixture. **Also (seen at WP1 verify-self):** Compose's selectable/toggleable controls report `clickable="false"` in a uiautomator dump (the mode switcher's SegmentedButton is a RadioButton with clickable=false), so an unlabelled toggle (e.g. an icon-only sticky modifier key in WP4) would be skipped. Also count `checkable="true"` / `selected` nodes.
 - **Priority:** low
 - **Status:** pending
 
