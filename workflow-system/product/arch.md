@@ -6,7 +6,7 @@ updated: 2026-12-09
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4. M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09, from `research.md`). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -16,9 +16,9 @@ updated: 2026-12-09
 - **Biometrics + secrets: `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key.** See "Security model".
 - **Speech: platform `android.speech.SpeechRecognizer`**: on-device when available, else the default recognizer.
 - **SSH: none.** D1 picked Bluetooth HID (2026-12-09), so no SSH client library is added.
-- **Build:** Gradle (Kotlin DSL) with the wrapper checked in, Android Gradle Plugin current stable, version catalog (`gradle/libs.versions.toml`). **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable. _[Confirmed by the operator at WP5, 2026-12-09: the Pixel 8a (API 37) installs it. The `<oneplus>` (Android 9) is out of product testing: it can't be a Bluetooth keyboard, hold the unlock key or dictate offline (`probes.md` §WP4 capability table), so lowering minSdk for it would buy layout checks only.]_
-- **Lint and format:** Android Lint + ktlint (Gradle plugin). Warnings are errors in the verify gate.
-- **Tests:** JUnit 5 + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone, the **Pixel 8a** (see "Verification"). _[2026-12-08, operator, final: the Pixel 8a is the dev phone. An earlier same-day plan used the `<oneplus>`, but WP4 found it can't be a Bluetooth keyboard.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
+- **Build:** Gradle (Kotlin DSL) with the wrapper checked in, **Android Gradle Plugin 9.5.x** with its **built-in Kotlin** (no `org.jetbrains.kotlin.android` plugin; `org.jetbrains.kotlin.plugin.compose` for the Compose compiler; the Kotlin version is the one AGP bundles unless something forces newer), **Compose BOM 2026.08.00 or newer** (needs compileSdk 37, AGP ≥ 9.1.1), version catalog (`gradle/libs.versions.toml`) with exact patch versions pinned at scaffold time. **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable. _[Confirmed by the operator at WP5, 2026-12-09: the Pixel 8a (API 37) installs it. The `<oneplus>` (Android 9) is out of product testing: it can't be a Bluetooth keyboard, hold the unlock key or dictate offline (`probes.md` §WP4 capability table), so lowering minSdk for it would buy layout checks only.]_
+- **Lint and format:** Android Lint + ktlint via `org.jlleitschuh.gradle.ktlint` (15.x, which supports built-in Kotlin; its `ktlintCheck` task is the one `verify-auto.sh` runs). Warnings are errors in the verify gate.
+- **Tests:** JUnit 5 (plain JUnit Jupiter, `testOptions.unitTests.all { it.useJUnitPlatform() }`, no third-party Android JUnit plugin, since every planned test is a local JVM test) + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone, the **Pixel 8a** (see "Verification"). _[2026-12-08, operator, final: the Pixel 8a is the dev phone. An earlier same-day plan used the `<oneplus>`, but WP4 found it can't be a Bluetooth keyboard.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
 - **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 (D1 = Bluetooth HID).
 - **Application id:** `com.claudesk.companion`.
 
@@ -103,7 +103,7 @@ app/src/main/java/com/claudesk/companion/
   speech/     Dictation
   secrets/    PasswordVault
   unlock/     Unlocker, HidUnlocker (D1)
-  ui/         ModeSwitcher, keyboard/, companion/, settings/
+  ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
 app/src/test/  pure JVM tests (KeyMapper, TransferCurve, HidClaudeskActions sequences, descriptor bytes)
 scripts/verify-auto.sh (M2), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256
 probes/       M1 probe notes and their checks (the throwaway harness is archived at tag m1-probe-harness)
@@ -116,6 +116,56 @@ probes/       M1 probe notes and their checks (the throwaway harness is archived
 - **Agent key N:** `CompanionMode` → `HidClaudeskActions.focusWorkspace(N)` → `sendChord(⌘⇧N)` → Claudesk promotes tile N.
 - **Dictation:** hold Dictate → `SpeechRecognizer` (on the phone) → final text → `deliverText` → ⌘⇧O → `sendText(text)`. The operator presses **Send** (⌘↵) separately: dictation never sends a prompt by itself, so a misrecognition can be fixed first.
 - **Cold-boot unlock (M3):** Unlock key → `BiometricPrompt` → Keystore decrypts → `Unlocker.unlock(pw)` → typed over HID, no Enter → the plaintext is zeroed.
+
+## Milestone 2 design detail
+
+Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`/`TransferCurve`, the Launch Claudesk macro and the mode switcher. `PasswordVault`/`Unlocker` (M3), `ClaudeskActions`/`CompanionMode`/`Dictation` (M4) are **not built in M2**, and neither are their dependencies: **no `androidx.biometric` in M2**, so its injected `USE_FINGERPRINT` (backlog) is an M3 concern.
+
+### HidService
+- **Thread confinement:** one dedicated HID thread owns the profile proxy, `registerApp`, `connect` and every `sendReport`. The report queue *is* that thread's work queue. Other threads only enqueue and read `state: StateFlow<HidState>`. (Answers the WP4 quality finding about the probe's missing confinement.)
+- **Atomic key items:** a key press and its release are one queue item, and the thread never stops between them, so a late release can't produce auto-repeat (WP1 saw `11111111111` / `ttest`). A chord is one item too: modifiers down, key down, all up.
+- **Wake on demand:** the link idles off and wakes in ~1 s (M1). Input arriving while `state != Connected(pairedMac)` triggers `connect(pairedMac)`; the input stays **buffered in the queue** and flushes on `onConnectionStateChanged(CONNECTED)`. If the link isn't up within a **wake timeout (3 s, a setting)**, the buffer is **dropped** and the UI shows "not connected — input discarded" with a Reconnect button: stale keystrokes must never arrive late. One automatic retry of `connect` happens inside the timeout.
+- **Wake log (the soak instrument):** every wake logs one line on tag `Companion`: `HID wake requested → connected in <N> ms` or `HID wake failed after <N> ms (dropped <k> reports)`. The soak counts failed wakes from logcat.
+- **Never send without a connected host.** The service, not the UI, owns "which host is connected". That's the structural answer to WP1's first-connect gotcha (input not arriving until the off-the-shelf app's screens were worked), which the M2 pairing check tests directly: pair, then type at once.
+- **Pairing:** Mac-initiated, as in WP1. The app asks for `BLUETOOTH_ADVERTISE` and makes the phone discoverable (`ACTION_REQUEST_DISCOVERABLE`); the Mac's Bluetooth settings connect; both sides confirm numeric comparison; the app stores the Mac's address in DataStore as `pairedMac`. macOS's Keyboard Setup Assistant may open: choose ANSI. No `BLUETOOTH_SCAN`, no Companion Device Manager (the Mac finds the phone, not the other way round).
+- **Lifecycle:** the foreground service (`connectedDevice` type, same type in manifest and `startForeground`) starts with the app's UI and holds the registration while the app is visible or recently used. It unregisters and stops on an explicit "Disconnect" in the app or when the UI has been gone for a while (the exact policy is a WBS detail). Nothing stays registered after the service stops (WP4b showed the clean `unregistered` path).
+
+### Report descriptor (`HidDescriptor`, pure, unit-tested bytes)
+- Report 1, keyboard: the standard 8-byte boot-style report (modifier byte, reserved, 6 key slots). Same layout as the M1 harness.
+- Report 2, mouse: 3 buttons, **8-bit relative X/Y** (±127 per report, plenty at about 100 reports/s), an 8-bit vertical wheel, and AC Pan for horizontal scroll if it costs no more than a descriptor entry.
+- **Code provenance (operator, 2026-12-09):** our own code, starting from the M1 harness (`HidProbe.kt`, tag `m1-probe-harness`), plus Google's **WearMouse** sample (**Apache-2.0**) where useful, with its licence notice kept in any copied file. GPL-3.0 Bluetooth Remote is read for reference only; nothing is copied from it. The repo's own licence stays open (decided when it goes public).
+
+### KeyMapper (pure, US ANSI)
+- Printable ASCII → usage + Shift, as M1 proved faithful.
+- **Non-ASCII → macOS Option sequences**, as a table: `é` = ⌥E then E (dead key), `ñ` = ⌥N then N, and the same pattern for ⌥U (diaeresis), ⌥\` (grave), ⌥I (circumflex); `—` ⌥⇧-, `–` ⌥-, `“ ”` ⌥[ / ⌥⇧[, `‘ ’` ⌥] / ⌥⇧], `…` ⌥;. ⌥E and ⌥N are confirmed by Apple's docs; the rest are confirmed in Keyboard Viewer during M2 and pinned as unit tests. Characters with no sequence (emoji, CJK, …) come back in `TypeResult.Untypable`, which the UI shows. **Never dropped silently.**
+
+### KeyboardMode: the soft-keyboard bridge
+- **The design (subject to a spike in M2's first phase):** a Compose input node built on `PlatformTextInputModifierNode` → `establishTextInputSession { startInputMethod(request) }`, whose `createInputConnection(EditorInfo)` returns our own `HidInputConnection`. It keeps **no local text**: the Mac's focused field is the document.
+  - `commitText(t)` → `sendText(t)`, applying any armed sticky modifiers to its first character (⌘ armed + `s` = ⌘S).
+  - `deleteSurroundingText(n, 0)` and `KEYCODE_DEL` → n× Backspace.
+  - Enter key or IME action → Return.
+  - `setComposingText`: flush-on-commit (only committed text is sent). The flags below should keep Gboard from composing at all.
+- **EditorInfo flags:** `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS | TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, **no** `CAP_SENTENCES`, `IME_FLAG_NO_PERSONALIZED_LEARNING | IME_FLAG_NO_EXTRACT_UI`. Leaving out auto-capitalisation removes the Android half of WP1's `Hello`; macOS's own auto-capitalisation is a Mac setting we don't touch.
+- **Empty-editor Backspace:** if the spike shows Gboard sends nothing when the editor reports no text, the connection reports a one-character sentinel before the cursor, so Backspace always has something to delete.
+- **Fallback (only if the spike fails):** a `BasicTextField` whose edits are diffed into backspaces + new characters, cleared periodically.
+- **The modifier row** (always on screen above the IME): ⌘ ⌥ ⌃ ⇧ as sticky toggles (one tap = next key; a long press locks it), Esc, Tab, ← ↑ ↓ →, Return, Delete. Row keys go straight to `sendChord`.
+- **Launch Claudesk:** a macro queued as items: ⌘Space → wait 300 ms → `sendText("Claudesk")` → wait 300 ms → Return. Waits are queue items, so nothing interleaves. The values are tunable after the first real use.
+
+### Trackpoint + TransferCurve
+- The nub's **drag offset from its centre** stands in for TrackPoint force (a phone touchscreen reports contact area, not force).
+- `TransferCurve` (pure): dead zone → accelerating ramp → **velocity plateau**, reached smoothly (IBM's Rutledge & Selker force-to-motion family). An optional **negative-inertia** term (Barrett et al., CHI '95) amplifies changes in offset. It's a setting, **off by default**, and the pointer-feel session decides.
+- A `withFrameNanos` loop while the nub is held, coalesced to **about 100 reports/s**, carrying a **sub-pixel remainder** so slow drags still move.
+- Two click buttons (left, right; press-and-hold = drag) and a scroll strip mapped to the wheel byte.
+
+### UI shell
+- One `Activity`; a top-level Compose state picks the mode (`ModeSwitcher`, one mode in M2). Material 3, dark only.
+- **Edge-to-edge (enforced from target SDK 36):** `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` (it covers cutouts too), `Modifier.safeDrawingPadding()` outside `Scaffold`, and no double IME padding. Verified on the Pixel: no key or the nub sits under the status bar, cutout or gesture bar.
+- Settings (DataStore): `pairedMac`, trackpoint parameters, negative inertia on/off, wake timeout, last mode.
+- A connection strip on every screen: `HidState` (Unregistered / Registered / Connecting / Connected / Error), plus the last failed-wake notice.
+
+### M2 verification additions
+- **verify-self (agent):** install over adb; logcat wake lines; `ioreg -r -c IOHIDDevice` captured while the phone sends input; phone-typed text read back from a scratch TextEdit file: the ASCII corpus, the Option-sequence table, and chords like ⌘A / ⌘C / ⌘V in that file.
+- **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (about 60 min connected-idle with occasional typing; failed wakes counted from logcat, target zero); **pointer feel** notes with negative inertia off and on.
 
 ## Security model
 
@@ -160,9 +210,26 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **No `INTERNET` permission through M4, guarded mechanically:** M2–M4 have no network need (D1 chose Bluetooth HID), and a missing permission is the strongest guarantee of that.
 - **D1 — FileVault unlock path: Bluetooth HID** (operator, 2026-12-09, WP5; chose the recommended option). M3's unlock key types the stored password over the same HID link at the FileVault screen, never followed by Enter. Why: WP1 proved the phone types at the FileVault screen after a cold boot on this Mac, and WP4b showed the Pixel 8a meets stored-password conditions 1–3 (StrongBox key; a fresh fingerprint or face on every use; invalidated by new enrollment). So Remote Login stays off, the app keeps no network permission, and no extra hardware is needed. Rejected: SSH pre-boot (Remote Login always on, plus `INTERNET`, under prior `never-trade-mac-security-for-convenience`; only needed if Bluetooth had failed); the USB-HID dongle (extra hardware; only needed if Bluetooth and SSH both failed); unlock by hand at boot only (no stored secret, but the special-character password on the phone keyboard after every cold boot, which WP1 found fiddly). Evidence: `probes.md` §Milestone 1 verdicts. **Operator's reasons** (inferred by the agent, confirmed by the operator, 2026-12-09): it's the only path that gives a keyboard-free cold-boot unlock without loosening anything on the Mac; the dongle works against travelling with only a Mac mini, a monitor and a phone; and a stored password is acceptable once the five conditions hold, so convenience wins when security is no worse (prior `never-trade-mac-security-for-convenience`, no new prior).
 - **Product minSdk 31, kept** (operator, 2026-12-09, WP5; chose the recommended option): the dev phone is the Pixel 8a (API 37). The `<oneplus>` is out of product testing, since it can show layout at most. Raising to 33 was offered (fewer version checks for dictation extras) and not taken. **Operator's reasons** (inferred, confirmed 2026-12-09): lowering it would add old-Android paths for a layout-only phone, raising it buys nothing needed yet, and 31 is what the arch already assumed.
+- **M2 HID code provenance: our own + Apache-2.0 WearMouse, no GPL** (operator, 2026-12-09, chose the recommended option): M2 starts from the M1 harness's own descriptor and registration code, copies from Google's WearMouse sample (Apache-2.0, notice kept) where useful, and only reads Bluetooth Remote (GPL-3.0). Why: keeps the repo's licence open for a later public release at no cost. Resolves backlog SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE.
+- **Soft-keyboard bridge through our own `InputConnection`, not key events** (2026-12-09, research): Gboard writes text via `commitText`/composing, not key events, so the keyboard mode owns the `InputConnection` and keeps no local text. Spiked first in M2; the diffed text field is the fallback.
+- **Wake on demand buffers input, with a timeout** (2026-12-09): the first key after idle should arrive (~1 s late), never be silently dead, and never arrive stale (dropped with a visible notice after 3 s).
 - **US ANSI layout assumption** for HID text: the operator's Mac layout, confirmed live in M1. Untypable characters are reported, never dropped.
 
 ## Open decisions
 
 - **D2 — M5 transport** (M5 research).
 - **D3 — M6 renderer** (M6).
+
+## Revision 2026-12-09 (Milestone 2 detail)
+
+Added "Milestone 2 design detail" from the M2 research pass (`research.md`):
+- the toolchain moves to AGP 9.5 with built-in Kotlin, Compose BOM 2026.08, ktlint-gradle 15, and plain JUnit Jupiter;
+- `HidService` thread confinement, atomic key items, and wake-on-demand buffering with a 3 s timeout and a wake log for the soak;
+- the descriptor's mouse report shape;
+- `KeyMapper`'s Option-sequence table;
+- the `InputConnection` soft-keyboard bridge (spike first);
+- the trackpoint's plateau curve with optional negative inertia;
+- edge-to-edge insets;
+- M2's verify additions.
+
+Decision: HID code provenance is our own code + Apache-2.0 WearMouse, no GPL (operator). No change to M1–M4's boundaries, the security model, the permission allowlist or the forward-compatibility seams. `androidx.biometric` waits for M3.

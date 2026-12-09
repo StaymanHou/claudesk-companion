@@ -20,16 +20,6 @@
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-## SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE
-- **Source:** feature:build (WP4 Phase 3)
-- **Target level:** product:arch (M2 `hid/`)
-- **Type:** gap
-- **Summary:** The operator would like to "borrow some code" from WP1's off-the-shelf HID app (Bluetooth Remote, `io.github.jqssun.btremote`, F-Droid), which is **GPL-3.0**. Copying its code makes this app GPL-3.0 once distributed or once the repo goes public (it's kept public-ready). Reading it for reference (descriptor layout, connection handling) carries no obligation.
-- **Context:** WP4's harness already has a working keyboard + mouse descriptor and HID registration code (`HidProbe.kt` at tag `m1-probe-harness`: `git show m1-probe-harness:probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt`); arch's HidService / HidDescriptor / ReportQueue design is our own.
-- **Suggested action:** at M2 arch/plan, the operator chooses: (a) reference only, writing our own (default, no licence change), or (b) adopt GPL-3.0 for the repo and reuse code.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 ## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
 - **Source:** feature:build (WP4 Phase 2)
 - **Target level:** product:wbs (Milestone 4: Dictate key)
@@ -48,7 +38,7 @@
 
 ## SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT
 - **Source:** feature:build (WP4 Phase 1)
-- **Target level:** product:wbs
+- **Target level:** product:wbs (Milestone 3: retargeted 2026-12-09, because M2 adds no `androidx.biometric`; arch → Milestone 2 design detail)
 - **Type:** gap
 - **Summary:** `androidx.biometric` 1.4.0 injects `android.permission.USE_FINGERPRINT` into the merged manifest. It isn't on the M1–M4 allowlist, so the product's permission guard will fail on M2's first build.
 - **Context:** the permission is only used by the pre-API 28 FingerprintManager path. The harness (minSdk 28) removes it with `<uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />`; WP4's guard caught it, as the merged-manifest check is meant to.

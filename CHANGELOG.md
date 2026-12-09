@@ -13,6 +13,7 @@
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-WP5P2-PINS-LIVING-DOCS — `wp5-p2` left `probes/completed-phases` (it now runs only with `--complete wp5-p2`), and check-probes.sh's header says what it reads.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-ARCH-GUARD-DESCRIPTION-DRIFT — arch.md now says the permission guard reads the built APK via `aapt2`, and both layouts list the release-signing guard and its pin.
 - **Product cycle complete:** Milestone 1 (feasibility probes): the Pixel 8a works as this Mac's Bluetooth keyboard and mouse, including at the FileVault screen; it meets the stored-password conditions; dictation is good enough; D1 is Bluetooth HID and minSdk stays 31, so Milestone 2 (keyboard & mouse mode) can start on proven ground.
+- **Backlog resolved:** SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE — at M2 arch the operator chose our own HID code plus Apache-2.0 WearMouse, with GPL-3.0 Bluetooth Remote read for reference only, so the repo's licence stays open.
 
 ## 2026-12-08
 
