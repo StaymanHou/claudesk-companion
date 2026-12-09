@@ -81,15 +81,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** medium
 - **Status:** open
 
-## SURFACE-2026-12-08-QUALITY-EMPTY-PIN-PASSES
-- **Source:** feature:review-quality (ship df59a1f)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:103-104
-- **Summary:** If the release-cert pin (probes/harness/release-cert.sha256, now scripts/release-cert.sha256) is missing or empty, `pin` is `""` and `grep -qF ""` always matches, so the fingerprint-consistency check passes without checking anything.
-- **Suggested action:** require `${#pin} -eq 95`, else `err`; add a self-test case.
-- **Priority:** low
-- **Status:** open
-
 ## SURFACE-2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME
 - **Source:** feature:review-quality (ship df59a1f)
 - **Severity:** MINOR
@@ -179,5 +170,47 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** a missing raw log is reported as "lacks the sitting's END counters line", not "missing file". The face pattern `→ $face` has no closing anchor (`→ 60` passes for 6), and no self-test covers a missing or changed `# END` line.
 - **Why it matters:** small gaps in the guard's error messages and coverage.
 - **Suggested action:** add a missing-file branch, anchor the face match (`→ $face[^0-9]`), and add a self-test case. Best folded into the QUALITY-SITTING-LOG-HAND-TRANSCRIBED fix.
+- **Priority:** low
+- **Status:** open
+
+# wp5-m1-verdict-and-d1 — 2026-12-09
+
+## SURFACE-2026-12-09-QUALITY-WP5P2-PINS-LIVING-DOCS
+- **Source:** feature:review-quality (ship c92cd5d)
+- **Severity:** MAJOR
+- **Location:** probes/check-probes.sh (`wp5-p2` case); probes/completed-phases (`wp5-p2`)
+- **Summary:** `wp5-p2` is a permanent completed-phase check, and it pins exact wording in documents that keep changing: arch.md ("**Product minSdk 31, kept**", the Tech Stack `minSdk 31` line), roadmap.md ("**Path (D1): Bluetooth HID.**") and CLAUDE.md ("**D1 = Bluetooth HID**", the Kotlin/minSdk line). It also bans `SshUnlocker` / `DongleUnlocker` in all three. Every earlier completed-phase check guards only the frozen evidence in `probes.md`. The script's header comment still says it checks `probes.md` structure only.
+- **Why it matters:** routine later edits will fail a "Milestone-1 probe-notes check" with M1 phase names: the product-finalize roadmap resync, closing M3, a minSdk change, or a history note that names a rejected unlocker. Whoever hits it has to work out why a probes script is policing arch prose.
+- **Suggested action:** either drop `wp5-p2` from `completed-phases`, keeping it as a one-off verify-codify check (`--complete wp5-p2`), or move the decision-consistency checks into a docs-consistency script named for what it guards. Update the check-probes.sh header (it now also reads scripts/, arch, roadmap and CLAUDE.md). Best done at the M1 close (`/product-finalize`), before the roadmap resync.
+- **Priority:** medium
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-WP5-OPEN-DECISIONS-FIXTURE-ORDER
+- **Source:** feature:review-quality (ship c92cd5d)
+- **Severity:** MINOR
+- **Location:** probes/test-check-probes.sh (4i, "D1 back under Open decisions")
+- **Summary:** the negative case appends its line at the end of `arch.md`, so it's caught only because `## Open decisions` happens to be the file's last section.
+- **Why it matters:** adding a section after Open decisions would break the self-test for a reason unrelated to the guard.
+- **Suggested action:** insert the fixture line right after the `## Open decisions` heading (`sed '/^## Open decisions/a\'`).
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-PERM-GUARD-DEAD-MAXSDK-PARSE
+- **Source:** feature:review-quality (ship c92cd5d)
+- **Severity:** MINOR
+- **Location:** scripts/check-manifest-permissions.sh (the `while read` loop and its two-branch `sed`)
+- **Summary:** `maxSdkVersion` is still captured, through a two-branch `sed` with `-e "t"`, only to be thrown away as `_maxsdk`.
+- **Why it matters:** this is dead parsing in the guard M2's `verify-auto.sh` will depend on.
+- **Suggested action:** a single `s/^uses-permission(-sdk-23)?: name='([^']+)'.*/\2/p` and `while read -r perm`; the self-test stays green.
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-ARCH-GUARD-DESCRIPTION-DRIFT
+- **Source:** feature:review-quality (ship c92cd5d)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/arch.md (Security model "Permission minimalism"; package layout `scripts/` line); CLAUDE.md project tree
+- **Summary:** arch says `scripts/check-manifest-permissions.sh` reads `app/build/intermediates/merged_manifests/...`, but the guard reads the built APK with `aapt2 dump permissions` (`app/build/outputs/apk/…`). Both layouts also leave out `check-release-signing.sh` and `release-cert.sha256`, which now live in `scripts/`.
+- **Why it matters:** this will mislead whoever writes `verify-auto.sh` in M2.
+- **Suggested action:** reword arch to "the built APK's merged manifest via `aapt2 dump permissions`", and list the signing guard and pin in both layouts.
 - **Priority:** low
 - **Status:** open

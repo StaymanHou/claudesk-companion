@@ -17,7 +17,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 
 ## Group A — The phone as a keyboard and mouse
 
-### Milestone 1: Feasibility probes (no app built)
+### Milestone 1: Feasibility probes (no app built) ✅ done 2026-12-09 (WBS WP1–WP5; verdict go, D1 = Bluetooth HID)
 **Goal:** settle the premises everything else rests on, using off-the-shelf tools on the Pixel 8a and this Mac mini.
 **Deliverables:**
 - A probe log (in `workflow-system/product/research.md` or an archive note) answering each, with evidence:

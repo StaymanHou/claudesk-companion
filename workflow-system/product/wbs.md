@@ -128,7 +128,7 @@ updated: 2026-12-09
 - [x] 4b.3 Operator touches: `crypt` with fingerprint, then with face; enroll a test fingerprint → `crypt` expects `KeyPermanentlyInvalidatedException` → remove it → `keystore regen=true` → `crypt` ok (old 4.1/4.2). Batch all touches in one sitting.
 - [x] 4b.4 Record in `probes.md` §WP4 (Pixel 8a column) — the D1 evidence for WP5.
 
-### WP5: Milestone-1 verdict and the unlock decision (D1)
+### WP5: Milestone-1 verdict and the unlock decision (D1) ✅ SHIPPED 2026-12-09 (commit c92cd5d)
 **Type:** build (docs + decision)
 **Milestone:** 1
 **Dependencies:** WP1, WP2 (or its recorded skip), WP4

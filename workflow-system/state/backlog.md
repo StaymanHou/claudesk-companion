@@ -56,19 +56,6 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE
-- **Source:** feature:build (WP3 Phase 1)
-- **Target level:** product:arch
-- **Type:** gap
-- **Summary:** The operator says the `<oneplus>` (OnePlus 3, Android 9 / API 28, security patch 2019-10) will be the main testing device, but arch sets the product's minSdk at 31, so the product app can't install on it.
-- **Context:** minSdk 31 came from `createOnDeviceSpeechRecognizer` and the Android 12 Bluetooth permission model. Lowering it to 28 brings in the legacy BLUETOOTH/BLUETOOTH_ADMIN permissions (the manifest allowlist changes) and leaves on-device speech best-effort. The OnePlus 3 very likely has no StrongBox, and its 2019 patches fail stored-password condition 1, so `[PRIOR: never-trade-mac-security-for-convenience]` applies: the unlock key can't be honestly tested there. The harness was set to minSdk 28 for WP3 (operator, 2026-12-08); the product is unchanged.
-- **WP4 evidence (2026-12-08):** `probes.md` §WP4 capability table + "WP5 inputs". The `<oneplus>` has no Bluetooth HID Device service, no StrongBox, a dead fingerprint sensor and no on-device/offline speech, so it can test UI and online dictation only. The operator plans a Pixel 7a as the dev phone (Android 13+), which installs minSdk 31.
-- **WP4b evidence (2026-12-09):** the Pixel 8a (dev phone) runs Android 17 / API 37, so minSdk 31 installs, and it passes every capability the product needs: StrongBox, fingerprint + face strong, enrollment invalidation, on-device speech, HID role from our code (`probes.md` §WP4 capability table).
-- **Operator's view (2026-12-08, WP4 verify-human):** "that's really no good then with oneplus". The OnePlus can't exercise the companion keys end to end before M5. With the Pixel 8a as the dev phone (decided later that day), this points toward keeping minSdk 31; WP5 records the decision.
-- **Suggested action:** WP4 builds a capability table for both phones (StrongBox, biometric class, on-device speech, HID registerApp). At WP5, next to D1, the operator decides: product minSdk 28 with feature gating (unlock key disabled without StrongBox), or keep 31 and treat the OnePlus as a harness-only test device.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE
 - **Source:** feature:build (WP1 probe, Phase 3)
 - **Target level:** product:wbs
@@ -86,7 +73,7 @@
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 5 open findings: 2 MAJOR (`.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 3 MINOR (an empty fingerprint pin passes; the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize; the sdk-23 MAJOR was resolved by WP4. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Pointer:** 4 open findings: 2 MAJOR (`.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 2 MINOR (the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, and the empty-pin MINOR by WP5. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** pending
 - **Pickup shape:** the `*.p12` fix is a one-liner plus a self-test case. The serial in df59a1f needs a decision before any first push.
@@ -105,3 +92,11 @@
 - **Status:** pending
 - **Pickup shape:** the HID confinement note belongs in M2 planning; the other two are one small task before the M3/M4 dictation reruns.
 
+
+## Code-quality findings — wp5-m1-verdict-and-d1 (2026-12-09)
+- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
+  - 1 MAJOR: `wp5-p2` is a permanent completed-phase check that pins exact wording in arch.md, roadmap.md and CLAUDE.md, which keep changing.
+  - 3 MINOR: a fixture that depends on section order; dead `maxSdkVersion` parsing in the permission guard; arch.md's guard description drift. (The stale CLAUDE.md "Remaining: WP5.4" line was fixed at WP5 finalize.)
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** the MAJOR is best decided at the M1 close (`/product-finalize`), before the roadmap resync. The rest is one small task before M2's `verify-auto.sh`.

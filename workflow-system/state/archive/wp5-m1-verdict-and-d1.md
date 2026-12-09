@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP5: Milestone-1 verdict and the unlock decision (D1)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-09 (ship c92cd5d; finalize archived)
 **Created:** 2026-12-09
 **WBS:** Milestone 1 → WP5 (`workflow-system/product/wbs.md`)
 
@@ -129,9 +129,39 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
     — evidence: `probes/test-check-probes.sh` → 52 passed, 0 failed (includes the scripts/ permission self-test, the release-signing cases and the dictation scorer self-test)
     — evidence: `scripts/test-check-manifest-permissions.sh` → 10 passed, 0 failed
 
+## Code-Quality Review — wp5-m1-verdict-and-d1
+
+_Ship commit c92cd5d. drive_mode=autopilot: the MAJOR and the MINORs were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` under `# wp5-m1-verdict-and-d1 — 2026-12-09`; pointer in `backlog.md`._
+
+### Strengths
+- The harness is archived through git (an annotated tag at the exact SHA, plus the recover command in probes.md), and the reused guards moved with `git mv`, so they keep their history and self-tests.
+- Each new phase check (wp5-p1, wp5-p2, wp5-p3) has a real-tree pass and targeted mutation negatives (4h, 4i, 4j).
+- The empty-pin finding is fixed at the root (a 95-character length check that names the failure), with self-test 4g2.
+- The permission guard was tightened to match minSdk 31, with case (d) deliberately flipped and its label saying why.
+- The decision records are honest: the "not run" and qualified-go verdicts are explained, and the inferred why is kept separate from what the operator confirmed.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/check-probes.sh wp5-p2; probes/completed-phases] `wp5-p2` is a permanent check that pins exact wording in arch.md, roadmap.md and CLAUDE.md, which keep changing, and bans the `SshUnlocker`/`DongleUnlocker` tokens. Earlier completed-phase checks guard only the frozen `probes.md`. The script header is stale. — routine edits later (the product-finalize roadmap resync, closing M3, a minSdk change) will fail an "M1 probe-notes check". → SURFACE-2026-12-09-QUALITY-WP5P2-PINS-LIVING-DOCS
+
+**MINOR**
+- [probes/test-check-probes.sh 4i] the "D1 back under Open decisions" fixture appends at EOF and is caught only because Open decisions is the last section. → SURFACE-2026-12-09-QUALITY-WP5-OPEN-DECISIONS-FIXTURE-ORDER
+- [scripts/check-manifest-permissions.sh] dead `maxSdkVersion` parsing (two-branch sed, value discarded). → SURFACE-2026-12-09-QUALITY-PERM-GUARD-DEAD-MAXSDK-PARSE
+- [CLAUDE.md Current Milestone] "Remaining: WP5.4" is stale at the ship commit. → SURFACE-2026-12-09-QUALITY-CLAUDEMD-REMAINING-WP54-STALE
+- [arch.md Security model + layouts; CLAUDE.md tree] the guard is described as reading `merged_manifests/…`, but it reads the APK via aapt2; the layouts omit the signing guard and pin. → SURFACE-2026-12-09-QUALITY-ARCH-GUARD-DESCRIPTION-DRIFT
+
+### Assessment
+A well-run close-out: the guards moved cleanly with their tests, the allowlist was tightened to the recorded decision, and an open finding was fixed with a regression test. The main debt is scope creep: `wp5-p2` turns a feasibility-milestone script into a permanent guard over living prose. The rest is small: a fixture that depends on section order, dead parsing, and a couple of stale doc lines.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `/feature-finalize` archives the WIP.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** none (all phases complete)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none — archived 2026-12-09; next /product-finalize (M1 WBS complete)
 - **Blocked:** none
 - **Unvisited:** none (Phase 3 is the last)
 - **Open discoveries:** none
@@ -139,3 +169,14 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** M1's evidence was enough to settle both decisions in one question each. The work was mostly bookkeeping across docs, and the probes and scripts that referenced the harness were more tightly coupled than they looked: six live references and three guards had to move with it.
+- **Assumptions that held:** the operator picked the recommended option for both D1 and minSdk. Archiving through a git tag instead of a copy was accepted. The Pixel was needed only for the final uninstall.
+- **Assumptions that were wrong:** the hotkey re-test that WP1 deferred to "WP4.4" never ran, and the evidence text still promised it until verify-self caught the drift. The operator gave no separate why for the decisions, so recording "why" needed an explicit inferred-then-confirmed step. Code review found that `wp5-p2` turns an M1 probe script into a guard over living prose (backlogged MAJOR).
+- **Approach delta:** as planned, with three in-flight additions: fixing the empty-pin quality finding while moving the pin, dropping the legacy-Bluetooth allowance from the moved permission guard to match minSdk 31, and recording the operator-confirmed reasons in arch.md.
+
+## Communicate
+> **Feature complete:** WP5 (Milestone 1 verdict and the unlock decision) has shipped. Every M1 premise now has a go / workaround / not-run verdict (overall **go**). The operator chose **D1 = Bluetooth HID** for M3's unlock key and kept product **minSdk 31**, and the probe harness is archived at tag `m1-probe-harness`. See `probes.md` §Milestone 1 verdicts and arch.md → Key Decisions.
+
+Requester = operator — closure notice for self-record.

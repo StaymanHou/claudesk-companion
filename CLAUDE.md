@@ -134,9 +134,9 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Our own code gets the HID device role.
   - The release-signed `adb install` shows no developer-verification prompt.
   - Evidence: `probes.md` §WP4 "Pixel 8a catch-up" + the capability table.
-- **WP5 (in progress, 2026-12-09):** verdicts done (`probes.md` §Milestone 1 verdicts, overall **go**). The operator picked **D1 = Bluetooth HID** and kept **minSdk 31**. Roadmap M2/M3 updated.
+- **WP5: ✅ shipped 2026-12-09.** Verdicts are in `probes.md` §Milestone 1 verdicts (overall **go**). The operator picked **D1 = Bluetooth HID** and kept **minSdk 31**. Roadmap M2/M3 updated. The harness is archived at tag `m1-probe-harness`, and its guards moved to `scripts/`.
 
-Remaining: **WP5.4** (archive the harness; uninstall it from the Pixel). M3 is back in its original slot after M2 (operator, 2026-12-08).
+**Milestone 1's WBS is complete.** Next: `/product-finalize` closes the M1 cycle (resyncs arch/roadmap, sweeps the backlog, archives the cycle docs), then Milestone 2 (keyboard & mouse mode) is planned. M3 is back in its original slot after M2 (operator, 2026-12-08).
 
 ## Key Decisions
 

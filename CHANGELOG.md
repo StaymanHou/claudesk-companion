@@ -5,6 +5,11 @@
 - **Feature shipped:** WP4b: the Pixel 8a probes WP4 deferred were caught up on the dev phone (Android 17). It holds a StrongBox unlock key that both fingerprint and face unlock, every use, and new enrollment invalidates; en-US speech is installed on the device; our own code gets the Bluetooth HID role; and a release-signed adb install shows no developer-verification prompt.
 - **Backlog resolved:** SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP — the Pixel 8a is on adb (USB debugging), and WP4b ran the deferred `hid-register`, `speech-caps` and release-install checks on it.
 - **Milestone:** WP4b: Catch-up — Pixel 8a capability probes
+- **Feature shipped:** WP5: every Milestone 1 premise has a recorded verdict (overall go), the operator chose Bluetooth HID as the FileVault unlock path (D1) and kept product minSdk 31, the roadmap's M2 and M3 now carry those decisions, and the probe harness is archived at tag `m1-probe-harness` with its guards moved to `scripts/`.
+- **Backlog resolved:** SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE — the operator kept product minSdk 31 at WP5; the OnePlus is out of product testing.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-EMPTY-PIN-PASSES — the release-cert pin check now fails on a missing or short pin, with a self-test (WP5 Phase 3).
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-CLAUDEMD-REMAINING-WP54-STALE — CLAUDE.md's Current Milestone no longer lists WP5.4 as remaining.
+- **Milestone:** WP5: Milestone-1 verdict and the unlock decision (D1)
 
 ## 2026-12-08
 
