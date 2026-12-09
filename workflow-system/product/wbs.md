@@ -119,14 +119,14 @@ updated: 2026-12-08
 
 ---
 
-### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08)
+### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08) ✅ done 2026-12-09 (probes; ship pending)
 **Type:** probe · **Milestone:** 1 · **Dependencies:** WP4 · **Size:** XS (one session)
 **Why:** WP4 ran on the `<oneplus>` while the Pixel wasn't a dev phone; the operator then made the 8a the dev phone and restored M3 to its slot, so the WP4 Pixel probes whose slot passed are caught up in a dedicated session before WP5 (operator: "dedicate next session to catch up").
 **Tasks:**
-- [ ] 4b.1 Pixel 8a on adb (Developer options, USB debugging; Wireless debugging optional) — backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP.
-- [ ] 4b.2 Agent-only: `keystore` (StrongBox granted? security level), `speech-caps` (on-device / offline), `hid-register` (our code gets the HID role), release-signed harness install (developer-verification prompt; old 4.5), Android version + patch level.
-- [ ] 4b.3 Operator touches: `crypt` with fingerprint, then with face; enroll a test fingerprint → `crypt` expects `KeyPermanentlyInvalidatedException` → remove it → `keystore regen=true` → `crypt` ok (old 4.1/4.2). Batch all touches in one sitting.
-- [ ] 4b.4 Record in `probes.md` §WP4 (Pixel 8a column) — the D1 evidence for WP5.
+- [x] 4b.1 Pixel 8a on adb (Developer options, USB debugging; Wireless debugging optional) — backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP.
+- [x] 4b.2 Agent-only: `keystore` (StrongBox granted? security level), `speech-caps` (on-device / offline), `hid-register` (our code gets the HID role), release-signed harness install (developer-verification prompt; old 4.5), Android version + patch level.
+- [x] 4b.3 Operator touches: `crypt` with fingerprint, then with face; enroll a test fingerprint → `crypt` expects `KeyPermanentlyInvalidatedException` → remove it → `keystore regen=true` → `crypt` ok (old 4.1/4.2). Batch all touches in one sitting.
+- [x] 4b.4 Record in `probes.md` §WP4 (Pixel 8a column) — the D1 evidence for WP5.
 
 ### WP5: Milestone-1 verdict and the unlock decision (D1)
 **Type:** build (docs + decision)

@@ -30,7 +30,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2]..." >&2; exit 2 ;;
   esac
 done
 
@@ -147,6 +147,48 @@ else
           grep -qF "lenient WER $swer %" "$notes" || err "probes.md's streaming WER differs from score-dictation.sh on the saved line (scorer: ${swer:-none} %)"
         else
           err "missing probes/wp4/results-2026-12-08-streaming.log"
+        fi
+        ;;
+      wp4b-p1)
+        need_heading "Pixel 8a catch-up .*"
+        need_line '^- \*\*Device:\*\* Pixel 8a, \*\*Android [0-9]+ \(API [0-9]+\)\*\*, security patch \*\*[0-9]{4}-[0-9]{2}-[0-9]{2}\*\*' "the Pixel 8a device line (Android, API, patch)"
+        need_line '^- \*\*Keystore \(old 4\.1\):\*\* `PROBE keystore sdk=[0-9]+ .*result=' "the Pixel 8a raw PROBE keystore line"
+        need_line '^  - \*\*Verdict:\*\* en-US is \*\*installed on the device\*\*' "the Pixel 8a offline-speech verdict"
+        need_line '\*\*Our code gets the HID device role on the Pixel 8a\.\*\*' "the Pixel 8a HID-role verdict"
+        need_line '^- \*\*Release install, developer verification \(old 4\.5\):\*\*.*\*\*No prompt\*\*' "the release-install / developer-verification line"
+        # Every PROBE value quoted in the WP4b section must be in the saved raw lines.
+        braw="$root/probes/wp4b/results-2026-12-09.log"
+        if [[ -f "$braw" ]]; then
+          sect="$(sed -n '/^### Pixel 8a catch-up/,/^### /p' "$notes")"
+          while IFS= read -r q; do
+            [[ "$q" == *…* ]] && continue # an elided quote, not a raw value
+            grep -qF -- "${q#PROBE }" "$braw" || err "probes.md's WP4b value '$q' isn't in probes/wp4b/results-2026-12-09.log"
+          done < <(printf '%s\n' "$sect" | grep -oE '`PROBE [^`]+`' | tr -d '`')
+          while IFS= read -r q; do
+            grep -qF -- "$q" "$braw" || err "probes.md's WP4b speech-support value '$q' isn't in probes/wp4b/results-2026-12-09.log"
+          done < <(printf '%s\n' "$sect" | grep -oE '`result=ok enUS=[^`]+`' | tr -d '`')
+        else
+          err "missing probes/wp4b/results-2026-12-09.log"
+        fi
+        ;;
+      wp4b-p2)
+        need_line '^- \*\*Biometric sitting \(old 4\.1/4\.2, operator, [0-9]{4}-[0-9]{2}-[0-9]{2}\):\*\*' "the Pixel 8a biometric-sitting bullet"
+        need_line '^\| Capability \| `<oneplus>`.*\| Pixel 8a \(dev phone, .*measured in WP4b\) \| Pixel 7a \(plan dropped' "the capability table header (Pixel 8a measured, Pixel 7a dropped)"
+        need_line '^\| Key invalidated by new enrollment \|.*\*\*supported\*\* \(`KeyPermanentlyInvalidatedException`' "the enrollment-invalidation row"
+        need_line '^\| Face as `BIOMETRIC_STRONG` \|[^|]*\| \*\*supported\*\*' "the Pixel 8a face-strong cell"
+        need_line '^- \*\*Stored-password conditions on the Pixel 8a \(WP4b\):\*\*' "the WP5 stored-password-conditions input"
+        tbl="$(sed -n '/^### WP4 capability table/,/^### /p' "$notes")"
+        printf '%s\n' "$tbl" | grep -E '^\| ' | awk -F'|' '$4 ~ /deferred to M3/' | grep -q . \
+          && err "the capability table's Pixel 8a column still says 'deferred to M3'"
+        # The acceptCrypto counters quoted in probes.md must match the sitting's recorded END line.
+        braw="$root/probes/wp4b/results-2026-12-09.log"
+        endl="$(grep -E '^# END fingerprints=' "$braw" 2>/dev/null)"
+        fp="$(sed -nE 's/.*fpAcceptCrypto=([0-9]+).*/\1/p' <<<"$endl")" face="$(sed -nE 's/.*faceAcceptCrypto=([0-9]+).*/\1/p' <<<"$endl")"
+        if [[ -n "$fp" && -n "$face" ]]; then
+          grep -qE "acceptCrypto\` [0-9]+ → $fp\)" "$notes" || err "probes.md's final fingerprint acceptCrypto differs from the raw log's END line ($fp)"
+          grep -qE "face \`acceptCrypto\` [0-9]+ → $face" "$notes" || err "probes.md's face acceptCrypto differs from the raw log's END line ($face)"
+        else
+          err "probes/wp4b/results-2026-12-09.log lacks the sitting's END counters line"
         fi
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;

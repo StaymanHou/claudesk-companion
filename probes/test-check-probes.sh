@@ -84,6 +84,21 @@ run --complete wp4-p3 >/dev/null; expect "softened wp4-p3 HID finding caught" 1 
 fresh; sed -i '' 's/lenient WER 16\.7 %/lenient WER 6.7 %/' "$scratch/workflow-system/product/probes.md"
 run --complete wp4-p3 >/dev/null; expect "edited wp4-p3 streaming WER caught" 1 $?
 
+
+# 4f. WP4b Phase 1: the Pixel 8a record can't drift from the saved raw lines or lose a verdict.
+fresh; sed -i '' '/^### Pixel 8a catch-up/,/^### /s/security=STRONGBOX insideSecureHw/security=TRUSTED_ENVIRONMENT insideSecureHw/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p1 >/dev/null; expect "edited wp4b-p1 keystore value (≠ raw log) caught" 1 $?
+fresh; sed -i '' 's/result=ok enUS=installed installed=1 pending=0 supported=36 online=0/result=ok enUS=installed installed=1 pending=0 supported=99 online=0/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p1 >/dev/null; expect "edited wp4b-p1 speech-support value (≠ raw log) caught" 1 $?
+fresh; sed -i '' 's/\*\*No prompt\*\*/a prompt/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p1 >/dev/null; expect "dropped wp4b-p1 no-prompt verdict caught" 1 $?
+# 4g. WP4b Phase 2: the Pixel 8a column can't fall back to "deferred", and the counters must match the raw log.
+fresh; sed -i '' 's/^| Key invalidated by new enrollment | n\/a (no key) | \*\*supported\*\*/| Key invalidated by new enrollment | n\/a (no key) | deferred to M3/' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p2 >/dev/null; expect "wp4b-p2 Pixel cell back to 'deferred to M3' caught" 1 $?
+fresh; sed -i '' 's/\(Crypto.\) 5 → 6/\1 5 → 7/g' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p2 >/dev/null; expect "edited wp4b-p2 face counter (≠ raw log END) caught" 1 $?
+fresh; sed -i '' '/^| Key invalidated by new enrollment |/d' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p2 >/dev/null; expect "dropped wp4b-p2 invalidation row caught" 1 $?
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 

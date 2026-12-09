@@ -1,5 +1,25 @@
 # Backlog
 
+## SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING
+- **Source:** feature:build (WP4b Phase 2)
+- **Target level:** product:wbs (M3 unlock key)
+- **Type:** gap
+- **Summary:** On the Pixel 8a, face is a strong biometric that unlocks the per-use StrongBox key. But on the first try the face sensor had stopped while the crypto `BiometricPrompt` still waited on fingerprint, so the operator saw no face scan (one observation; likely the face sensor's short window when the prompt opens).
+- **Context:** WP4b's first face try: `dumpsys biometric` showed face `state: 4` (stopped) and fingerprint `state: 3` (authenticating), the prompt waited on fingerprint only, and the operator cancelled. The retry at eye level worked (`probes.md` §WP4 "Pixel 8a catch-up"). The unlock key flow fires at a cold-booted Mac's FileVault screen, often with the phone held low or on a desk.
+- **Suggested action:** M3 design: open the unlock prompt only on an explicit tap (the operator is then looking at the phone), and give a "try face again" path (re-open the prompt) rather than forcing fingerprint. Operator's answer (WP4b verify-human, 2026-12-09): the unlock key accepts **face and fingerprint** (recorded in arch.md → Security model, condition 2).
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS
+- **Source:** feature:build (WP4b Phase 1)
+- **Target level:** product:wbs (M2 UI shell)
+- **Type:** gap
+- **Summary:** On the Pixel 8a (Android 17, API 37) the harness title draws under the status bar: target SDK 35+ enforces edge-to-edge, and the harness applies no window insets.
+- **Context:** `probes.md` §WP4 "Pixel 8a catch-up (WP4b)", screenshot from the release-install check. The product targets the current SDK, so every Compose screen (ModeSwitcher, keyboard, trackpoint, companion keys) is drawn edge-to-edge too. A trackpoint or key under the gesture bar or a cutout would be hard to hit.
+- **Suggested action:** in M2's UI-shell work, wrap screens in `Scaffold`/`safeDrawingPadding()` (or `WindowInsets.safeDrawing`) and check on the Pixel that the top and bottom controls clear the status and gesture bars.
+- **Priority:** low
+- **Status:** pending
+
 ## SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE
 - **Source:** feature:build (WP4 Phase 3)
 - **Target level:** product:arch (M2 `hid/`)

@@ -81,6 +81,75 @@ class SpeechProbe(
             "mic" to micGranted(),
             "prompts" to prompts.size,
         )
+        support()
+    }
+
+    /**
+     * WP4b: which recognizers can do en-US, and whether offline (installed on device).
+     * One `PROBE speech-support` line per recognizer (on-device, default), API 33+.
+     * `enUS` = installed | pending | supported (downloadable) | online-only | none.
+     */
+    private fun support() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            ProbeLog.result("speech-support", "recognizer" to "all", "result" to "n/a(API${Build.VERSION.SDK_INT})")
+            return
+        }
+        val recognizers =
+            buildList {
+                if (SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
+                    add("on-device" to SpeechRecognizer.createOnDeviceSpeechRecognizer(activity))
+                } else {
+                    ProbeLog.result("speech-support", "recognizer" to "on-device", "result" to "unavailable")
+                }
+                add("default" to SpeechRecognizer.createSpeechRecognizer(activity))
+            }
+        val intent =
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, EN_US)
+        for ((name, rec) in recognizers) {
+            // Some recognizer services call back more than once (seen on the Pixel 8a's
+            // default service: an error, then two results), so every callback is numbered.
+            var cb = 0
+            val callback =
+                object : android.speech.RecognitionSupportCallback {
+                    override fun onSupportResult(s: android.speech.RecognitionSupport) {
+                        cb++
+                        val enUs =
+                            when {
+                                s.installedOnDeviceLanguages.any { it.equals(EN_US, true) } -> "installed"
+                                s.pendingOnDeviceLanguages.any { it.equals(EN_US, true) } -> "pending"
+                                s.supportedOnDeviceLanguages.any { it.equals(EN_US, true) } -> "supported"
+                                s.onlineLanguages.any { it.equals(EN_US, true) } -> "online-only"
+                                else -> "none"
+                            }
+                        ProbeLog.result(
+                            "speech-support",
+                            "recognizer" to name,
+                            "cb" to cb,
+                            "result" to "ok",
+                            "enUS" to enUs,
+                            "installed" to s.installedOnDeviceLanguages.size,
+                            "pending" to s.pendingOnDeviceLanguages.size,
+                            "supported" to s.supportedOnDeviceLanguages.size,
+                            "online" to s.onlineLanguages.size,
+                        )
+                        rec.destroy()
+                    }
+
+                    override fun onError(error: Int) {
+                        cb++
+                        ProbeLog.result("speech-support", "recognizer" to name, "cb" to cb, "result" to "error", "err" to errorName(error))
+                        rec.destroy()
+                    }
+                }
+            try {
+                rec.checkRecognitionSupport(intent, ContextCompat.getMainExecutor(activity), callback)
+            } catch (e: RuntimeException) {
+                ProbeLog.result("speech-support", "recognizer" to name, "result" to "exception", "exception" to e.javaClass.simpleName)
+                rec.destroy()
+            }
+        }
     }
 
     /** `probe=dictate`. Indices are 1-based and inclusive. */
@@ -256,11 +325,13 @@ class SpeechProbe(
             ERROR_SERVER_DISCONNECTED -> "SERVER_DISCONNECTED"
             ERROR_LANGUAGE_NOT_SUPPORTED -> "LANGUAGE_NOT_SUPPORTED"
             ERROR_LANGUAGE_UNAVAILABLE -> "LANGUAGE_UNAVAILABLE"
+            ERROR_CANNOT_CHECK_SUPPORT -> "CANNOT_CHECK_SUPPORT"
             else -> "code$e"
         }
 
     companion object {
         private const val PROMPTS_ASSET = "dictation-prompts.txt"
+        private const val EN_US = "en-US"
         private const val NEXT_PROMPT_GAP_MS = 1500L
         private const val FINISH_TIMEOUT_MS = 4000L
         private const val SILENCE_HINT_MS = 3000L
@@ -268,5 +339,6 @@ class SpeechProbe(
         private const val ERROR_SERVER_DISCONNECTED = 11
         private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         private const val ERROR_LANGUAGE_UNAVAILABLE = 13
+        private const val ERROR_CANNOT_CHECK_SUPPORT = 14
     }
 }

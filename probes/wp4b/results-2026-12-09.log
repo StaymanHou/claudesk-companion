@@ -1,0 +1,45 @@
+# WP4b raw PROBE lines, Pixel 8a (Android 17, API 37), 2026-12-09. Debug harness, files/probe.log.
+# speech-caps services= redacted to the default service (the full list names other installed apps).
+PROBE keystore sdk=37 canAuthStrong=SUCCESS featStrongbox=true featFingerprint=true featFace=true result=ok created=true strongbox=granted security=STRONGBOX insideSecureHw=true perUse=api30:timeout=0:type=2 invalidateOnEnroll=true userAuthRequired=true
+PROBE speech-caps sdk=37 available=true onDevice=true services=<4_services;_default=com.google.android.tts/…GoogleTTSRecognitionService> mic=true prompts=10
+PROBE speech-support recognizer=default result=error err=code14
+PROBE speech-support recognizer=default result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=default result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=on-device result=ok enUS=installed installed=1 pending=0 supported=36 online=0
+PROBE hid-register proxy=connected registerApp=true
+PROBE hid-register appStatus=registered plugged=major=0x0100
+PROBE speech-caps sdk=37 available=true onDevice=true services=<4_services;_default=com.google.android.tts/…GoogleTTSRecognitionService> mic=true prompts=10
+PROBE speech-support recognizer=default cb=1 result=error err=CANNOT_CHECK_SUPPORT
+PROBE speech-support recognizer=default cb=2 result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=default cb=3 result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=on-device cb=1 result=ok enUS=installed installed=1 pending=0 supported=36 online=0
+PROBE speech-caps sdk=37 available=true onDevice=true services=<4_services;_default=com.google.android.tts/…GoogleTTSRecognitionService> mic=true prompts=10
+PROBE speech-support recognizer=default cb=1 result=error err=CANNOT_CHECK_SUPPORT
+PROBE speech-support recognizer=default cb=2 result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=default cb=3 result=ok enUS=installed installed=3 pending=0 supported=34 online=0
+PROBE speech-support recognizer=on-device cb=1 result=ok enUS=installed installed=1 pending=0 supported=36 online=0
+PROBE hid-register proxy=connected registerApp=true
+PROBE hid-register appStatus=registered plugged=major=0x0100
+PROBE hid-register appStatus=unregistered plugged=none
+PROBE hid-register proxy=disconnected
+
+# Phase 2 (biometric sitting, operator touches), 2026-12-09 09:49–09:54. Driver: probes/wp4b/biometric-sitting.sh; per-modality acceptCrypto counters from dumpsys fingerprint / dumpsys face (user 0).
+# START fingerprints=3 fpAcceptCrypto=0 faceAcceptCrypto=5
+# A fingerprint (front camera covered):
+PROBE crypt-reset result=ok
+PROBE crypt step=encrypt result=ok authType=biometric
+PROBE crypt step=decrypt result=ok roundtrip=match authType=biometric
+# after A: fpAcceptCrypto=2 faceAcceptCrypto=5
+# B face, first try: prompt on fingerprint only; dumpsys biometric during it: Eligible:{0 1}, face sensor state 4 (stopped), fingerprint state 3 (authenticating); operator cancelled:
+PROBE crypt step=decrypt result=error code=13 msg=Cancel
+# B face, retry at eye level, camera uncovered:
+PROBE crypt step=decrypt result=ok roundtrip=match authType=biometric
+# after B retry: fpAcceptCrypto=2 faceAcceptCrypto=6
+# C test fingerprint enrolled (fingerprints=4), crypt fired, no prompt shown:
+PROBE crypt result=invalidated exception=KeyPermanentlyInvalidatedException
+# D test fingerprint removed (fingerprints=3), keystore regen + crypt-reset + crypt (fingerprint):
+PROBE keystore sdk=37 canAuthStrong=SUCCESS featStrongbox=true featFingerprint=true featFace=true result=ok created=true strongbox=granted security=STRONGBOX insideSecureHw=true perUse=api30:timeout=0:type=2 invalidateOnEnroll=true userAuthRequired=true
+PROBE crypt-reset result=ok
+PROBE crypt step=encrypt result=ok authType=biometric
+PROBE crypt step=decrypt result=ok roundtrip=match authType=biometric
+# END fingerprints=3 fpAcceptCrypto=4 faceAcceptCrypto=6

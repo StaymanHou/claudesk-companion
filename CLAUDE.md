@@ -82,6 +82,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - When more than one transport is attached, set `ANDROID_SERIAL` (read it from `adb devices`; never write the serial into the repo).
 - Quote logcat filters (`'Companion:*'`): zsh globs the bare form.
 - Inside a heredoc script, give every `adb shell` `</dev/null`, or it eats the script's stdin.
+- If the phone is on the Mac's USB bus but `adb devices` stays empty, and `$TMPDIR/adb.501.log` repeats `usb_read failed with status: e00002ed`, restarting the adb server won't help. Ask the operator to turn **USB debugging off and on** and replug (seen on the Pixel 8a, 2026-12-09). No new prompt appears if "Always allow" was ticked before.
 - The test phone is set to stay awake while plugged in (`stay_on_while_plugged_in 3`). `am start -W` hangs while the screen sleeps behind the lock screen.
 - Android 9 has no Wireless debugging. Wi-Fi adb there means `adb tcpip 5555`, which leaves a port open on the LAN, so close it afterwards with `adb usb`.
 

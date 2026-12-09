@@ -11,7 +11,7 @@ One section per WBS work package (`wbs.md`). Every roadmap-M1 premise ends with 
 ## Environment
 
 - **Mac:** `<mac-mini>`, Apple silicon (M4), macOS 27.2.1 (build 26B131).
-- **Phone:** `<pixel>` (Pixel 8a). Android version / patch level: _recorded in WP4.5_.
+- **Phone:** `<pixel>` (Pixel 8a). Android 17 (API 37), security patch 2026-10-05: recorded in WP4b (§WP4 "Pixel 8a catch-up").
 - **Test phone:** `<oneplus>` (OnePlus 3, model `ONEPLUS A3000`; its firmware reports device codename `OnePlus3T`, shared with the 3T). Android 9 (API 28), security patch 2019-10-01. The operator's main testing device from WP3 on. It runs the probe harness (minSdk 28); the product's minSdk 31 doesn't install on it (open question for WP5).
 - **Toolchain:** (recorded 2026-12-08, WP3.1)
   - JDK: OpenJDK 21.0.13.1 (Homebrew `openjdk@21`; the Temurin cask needs sudo). Registered with `java_home` through a user-level symlink in `~/Library/Java/JavaVirtualMachines/`. `JAVA_HOME` comes from `/usr/libexec/java_home -v 21` in `~/.zprofile`.
@@ -201,7 +201,7 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
   - No face (the API 29 feature flag doesn't exist on API 28).
   - `crypt` → `result=no-key`.
   - **Verdict:** the `<oneplus>` can't hold the unlock key, because stored-password conditions 1 and 2 fail. The first run crashed the harness on that exception. The probe now logs it as a result.
-- **Pixel 8a:** deferred to Milestone 3.
+- **Pixel 8a:** deferred to Milestone 3. _Caught up in WP4b on 2026-12-09: StrongBox, fingerprint + face, enrollment invalidation all supported (see "Pixel 8a catch-up" below)._
 
 ### Speech recognition (WBS 4.3, `<oneplus>`, 2026-12-08)
 
@@ -237,7 +237,7 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
 - **Harness:** `HidProbe`: profile proxy `HID_DEVICE` → `registerApp` with one keyboard (report 1) + mouse (report 2) descriptor, `SUBCLASS1_COMBO`; one serialized report queue thread; probes `bt-enable`, `hid-register`, `hid-connect`, `hid-type`, `hid-chord` (`cmd-shift-o`, `cmd-enter`). Permissions: `BLUETOOTH` + `BLUETOOTH_ADMIN` capped `maxSdkVersion 30`, `BLUETOOTH_CONNECT`; the guard passes on the real APK (6 permissions, no INTERNET).
 - **`<oneplus>`: the phone can't be a Bluetooth keyboard at all.** `PROBE hid-register proxy=bind-timeout hint=no_HidDeviceService_in_this_BT_stack`. The system logs `E BluetoothHidDevice: Could not bind to Bluetooth HID Device Service with Intent { act=android.bluetooth.IBluetoothHidDevice }`, and `dumpsys bluetooth_manager` lists `HidHostService` but **no `HidDeviceService`**. The HID *device* role is a vendor build switch (`profile_supported_hidd`), not a permission, so no app on this phone can act as a keyboard or mouse. That also means the ⌘⇧O / ⌘↵ chords can't be sent from it.
 - **Bluetooth was off on the phone.** `adb shell svc bluetooth enable` crashes on Android 9 (the shell user lacks `BLUETOOTH_ADMIN`). The harness switches it on itself (`probe=bt-enable`, `BluetoothAdapter.enable()`, allowed without a dialog up to API 32).
-- **Pixel 8a:** WP1 showed its HID device role works (off-the-shelf app, including at the FileVault screen). `registerApp` from our own code on it isn't measured yet.
+- **Pixel 8a:** WP1 showed its HID device role works (off-the-shelf app, including at the FileVault screen). `registerApp` from our own code on it: **supported** (WP4b, 2026-12-09).
 
 ### Streaming dictation (operator request, `<oneplus>`, 2026-12-08)
 
@@ -246,29 +246,55 @@ The probe asks for an AES-256-GCM key, StrongBox first (TEE fallback), that need
 - **Verdict:** **go.** The default recognizer streams partials on Android 9: 216 updates over one 108-word prompt, several per second. The operator says the "heard:" line "shows the desired shape of the experience". `firstPartialMs=33410` is not a latency: the clock started at the first beginning-of-speech event, which background noise triggered while the phone waited before the operator began reading.
 - **UX lesson (operator):** the live line grew until it pushed the text being read off-screen. The M4 live transcript needs a **bounded, auto-scrolling area** that shows the newest words, never one that grows into the rest of the screen.
 
+### Pixel 8a catch-up (WP4b, 2026-12-09)
+
+The Pixel 8a became the dev phone on 2026-12-08, so WP4b runs the Pixel-only probes on it with the same debug harness. Raw lines: `probes/wp4b/results-2026-12-09.log` (the speech-caps `services=` value is redacted to the default service, because the full list names other installed apps).
+
+- **Device:** Pixel 8a, **Android 17 (API 37)**, security patch **2026-10-05**, verified boot `green`. Features: `strongbox_keystore` (version 300), `fingerprint`, `biometrics.face`, `bluetooth`. Product minSdk 31 installs here.
+- **adb gotcha:** the phone showed on the Mac's USB bus (debugging interface present) but adb never listed it. The adb server log repeated `usb_read failed with status: e00002ed` (not responding) once a second, and restarting the server, including with `ADB_LIBUSB=1`, didn't help. **Fix: turn USB debugging off and on in Developer options, then replug.** No new authorization prompt appears if "Always allow from this computer" was ticked before.
+- **Keystore (old 4.1):** `PROBE keystore sdk=37 canAuthStrong=SUCCESS featStrongbox=true featFingerprint=true featFace=true result=ok created=true strongbox=granted security=STRONGBOX insideSecureHw=true perUse=api30:timeout=0:type=2 invalidateOnEnroll=true userAuthRequired=true`. **StrongBox: granted.** The key needs a strong biometric on every use (`timeout=0`, `type=2` = `AUTH_BIOMETRIC_STRONG`) and is invalidated by new enrollment. Stored-password conditions 1–3 are satisfied at key creation; the fingerprint, face and invalidation runs are Phase 2.
+- **Biometric sitting (old 4.1/4.2, operator, 2026-12-09):** the agent fired each probe, and read which modality unlocked the key from the per-modality `acceptCrypto` counters (`dumpsys fingerprint` / `dumpsys face`), because `BiometricPrompt` only reports `authType=biometric`.
+  - **Fingerprint** (front camera covered): `PROBE crypt step=encrypt result=ok authType=biometric`, then `PROBE crypt step=decrypt result=ok roundtrip=match authType=biometric`. Fingerprint `acceptCrypto` 0 → 2; face unchanged.
+  - **Face:** on the first try the prompt waited on fingerprint only (the operator saw no face scan). While it was open, `dumpsys biometric` showed both sensors eligible (`Eligible:{0 1 }`), but the face sensor `state: 4` (stopped) and the fingerprint sensor `state: 3` (authenticating). The operator cancelled (`result=error code=13 msg=Cancel`). On the retry, at eye level with the camera uncovered: `roundtrip=match`, face `acceptCrypto` 5 → 6, fingerprint unchanged. **Face unlocks the per-use StrongBox key.** `dumpsys biometric` lists both sensors at strength 15 (`BIOMETRIC_STRONG`). (Face `acquire`/`acquireCrypto` read 0 on this phone even after successful unlocks, so those counters say nothing about the first try.)
+  - **New enrollment:** with a test fingerprint enrolled (3 → 4), `PROBE crypt result=invalidated exception=KeyPermanentlyInvalidatedException`, and no prompt was shown. After it was removed (back to 3), `keystore regen=true` made a new StrongBox key (`created=true strongbox=granted`), and fingerprint `crypt` round-tripped again (`acceptCrypto` 2 → 4).
+- **Speech (WP4b addition):** `speech-caps` now also calls `SpeechRecognizer.checkRecognitionSupport(en-US)` (API 33) on each recognizer and logs one `PROBE speech-support` line per callback.
+  - `PROBE speech-caps sdk=37 available=true onDevice=true … mic=true`. The default recognizer (`Settings.Secure voice_recognition_service`) is Google's speech services (`com.google.android.tts/…GoogleTTSRecognitionService`), not the Google app as on the `<oneplus>`.
+  - On-device recognizer: `result=ok enUS=installed installed=1 pending=0 supported=36 online=0`.
+  - Default recognizer: `enUS=installed installed=3 supported=34`. It calls back **three times**: first `err=CANNOT_CHECK_SUPPORT` (error 14), then the same `ok` result twice. That happened on all 3 runs, so a product caller must accept the first `ok` and ignore the rest.
+  - **Verdict:** en-US is **installed on the device** for both recognizers, so **offline dictation should work on the Pixel**, unlike the `<oneplus>`. Dictation *accuracy* on the Pixel isn't re-measured here (M4).
+- **HID from our own code (old 4.4):** `PROBE hid-register proxy=connected registerApp=true`, then `appStatus=registered plugged=major=0x0100` (the bonded Mac, a Computer-class device). **Our code gets the HID device role on the Pixel 8a.** `dumpsys bluetooth_manager` lists `HidDeviceService`. When the harness closes, `appStatus=unregistered plugged=none` and `proxy=disconnected`, so nothing is left registered. WP1's open-source app is no longer installed, so there was no contention for the role.
+- **Release install, developer verification (old 4.5):** `assembleRelease` → `check-release-signing.sh` OK (the pinned release key) → `adb install` → `Success`. **No prompt** on the phone (screenshot after the install: Developer options, unchanged), and the release harness cold-starts and logs its `PROBE keystore … result=ok` line. `dumpsys package`: `installerPackageName=null packageSource=1`. Then `adb uninstall` → `Success`. **Verdict:** sideloading over adb with the operator's own key works on Android 17 with no developer-verification step. The debug harness stays installed for Phase 2 and until WP5.4.
+- **Edge-to-edge:** on API 37 the harness's title draws under the status bar (target SDK 37 enforces edge-to-edge). It's harmless in the harness, but the product's Compose screens must apply window insets from M2 on.
+
 ### WP4 capability table
 
-| Capability | `<oneplus>` (OnePlus 3, Android 9, measured) | Pixel 8a (operator's main phone, being passed on) | Pixel 7a (planned dev phone, not in hand) |
+| Capability | `<oneplus>` (OnePlus 3, Android 9, measured) | Pixel 8a (dev phone, Android 17, measured in WP4b) | Pixel 7a (plan dropped 2026-12-08) |
 |---|---|---|---|
-| StrongBox key | **not** (`featStrongbox=false`) | deferred to M3 | expected yes (Titan M2) |
-| Per-use strong biometric key | **not** (fingerprint sensor dead → `NONE_ENROLLED`, keygen refused) | deferred to M3 | expected yes (fingerprint) |
-| Fingerprint as `BIOMETRIC_STRONG` | **not** (sensor doesn't work) | deferred to M3 | expected yes |
-| Face as `BIOMETRIC_STRONG` | n/a (no face hardware flag on API 28) | deferred to M3 (expected yes, Pixel 8 series) | expected **no** (7-series face is weak) |
-| Default speech, online | **supported**: WER 14.2 % raw / 12.0 % lenient on the operator's long-prompt style; "good enough" (operator) | not measured | not measured |
-| Default speech, offline | **not** (`LANGUAGE_UNAVAILABLE`, no offline en-US pack) | not measured | not measured |
-| On-device speech (API 31+) | n/a (API 28) | deferred to M3 | expected yes |
-| Streaming partial results | **supported** (216 partials / prompt) | not measured | expected yes |
-| Bluetooth HID device role | **not** (no `HidDeviceService` in the BT stack) | **supported** (WP1, off-the-shelf app, incl. the FileVault screen) | expected yes; one check on first session |
-| HID from our own code + ⌘ chords | n/a (no HID role) | dropped by the operator: WP1's open-source app is the proof; exercised in M2 | (same) |
+| StrongBox key | **not** (`featStrongbox=false`) | **supported** (`strongbox=granted security=STRONGBOX`) | — |
+| Per-use strong biometric key | **not** (fingerprint sensor dead → `NONE_ENROLLED`, keygen refused) | **supported** (`perUse=api30:timeout=0:type=2`; every `crypt` needed a fresh touch or look) | — |
+| Fingerprint as `BIOMETRIC_STRONG` | **not** (sensor doesn't work) | **supported** (encrypt + decrypt `roundtrip=match`; fingerprint `acceptCrypto` 0 → 2) | — |
+| Face as `BIOMETRIC_STRONG` | n/a (no face hardware flag on API 28) | **supported** (decrypt `roundtrip=match`; face `acceptCrypto` 5 → 6, fingerprint unchanged). First try: face sensor stopped, prompt on fingerprint only; worked on retry at eye level | — |
+| Key invalidated by new enrollment | n/a (no key) | **supported** (`KeyPermanentlyInvalidatedException`, no prompt shown; regen then works) | — |
+| Default speech, online | **supported**: WER 14.2 % raw / 12.0 % lenient on the operator's long-prompt style; "good enough" (operator) | not re-measured (M4) | — |
+| Default speech, offline | **not** (`LANGUAGE_UNAVAILABLE`, no offline en-US pack) | **expected yes** (`enUS=installed` on the default recognizer; not dictated offline) | — |
+| On-device speech (API 31+) | n/a (API 28) | **available** (`onDevice=true`, `enUS=installed`); no recognition run (M4) | — |
+| Streaming partial results | **supported** (216 partials / prompt) | not measured (M4) | — |
+| Bluetooth HID device role | **not** (no `HidDeviceService` in the BT stack) | **supported** (WP1 off-the-shelf app, incl. the FileVault screen; WP4b `registerApp=true` from our own code) | — |
+| HID from our own code + ⌘ chords | n/a (no HID role) | registration **supported** (WP4b); typing + chords exercised in M2 | — |
+| Release-signed `adb install` (developer verification) | `Success` (WP3) | **`Success`, no prompt** (Android 17, patch 2026-10-05) | — |
 
 _Update, later on 2026-12-08 (operator): the **Pixel 8a is the dev phone**. The Pixel 7a plan is dropped, and the 8a column now describes the dev phone._
 
-_Update 2 (operator, 2026-12-08): **M3 is back in its original slot**, and the Pixel 8a column's "deferred to M3" cells are caught up next session in **WP4b** (before WP5 and D1)._
+_Update 2 (operator, 2026-12-08): **M3 is back in its original slot**, and the Pixel 8a column's "deferred to M3" cells were caught up in **WP4b** on 2026-12-09 (before WP5 and D1)._
 
 ### WP5 inputs (facts, no decision)
 
 - The `<oneplus>` can run UI work and online dictation. It **can't** be a Bluetooth keyboard, can't hold the unlock key, and has no on-device or offline speech. Lowering the product's minSdk to 28 for it would buy UI and dictation testing only, not the core.
-- HID development needs a HID-capable phone. The operator plans a **Pixel 7a** as the dev phone (Android 13+, so minSdk 31 installs there).
-- **D1 is deferred** with Milestone 3 (now last). WP1 already showed Bluetooth HID types at the FileVault screen.
+- HID development needs a HID-capable phone. The **Pixel 8a** is the dev phone (Android 17, API 37, so minSdk 31 installs there), and our own code gets the HID device role on it (WP4b). The Pixel 7a plan is dropped.
+- **D1 is back at WP5** (M3 restored to its slot). WP1 showed Bluetooth HID types at the FileVault screen.
+- **Stored-password conditions on the Pixel 8a (WP4b):** (1) StrongBox key: met; (2) a strong biometric on every use: met, with **both fingerprint and face** accepted as `BIOMETRIC_STRONG`; (3) invalidated by new enrollment: met (`KeyPermanentlyInvalidatedException`). Conditions (4) no backup and (5) delivered only to the paired Mac are product-design properties, not phone capabilities, so WP4b doesn't test them.
+- **Face timing (one observation):** on the first face try the face sensor had stopped while the prompt still waited on fingerprint (`dumpsys biometric`: face `state: 4`, fingerprint `state: 3`), and the operator saw no face scan; the retry at eye level worked. Likely cause: the face sensor's short window when the prompt opens. Not measured beyond this one try. An unlock key that relies on face should open its prompt while the operator is looking at the phone, and offer a way to retry face.
+- **Offline dictation on the Pixel 8a is expected** (`enUS=installed` on both recognizers), unlike the `<oneplus>`. Its accuracy is an M4 measurement.
+- **Install path:** sideloading the release-signed build over `adb` on Android 17 shows no developer-verification step.
 - **Operator's read of this table (2026-12-08):** "that's really no good then with oneplus". Through M4 the companion keys act by sending Bluetooth keystrokes, so on the OnePlus they'd light up and nothing would happen in Claudesk. It can show layout and feel only, until M5's network link.
 - M4 Dictate inputs are in backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: continuous capture, streaming in a bounded live view, a vocabulary fix-up map, never auto-send, token keys `1`–`5` / `A`–`C` / `vh` / newline.
