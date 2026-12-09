@@ -126,11 +126,17 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Release key created and pinned.
   - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
   - Evidence: `probes.md` §WP3.
-- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes (StrongBox, face + fingerprint, on-device speech) are caught up in **WP4b**, the next session. Evidence: `probes.md` §WP4.
-- **WP4b (next session, catch-up):** the Pixel 8a capability probes (StrongBox, fingerprint/face key, enrollment invalidation, on-device speech, release install, HID registration).
+- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes were caught up in WP4b. Evidence: `probes.md` §WP4.
+- **WP4b: ✅ shipped 2026-12-09** (Pixel 8a, Android 17 / API 37).
+  - StrongBox key, a strong biometric on every use, and invalidation on new enrollment: all met.
+  - **Fingerprint and face** both unlock the key; the operator chose to accept both for the M3 unlock key.
+  - en-US speech is installed on the device (offline dictation expected).
+  - Our own code gets the HID device role.
+  - The release-signed `adb install` shows no developer-verification prompt.
+  - Evidence: `probes.md` §WP4 "Pixel 8a catch-up" + the capability table.
 - **WP5:** verdicts in `probes.md`, plus the operator's **D1** and product-minSdk decisions.
 
-Remaining: **WP4b** (Pixel 8a catch-up probes; next session) → WP5 (verdicts, **D1**, product minSdk). M3 is back in its original slot after M2 (operator, 2026-12-08).
+Remaining: **WP5** (verdicts, **D1**, product minSdk; archive the harness at 5.4). M3 is back in its original slot after M2 (operator, 2026-12-08).
 
 ## Key Decisions
 

@@ -140,3 +140,44 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** open
 
+# wp4b-pixel-8a-catch-up-probes — 2026-12-09
+
+## SURFACE-2026-12-09-QUALITY-SITTING-LOG-HAND-TRANSCRIBED
+- **Source:** feature:review-quality (ship 2eb97e5)
+- **Severity:** MAJOR
+- **Location:** probes/wp4b/biometric-sitting.sh:38,66; probes/wp4b/results-2026-12-09.log:26-45; probes/check-probes.sh (wp4b-p2 `# END` parse)
+- **Summary:** The Phase 2 part of the raw log is a hand-written transcript. The driver prints `[HH:MM:SS] START/END …` to stdout and saves nothing, so the `# START` / `# after A:` / `# END` counter lines were typed in. `wp4b-p2` checks probes.md's `acceptCrypto` values against that typed `# END` line.
+- **Why it matters:** the modality evidence (fingerprint vs face) is checked against text the agent wrote, not tool output. The driver is meant for re-runs (M3), but its output isn't in a form the checker reads.
+- **Suggested action:** have the driver `tee` a machine-readable log (e.g. `probes/wp4b/sitting-<date>.log`: the PROBE lines plus `COUNTERS step=<A|B|C|D|END> fp=<n> face=<n>` lines) and make `wp4b-p2` parse that. The current hand-written transcript can stay as a note, with the counters cross-checked against the live `dumpsys` values recorded in verify-self.
+- **Priority:** medium
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK
+- **Source:** feature:review-quality (ship 2eb97e5)
+- **Severity:** MINOR
+- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:137,143
+- **Summary:** `rec.destroy()` runs in every `checkRecognitionSupport` callback, including the default recognizer's leading `CANNOT_CHECK_SUPPORT` error, so the recognizer is destroyed before the real `ok` arrives, and then destroyed twice more.
+- **Why it matters:** it's throwaway harness code, but it's the opposite of the lesson probes.md records ("accept the first `ok`, ignore the rest"). Copied into M4's `Dictation`, it would tear the recognizer down on the leading error.
+- **Suggested action:** at M4 (`speech/Dictation`), take the first `ok` result, treat a leading error as provisional, and destroy once. Note it in M4 planning; don't fix the harness.
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-SPEECH-QUOTE-NOT-VERBATIM
+- **Source:** feature:review-quality (ship 2eb97e5)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/probes.md (Pixel 8a catch-up → Speech, default recognizer); probes/check-probes.sh (wp4b-p1 speech-support match)
+- **Summary:** the default-recognizer quote `enUS=installed installed=3 supported=34` drops `pending=0 online=0` and has no `…`, so the raw-log check neither matches nor skips it on purpose. The same goes for the backticked values in table cells.
+- **Why it matters:** the "offline expected on both recognizers" claim rests partly on the line the guard doesn't check.
+- **Suggested action:** quote the default line in full (`result=ok enUS=installed installed=3 pending=0 supported=34 online=0`) or mark it with `…`.
+- **Priority:** low
+- **Status:** open
+
+## SURFACE-2026-12-09-QUALITY-WP4B-P2-GUARD-GAPS
+- **Source:** feature:review-quality (ship 2eb97e5)
+- **Severity:** MINOR
+- **Location:** probes/check-probes.sh (wp4b-p2); probes/test-check-probes.sh (4g)
+- **Summary:** a missing raw log is reported as "lacks the sitting's END counters line", not "missing file". The face pattern `→ $face` has no closing anchor (`→ 60` passes for 6), and no self-test covers a missing or changed `# END` line.
+- **Why it matters:** small gaps in the guard's error messages and coverage.
+- **Suggested action:** add a missing-file branch, anchor the face match (`→ $face[^0-9]`), and add a self-test case. Best folded into the QUALITY-SITTING-LOG-HAND-TRANSCRIBED fix.
+- **Priority:** low
+- **Status:** open

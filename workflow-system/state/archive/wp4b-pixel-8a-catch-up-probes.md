@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP4b: Catch-up: Pixel 8a capability probes
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-09 (ship 2eb97e5; finalize archived)
 **Created:** 2026-12-09
 **WBS:** Milestone 1 → WP4b (`workflow-system/product/wbs.md`)
 
@@ -107,11 +107,64 @@ WP4 ran on the `<oneplus>` while the Pixel 8a wasn't a dev phone. The operator h
     — evidence: `cd probes/harness && zsh -lc './gradlew assembleDebug lintDebug -q'` → exit 0; lint = the 3 WP3-accepted warnings; `check-permissions.sh` → OK
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (ship commit baseline)
+- **Path:** Feature > complete (archived)
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 1 MAJOR + 3 MINOR auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality, then finalize
+- **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS (low, M2); SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING (medium, M3)
+
+## Code-Quality Review — wp4b-pixel-8a-catch-up-probes
+
+### Strengths
+- The evidence is tied to raw data. `wp4b-p1` and `wp4b-p2` compare unelided `PROBE …` quotes with the saved log, skip `…`-elided quotes on purpose, and stop the Pixel column from going back to "deferred to M3".
+- Negative tests in 4f and 4g cover six realistic ways the claims could drift.
+- Repo hygiene holds: the `services=` list is redacted with a note, there is no serial, name or account, and the WIP records a serial grep with 0 hits.
+- The probe records the odd API behaviour (`cb=` numbering exposed error-then-two-ok) and turns it into a product rule. The API-level and unavailable branches log a result instead of crashing.
+- probes.md stays facts-only for WP5, and the operator's face + fingerprint decision is copied into arch.md condition 2.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/wp4b/biometric-sitting.sh:38,66 / probes/wp4b/results-2026-12-09.log:26-45 / probes/check-probes.sh wp4b-p2] The Phase 2 raw log is a hand-written transcript (the driver saves nothing), so the `acceptCrypto` pin compares two agent-written texts, and the re-run driver's output isn't readable by the checker. → backlog SURFACE-2026-12-09-QUALITY-SITTING-LOG-HAND-TRANSCRIBED
+
+**MINOR**
+- [SpeechProbe.kt:137,143] `rec.destroy()` runs in every callback, including the leading `CANNOT_CHECK_SUPPORT`, the opposite of the recorded lesson. → SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK
+- [probes.md speech bullet / check-probes.sh] The default-recognizer quote isn't verbatim and has no `…`, so it's neither checked nor deliberately skipped. → SURFACE-2026-12-09-QUALITY-SPEECH-QUOTE-NOT-VERBATIM
+- [check-probes.sh wp4b-p2 / test 4g] A missing log gives the wrong error message; the face match is unanchored; no self-test covers a missing or changed END line. → SURFACE-2026-12-09-QUALITY-WP4B-P2-GUARD-GAPS
+
+### Assessment
+Well built for an M1 probe package: durable, facts-only evidence, and the guard extends the `wpN-pM` pattern with matching negative tests. The main debt is where the evidence came from: the Phase 2 counter pin checks against a hand-written transcript, and the reusable driver doesn't produce what the checker reads. The harness Kotlin is fine as throwaway code. Its only risk is the cleanup pattern being copied into M4.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The Pixel 8a meets every phone-side stored-password condition: StrongBox key, strong biometric on every use, invalidation on new enrollment.
+  - **Face** counts as a strong biometric here, not just fingerprint. The operator chose to accept both for the M3 unlock key.
+  - en-US speech is installed on the device for both recognizers, so offline dictation is expected, unlike on the `<oneplus>`.
+  - Our own code gets the HID device role.
+  - Android 17 adds no developer-verification step for an adb sideload.
+- **Assumptions that held:** every probe was already in the harness; the plan only had to add `checkRecognitionSupport`. The "agent first, one batched sitting" shape worked: the operator touched the phone in one ~5-minute sitting, plus plugging it in.
+- **Assumptions that were wrong:**
+  - adb didn't see the phone at first (USB `e00002ed`) until USB debugging was toggled off and on. Gotcha now in CLAUDE.md.
+  - The default recognizer calls back three times (`CANNOT_CHECK_SUPPORT`, then `ok` twice), so callbacks had to be numbered.
+  - `force-stop` skips `onDestroy`, so the HID release had to be observed through BACK.
+  - The first face try didn't register a face scan; it worked on retry at eye level.
+  - Face `acquire`/`acquireCrypto` read 0 on this phone even after successful face unlocks, so my first write-up cited a counter that proves nothing. verify-self caught it, and the text was corrected to the sensor states seen during the prompt.
+- **Approach delta:**
+  - The plan said to watch for `force-stop`; BACK was used instead.
+  - Modality was measured from per-modality `acceptCrypto` counters, not reported by the operator.
+  - A sitting driver script (`probes/wp4b/biometric-sitting.sh`) polled the log and the enrollment count, so the operator only touched the phone.
+  - The face step needed one retry, fired by hand between the script's steps.
+  - Review-quality flagged that the sitting's counter lines in the raw log were hand-written (backlogged, MAJOR).
+
+## Communicate
+> **Feature complete:** WP4b (Pixel 8a catch-up probes) has shipped. The dev phone can hold the Mac-password unlock key the way the security model requires, with fingerprint or face, and can be a Bluetooth keyboard from our own code. Evidence: `workflow-system/product/probes.md` §WP4 "Pixel 8a catch-up" and the capability table.
+
+Requester = operator — closure notice for self-record.
 
 ## Ship
 - 2026-12-09: Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 37/37 + harness build/lint/guard OK). After it, only `probes/wp4b/biometric-sitting.sh` was added (the sitting driver, from the scratchpad) plus doc path updates: `shellcheck` exit 0, `check-probes.sh` OK, `test-check-probes.sh` 37/37. Committed on `main`, not pushed (no remote; the df59a1f adb-serial decision is still open before any first push).

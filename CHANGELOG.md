@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09
+
+- **Feature shipped:** WP4b: the Pixel 8a probes WP4 deferred were caught up on the dev phone (Android 17). It holds a StrongBox unlock key that both fingerprint and face unlock, every use, and new enrollment invalidates; en-US speech is installed on the device; our own code gets the Bluetooth HID role; and a release-signed adb install shows no developer-verification prompt.
+- **Backlog resolved:** SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP — the Pixel 8a is on adb (USB debugging), and WP4b ran the deferred `hid-register`, `speech-caps` and release-install checks on it.
+- **Milestone:** WP4b: Catch-up — Pixel 8a capability probes
+
 ## 2026-12-08
 
 - **Feature shipped:** WP3: the Mac now builds, signs and installs Android apps, proven by a throwaway Kotlin/Compose probe harness running on the OnePlus test phone and signed with the operator's newly created, backed-up and pinned release key.

@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # WBS — Milestone 1: Feasibility probes
@@ -119,7 +119,7 @@ updated: 2026-12-08
 
 ---
 
-### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08) ✅ done 2026-12-09 (probes; ship pending)
+### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08) ✅ SHIPPED 2026-12-09 (commit 2eb97e5)
 **Type:** probe · **Milestone:** 1 · **Dependencies:** WP4 · **Size:** XS (one session)
 **Why:** WP4 ran on the `<oneplus>` while the Pixel wasn't a dev phone; the operator then made the 8a the dev phone and restored M3 to its slot, so the WP4 Pixel probes whose slot passed are caught up in a dedicated session before WP5 (operator: "dedicate next session to catch up").
 **Tasks:**
