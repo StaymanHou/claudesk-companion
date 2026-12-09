@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Roadmap — Claudesk Companion
@@ -31,25 +31,28 @@ Sequencing logic: prove each risky premise on real hardware before building on i
   - Pixel 8a: which biometric (fingerprint / face) counts as strong for a Keystore key; StrongBox availability.
   - Android developer-verification rules for a personal sideloaded app on a Pixel, as of now.
 - A go / no-go / workaround verdict per premise.
-**Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. _[2026-12-08: D1 was briefly deferred with M3, then restored. M1 closes with D1 **and** the product-minSdk decision, after a Pixel 8a catch-up probe session.]_ That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's.
+**Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. _[2026-12-08: D1 was briefly deferred with M3, then restored. M1 closes with D1 **and** the product-minSdk decision, after a Pixel 8a catch-up probe session.]_ That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's. _[2026-12-09 (WP5): every premise has a verdict (`probes.md` §Milestone 1 verdicts, overall **go**); the operator picked **Bluetooth HID** for D1 and kept product **minSdk 31** (arch.md → Key Decisions).]_
 
 ### Milestone 2: Keyboard & mouse mode
 **Goal:** the operator's own app replaces the travel keyboard and mouse after login.
 **Deliverables:**
 - Android app skeleton with a **mode switcher** (one tap between modes; only this mode exists yet), signed with the operator's release key, installed by `adb`.
-- Bluetooth HID registration and pairing with the Mac; reconnect on app launch.
-- Typing via the phone's own keyboard (incl. the modifier keys, Esc, Tab, arrows, Enter that a soft keyboard lacks).
+- Bluetooth HID registration and pairing with the Mac; reconnect on app launch. The link is on demand (idles off, wakes in ~1 s on input), so `HidService` must wake it reliably every time, and the first-connect case (input not arriving until the app's own screens were worked) must not recur.
+- Typing via the phone's own keyboard (incl. the modifier keys, Esc, Tab, arrows, Enter that a soft keyboard lacks). It has a **real ⌘ modifier**, which the off-the-shelf app lacked; M2 sends the first phone-side ⌘ chords (M1 hotkeys verdict: go by equivalence only).
+- Non-ASCII text (`é — “”`, emoji) is typed as macOS Option sequences where one exists, and otherwise reported as untypable through `TypeResult`, never dropped silently (M1 text-fidelity verdict: workaround).
 - An on-screen **trackpoint** (TrackPoint "red dot" feel: pressure/offset → pointer velocity), left/right click, scroll.
 - A **launch Claudesk** key (a macro: ⌘Space, "Claudesk", ↵).
-**Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched.
+- Screens drawn edge-to-edge (target SDK 35+) apply window insets, so no key or the trackpoint sits under the status or gesture bar.
+**Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched. Includes the soak and pointer-feel checks deferred from M1: about an hour connected with occasional typing and no failed wakes, plus the operator's notes on trackpoint feel.
 
 ### Milestone 3: Biometric login key
-**History:** deferred to last on 2026-12-08 while the Pixel 8a wasn't a dev phone; **restored to this slot the same day** (operator) once the 8a became the dev phone. Its Pixel probes and D1 are caught up in the session after WP4 (see the revision note below).
-**Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security.
+**History:** deferred to last on 2026-12-08 while the Pixel 8a wasn't a dev phone; **restored to this slot the same day** (operator) once the 8a became the dev phone. Its Pixel probes ran in WP4b and D1 was decided at WP5 (2026-12-09): **Bluetooth HID**.
+**Goal:** unlock the Mac from a cold boot without a keyboard, without weakening the Mac's security. **Path (D1): Bluetooth HID.** The phone types the stored password at the FileVault screen, as M1 proved. Remote Login stays off, the app has no network permission, and there's no extra hardware.
 **Deliverables:**
-- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use; key invalidated on new biometric enrollment; excluded from backup; delivered only to the paired Mac (over HID, or to its pinned SSH host key on the SSH path) and **never followed by an automatic Enter** on the HID path.
+- A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use, with **fingerprint or face** (both strong on the Pixel 8a); key invalidated on new biometric enrollment; excluded from backup; typed over HID only to the paired Mac and **never followed by an automatic Enter**.
+- The unlock prompt opens only on an explicit tap of the Unlock key (the operator is looking at the phone), with a "try face again" path, because the face sensor may stop before it sees a face (WP4b, one observation).
 - A set / replace / delete flow for the stored password.
-**Exit Criteria:** cold boot → FileVault unlocked from the phone by the path M1 chose → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
+**Exit Criteria:** cold boot → FileVault unlocked from the phone over Bluetooth HID (Enter stays a separate press) → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
 
 ## Group B — Claudesk integration
 
@@ -96,3 +99,7 @@ Order is now M1 → M2 → M4 → M5 → M6 → M7 → **M3**. The biometric log
 **Update, later on 2026-12-08 (operator):** the **Pixel 8a is the development phone** after all. WP4 found the `<oneplus>` can't be a Bluetooth keyboard, so it can't test the product's core. M3 stays last on priority ("good to have"). Its Pixel probes no longer need a special session; they run whenever M3 starts.
 
 **Update 2 (operator, 2026-12-08):** **M3 is back in its original slot** (after M2). Order: M1 → M2 → M3 → M4 → M5 → M6 → M7. The work whose slot has already passed gets a dedicated catch-up session next, before WP5 closes M1: the Pixel 8a capability probes (originally WP4: StrongBox key, fingerprint + face as strong biometrics, invalidation on new enrollment, on-device speech, release-install developer verification, HID registration from our code). Then WP5 puts **D1** to the operator as originally planned.
+
+## Revision 2026-12-09 (WP5: Milestone 1 closed out)
+
+Every M1 premise has a verdict (`probes.md` §Milestone 1 verdicts): overall **go**, text fidelity a **workaround**, and the SSH and dongle probes not run because Bluetooth passed at the FileVault screen. The operator picked **D1 = Bluetooth HID** and kept product **minSdk 31** (arch.md → Key Decisions). M3 now names that one path; the SSH and dongle alternatives are gone from it. M3 also carries WP4b's design inputs: fingerprint or face, the prompt on an explicit tap, and a retry-face path. M2 gains WP1's carry-overs: a real ⌘ modifier, non-ASCII handling, reliable on-demand wake, window insets, and the soak and pointer-feel checks deferred from M1. Milestone order and count are unchanged.

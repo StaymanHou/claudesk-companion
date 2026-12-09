@@ -1,12 +1,37 @@
 ---
 stage: probes
-state: in-progress
-updated: 2026-12-08
+state: complete
+updated: 2026-12-09
 ---
 
 # Milestone 1 probes: evidence and verdicts
 
-One section per WBS work package (`wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
+One section per WBS work package (`wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict (or **not run** for a conditional probe whose trigger never fired) and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
+
+## Milestone 1 verdicts
+
+WBS 5.1 (2026-12-09). One row per premise in roadmap Milestone 1's deliverables, in that order. Each verdict comes from the evidence section it links to; this table only summarizes it.
+
+| # | Premise (roadmap M1) | Verdict | Why (one line) | Evidence |
+|---|---|---|---|---|
+| 1 | The phone pairs with the Mac as a keyboard + mouse (off-the-shelf HID app) | **go** | Mac-initiated pairing; keyboard, mouse, pointer and consumer usages registered | [Pairing](#pairing), [WP1 verdicts](#wp1-verdicts) |
+| 2 | It types at the Apple-silicon **FileVault** screen after a cold boot | **go** | Phone dots appeared on the same boot as the travel-keyboard control, with no re-pairing | [FileVault screen](#filevault-screen) |
+| 3 | It types at the ordinary login window | **go (by inference)** | Not run on its own: with FileVault on, the cold-boot login *is* the FileVault screen (row 2), and the post-boot lock screen (row 4) has the same full Bluetooth stack as the login window | [FileVault screen](#filevault-screen), [Lock screen after sleep](#lock-screen-after-sleep) |
+| 4 | It types at the lock screen after sleep | **go** | Typed after ~1 s of on-demand reconnect | [Lock screen after sleep](#lock-screen-after-sleep) |
+| 5 | The Mac reconnects to it after a reboot with no one logged in | **go** | No re-pair after power-off; the link idles off and wakes on input in ~1 s | [Reconnect](#reconnect) |
+| 6 | SSH pre-boot FileVault unlock (only if row 2 failed) | **not run (conditional, not triggered)** | Row 2 passed, so WP2 was skipped and Remote Login stays off | [FileVault screen](#filevault-screen) (WP2 line) |
+| 7 | ESP32-S3 BLE→USB-HID dongle (only if Bluetooth and SSH both failed) | **not run (conditional, not triggered)** | Row 2 passed | (none needed) |
+| 8 | Claudesk's hotkeys (⌘⇧O, ⌘⇧1–9), arrows and Enter work over it | **go (by equivalence)** | Phone chords arrive as ordinary HID keyboard reports, as from the travel keyboard that drives Claudesk daily. Not sent from the phone: the off-the-shelf app has no ⌘ key, and our own code registered the HID role (WP4b) but wasn't asked to type. First real phone-side chords: M2 | [Hotkeys](#hotkeys), [Pixel 8a catch-up](#pixel-8a-catch-up-wp4b-2026-12-09) |
+| 9 | Text typed over HID survives intact | **workaround** | Printable ASCII is exact; non-ASCII (`é — “”` 🙂) isn't offered or is silently dropped. M2's `KeyMapper` translates to Option sequences or reports it through `TypeResult` | [Text fidelity](#text-fidelity) |
+| 10 | Pixel 8a: a strong biometric for a Keystore key; StrongBox | **go** | StrongBox granted; fingerprint **and** face both `BIOMETRIC_STRONG` and both unlock a per-use key; new enrollment invalidates it | [Pixel 8a catch-up](#pixel-8a-catch-up-wp4b-2026-12-09), [WP4 capability table](#wp4-capability-table) |
+| 11 | Android developer verification for a personal sideloaded app on the Pixel | **go** | Release-signed `adb install` on Android 17 → `Success`, no prompt | [Pixel 8a catch-up](#pixel-8a-catch-up-wp4b-2026-12-09), [Release signing](#release-signing-wp34-2026-12-08) |
+
+**Also measured (not roadmap-M1 premises):**
+- **Dictation** (`<oneplus>`, default recognizer, online): 14.2 % raw / 12.0 % lenient WER on the operator's long-prompt style, "good enough" (operator); streaming partials work; product names fail consistently; a dropped "don't" shows why Send stays separate. Pixel: en-US installed for both recognizers, so offline is expected; accuracy is re-measured in M4. ([Speech recognition](#speech-recognition-wbs-43-oneplus-2026-12-08), [Streaming dictation](#streaming-dictation-operator-request-oneplus-2026-12-08))
+- **The `<oneplus>`** can't be a Bluetooth keyboard (no `HidDeviceService`), can't hold the unlock key (no StrongBox, dead fingerprint sensor) and has no offline speech. It can show layout and feel only. ([WP4 capability table](#wp4-capability-table))
+- **Our own code gets the HID device role on the Pixel 8a** (`registerApp=true`), and releases it on exit. ([Pixel 8a catch-up](#pixel-8a-catch-up-wp4b-2026-12-09))
+
+**Milestone 1 verdict: go.** Every core premise holds on the Pixel 8a and this Mac, including typing at the FileVault screen after a cold boot. The one workaround (non-ASCII text) is a `KeyMapper` job in M2. The SSH and dongle fallbacks weren't needed. What's left of the M1 exit criterion is the operator's **D1** and product-minSdk decisions (WBS 5.2).
 
 ## Environment
 
@@ -109,7 +134,7 @@ Corpus: `probes/wp1/corpus.txt` (8 lines: letters, digits, two symbol lines, a 3
 
 **Not run from the phone. Operator decision (2026-12-07), recorded by equivalence.** Bluetooth Remote has no ⌘ key, and a second app (`io.appground.blek`) just to send chords wasn't worth the operator's time, because:
 - macOS gets the phone's chords as ordinary HID keyboard reports (Phase 1 live capture: usage 0x01/0x06), the same as from the travel keyboard. Claudesk binds key events, not devices, and the travel keyboard already drives every chord daily.
-- The end-to-end phone check moves to **WP4.4**, where our own code sends ⌘⇧O and ⌘↵. It's checked once, with the code that ships.
+- The end-to-end phone check moves to **WP4.4**, where our own code sends ⌘⇧O and ⌘↵. It's checked once, with the code that ships. _[2026-12-09, WP5: this re-test never ran. The `<oneplus>` has no HID role, and WP4b only registered the role on the Pixel, so the first phone-side chords (and the ⌘⇧O focus check below) are sent in M2.]_
 
 | Chord | Context | Result |
 |---|---|---|
@@ -140,7 +165,7 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 
 - **WP1.1 HID role + pairing:** go. Mac-initiated pairing; keyboard + mouse usages; the app lacks a ⌘ key (Phase 2 risk).
 - **WP1.2 FileVault screen:** **go.** The phone types at the FileVault screen after a cold boot; the control passed on the same boot. WP2 skipped.
-- **WP1.3 Claudesk hotkeys:** go by equivalence (HID chords = travel keyboard). Phone-side ⌘⇧O/⌘↵ re-test moved to WP4.4. The product keyboard needs a real ⌘ key.
+- **WP1.3 Claudesk hotkeys:** go by equivalence (HID chords = travel keyboard). Phone-side ⌘⇧O/⌘↵ re-test moved to WP4.4 _(never ran; now M2, see §Hotkeys)_. The product keyboard needs a real ⌘ key.
 - **WP1.4 Text fidelity:** workaround. Printable ASCII is faithful; non-ASCII isn't offered or is dropped silently, so M2's `KeyMapper` must translate (Option sequences) or report via `TypeResult`.
 - **WP1.5 Reconnect after Mac reboot:** go. No re-pair; on-demand link, ~1 s wake.
 - **WP1.6 Soak:** deferred to M2 (measures our own `HidService`).
@@ -152,7 +177,7 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 
 ### Harness
 
-- **Where:** `probes/harness/` is a standalone Gradle project, throwaway, never shipped, and archived or deleted at WP5.4.
+- **Where:** `probes/harness/` is a standalone Gradle project, throwaway, never shipped, and archived or deleted at WP5.4. _(Archived 2026-12-09, see "Harness archived" below.)_
 - **Identity:** application id `com.claudesk.companion.probe`. The debug build is `…probe.debug` (`applicationIdSuffix`), so debug and release can sit side by side. It never uses the product's `com.claudesk.companion`.
 - **SDK levels:** minSdk 28, because the operator's test phone `<oneplus>` runs Android 9; the product stays at 31. targetSdk 37, compileSdk 37.2.
 - **UI:** Kotlin + Compose Material 3, dark only. A single screen titled "Companion probe harness", showing the API level and version.
@@ -176,6 +201,17 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 - **Release build:** `./gradlew assembleRelease` → `app-release.apk`. `apksigner verify --print-certs` → `Verifies`, v2 scheme, 1 signer, certificate SHA-256 `63b6f010…19dfcd`, the same as the keystore. Permission guard → OK (only the APK's own DYNAMIC_RECEIVER permission).
 - **Install on `<oneplus>`:** `adb install -r app-release.apk` → `Performing Streamed Install` / `Success`, with no developer-verification prompt or warning. Android 9 predates developer verification; the Pixel answers that question at WP4.5. `pm list packages` shows both `com.claudesk.companion.probe` and `com.claudesk.companion.probe.debug`. The release build launches (`Status: ok`) and logs `I Companion: harness started version=0.1-probe id=com.claudesk.companion.probe sdk=28`. Package flags: `HAS_CODE ALLOW_CLEAR_USER_DATA` (not `DEBUGGABLE`).
 
+### Harness archived (WP5.4, 2026-12-09)
+
+- **Tag:** `m1-probe-harness` (annotated, local) marks commit `98da377`, the last one with the full harness: 19 tracked files. `probes/harness/` is gone from the tree. To read or rebuild it: `git checkout m1-probe-harness -- probes/harness`.
+- **Moved, not deleted:** the guards M2's `verify-auto.sh` reuses now live in `scripts/`:
+  - `check-permissions.sh` → `scripts/check-manifest-permissions.sh`. At product minSdk 31 it no longer accepts the harness-only legacy `BLUETOOTH` / `BLUETOOTH_ADMIN`.
+  - `test-check-permissions.sh` → `scripts/test-check-manifest-permissions.sh`.
+  - `check-release-signing.sh` → `scripts/check-release-signing.sh`.
+  - `release-cert.sha256` → `scripts/release-cert.sha256`.
+  The default APK paths now point at the product's future `app/build/outputs/…`.
+- **Still useful for M2:** the HID descriptor and registration code (`HidProbe.kt`) and the StrongBox / per-use biometric key code (`KeystoreProbe.kt`), read from the tag.
+- **On the Pixel:** the debug harness (`com.claudesk.companion.probe.debug`) is uninstalled at WP5.4, which also deletes its test StrongBox key. That key only ever protected the dummy string.
 
 ## WP4: Phone platform capabilities
 

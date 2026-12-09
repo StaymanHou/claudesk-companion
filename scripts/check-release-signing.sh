@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Release-signing guard (read-only). Fails unless the release APK is signed by exactly one
 # certificate whose SHA-256 equals the operator's release key, pinned (public value) in
-# probes/harness/release-cert.sha256. A wrong, debug or rotated key fails loudly, because
+# scripts/release-cert.sha256. A wrong, debug or rotated key fails loudly, because
 # Android refuses updates signed with a different key, and the uninstall that follows
 # wipes the app's data.
 #
-#   probes/harness/check-release-signing.sh                         # checks the release APK (build it first)
-#   probes/harness/check-release-signing.sh <apk>                   # checks another APK
-#   probes/harness/check-release-signing.sh --from-output <file>    # checks saved `apksigner verify --print-certs` output (self-test)
+# Moved from probes/harness/ at WBS WP5.4 (tag m1-probe-harness).
+#
+#   scripts/check-release-signing.sh                         # checks the product release APK (build it first)
+#   scripts/check-release-signing.sh <apk>                   # checks another APK
+#   scripts/check-release-signing.sh --from-output <file>    # checks saved `apksigner verify --print-certs` output (self-test)
 #
 # Exit codes: 0 ok, 1 wrong/missing signature, 2 usage / missing input.
 set -uo pipefail
@@ -21,7 +23,7 @@ if [[ "${1:-}" == "--from-output" ]]; then
   out="$(cat "$2")"; rc=0
   grep -q '^Verifies' <<<"$out" || rc=1
 else
-  apk="${1:-$here/app/build/outputs/apk/release/app-release.apk}"
+  apk="${1:-$here/../app/build/outputs/apk/release/app-release.apk}"
   [[ -f "$apk" ]] || { echo "no APK at $apk (run ./gradlew assembleRelease first)" >&2; exit 2; }
   sdk="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
   apksigner="$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1)"

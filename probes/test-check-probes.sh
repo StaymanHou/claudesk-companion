@@ -19,6 +19,9 @@ fresh() {
   mkdir -p "$scratch/workflow-system/product"
   cp -R "$repo/probes" "$scratch/probes"
   cp "$repo/workflow-system/product/probes.md" "$scratch/workflow-system/product/probes.md"
+  cp "$repo/workflow-system/product/arch.md" "$repo/workflow-system/product/roadmap.md" "$scratch/workflow-system/product/"
+  cp "$repo/CLAUDE.md" "$scratch/CLAUDE.md"
+  mkdir -p "$scratch/scripts"; cp -p "$repo/scripts/"* "$scratch/scripts/"
 }
 run() { CHECK_PROBES_ROOT="$scratch" "$check" "$@"; }
 expect() { # <name> <want-exit> <got-exit> [extra-condition-result]
@@ -99,6 +102,39 @@ fresh; sed -i '' 's/\(Crypto.\) 5 → 6/\1 5 → 7/g' "$scratch/workflow-system/
 run --complete wp4b-p2 >/dev/null; expect "edited wp4b-p2 face counter (≠ raw log END) caught" 1 $?
 fresh; sed -i '' '/^| Key invalidated by new enrollment |/d' "$scratch/workflow-system/product/probes.md"
 run --complete wp4b-p2 >/dev/null; expect "dropped wp4b-p2 invalidation row caught" 1 $?
+# 4g2. The release-cert pin must exist and be a full SHA-256 (an empty pin used to match anything).
+fresh; : >"$scratch/scripts/release-cert.sha256"
+run --complete wp3-p3 >/dev/null; expect "wp3-p3 empty release-cert pin caught" 1 $?
+# 4h. WP5 Phase 1: the Milestone 1 verdict table keeps its rows, vocabulary, links and overall line.
+fresh; run --complete wp5-p1 >/dev/null; expect "wp5-p1 on the real notes passes" 0 $?
+fresh; sed -i '' '/^| 7 | ESP32-S3/d' "$scratch/workflow-system/product/probes.md"
+run --complete wp5-p1 >/dev/null; expect "dropped wp5-p1 premise row caught" 1 $?
+fresh; sed -i '' 's/^\(| 9 | Text typed over HID survives intact | \)\*\*workaround\*\*/\1**mostly fine**/' "$scratch/workflow-system/product/probes.md"
+run --complete wp5-p1 >/dev/null; expect "wp5-p1 verdict outside the vocabulary caught" 1 $?
+fresh; sed -i '' 's/(#text-fidelity)/(#text-fidelty)/' "$scratch/workflow-system/product/probes.md"
+run --complete wp5-p1 >/dev/null; expect "wp5-p1 broken evidence link caught" 1 $?
+fresh; sed -i '' '/^\*\*Milestone 1 verdict: go\.\*\*/d' "$scratch/workflow-system/product/probes.md"
+run --complete wp5-p1 >/dev/null; expect "dropped wp5-p1 overall verdict caught" 1 $?
+# 4i. WP5 Phase 2: D1 + minSdk stay decided and consistent across arch, roadmap and CLAUDE.md.
+fresh; run --complete wp5-p2 >/dev/null; expect "wp5-p2 on the real docs passes" 0 $?
+fresh; printf -- '- **D1 — FileVault unlock path** (open)\n' >>"$scratch/workflow-system/product/arch.md"
+run --complete wp5-p2 >/dev/null; expect "wp5-p2 D1 back under Open decisions caught" 1 $?
+fresh; sed -i '' 's/^\(- \*\*Build:\*\*.*\)\*\*minSdk 31\*\*/\1**minSdk 28**/' "$scratch/workflow-system/product/arch.md"
+run --complete wp5-p2 >/dev/null; expect "wp5-p2 arch minSdk drift caught" 1 $?
+fresh
+# shellcheck disable=SC2016 # the backticks are literal markdown, not command substitution
+sed -i '' 's/\*\*`INTERNET` is forbidden through M4\*\*/**`INTERNET` is forbidden unless D1 = SSH.**/' "$scratch/workflow-system/product/arch.md"
+run --complete wp5-p2 >/dev/null; expect "wp5-p2 INTERNET conditional on D1 again caught" 1 $?
+fresh; sed -i '' 's/\*\*Path (D1): Bluetooth HID\.\*\*//' "$scratch/workflow-system/product/roadmap.md"
+run --complete wp5-p2 >/dev/null; expect "wp5-p2 roadmap M3 path dropped caught" 1 $?
+# 4j. WP5 Phase 3: the harness stays archived; the reused guards stay in scripts/.
+fresh; run --complete wp5-p3 >/dev/null; expect "wp5-p3 on the real tree passes" 0 $?
+fresh; mkdir -p "$scratch/probes/harness"; : >"$scratch/probes/harness/settings.gradle.kts"
+run --complete wp5-p3 >/dev/null; expect "wp5-p3 harness back in the tree caught" 1 $?
+fresh; rm "$scratch/scripts/check-release-signing.sh"
+run --complete wp5-p3 >/dev/null; expect "wp5-p3 missing scripts/ guard caught" 1 $?
+fresh; sed -i '' '/^- \*\*Tag:\*\* .m1-probe-harness./d' "$scratch/workflow-system/product/probes.md"
+run --complete wp5-p3 >/dev/null; expect "wp5-p3 dropped tag line caught" 1 $?
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
@@ -118,8 +154,8 @@ printf '%s' "$out" | grep -q 'symbols-2\] line 4:  substitution?'; expect "diff:
 printf '%s' "$out" | grep -q 'line 8: MISSING'; expect "diff: missing line reported" 0 $?
 "$dc" "$corpus" >/dev/null 2>&1; expect "diff: usage error → exit 2" 2 $?
 
-# 11–14. Harness permission guard (WP3.3) on synthetic aapt2 dumps.
-cp="$here/harness/check-permissions.sh"
+# 11–14. Merged-manifest permission guard (WP3.3; scripts/ since WP5.4) on synthetic aapt2 dumps.
+cp="$here/../scripts/check-manifest-permissions.sh"
 printf "package: x.probe\nuses-permission: name='x.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\nuses-permission: name='android.permission.RECORD_AUDIO'\n" >"$scratch/ok.dump"
 "$cp" --from-dump "$scratch/ok.dump" >/dev/null; expect "perm: allowlisted only → ok" 0 $?
 printf "package: x.probe\nuses-permission: name='android.permission.INTERNET'\n" >"$scratch/net.dump"
@@ -129,15 +165,15 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$cp" --from-dump "$scratch/loc.dump" >/dev/null; expect "perm: off-allowlist caught" 1 $?
 "$cp" --from-dump /nonexistent >/dev/null 2>&1; expect "perm: usage error → exit 2" 2 $?
 
-# 14b. The permission guard's own self-test (WP4.1: sdk-23 lines, capped legacy Bluetooth).
-"$here/harness/test-check-permissions.sh" >/dev/null; expect "perm: test-check-permissions.sh passes" 0 $?
+# 14b. The permission guard's own self-test (WP4.1 sdk-23 lines; WP5.4: legacy Bluetooth now rejected).
+"$here/../scripts/test-check-manifest-permissions.sh" >/dev/null; expect "perm: test-check-manifest-permissions.sh passes" 0 $?
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
-rs="$here/harness/check-release-signing.sh"
-pin="$(tr -d '[:space:]' <"$here/harness/release-cert.sha256")"
+rs="$here/../scripts/check-release-signing.sh"
+pin="$(tr -d '[:space:]' <"$here/../scripts/release-cert.sha256")"
 printf 'Verifies\nV2 Signer: certificate DN: CN=x\nV2 Signer: certificate SHA-256 digest: %s\n' "$pin" >"$scratch/good.sig"
 "$rs" --from-output "$scratch/good.sig" >/dev/null; expect "sig: pinned key → ok" 0 $?
 printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %064d\n' 0 >"$scratch/other.sig"

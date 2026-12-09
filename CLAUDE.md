@@ -34,7 +34,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # Milestone 1 probe notes + the throwaway harness app (never shipped)
+├── probes/                       # Milestone 1 probe notes + checks (the harness app is archived at tag m1-probe-harness)
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground), KeyMapper (pure), HidDescriptor, ReportQueue
@@ -42,12 +42,12 @@ claudesk-companion/
 │       ├── companion/  ClaudeskActions (interface), HidClaudeskActions
 │       ├── speech/     Dictation
 │       ├── secrets/    PasswordVault
-│       ├── unlock/     Unlocker (+ only the implementation arch D1 picks)
+│       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/, companion/, settings/
 └── scripts/                      # verify-auto.sh, check-manifest-permissions.sh
 ```
 
-(`app/` and `scripts/` arrive with Milestone 2; `probes/` with Milestone 1. The throwaway WP3 harness lives in `probes/harness/`, a standalone Gradle project with its own wrapper, archived at WP5.4.)
+(`app/` arrives with Milestone 2. `scripts/` holds the release-signing and merged-manifest permission guards, moved there from the probe harness at WP5.4; `verify-auto.sh` joins them in M2. The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
 
 ## Dev Environment
 
@@ -63,7 +63,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 - **JDK 17+** (e.g. Temurin via Homebrew).
 - **Android command-line tools** (`sdkmanager`: `platform-tools`, `platforms;android-<compileSdk>`, `build-tools`), or Android Studio. `ANDROID_HOME` set in the shell profile. `adb` is at `/opt/homebrew/bin/adb`.
 - Pixel 8a with developer options, USB debugging and wireless debugging on.
-- The operator's **release signing key** (created 2026-12-08): PKCS12 at `~/Keys/claudesk-companion-release.p12`, outside the repo and backed up in the operator's password manager. The path and password are read only from `~/.gradle/gradle.properties` as `CLAUDESK_RELEASE_STORE_FILE` / `_STORE_PASSWORD` / `_KEY_ALIAS` / `_KEY_PASSWORD`. Its public certificate SHA-256 is pinned in `probes/harness/release-cert.sha256`; `probes/harness/check-release-signing.sh` fails any release APK signed by another key. **Never read or print `~/.gradle/gradle.properties`** (use `keytool -storepass:env`). ⚠️ **Never rotate or lose it**: Android refuses an update signed with a different key, and the uninstall that follows wipes the stored password and pairing.
+- The operator's **release signing key** (created 2026-12-08): PKCS12 at `~/Keys/claudesk-companion-release.p12`, outside the repo and backed up in the operator's password manager. The path and password are read only from `~/.gradle/gradle.properties` as `CLAUDESK_RELEASE_STORE_FILE` / `_STORE_PASSWORD` / `_KEY_ALIAS` / `_KEY_PASSWORD`. Its public certificate SHA-256 is pinned in `scripts/release-cert.sha256`; `scripts/check-release-signing.sh` fails any release APK signed by another key. **Never read or print `~/.gradle/gradle.properties`** (use `keytool -storepass:env`). ⚠️ **Never rotate or lose it**: Android refuses an update signed with a different key, and the uninstall that follows wipes the stored password and pairing.
 
 ### Setup
 
@@ -74,11 +74,11 @@ adb logcat -s Companion:*                 # the app's log tag
 ./gradlew assembleRelease                 # release build, signed with the operator's key
 ```
 
-Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. **⚠️ The agent's Bash tool doesn't load `~/.zprofile`**, so a plain `./gradlew …` fails with "SDK location not found". Run Gradle (and anything else needing `ANDROID_HOME` or `JAVA_HOME`, such as `probes/harness/check-permissions.sh`) as `zsh -lc './gradlew …'`. Until `app/` exists, build the harness with `cd probes/harness && ./gradlew …`; its timeouts are in `runtimes.md`.
+Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) and the Android SDK (Homebrew `android-commandlinetools`). `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`. **⚠️ The agent's Bash tool doesn't load `~/.zprofile`**, so a plain `./gradlew …` fails with "SDK location not found". Run Gradle (and anything else needing `ANDROID_HOME` or `JAVA_HOME`, such as `scripts/check-manifest-permissions.sh`) as `zsh -lc './gradlew …'`. Gradle timeouts are in `runtimes.md` (the only entry so far is the archived harness's build).
 
 **Test devices and adb gotchas:**
 - **The development phone is the Pixel 8a** (operator, 2026-12-08, reversing that morning's "not a dev phone" and a later Pixel 7a plan). Developer options and USB debugging on it are fine. The `<oneplus>` (OnePlus 3, Android 9) is a secondary phone only: it can't be a Bluetooth keyboard (no HID Device service), has no StrongBox and a dead fingerprint sensor, so it can show layout and feel at most (WP4).
-- The product's minSdk 31 doesn't install on the test phone. That is open until WP5 (backlog SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE).
+- The product's minSdk 31 doesn't install on the `<oneplus>` (Android 9). Decided at WP5 (2026-12-09): minSdk stays 31 and the OnePlus is out of product testing.
 - When more than one transport is attached, set `ANDROID_SERIAL` (read it from `adb devices`; never write the serial into the repo).
 - Quote logcat filters (`'Companion:*'`): zsh globs the bare form.
 - Inside a heredoc script, give every `adb shell` `</dev/null`, or it eats the script's stdin.
@@ -90,7 +90,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 
 - **Workflow system.** This project follows the workflow system in `~/.claude/CLAUDE.md` (Product → Feature/Task/Incident). Use `/session-start` to be routed; WIP files go in `workflow-system/state/wip/` (Work Tree format); discoveries go in `workflow-system/state/backlog.md`; closes append to `CHANGELOG.md`; long-command timeouts live in `runtimes.md`.
 - **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` and then the **merged-manifest permission guard**.
-- **⚠️ Permission minimalism is enforced, not hoped for.** Through Milestone 4 the merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden unless arch D1 chose the SSH unlock path.** Check the *merged* manifest, because libraries inject permissions.
+- **⚠️ Permission minimalism is enforced, not hoped for.** Through Milestone 4 the merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden** (D1 = Bluetooth HID, so no network need through M4). Check the *merged* manifest, because libraries inject permissions.
 - **`ClaudeskActions` is the stable seam.** Companion UI never calls `HidService` directly. Milestone 5 swaps in a network-link implementation behind the same interface.
 - **One serialized HID report queue.** Every key, chord, text and pointer report goes through `HidService`'s single queue, so a held modifier can never leak between chords.
 - **Dictation never auto-sends; unlock never auto-presses Enter.** Send (⌘↵) is always a separate press. A misrecognized prompt reaching a yolo-mode CC session is expensive.
@@ -122,9 +122,9 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **WP2: skipped** (WP1.2 passed). Remote Login stays OFF.
 - **WP3: ✅ done 2026-12-08.**
   - Toolchain: JDK 21 + SDK 37.
-  - Harness: `probes/harness/` (minSdk 28), building and running on the `<oneplus>`, with no INTERNET permission.
+  - Harness: `probes/harness/` (minSdk 28), building and running on the `<oneplus>`, with no INTERNET permission. Archived at WP5.4 (tag `m1-probe-harness`).
   - Release key created and pinned.
-  - Guards: `probes/harness/check-permissions.sh`, `check-release-signing.sh`.
+  - Guards: the permission and release-signing checks, now `scripts/check-manifest-permissions.sh` and `scripts/check-release-signing.sh`.
   - Evidence: `probes.md` §WP3.
 - **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes were caught up in WP4b. Evidence: `probes.md` §WP4.
 - **WP4b: ✅ shipped 2026-12-09** (Pixel 8a, Android 17 / API 37).
@@ -134,16 +134,18 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Our own code gets the HID device role.
   - The release-signed `adb install` shows no developer-verification prompt.
   - Evidence: `probes.md` §WP4 "Pixel 8a catch-up" + the capability table.
-- **WP5:** verdicts in `probes.md`, plus the operator's **D1** and product-minSdk decisions.
+- **WP5 (in progress, 2026-12-09):** verdicts done (`probes.md` §Milestone 1 verdicts, overall **go**). The operator picked **D1 = Bluetooth HID** and kept **minSdk 31**. Roadmap M2/M3 updated.
 
-Remaining: **WP5** (verdicts, **D1**, product minSdk; archive the harness at 5.4). M3 is back in its original slot after M2 (operator, 2026-12-08).
+Remaining: **WP5.4** (archive the harness; uninstall it from the Pixel). M3 is back in its original slot after M2 (operator, 2026-12-08).
 
 ## Key Decisions
 
 - **Native Kotlin + Compose**, not a cross-platform shell. The core is Android system APIs.
 - **Bluetooth HID only through Milestone 4, with zero Claudesk changes.** Claudesk's hotkeys (verified 2026-12-07): ⌘⇧1–⌘⇧9 promote filmstrip tile N; ⌘⇧O opens the Prompt panel; ⌘↵ sends a Prompt draft.
 - **Phone-side speech-to-text**, delivered as text. The phone is never a mic for the Mac (Android can't act as a Bluetooth headset).
-- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. **D1** (Bluetooth / SSH pre-boot / USB-HID dongle / by hand at boot) is decided by the **operator**. It's a security tradeoff. _(Briefly deferred on 2026-12-08, then restored to WP5; the Pixel evidence comes from WP4b.)_
+- **Whether the phone types at the FileVault screen is the first thing tested** (WBS WP1.2). Forum reports say many Bluetooth keyboards fail there, but the operator's own travel keyboard works on this Mac. It passed (WP1).
+- **D1 = Bluetooth HID** (operator, WP5, 2026-12-09): M3's unlock key types the stored password over HID at the FileVault screen, with no Enter. Remote Login stays off, no `INTERNET`, no dongle. SSH pre-boot and the dongle were rejected; their reasons are in arch → Key Decisions.
+- **Product minSdk 31, kept** (operator, WP5, 2026-12-09). The Pixel 8a (API 37) is the only product test phone.
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.

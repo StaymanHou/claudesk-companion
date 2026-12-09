@@ -25,7 +25,7 @@
 - **Target level:** product:arch (M2 `hid/`)
 - **Type:** gap
 - **Summary:** The operator would like to "borrow some code" from WP1's off-the-shelf HID app (Bluetooth Remote, `io.github.jqssun.btremote`, F-Droid), which is **GPL-3.0**. Copying its code makes this app GPL-3.0 once distributed or once the repo goes public (it's kept public-ready). Reading it for reference (descriptor layout, connection handling) carries no obligation.
-- **Context:** WP4's harness already has a working keyboard + mouse descriptor and HID registration code (`probes/harness/…/HidProbe.kt`); arch's HidService / HidDescriptor / ReportQueue design is our own.
+- **Context:** WP4's harness already has a working keyboard + mouse descriptor and HID registration code (`HidProbe.kt` at tag `m1-probe-harness`: `git show m1-probe-harness:probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt`); arch's HidService / HidDescriptor / ReportQueue design is our own.
 - **Suggested action:** at M2 arch/plan, the operator chooses: (a) reference only, writing our own (default, no licence change), or (b) adopt GPL-3.0 for the repo and reuse code.
 - **Priority:** medium
 - **Status:** pending

@@ -1,12 +1,12 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4. M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID** (plus SSH if M3 picks that path). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4. M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -15,11 +15,11 @@ updated: 2026-12-07
 - **Bluetooth HID: platform `android.bluetooth.BluetoothHidDevice`** (Classic Bluetooth HID device role), with one combined keyboard + mouse report descriptor. No third-party Bluetooth library.
 - **Biometrics + secrets: `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key.** See "Security model".
 - **Speech: platform `android.speech.SpeechRecognizer`**: on-device when available, else the default recognizer.
-- **SSH (only if D1 picks the SSH path):** a JVM SSH client library chosen at that point (candidates: Apache MINA SSHD, sshj), confined to the `unlock` package.
-- **Build:** Gradle (Kotlin DSL) with the wrapper checked in, Android Gradle Plugin current stable, version catalog (`gradle/libs.versions.toml`). **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable.
+- **SSH: none.** D1 picked Bluetooth HID (2026-12-09), so no SSH client library is added.
+- **Build:** Gradle (Kotlin DSL) with the wrapper checked in, Android Gradle Plugin current stable, version catalog (`gradle/libs.versions.toml`). **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable. _[Confirmed by the operator at WP5, 2026-12-09: the Pixel 8a (API 37) installs it. The `<oneplus>` (Android 9) is out of product testing: it can't be a Bluetooth keyboard, hold the unlock key or dictate offline (`probes.md` §WP4 capability table), so lowering minSdk for it would buy layout checks only.]_
 - **Lint and format:** Android Lint + ktlint (Gradle plugin). Warnings are errors in the verify gate.
 - **Tests:** JUnit 5 + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone, the **Pixel 8a** (see "Verification"). _[2026-12-08, operator, final: the Pixel 8a is the dev phone. An earlier same-day plan used the `<oneplus>`, but WP4 found it can't be a Bluetooth keyboard.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
-- **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 unless D1 picks SSH.
+- **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 (D1 = Bluetooth HID).
 - **Application id:** `com.claudesk.companion`.
 
 ## Dev Environment
@@ -47,7 +47,7 @@ flowchart LR
     ACT["ClaudeskActions (interface)<br/>M4 impl: HidClaudeskActions"]
     DIC["Dictation<br/>SpeechRecognizer"]
     VAULT["PasswordVault<br/>Keystore + BiometricPrompt"]
-    UNL["Unlocker (interface)<br/>HidUnlocker | SshUnlocker | DongleUnlocker<br/>(only D1's choice is built)"]
+    UNL["Unlocker (interface)<br/>HidUnlocker (D1 = Bluetooth HID)"]
     HID["HidService (foreground)<br/>BluetoothHidDevice proxy, registration,<br/>reconnect, report queue"]
     MAP["KeyMapper (pure)<br/>char/chord → HID usage + modifiers (US layout)"]
   end
@@ -62,7 +62,6 @@ flowchart LR
   UNL --> HID
   HID --> MAP
   HID -- "Bluetooth Classic HID" --> MAC
-  UNL -. "SSH (only if D1=SSH)" .-> MAC
 ```
 
 ### Components
@@ -92,7 +91,7 @@ flowchart LR
   - a "used / missed" note for tuning the button set (the M4 deliverable).
 - **`Dictation`** (`speech/`): wraps `SpeechRecognizer`. It chooses the on-device recognizer when `isOnDeviceRecognitionAvailable` and `checkRecognitionSupport` allow it, otherwise the default one, and records which ran. Push-to-talk (hold) and tap-to-toggle. The final text goes to `ClaudeskActions.deliverText`. Nothing is sent before the operator releases or stops.
 - **`PasswordVault`** (`secrets/`): stores one secret (the Mac login password) under the security model below. API: `set(password)` (biometric-confirmed), `withPassword(activity) { pw -> … }` (one biometric prompt per call; the plaintext exists only inside the callback, as a `CharArray` that is zeroed after), `clear()`.
-- **`Unlocker`** (`unlock/`, **interface**): `unlock(password: CharArray)`. Only the implementation decision **D1** selects is built: `HidUnlocker` (types the password over HID, **no Enter**), `SshUnlocker` (pre-boot SSH to the paired Mac's **pinned host key**), or `DongleUnlocker` (BLE to the USB-HID dongle). The others stay unbuilt.
+- **`Unlocker`** (`unlock/`, **interface**): `unlock(password: CharArray)`. D1 (2026-12-09) picked Bluetooth HID, so the one implementation is `HidUnlocker`: it types the password over HID through `HidService`'s report queue, with **no Enter**. No SSH or dongle implementation is built.
 
 ### Package layout (single `:app` module; split only when a second module earns it)
 
@@ -103,7 +102,7 @@ app/src/main/java/com/claudesk/companion/
   companion/  ClaudeskActions, HidClaudeskActions
   speech/     Dictation
   secrets/    PasswordVault
-  unlock/     Unlocker (+ the one D1 implementation)
+  unlock/     Unlocker, HidUnlocker (D1)
   ui/         ModeSwitcher, keyboard/, companion/, settings/
 app/src/test/  pure JVM tests (KeyMapper, TransferCurve, HidClaudeskActions sequences, descriptor bytes)
 scripts/verify-auto.sh, scripts/check-manifest-permissions.sh
@@ -116,7 +115,7 @@ probes/       M1 probe notes + any throwaway probe code (never shipped in the ap
 - **Pointing:** nub drag offset → `TransferCurve` → `(dx, dy)` about 100 Hz → `sendPointer` → Mac cursor.
 - **Agent key N:** `CompanionMode` → `HidClaudeskActions.focusWorkspace(N)` → `sendChord(⌘⇧N)` → Claudesk promotes tile N.
 - **Dictation:** hold Dictate → `SpeechRecognizer` (on the phone) → final text → `deliverText` → ⌘⇧O → `sendText(text)`. The operator presses **Send** (⌘↵) separately: dictation never sends a prompt by itself, so a misrecognition can be fixed first.
-- **Cold-boot unlock (M3):** Unlock key → `BiometricPrompt` → Keystore decrypts → `Unlocker.unlock(pw)` → (HID: typed, no Enter / SSH: pre-boot session to the pinned host) → the plaintext is zeroed.
+- **Cold-boot unlock (M3):** Unlock key → `BiometricPrompt` → Keystore decrypts → `Unlocker.unlock(pw)` → typed over HID, no Enter → the plaintext is zeroed.
 
 ## Security model
 
@@ -126,9 +125,9 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 2. **A fresh strong biometric on every use:** `setUserAuthenticationRequired(true)` + `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` (timeout 0 means per-operation, bound to a `CryptoObject`). **Both fingerprint and face are accepted** (operator, 2026-12-09, WP4b: both are `BIOMETRIC_STRONG` on the Pixel 8a and both unlocked the per-use StrongBox key). Because the face sensor may stop before it sees a face, the Unlock key opens the prompt only on an explicit tap and offers "try face again" (backlog SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING).
 3. **New biometric enrollment invalidates the key:** `setInvalidatedByBiometricEnrollment(true)`. On `KeyPermanentlyInvalidatedException` the vault clears itself and asks for the password to be set again.
 4. **Never backed up:** `android:allowBackup="false"` plus `dataExtractionRules` excluding everything. The ciphertext lives in app-private storage only.
-5. **Only to the paired Mac, never with an automatic Enter (HID path):** the Unlock key is enabled only while `HidState == Connected(pairedMac)`. On the SSH path it connects only to the host key pinned at pairing.
+5. **Only to the paired Mac, never with an automatic Enter (HID path):** the Unlock key is enabled only while `HidState == Connected(pairedMac)`.
 
-**Permission minimalism, enforced mechanically:** in M2–M4 the manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (for discoverability), `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden unless D1 = SSH.** `scripts/check-manifest-permissions.sh` checks the **merged** manifest (`app/build/intermediates/merged_manifests/...`, because libraries can inject permissions) against this allow-list and is part of `verify-auto.sh`.
+**Permission minimalism, enforced mechanically:** in M2–M4 the manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (for discoverability), `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden through M4** (D1 = Bluetooth HID, 2026-12-09). `scripts/check-manifest-permissions.sh` checks the **merged** manifest (`app/build/intermediates/merged_manifests/...`, because libraries can inject permissions) against this allow-list and is part of `verify-auto.sh`.
 
 **Repo hygiene:** no real hostnames, Tailscale names, Bluetooth device names or account names in docs, probe notes or code. Use placeholders (`<mac-mini>`, `<pixel>`).
 
@@ -158,11 +157,12 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **One serialized HID report queue:** chords, text and pointer reports interleaving would type wrong characters (a modifier held from one chord leaking into another).
 - **Dictation never auto-sends:** a misrecognized prompt reaching a yolo-mode CC session is expensive, and the extra Send press is cheap.
 - **Unlock never auto-presses Enter (HID path):** grill condition 5.
-- **No `INTERNET` permission unless D1 = SSH, guarded mechanically:** M2–M4 have no network need, and a missing permission is the strongest guarantee of that.
+- **No `INTERNET` permission through M4, guarded mechanically:** M2–M4 have no network need (D1 chose Bluetooth HID), and a missing permission is the strongest guarantee of that.
+- **D1 — FileVault unlock path: Bluetooth HID** (operator, 2026-12-09, WP5; chose the recommended option). M3's unlock key types the stored password over the same HID link at the FileVault screen, never followed by Enter. Why: WP1 proved the phone types at the FileVault screen after a cold boot on this Mac, and WP4b showed the Pixel 8a meets stored-password conditions 1–3 (StrongBox key; a fresh fingerprint or face on every use; invalidated by new enrollment). So Remote Login stays off, the app keeps no network permission, and no extra hardware is needed. Rejected: SSH pre-boot (Remote Login always on, plus `INTERNET`, under prior `never-trade-mac-security-for-convenience`; only needed if Bluetooth had failed); the USB-HID dongle (extra hardware; only needed if Bluetooth and SSH both failed); unlock by hand at boot only (no stored secret, but the special-character password on the phone keyboard after every cold boot, which WP1 found fiddly). Evidence: `probes.md` §Milestone 1 verdicts. **Operator's reasons** (inferred by the agent, confirmed by the operator, 2026-12-09): it's the only path that gives a keyboard-free cold-boot unlock without loosening anything on the Mac; the dongle works against travelling with only a Mac mini, a monitor and a phone; and a stored password is acceptable once the five conditions hold, so convenience wins when security is no worse (prior `never-trade-mac-security-for-convenience`, no new prior).
+- **Product minSdk 31, kept** (operator, 2026-12-09, WP5; chose the recommended option): the dev phone is the Pixel 8a (API 37). The `<oneplus>` is out of product testing, since it can show layout at most. Raising to 33 was offered (fewer version checks for dictation extras) and not taken. **Operator's reasons** (inferred, confirmed 2026-12-09): lowering it would add old-Android paths for a layout-only phone, raising it buys nothing needed yet, and 31 is what the arch already assumed.
 - **US ANSI layout assumption** for HID text: the operator's Mac layout, confirmed live in M1. Untypable characters are reported, never dropped.
 
 ## Open decisions
 
-- **D1 — FileVault unlock path** (decided at the end of M1, by the **operator**): Bluetooth HID (if it works at the FileVault screen) / **SSH pre-boot unlock** (macOS 26+; requires Remote Login always on) / **USB-HID dongle** (ESP32-S3) / unlock by hand at boot only. A security tradeoff under prior `never-trade-mac-security-for-convenience`, so not the agent's call.
 - **D2 — M5 transport** (M5 research).
 - **D3 — M6 renderer** (M6).

@@ -30,7 +30,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3]..." >&2; exit 2 ;;
   esac
 done
 
@@ -100,8 +100,9 @@ else
         need_line '^- \*\*Certificate SHA-256 \(public\):\*\* `([0-9A-F]{2}:){31}[0-9A-F]{2}`' "the release certificate SHA-256 line"
         need_line '^- \*\*Backup:\*\* the operator confirmed' "the operator-confirmed backup line"
         need_line '^- \*\*Install on `<oneplus>`:\*\*.*`Success`' "the release-install line"
-        pin="$(tr -d '[:space:]' <"$root/probes/harness/release-cert.sha256" 2>/dev/null | tr '[:lower:]' '[:upper:]' | sed -E 's/(..)/\1:/g; s/:$//')"
-        grep -qF "$pin" "$notes" || err "probes.md's release fingerprint differs from probes/harness/release-cert.sha256"
+        pin="$(tr -d '[:space:]' <"$root/scripts/release-cert.sha256" 2>/dev/null | tr '[:lower:]' '[:upper:]' | sed -E 's/(..)/\1:/g; s/:$//')"
+        if [[ ${#pin} -ne 95 ]]; then err "scripts/release-cert.sha256 is missing or isn't a 64-hex SHA-256"
+        else grep -qF "$pin" "$notes" || err "probes.md's release fingerprint differs from scripts/release-cert.sha256"; fi
         ;;
       wp4-p1)
         need_heading "WP4: .*"
@@ -190,6 +191,53 @@ else
         else
           err "probes/wp4b/results-2026-12-09.log lacks the sitting's END counters line"
         fi
+        ;;
+      wp5-p1)
+        need_heading "Milestone 1 verdicts"
+        need_line '^\*\*Milestone 1 verdict: (go|no-go|workaround)\.\*\*' "the overall Milestone 1 verdict line"
+        head -5 "$notes" | grep -qx 'state: complete' || err "probes.md frontmatter isn't 'state: complete'"
+        vl="$(grep -n '^## Milestone 1 verdicts$' "$notes" | head -1 | cut -d: -f1)"
+        wl="$(grep -n '^## WP1: ' "$notes" | head -1 | cut -d: -f1)"
+        [[ -n "$vl" && -n "$wl" && "$vl" -lt "$wl" ]] || err "the Milestone 1 verdicts section isn't above ## WP1"
+        vsect="$(sed -n '/^## Milestone 1 verdicts$/,/^## [^M]/p' "$notes")"
+        rows="$(printf '%s\n' "$vsect" | grep -E '^\| [0-9]+ \|')"
+        [[ "$(printf '%s\n' "$rows" | grep -c .)" -eq 11 ]] || err "the verdict table doesn't have one row per roadmap-M1 premise (11)"
+        # Verdict vocabulary: go (optionally qualified), no-go, workaround, or not run (conditional, not triggered).
+        printf '%s\n' "$rows" | awk -F'|' '{print $4}' | while IFS= read -r v; do
+          grep -qE '^ \*\*(go( \(by (inference|equivalence)\))?|no-go|workaround|not run \(conditional, not triggered\))\*\* $' <<<"$v" \
+            || echo "FAIL: verdict-table verdict outside the vocabulary:$v"
+        done | grep . && fail=1
+        # Every #anchor in the section must resolve to a probes.md heading (GitHub slug rule).
+        slugs="$(grep -E '^#{1,6} ' "$notes" | sed -E 's/^#+ //' | tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -E 's/[^a-z0-9 _-]//g; s/ /-/g')"
+        while IFS= read -r a; do
+          grep -qxF -- "$a" <<<"$slugs" || err "verdict-table link #$a has no matching probes.md heading"
+        done < <(printf '%s\n' "$vsect" | grep -oE '\]\(#[^)]+\)' | sed -E 's/^\]\(#//; s/\)$//' | sort -u)
+        ;;
+      wp5-p2)
+        # D1 + product minSdk are decided and recorded consistently (arch, roadmap, CLAUDE.md).
+        arch="$root/workflow-system/product/arch.md" road="$root/workflow-system/product/roadmap.md" cmd="$root/CLAUDE.md"
+        sed -n '/^## Open decisions/,/^## [^O]/p' "$arch" | grep -q 'D1' && err "arch.md still lists D1 under Open decisions"
+        grep -qE '^- \*\*D1 — FileVault unlock path: Bluetooth HID\*\* \(operator, [0-9]{4}-[0-9]{2}-[0-9]{2}' "$arch" \
+          || err "arch.md Key Decisions lacks the dated D1 = Bluetooth HID decision"
+        grep -qE '^- \*\*Product minSdk 31, kept\*\* \(operator, ' "$arch" || err "arch.md Key Decisions lacks the minSdk decision"
+        grep -qE '^- \*\*Build:\*\*.*\*\*minSdk 31\*\*' "$arch" || err "arch.md Tech Stack minSdk isn't 31"
+        grep -qE '^- \*\*Kotlin\*\*.*\*\*minSdk 31\*\*' "$cmd" || err "CLAUDE.md Tech Stack minSdk isn't 31"
+        grep -qE '\*\*Path \(D1\): Bluetooth HID\.\*\*' "$road" || err "roadmap.md M3 doesn't name the D1 path"
+        grep -qE '^- \*\*D1 = Bluetooth HID\*\*' "$cmd" || err "CLAUDE.md Key Decisions lacks the D1 line"
+        # No text may still make INTERNET (or an SSH unlocker) conditional on an open D1.
+        grep -nE 'unless (arch )?D1|only if D1|SshUnlocker|DongleUnlocker' "$arch" "$road" "$cmd" >/dev/null \
+          && err "a doc still treats D1 as open (unless/only-if D1, SSH or dongle unlocker)"
+        ;;
+      wp5-p3)
+        # The harness is archived behind a tag; the guards M2 reuses live in scripts/.
+        need_heading "Harness archived \(WP5\.4, [0-9]{4}-[0-9]{2}-[0-9]{2}\)"
+        need_line '^- \*\*Tag:\*\* `m1-probe-harness`' "the archive tag line"
+        need_line 'git checkout m1-probe-harness -- probes/harness' "the recover command"
+        # The Gradle project marker, not any file under probes/harness (test 2b plants scratch fixtures there).
+        [[ -e "$root/probes/harness/settings.gradle.kts" ]] && err "probes/harness/ is back in the tree (it's archived at tag m1-probe-harness)"
+        for s in check-manifest-permissions.sh test-check-manifest-permissions.sh check-release-signing.sh; do
+          [[ -x "$root/scripts/$s" ]] || err "scripts/$s is missing or not executable"
+        done
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;
     esac

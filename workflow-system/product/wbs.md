@@ -85,7 +85,7 @@ updated: 2026-12-09
 - [x] 3.4 Create the operator's **release signing key** (stored outside the repo; path and passwords in `~/.gradle/gradle.properties`) and confirm a release-signed harness build installs. **The operator keeps the key.** Losing or rotating it forces an uninstall later.
 - [x] 3.5 Add a `runtimes.md` entry for the first full Gradle build, which is the long one.
 
-**As shipped (2026-12-08):** this ran on the operator's test phone `<oneplus>` (a OnePlus 3 on Android 9), not the Pixel. The harness is therefore minSdk 28, and the product stays at 31. Wi-Fi adb used the legacy `adb tcpip` route, since Android 9 has no Wireless debugging. 3.2's Pixel adb setup moves to WP4 (backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP). JDK: Homebrew `openjdk@21`, because the Temurin cask needs sudo. Release key: PKCS12 `.p12` under `~/Keys/`, backed up; the fingerprint is pinned in `probes/harness/release-cert.sha256`. Evidence: `probes.md` §Environment + §WP3.
+**As shipped (2026-12-08):** this ran on the operator's test phone `<oneplus>` (a OnePlus 3 on Android 9), not the Pixel. The harness is therefore minSdk 28, and the product stays at 31. Wi-Fi adb used the legacy `adb tcpip` route, since Android 9 has no Wireless debugging. 3.2's Pixel adb setup moves to WP4 (backlog SURFACE-2026-12-08-WP4-PIXEL-ADB-SETUP). JDK: Homebrew `openjdk@21`, because the Temurin cask needs sudo. Release key: PKCS12 `.p12` under `~/Keys/`, backed up; the fingerprint is pinned in `probes/harness/release-cert.sha256` (moved to `scripts/release-cert.sha256` at WP5.4). Evidence: `probes.md` §Environment + §WP3.
 
 **WP3 → WP4 rationale:** WP4's platform-capability checks (StrongBox, biometric class, on-device speech) can only be answered by code calling the APIs, so they need the harness.
 
@@ -135,10 +135,10 @@ updated: 2026-12-09
 **Size:** XS
 **Description:** Turn the probe evidence into decisions and re-plan the next milestones just-in-time.
 **Tasks:**
-- [ ] 5.1 Finish `probes.md`: one go / no-go / workaround verdict per roadmap-M1 premise, each linked to its evidence section.
-- [ ] 5.2 _[2026-12-08: briefly deferred with M3, then **restored** (operator). Also put the **product-minSdk** decision (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE). Needs the Pixel catch-up probes first (below).]_ Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions).
-- [ ] 5.3 Update `roadmap.md` M3 (and M2 if WP1 surfaced reconnect or drop problems) from the verdicts.
-- [ ] 5.4 Archive or delete `probes/harness/`, keeping only notes.
+- [x] 5.1 Finish `probes.md`: one go / no-go / workaround verdict per roadmap-M1 premise, each linked to its evidence section. _(2026-12-09: `probes.md` §Milestone 1 verdicts, 11 rows, overall **go**.)_
+- [x] 5.2 _[2026-12-08: briefly deferred with M3, then **restored** (operator). Also put the **product-minSdk** decision (SURFACE-2026-12-08-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE). Needs the Pixel catch-up probes first (below).]_ Put **D1** to the operator with the evidence. Options: Bluetooth HID / SSH pre-boot (Remote Login stays on: state the exposure and mitigations) / USB dongle / unlock by hand at boot only. Record the choice and its why in `arch.md` → Open decisions (move it to Key Decisions). _(2026-12-09: **D1 = Bluetooth HID**; product **minSdk 31** kept; both in arch.md → Key Decisions.)_
+- [x] 5.3 Update `roadmap.md` M3 (and M2 if WP1 surfaced reconnect or drop problems) from the verdicts. _(2026-12-09: M3 names the Bluetooth HID path + WP4b's prompt inputs; M2 gains WP1's carry-overs; revision note added.)_
+- [x] 5.4 Archive or delete `probes/harness/`, keeping only notes. _(2026-12-09: archived at tag `m1-probe-harness`; the guards moved to `scripts/`; the debug harness uninstalled from the Pixel.)_
 
 ---
 

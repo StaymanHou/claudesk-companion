@@ -85,7 +85,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Source:** feature:review-quality (ship df59a1f)
 - **Severity:** MINOR
 - **Location:** probes/check-probes.sh:103-104
-- **Summary:** If probes/harness/release-cert.sha256 is missing or empty, `pin` is `""` and `grep -qF ""` always matches, so the fingerprint-consistency check passes without checking anything.
+- **Summary:** If the release-cert pin (probes/harness/release-cert.sha256, now scripts/release-cert.sha256) is missing or empty, `pin` is `""` and `grep -qF ""` always matches, so the fingerprint-consistency check passes without checking anything.
 - **Suggested action:** require `${#pin} -eq 95`, else `err`; add a self-test case.
 - **Priority:** low
 - **Status:** open
@@ -113,9 +113,9 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 ## SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED
 - **Source:** feature:review-quality (ship 7720921)
 - **Severity:** MINOR
-- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:111
+- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:111
 - **Summary:** If the 4 s timeout after `next()` fires before the last segment's `onResults`, `finish(r, "none")` logs it exactly like a normal finish, so words lost that way score as recognizer deletions.
-- **Why it matters:** the M3/M4 dictation reruns reuse this harness, and "dropped words" is the evidence behind never-auto-send.
+- **Why it matters:** the M3/M4 dictation reruns reuse this probe code (from tag `m1-probe-harness`, or ported into the product), and "dropped words" is the evidence behind never-auto-send.
 - **Suggested action:** log `finishedBy=timeout|result` on the dictate line; carry the distinction into M4's continuous-capture code.
 - **Priority:** low
 - **Status:** open
@@ -123,7 +123,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 ## SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT
 - **Source:** feature:review-quality (ship 7720921)
 - **Severity:** MINOR
-- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt:38-40; ProbeLog.kt:27-41
+- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt:38-40; ProbeLog.kt:27-41
 - **Summary:** `hid` is written on the main thread and read on the `hid-reports` thread; `registered`/`host` the reverse; `ProbeLog.result` touches the Compose list and the log file from both. No `@Volatile` or confinement.
 - **Why it matters:** fine for the throwaway probe, but M2's `HidService` and logger will start from this shape.
 - **Suggested action:** in M2, confine HID state to the single report-queue thread (or a state holder behind it) and post log lines to the main thread; don't copy the probe's field layout.
@@ -155,7 +155,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 ## SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK
 - **Source:** feature:review-quality (ship 2eb97e5)
 - **Severity:** MINOR
-- **Location:** probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:137,143
+- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:137,143
 - **Summary:** `rec.destroy()` runs in every `checkRecognitionSupport` callback, including the default recognizer's leading `CANNOT_CHECK_SUPPORT` error, so the recognizer is destroyed before the real `ok` arrives, and then destroyed twice more.
 - **Why it matters:** it's throwaway harness code, but it's the opposite of the lesson probes.md records ("accept the first `ok`, ignore the rest"). Copied into M4's `Dictation`, it would tear the recognizer down on the leading error.
 - **Suggested action:** at M4 (`speech/Dictation`), take the first `ok` result, treat a leading error as provisional, and destroy once. Note it in M4 planning; don't fix the harness.
