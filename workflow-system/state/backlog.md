@@ -8,7 +8,7 @@
 - **Context:** WP4b's first face try: `dumpsys biometric` showed face `state: 4` (stopped) and fingerprint `state: 3` (authenticating), the prompt waited on fingerprint only, and the operator cancelled. The retry at eye level worked (`probes.md` §WP4 "Pixel 8a catch-up"). The unlock key flow fires at a cold-booted Mac's FileVault screen, often with the phone held low or on a desk.
 - **Suggested action:** M3 design: open the unlock prompt only on an explicit tap (the operator is then looking at the phone), and give a "try face again" path (re-open the prompt) rather than forcing fingerprint. Operator's answer (WP4b verify-human, 2026-12-09): the unlock key accepts **face and fingerprint** (recorded in arch.md → Security model, condition 2).
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-09-M2-EDGE-TO-EDGE-INSETS
 - **Source:** feature:build (WP4b Phase 1)
@@ -18,7 +18,7 @@
 - **Context:** `probes.md` §WP4 "Pixel 8a catch-up (WP4b)", screenshot from the release-install check. The product targets the current SDK, so every Compose screen (ModeSwitcher, keyboard, trackpoint, companion keys) is drawn edge-to-edge too. A trackpoint or key under the gesture bar or a cutout would be hard to hit.
 - **Suggested action:** in M2's UI-shell work, wrap screens in `Scaffold`/`safeDrawingPadding()` (or `WindowInsets.safeDrawing`) and check on the Pixel that the top and bottom controls clear the status and gesture bars.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE
 - **Source:** feature:build (WP4 Phase 3)
@@ -28,7 +28,7 @@
 - **Context:** WP4's harness already has a working keyboard + mouse descriptor and HID registration code (`HidProbe.kt` at tag `m1-probe-harness`: `git show m1-probe-harness:probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt`); arch's HidService / HidDescriptor / ReportQueue design is our own.
 - **Suggested action:** at M2 arch/plan, the operator chooses: (a) reference only, writing our own (default, no licence change), or (b) adopt GPL-3.0 for the repo and reuse code.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
 - **Source:** feature:build (WP4 Phase 2)
@@ -44,7 +44,7 @@
   - **Suggested key set:** `1`–`5`, `A`–`C`, `vh`, newline. Anything else is dictated or typed on the soft keyboard.
   **(7) [Operator 2026-12-08] Streaming:** show the recognized text in near-real time, as Mac dictation does, so a disastrously wrong key word can be corrected on the spot rather than after the whole prompt. Android: `RecognizerIntent.EXTRA_PARTIAL_RESULTS` → `onPartialResults`. Correcting a live draft is easiest on the phone (an editable draft, delivered on Send). Streaming partial text into the Mac's Prompt panel over HID would need backspace rewrites on every revision. WP4 P3.6: the default recognizer streams (216 partials in one prompt); the operator confirmed the shape. **UX lesson:** the live transcript needs a bounded, auto-scrolling area (the probe's growing line pushed everything else off-screen). **Operator verdict on accuracy (2026-12-08): 12–14 % WER is good enough, given streaming + a separate Send.**
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT
 - **Source:** feature:build (WP4 Phase 1)
@@ -54,7 +54,7 @@
 - **Context:** the permission is only used by the pre-API 28 FingerprintManager path. The harness (minSdk 28) removes it with `<uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />`; WP4's guard caught it, as the merged-manifest check is meant to.
 - **Suggested action:** M2's manifest carries the same `tools:node="remove"` line, with a comment saying why; the guard stays strict.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE
 - **Source:** feature:build (WP1 probe, Phase 3)
@@ -64,18 +64,18 @@
 - **Context:** WP1 showed the phone's Bluetooth HID link is on demand (idles to not_connected, wakes in ~1 s on input), so a "disconnects per hour" count on the off-the-shelf app measured nothing useful. The real questions are "does it wake reliably every time?" (reconnect handling lives in `HidService`) and "what does the pointer feel like?" (the M2 trackpoint curve). Evidence: `workflow-system/product/probes.md` §WP1 Reconnect/Soak/Pointer baseline.
 - **Suggested action:** add a WP or verify-human step to M2: (1) 60 min connected-idle with occasional typing, counting failed wakes (input sent, nothing arrived) rather than idle disconnects; (2) a few minutes of operator pointer use with notes.
 - **Priority:** medium
-- **Status:** open
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)
 - **Pointer:** 6 findings (1 MAJOR: hygiene scan narrower than the no-real-names convention; 5 MINOR: fail-open name sources, Tailscale names, diff-corpus substitution tag, usage exit code, malformed-baseline handling) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
 - **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
 - **Pointer:** 4 open findings: 2 MAJOR (`.gitignore` lacks `*.p12`; the adb serial is in commit df59a1f) and 2 MINOR (the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, and the empty-pin MINOR by WP5. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the `*.p12` fix is a one-liner plus a self-test case. The serial in df59a1f needs a decision before any first push.
 
 ## Code-quality findings — wp4b-pixel-8a-catch-up-probes (2026-12-09)
@@ -83,20 +83,18 @@
   - 1 MAJOR: the biometric sitting's counter lines in the raw log were typed in, so `wp4b-p2` checks the doc against the agent's own transcript.
   - 3 MINOR: the speech-support probe destroys the recognizer on its first callback (an M4 Dictation warning); a default-recognizer quote isn't verbatim, so the guard skips it; small wp4b-p2 guard gaps.
 - **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** one small task before M3 re-runs the sitting: driver `tee`s a machine-readable log, `wp4b-p2` parses it, plus the guard gaps and the quote fix. The destroy-once note goes to M4 planning.
 
 ## Code-quality findings — wp4-phone-platform-capabilities (2026-12-08)
 - **Pointer:** 3 open MINOR findings (the speech-finish timeout isn't marked in the log; the HID probe has no thread confinement (an M2 HidService shape warning); a duplicated WER-to-percent helper in check-probes.sh) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the HID confinement note belongs in M2 planning; the other two are one small task before the M3/M4 dictation reruns.
 
 
 ## Code-quality findings — wp5-m1-verdict-and-d1 (2026-12-09)
-- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
-  - 1 MAJOR: `wp5-p2` is a permanent completed-phase check that pins exact wording in arch.md, roadmap.md and CLAUDE.md, which keep changing.
-  - 3 MINOR: a fixture that depends on section order; dead `maxSdkVersion` parsing in the permission guard; arch.md's guard description drift. (The stale CLAUDE.md "Remaining: WP5.4" line was fixed at WP5 finalize.)
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
-- **Pickup shape:** the MAJOR is best decided at the M1 close (`/product-finalize`), before the roadmap resync. The rest is one small task before M2's `verify-auto.sh`.
+- **Pointer:** 2 open MINOR findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): a self-test fixture that depends on section order, and dead `maxSdkVersion` parsing in the permission guard. Resolved: the stale CLAUDE.md line (WP5 finalize); the `wp5-p2` MAJOR and the arch description drift (M1 product-finalize).
+- **Priority:** low (all)
+- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
+- **Pickup shape:** one small task before M2's `verify-auto.sh`.

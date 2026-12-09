@@ -2,7 +2,10 @@
 # Milestone-1 probe-notes check (read-only). Two jobs:
 #
 #  1. STRUCTURE: workflow-system/product/probes.md has the sections each WP needs,
-#     and, for each phase named with --complete, its verdict lines.
+#     and, for each phase named with --complete, its verdict lines. wp5-p3 also reads
+#     scripts/ (the guards moved there). wp5-p2 checks the D1/minSdk wording in arch.md,
+#     roadmap.md and CLAUDE.md; those are living docs, so wp5-p2 is NOT listed in
+#     probes/completed-phases and runs only on request (--complete wp5-p2).
 #  2. HYGIENE: this machine's real names (computer/host name, account, full name,
 #     paired Bluetooth device names) appear nowhere in probes.md or probes/.
 #     The names are read at RUNTIME, so they are never written into the repo.

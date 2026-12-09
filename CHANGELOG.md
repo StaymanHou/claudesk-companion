@@ -10,6 +10,9 @@
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-EMPTY-PIN-PASSES — the release-cert pin check now fails on a missing or short pin, with a self-test (WP5 Phase 3).
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-CLAUDEMD-REMAINING-WP54-STALE — CLAUDE.md's Current Milestone no longer lists WP5.4 as remaining.
 - **Milestone:** WP5: Milestone-1 verdict and the unlock decision (D1)
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-WP5P2-PINS-LIVING-DOCS — `wp5-p2` left `probes/completed-phases` (it now runs only with `--complete wp5-p2`), and check-probes.sh's header says what it reads.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-ARCH-GUARD-DESCRIPTION-DRIFT — arch.md now says the permission guard reads the built APK via `aapt2`, and both layouts list the release-signing guard and its pin.
+- **Product cycle complete:** Milestone 1 (feasibility probes): the Pixel 8a works as this Mac's Bluetooth keyboard and mouse, including at the FileVault screen; it meets the stored-password conditions; dictation is good enough; D1 is Bluetooth HID and minSdk stays 31, so Milestone 2 (keyboard & mouse mode) can start on proven ground.
 
 ## 2026-12-08
 

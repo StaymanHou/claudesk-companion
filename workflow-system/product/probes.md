@@ -6,7 +6,7 @@ updated: 2026-12-09
 
 # Milestone 1 probes: evidence and verdicts
 
-One section per WBS work package (`wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict (or **not run** for a conditional probe whose trigger never fired) and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
+One section per WBS work package (`archive/milestone-1-feasibility-probes/wbs.md`). Every roadmap-M1 premise ends with a **go / no-go / workaround** verdict (or **not run** for a conditional probe whose trigger never fired) and the evidence behind it. Device and host names are placeholders (`<mac-mini>`, `<pixel>`, `<oneplus>`); `probes/check-probes.sh` enforces this against the machine's real names at runtime.
 
 ## Milestone 1 verdicts
 

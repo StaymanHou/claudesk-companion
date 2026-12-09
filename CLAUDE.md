@@ -44,7 +44,7 @@ claudesk-companion/
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/, companion/, settings/
-└── scripts/                      # verify-auto.sh, check-manifest-permissions.sh
+└── scripts/                      # check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256 (verify-auto.sh from M2)
 ```
 
 (`app/` arrives with Milestone 2. `scripts/` holds the release-signing and merged-manifest permission guards, moved there from the probe harness at WP5.4; `verify-auto.sh` joins them in M2. The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
@@ -117,7 +117,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**Milestone 1: Feasibility probes** (no product app built). `workflow-system/product/wbs.md`:
+**Milestone 1: Feasibility probes** (no product app built). ✅ Cycle closed 2026-12-09; its WBS is archived at `workflow-system/product/archive/milestone-1-feasibility-probes/wbs.md`:
 - **WP1: ✅ done 2026-12-07, verdict go.** The Pixel types at the FileVault screen after a cold boot (travel keyboard as control). ASCII text is faithful; non-ASCII isn't deliverable through a plain HID keyboard app; the link is on-demand (~1 s wake). Evidence: `workflow-system/product/probes.md` §WP1.
 - **WP2: skipped** (WP1.2 passed). Remote Login stays OFF.
 - **WP3: ✅ done 2026-12-08.**

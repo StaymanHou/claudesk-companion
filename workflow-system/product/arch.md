@@ -26,7 +26,7 @@ updated: 2026-12-09
 
 **Host-based (opt-out from Docker), with justification:**
 - Android builds deploy to a **physical phone over `adb`** (USB or wireless debugging). Docker Desktop on macOS cannot pass USB devices through, and the emulator has no Bluetooth HID, which is the app's core. The same reasoning Claudesk records for Tauri applies: the toolchain targets host hardware.
-- **Toolchain (none installed yet except `adb`):** JDK 17+ (Temurin via Homebrew), Android command-line tools (`sdkmanager`: `platform-tools`, `platforms;android-<compileSdk>`, `build-tools;<ver>`), or Android Studio if preferred. Gradle comes from the wrapper. `ANDROID_HOME` is set in the shell profile.
+- **Toolchain (installed at WBS WP3, 2026-12-08):** OpenJDK 21 (Homebrew `openjdk@21`; the Temurin cask needs sudo), the Android command-line tools (Homebrew cask `android-commandlinetools`) with `platform-tools`, `platforms;android-37.x` and `build-tools;37.0.0`, and `adb` from Homebrew `android-platform-tools`. Gradle comes from the wrapper. `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`, so non-login shells (the agent's) run Gradle as `zsh -lc './gradlew …'`.
 - **Canonical commands** (all from the repo root):
   - `./scripts/verify-auto.sh`: the **single per-phase verify-auto gate**. Runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then the manifest-permission guard (see "Security model").
   - `./gradlew installDebug` (or `adb install -r app/build/outputs/apk/debug/app-debug.apk`) to deploy.
@@ -105,8 +105,8 @@ app/src/main/java/com/claudesk/companion/
   unlock/     Unlocker, HidUnlocker (D1)
   ui/         ModeSwitcher, keyboard/, companion/, settings/
 app/src/test/  pure JVM tests (KeyMapper, TransferCurve, HidClaudeskActions sequences, descriptor bytes)
-scripts/verify-auto.sh, scripts/check-manifest-permissions.sh
-probes/       M1 probe notes + any throwaway probe code (never shipped in the app)
+scripts/verify-auto.sh (M2), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256
+probes/       M1 probe notes and their checks (the throwaway harness is archived at tag m1-probe-harness)
 ```
 
 ## Data Flow (M2–M4)
@@ -127,7 +127,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 4. **Never backed up:** `android:allowBackup="false"` plus `dataExtractionRules` excluding everything. The ciphertext lives in app-private storage only.
 5. **Only to the paired Mac, never with an automatic Enter (HID path):** the Unlock key is enabled only while `HidState == Connected(pairedMac)`.
 
-**Permission minimalism, enforced mechanically:** in M2–M4 the manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (for discoverability), `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden through M4** (D1 = Bluetooth HID, 2026-12-09). `scripts/check-manifest-permissions.sh` checks the **merged** manifest (`app/build/intermediates/merged_manifests/...`, because libraries can inject permissions) against this allow-list and is part of `verify-auto.sh`.
+**Permission minimalism, enforced mechanically:** in M2–M4 the manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (for discoverability), `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden through M4** (D1 = Bluetooth HID, 2026-12-09). `scripts/check-manifest-permissions.sh` checks the **merged** manifest of the built APK (`aapt2 dump permissions` on `app/build/outputs/apk/…`, because libraries can inject permissions) against this allow-list and is part of `verify-auto.sh`. `scripts/check-release-signing.sh` fails any release APK not signed by the key pinned in `scripts/release-cert.sha256`.
 
 **Repo hygiene:** no real hostnames, Tailscale names, Bluetooth device names or account names in docs, probe notes or code. Use placeholders (`<mac-mini>`, `<pixel>`).
 
@@ -135,7 +135,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 
 - **verify-auto:** `./scripts/verify-auto.sh` (lint, ktlint, unit tests, assemble, merged-manifest permission guard).
 - **verify-self:** the agent installs on the development phone (the Pixel 8a) over `adb` and reads `adb logcat`. It **cannot** observe the Mac side of HID by itself, except through Mac-side instruments it can run:
-  - `system_profiler SPBluetoothDataType` for the paired and connected state;
+  - `ioreg -r -c IOHIDDevice`, captured **while the phone is sending input**, to confirm a live HID keyboard + mouse (`system_profiler SPBluetoothDataType` shows the phone as "Mobile Phone" and not connected whenever it's idle, because the link is on demand: M1 WP1);
   - a scratch text file or a `TextEdit` window it reads back after phone-typed input;
   - `log stream --predicate 'subsystem == "com.apple.bluetooth"'` for drops.
 
