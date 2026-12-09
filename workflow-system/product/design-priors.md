@@ -1,6 +1,6 @@
 ---
 stage: design-priors
-state: in-progress
+state: complete
 updated: 2026-12-07
 ---
 

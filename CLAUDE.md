@@ -20,7 +20,13 @@ Audience: the single operator. A personal tool, sideloaded, no Play Store. The r
 - **Secrets:** `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key (StrongBox when available).
 - **Speech:** platform `SpeechRecognizer`, on-device when available.
 - **Settings:** Jetpack DataStore. No database, no server.
-- **Build:** Gradle Kotlin DSL + wrapper, version catalog, Android Lint + ktlint, JUnit 5 for pure JVM logic.
+- **Build (M2 toolchain, research 2026-12-09):**
+  - Gradle Kotlin DSL + wrapper and a version catalog with exact pins.
+  - **AGP 9.5.x with built-in Kotlin**: no `org.jetbrains.kotlin.android` plugin; `org.jetbrains.kotlin.plugin.compose` for Compose.
+  - **Compose BOM ≥ 2026.08.00**, compileSdk/targetSdk 37.
+  - Android Lint + **`org.jlleitschuh.gradle.ktlint` 15.x**.
+  - **Plain JUnit Jupiter** (`useJUnitPlatform()`, no third-party Android JUnit plugin) for pure JVM logic.
+- **M2 builds no secrets, speech or companion code.** `androidx.biometric` arrives with M3, because it injects `USE_FINGERPRINT` (strip it with `tools:node="remove"` then).
 - Rejected: Tauri 2 for Android (adds a runtime; Claudesk's React is bound to desktop IPC, so nothing would be shared).
 
 ## Project Structure
@@ -43,11 +49,11 @@ claudesk-companion/
 │       ├── speech/     Dictation
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
-│       └── ui/         ModeSwitcher, keyboard/, companion/, settings/
+│       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
 └── scripts/                      # check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256 (verify-auto.sh from M2)
 ```
 
-(`app/` arrives with Milestone 2. `scripts/` holds the release-signing and merged-manifest permission guards, moved there from the probe harness at WP5.4; `verify-auto.sh` joins them in M2. The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
+(`app/` arrives with Milestone 2: WBS WP1 scaffolds it. M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the release-signing and merged-manifest permission guards, moved there from the probe harness at WP5.4; `verify-auto.sh` joins them in M2. The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
 
 ## Dev Environment
 
@@ -117,26 +123,22 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**Milestone 1: Feasibility probes** (no product app built). ✅ Cycle closed 2026-12-09; its WBS is archived at `workflow-system/product/archive/milestone-1-feasibility-probes/wbs.md`:
-- **WP1: ✅ done 2026-12-07, verdict go.** The Pixel types at the FileVault screen after a cold boot (travel keyboard as control). ASCII text is faithful; non-ASCII isn't deliverable through a plain HID keyboard app; the link is on-demand (~1 s wake). Evidence: `workflow-system/product/probes.md` §WP1.
-- **WP2: skipped** (WP1.2 passed). Remote Login stays OFF.
-- **WP3: ✅ done 2026-12-08.**
-  - Toolchain: JDK 21 + SDK 37.
-  - Harness: `probes/harness/` (minSdk 28), building and running on the `<oneplus>`, with no INTERNET permission. Archived at WP5.4 (tag `m1-probe-harness`).
-  - Release key created and pinned.
-  - Guards: the permission and release-signing checks, now `scripts/check-manifest-permissions.sh` and `scripts/check-release-signing.sh`.
-  - Evidence: `probes.md` §WP3.
-- **WP4: ✅ shipped 2026-12-08** (on the `<oneplus>`). Permission guard hardened. Dictation: default recognizer online 12–14 % WER ("good enough"), streaming works, offline doesn't. The OnePlus can't do HID, StrongBox or a fingerprint key. The Pixel's own probes were caught up in WP4b. Evidence: `probes.md` §WP4.
-- **WP4b: ✅ shipped 2026-12-09** (Pixel 8a, Android 17 / API 37).
-  - StrongBox key, a strong biometric on every use, and invalidation on new enrollment: all met.
-  - **Fingerprint and face** both unlock the key; the operator chose to accept both for the M3 unlock key.
-  - en-US speech is installed on the device (offline dictation expected).
-  - Our own code gets the HID device role.
-  - The release-signed `adb install` shows no developer-verification prompt.
-  - Evidence: `probes.md` §WP4 "Pixel 8a catch-up" + the capability table.
-- **WP5: ✅ shipped 2026-12-09.** Verdicts are in `probes.md` §Milestone 1 verdicts (overall **go**). The operator picked **D1 = Bluetooth HID** and kept **minSdk 31**. Roadmap M2/M3 updated. The harness is archived at tag `m1-probe-harness`, and its guards moved to `scripts/`.
+**Milestone 2: Keyboard & mouse mode.** The operator's own app replaces the travel keyboard and mouse after login. Plan: `workflow-system/product/wbs.md` (WP1–WP6); design: `arch.md` → "Milestone 2 design detail"; research: `research.md`.
+- **WP1:** App scaffold, the verify gate (`scripts/verify-auto.sh`) and the edge-to-edge UI shell with the mode switcher. Also pays down the wp5 guard MINORs first.
+- **WP2 (probe):** The soft-keyboard bridge with Gboard. Our own `InputConnection` (design A), or fall back to a diffed text field (B). **This is M2's riskiest unknown**, so it runs right after the scaffold.
+- **WP3:** `HidService`: one HID thread; Mac-initiated pairing; wake on demand, with input buffered and a 3 s timeout drop; the wake log; the first phone-side ⌘⇧O / ⌘↵ in `../claudesk-scratch`.
+- **WP4:** Keyboard mode: `KeyMapper` with macOS Option sequences and `TypeResult`, the sticky modifier row (the real ⌘), and Launch Claudesk.
+- **WP5:** Trackpoint: a plateau curve with optional negative inertia, about 100 reports/s, clicks/drag/scroll, and the keyboard ↔ pointer layout.
+- **WP6 (acceptance):** A release build, an ~1 h soak (failed wakes counted from logcat, target 0), the operator's pointer-feel notes, and a full session with no physical keyboard or mouse.
 
-**Milestone 1's WBS is complete.** Next: `/product-finalize` closes the M1 cycle (resyncs arch/roadmap, sweeps the backlog, archives the cycle docs), then Milestone 2 (keyboard & mouse mode) is planned. M3 is back in its original slot after M2 (operator, 2026-12-08).
+Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 starts after WP3.
+
+**Milestone 1** (feasibility probes) closed 2026-12-09 with an overall **go**. Its evidence is in `probes.md`, and its WBS, research and context are archived under `workflow-system/product/archive/milestone-1-feasibility-probes/`. What M2 inherits from it:
+- ASCII over HID is faithful, but non-ASCII needs Option sequences.
+- The link is on demand (~1 s wake).
+- Our code gets the HID role on the Pixel.
+- A release `adb install` shows no developer-verification prompt.
+- Edge-to-edge is enforced on API 37.
 
 ## Key Decisions
 
@@ -148,4 +150,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **Product minSdk 31, kept** (operator, WP5, 2026-12-09). The Pixel 8a (API 37) is the only product test phone.
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
 - **Session mode before remote:** remote use needs a readable screen on the phone.
+- **M2 HID code is our own + Apache-2.0 WearMouse, no GPL** (operator, M2 arch, 2026-12-09). It starts from the M1 harness (`HidProbe.kt` at tag `m1-probe-harness`), copies from Google's WearMouse sample with its notice kept, and only reads GPL-3.0 Bluetooth Remote, so the repo's licence stays open.
+- **The soft keyboard is bridged through our own `InputConnection`, not key events** (M2 arch): Gboard commits text rather than sending key events. No local text buffer: the Mac's field is the document. WP2 spikes it; a diffed text field is the fallback.
+- **Wake on demand buffers input with a timeout** (M2 arch): the first key after idle arrives about 1 s late rather than being lost. After 3 s the buffer is dropped with a visible notice, so stale keys never arrive.
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.
