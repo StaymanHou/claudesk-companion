@@ -35,12 +35,12 @@ import com.claudesk.companion.ui.keyboard.KeyboardMode
  * insets (status bar, cutout, gesture bar) and the content gets Scaffold's inner padding.
  */
 @Composable
-fun CompanionApp() {
+fun CompanionApp(actions: StripActions) {
     var mode by rememberSaveable { mutableStateOf(Mode.DEFAULT) }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = { ModeSwitcher(selected = mode, onSelect = { mode = it }) },
-        bottomBar = { ConnectionStrip() },
+        bottomBar = { ConnectionStrip(actions) },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
             when (mode) {
@@ -74,21 +74,5 @@ fun ModeSwitcher(
                 }
             }
         }
-    }
-}
-
-/** Placeholder until WP3's HidService exposes its real state. */
-@Composable
-fun ConnectionStrip() {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-        Text(
-            "Not connected",
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }

@@ -64,6 +64,27 @@ fresh; printf '%s\n' 'printf "%s\n" "sh input text x" >>"$f"' >"$root/scripts/te
 expect "test-*.sh fixture files are not scanned" 0 $?
 fresh; rm "$f"; printf '%s\n' 'echo "default_input_method"; dumpsys input' >"$root/scripts/other.sh"; run
 rc=$?; grep -q ' 0 input-sending' "$scratch/out"; expect "a script that sends no input is not scanned" 0 $rc $?
+# rule 6: HID-sending buttons go through hid_tap (Mac-side focus guard)
+hid="$root/probes/x/hid.sh"
+fresh6() {
+  fresh; cp "$repo/scripts/lib-mac-focus.sh" "$root/scripts/"
+  cat >"$hid" <<'S'
+#!/usr/bin/env bash
+. "$(dirname "$0")/../../scripts/lib-mac-focus.sh"
+label='Type "hello"'
+hid_tap "$pkg" 1 2
+S
+}
+fresh6; run; rc=$?; grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a driver tapping through hid_tap passes" 0 $rc $?
+fresh6; printf '%s\n' 'guard "$pkg"; adb shell input tap 1 2' >>"$hid"; run; expect "rule 6: a direct (even guarded) tap in an HID-button driver caught" 1 $?
+fresh6; sed -i '' '/lib-mac-focus.sh/d' "$hid"; run; expect "rule 6: an HID-button driver not sourcing lib-mac-focus caught" 1 $?
+fresh6; sed -i '' "s/label='Type \"hello\"'/label='⌘↵'/" "$hid"; printf '%s\n' 'adb shell input tap 1 2' >>"$hid"; run
+expect "rule 6: the ⌘↵ label counts too" 1 $?
+fresh6; sed -i '' '/^  mac_guard$/d' "$root/scripts/lib-mac-focus.sh"; run; expect "rule 6: lib-mac-focus tap without mac_guard caught" 1 $?
+fresh6; printf '%s\n' "need_line '⌘⇧O.*focus' 'a doc check'" >"$root/probes/x/doccheck.sh"; run; rc=$?
+grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a doc checker that only mentions a label (sends nothing) is not a driver" 0 $rc $?
+fresh6; printf '%s\n' '# Type "hello" in a comment only' >"$hid"; run; rc=$?; grep -q ' 0 HID-button script' "$scratch/out"
+expect "rule 6: a label only in a comment doesn't count" 0 $rc $?
 "$check" a b >/dev/null 2>&1; expect "usage: two arguments exit 2" 2 $?
 "$check" "$scratch/nowhere" >/dev/null 2>&1; expect "usage: a root without scripts/ exits 2" 2 $?
 
@@ -101,6 +122,40 @@ grep -q -- "shell am start -W -f 0x10008000 -n $P/com.claudesk.companion.MainAct
 expect "relaunch: clear-task start with the extra args, then focus -> 0" 0 $rc $?
 grep -q 'force-stop' "$STUB_LOG"; r=$?; expect "relaunch never force-stops" 0 $((r == 0))
 win com.example.chat false; lib "relaunch $P || exit 9"; expect "relaunch: focus never arrives -> non-zero" 9 $?
+
+# ---------- the Mac-side focus library, against stub osascript + adb ----------
+cat >"$bin/osascript" <<'S'
+#!/usr/bin/env bash
+case "$*" in
+  *frontmost*) echo "$STUB_FRONT" ;;
+  *"name of front document"*) echo "$STUB_DOC" ;;
+esac
+S
+chmod +x "$bin/osascript"
+mac() { PATH="$bin:$PATH" MAC_GREENLIGHT=1 bash -c ". '$repo/scripts/lib-mac-focus.sh'; MAC_SCRATCH_NAME=hid-scratch.txt; $1; echo reached" >"$scratch/out" 2>&1; }
+win $P false
+STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt mac "mac_guard"; rc=$?; grep -q reached "$scratch/out"
+expect "mac_guard: the scratch document in front -> continues" 0 $rc $?
+export STUB_FRONT=claudesk STUB_DOC=x
+mac "mac_guard"; rc=$?; grep -q 'claudesk' "$scratch/out"; expect "mac_guard: another app in front -> exit 3, names it" 3 $rc $?
+STUB_FRONT=TextEdit STUB_DOC=notes.txt mac "mac_guard"; expect "mac_guard: another TextEdit document in front -> exit 3" 3 $?
+STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt PATH="$bin:$PATH" bash -c ". '$repo/scripts/lib-mac-focus.sh'; mac_guard; echo reached" >"$scratch/out" 2>&1
+expect "mac_guard: no scratch document set up -> exit 3" 3 $?
+: >"$STUB_LOG"; mac "hid_tap $P 1 2"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "hid_tap: Mac guard fails -> exit 3, the phone gets no tap" 3 $rc $((r == 0))
+win $P false; STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt mac "hid_tap $P 1 2"; rc=$?; grep -q 'shell input tap 1 2' "$STUB_LOG"
+expect "hid_tap: both guards pass -> the tap is sent" 0 $rc $?
+nogo() { PATH="$bin:$PATH" MAC_GREENLIGHT= bash -c ". '$repo/scripts/lib-mac-focus.sh'; MAC_SCRATCH_NAME=hid-scratch.txt; $1; echo reached" >"$scratch/out" 2>&1; }
+: >"$STUB_LOG"; win $P false; STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt nogo "hid_tap $P 1 2"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "hid_tap: no MAC_GREENLIGHT -> exit 4, no tap" 4 $rc $((r == 0))
+cat >"$bin/open" <<'S'
+#!/usr/bin/env bash
+echo "open $*" >>"$STUB_LOG"
+S
+chmod +x "$bin/open"; : >"$STUB_LOG"
+nogo "mac_focus_scratch '$scratch/hid-scratch.txt'"; rc=$?; grep -q '^open' "$STUB_LOG"; r=$?
+expect "mac_focus_scratch: no MAC_GREENLIGHT -> exit 4, nothing opened on the Mac" 4 $rc $((r == 0))
+grep -q 'greenlight' "$scratch/out"; expect "the refusal says to ask for a greenlight" 0 $?
 
 echo "test-check-adb-input-safety: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

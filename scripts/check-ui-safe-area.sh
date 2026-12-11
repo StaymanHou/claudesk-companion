@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # On-device layout guard: every text-bearing or clickable node of the app lies inside the safe area
 # (below the status bar / cutout, above the navigation / gesture bar), and the expected texts are on
-# screen. Edge-to-edge is enforced from target SDK 36, so a control under a system bar is easy to
+# screen. A modal sheet's full-width "Close sheet" scrim is exempt (it covers the screen by design). Edge-to-edge is enforced from target SDK 36, so a control under a system bar is easy to
 # ship by accident (M2 WP1; reused by the keyboard and trackpoint WPs).
 #
 #   scripts/check-ui-safe-area.sh <package> [expected-text ...]
@@ -68,11 +68,19 @@ fail = 0
 mine = [n for n in nodes if n.get("package") == pkg]
 if not mine:
     print(f"FAIL: no node of {pkg} on screen (is it in the foreground?)"); sys.exit(1)
+# A modal sheet's dismiss scrim is a clickable full-width node that covers the screen behind the sheet,
+# under the system bars by design (tapping anywhere outside the sheet closes it). It is not a control
+# anyone aims at, so it's exempt, but only under its exact label and only when it spans the full width
+# (M2 WP3 Phase 2: the Mac panel's Material 3 ModalBottomSheet).
+SCRIMS = {"Close sheet"}
 checked = 0
 for n in mine:
     label = n.get("text") or n.get("content-desc") or ""
     if not label and n.get("clickable") != "true":
         continue  # containers legitimately span the screen edge-to-edge
+    bb = box(n.get("bounds"))
+    if n.get("content-desc") in SCRIMS and not n.get("text") and bb and bb[0] == 0 and bb[2] == width:
+        continue
     checked += 1
     l, t, r, b = box(n.get("bounds"))
     if t < top or b > bottom or l < 0 or r > width:

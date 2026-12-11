@@ -13,6 +13,10 @@
 #      `adb -s X shell`): `guard …;` earlier on the same line as the last statement before it, or
 #      `guard …` alone on the previous non-blank line. (MOVE/UP need none: Android delivers the rest
 #      of a touch stream to the window that got the DOWN.)
+#   6. (M2 WP3) a script that names a phone button which makes the phone SEND HID input to the Mac
+#      (the labels in HID_LABELS below) must source scripts/lib-mac-focus.sh and must not tap itself:
+#      it taps through `hid_tap`, which checks the Mac's frontmost window first. In lib-mac-focus.sh,
+#      every tap line must be directly preceded by a `mac_guard` line.
 # Rules 3 and 4 also apply to scripts/lib-adb-guard.sh itself. Full-line comments are ignored;
 # anything else that reads like an input command (even in a message string) counts, on the safe side.
 #
@@ -21,12 +25,15 @@
 # Prints one `path:line: reason` per hit. Exit codes: 0 ok, 1 a pin failed, 2 usage.
 set -uo pipefail
 
-[[ $# -le 1 ]] || { sed -n '2,22p' "$0" >&2; exit 2; }
+[[ $# -le 1 ]] || { sed -n '2,26p' "$0" >&2; exit 2; }
 root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 [[ -d "$root/scripts" ]] || { echo "no scripts/ under $root" >&2; exit 2; }
 lib="$root/scripts/lib-adb-guard.sh"
 
 SENDS='(^|[^[:alnum:]_.-])input[[:space:]]+(tap|text|keyevent|keycombination|swipe|press|roll|motionevent|draganddrop)([[:space:]]|$)'
+
+# Phone buttons that send HID input to the Mac (debug buttons, WP3.7). Extend as WP4/WP5 add drivers.
+HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵')
 
 fail=0
 hit() { echo "$1"; fail=1; }
@@ -45,12 +52,18 @@ check_launch() { # <file> <rel>: rules 3 and 4
 [[ -f "$lib" ]] && check_launch "$lib" "scripts/lib-adb-guard.sh"
 
 scanned=0
+# Read each script once and grep the text: under pipefail, `code "$f" | grep -q …` races (grep -q exits early,
+# the writer gets SIGPIPE, the pipeline "fails"), which made these pins nondeterministic (M2 WP3, 2026-12-11).
+has() { grep -qE -- "$2" <<<"$1"; }      # <text> <ERE>
+hasF() { grep -qF -- "$2" <<<"$1"; }     # <text> <fixed string>
+
 while IFS= read -r f; do
-  code "$f" | grep -qE "$SENDS" || continue
+  c="$(code "$f")"
+  has "$c" "$SENDS" || continue
   rel="${f#"$root"/}"
   scanned=$((scanned + 1))
   # 1. the shared guard, not a local copy
-  code "$f" | grep -qE '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-adb-guard\.sh' \
+  has "$c" '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-adb-guard\.sh' \
     || hit "$rel: sends input but doesn't source scripts/lib-adb-guard.sh"
   while IFS=: read -r n l; do hit "$rel:$n: defines its own guard() (use the one in lib-adb-guard.sh)"; done \
     < <(code "$f" | grep -E '^[0-9]+:[[:space:]]*(function[[:space:]]+)?guard[[:space:]]*\(\)')
@@ -74,6 +87,34 @@ while IFS= read -r f; do
     NF { prev = $0 }' "$f")
 done < <(find "$root/scripts" "$root/probes" -type f -name '*.sh' ! -name 'test-*.sh' 2>/dev/null | sort)
 
-echo "check-adb-input-safety: $scanned input-sending script(s) checked"
+# 6. HID-sending buttons: Mac-side focus guard
+hid_scanned=0
+while IFS= read -r f; do
+  rel="${f#"$root"/}"
+  [[ "$rel" == scripts/check-adb-input-safety.sh ]] && continue
+  c="$(code "$f")"
+  # Only drivers count: a script that sends input or sources a guard lib (a doc checker that merely
+  # mentions a label in a regex, like probes/check-probes.sh, is not one).
+  has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|guard|relaunch)([[:space:]]|$)' || continue
+  named=0
+  for l in "${HID_LABELS[@]}"; do hasF "$c" "$l" && named=1; done
+  [[ $named -eq 1 ]] || continue
+  hid_scanned=$((hid_scanned + 1))
+  has "$c" '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-mac-focus\.sh' \
+    || hit "$rel: names an HID-sending button but doesn't source scripts/lib-mac-focus.sh"
+  while IFS=: read -r n l; do hit "$rel:$n: taps directly; tap HID-sending buttons with hid_tap (lib-mac-focus.sh)"; done \
+    < <(grep -E '(^|[^[:alnum:]_.-])input[[:space:]]+(tap|motionevent)([[:space:]]|$)' <<<"$c")
+done < <(find "$root/scripts" "$root/probes" -type f -name '*.sh' ! -name 'test-*.sh' ! -name 'lib-mac-focus.sh' 2>/dev/null | sort)
+mf="$root/scripts/lib-mac-focus.sh"
+if [[ -f "$mf" ]]; then
+  while IFS= read -r n; do hit "scripts/lib-mac-focus.sh:$n: a tap not directly preceded by a mac_guard line"; done < <(awk '
+    /^[[:space:]]*#/ { next }
+    /(^|[^[:alnum:]_.-])input[[:space:]]+(tap|motionevent[[:space:]]+DOWN)([[:space:]]|$)/ {
+      if (prev !~ /^[[:space:]]*mac_guard[[:space:]]*$/) print NR
+    }
+    NF { prev = $0 }' "$mf")
+fi
+
+echo "check-adb-input-safety: $scanned input-sending script(s) checked, $hid_scanned HID-button script(s)"
 [[ $fail -eq 0 ]] && echo "OK" || echo "check-adb-input-safety: FAILED"
 exit $fail

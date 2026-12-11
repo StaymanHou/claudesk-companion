@@ -1,0 +1,81 @@
+# shellcheck shell=bash
+# Mac-side safety for scripts that make the phone SEND HID input (M2 WP3 on). Source it; don't run it.
+# bash 3.2 compatible (macOS /bin/bash).
+#
+# Why: the phone is the Mac's keyboard, and HID input lands in whatever window has focus on the Mac:
+# often Claudesk, where this very agent session runs (a stray ⌘↵ would send another session's draft).
+# So every tap on a phone button that sends HID input goes through `hid_tap`, which first checks that
+# a scratch TextEdit document is the Mac's frontmost window. scripts/check-adb-input-safety.sh pins
+# this on every script that names an HID-sending button.
+#
+# The Mac is shared (operator, 2026-12-11; CLAUDE.md "The Mac is shared"): the operator works on it
+# alongside other agents. Taking focus or typing on it needs the operator's greenlight for that run,
+# so `mac_focus_scratch` and `hid_tap` refuse (exit 4) unless MAC_GREENLIGHT=1 is set.
+#
+#   mac_focus_scratch <file>
+#       Empties <file> (create it under the repo's gitignored tmp/), closes any TextEdit window on
+#       it without saving, opens it in TextEdit and brings TextEdit to the front. STATE-CHANGING on the
+#       Mac: it takes focus from whatever the operator was using. Returns non-zero if the scratch
+#       document isn't frontmost after ~5 s.
+#   mac_guard
+#       Returns if the scratch document is the Mac's frontmost window. Otherwise prints what is in front
+#       and EXITS THE SCRIPT with code 3, so the phone sends nothing.
+#   mac_scratch_text
+#       Prints the scratch document's current text (unsaved edits included).
+#   hid_tap <pkg> <x> <y>
+#       mac_guard, then the phone-side guard (lib-adb-guard.sh), then the tap.
+
+# shellcheck source=lib-adb-guard.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-adb-guard.sh"  # guard, relaunch
+
+MAC_SCRATCH_NAME=""
+
+_mac_front() { # prints "<frontmost process>|<TextEdit front document or ->"
+  local app doc="-"
+  app="$(osascript -e 'tell application "System Events" to get name of first application process whose frontmost is true' 2>/dev/null)"
+  if [[ "$app" == "TextEdit" ]]; then
+    doc="$(osascript -e 'tell application "TextEdit" to get name of front document' 2>/dev/null)"
+  fi
+  echo "${app:-?}|${doc:--}"
+}
+
+_mac_greenlit() {
+  [[ "${MAC_GREENLIGHT:-}" == 1 ]] && return 0
+  echo "REFUSED: this run would take the Mac's focus and type on it; ask the operator for a greenlight (and say for how long), then rerun with MAC_GREENLIGHT=1" >&2
+  exit 4
+}
+
+mac_focus_scratch() { # <file>
+  local f="$1" _
+  _mac_greenlit
+  MAC_SCRATCH_NAME="$(basename "$f")"
+  osascript -e "tell application \"TextEdit\" to close (every document whose name is \"$MAC_SCRATCH_NAME\") saving no" >/dev/null 2>&1
+  mkdir -p "$(dirname "$f")" && : >"$f" || return 1
+  open -a TextEdit "$f" || return 1
+  osascript -e 'tell application "TextEdit" to activate' >/dev/null 2>&1
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [[ "$(_mac_front)" == "TextEdit|$MAC_SCRATCH_NAME" ]] && return 0
+    sleep 0.5
+  done
+  echo "mac_focus_scratch: $MAC_SCRATCH_NAME did not come to the front ($(_mac_front))" >&2
+  return 1
+}
+
+mac_guard() {
+  local f
+  f="$(_mac_front)"
+  if [[ -z "$MAC_SCRATCH_NAME" || "$f" != "TextEdit|$MAC_SCRATCH_NAME" ]]; then
+    echo "ABORT: the Mac's frontmost window is not the scratch TextEdit document ($f); the phone sent nothing" >&2
+    exit 3
+  fi
+}
+
+mac_scratch_text() {
+  osascript -e "tell application \"TextEdit\" to get text of document \"$MAC_SCRATCH_NAME\"" 2>/dev/null
+}
+
+hid_tap() { # <pkg> <x> <y>
+  _mac_greenlit
+  mac_guard
+  guard "$1"; adb shell input tap "$2" "$3" </dev/null
+}

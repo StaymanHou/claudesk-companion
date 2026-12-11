@@ -63,5 +63,18 @@ case_ "an unparseable dump is a usage error" 2
 "$check" --from-files >/dev/null 2>&1; got=$?
 if [[ $got == 2 ]]; then echo "ok   - usage error → exit 2"; pass=$((pass + 1)); else echo "FAIL - usage error → exit 2 (got $got)"; failn=$((failn + 1)); fi
 
+# A modal sheet's dismiss scrim (M2 WP3 Phase 2): exempt only as a full-width "Close sheet" node.
+nd() { # <content-desc> <bounds> [clickable]
+  echo "<node text=\"\" content-desc=\"$1\" package=\"$pkg\" clickable=\"${3:-true}\" bounds=\"$2\" />"
+}
+ui "$(nd 'Close sheet' '[0,0][1080,1490]')" "$(n 'Disconnect' '[63,1800][1017,1900]' true)"
+case_ "a full-width 'Close sheet' scrim under the status bar is exempt" 0 "Disconnect"
+ui "$(nd 'Close sheet' '[0,0][900,1490]')"
+case_ "a 'Close sheet' node that isn't full width is still checked" 1
+ui "$(nd 'Dismiss' '[0,0][1080,1490]')"
+case_ "another full-width clickable under the status bar still fails" 1
+ui "$(n 'Close sheet' '[0,0][1080,1490]' true)"
+case_ "the exemption is for the content-desc, not a visible text" 1
+
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

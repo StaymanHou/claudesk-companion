@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.hid.DebugSequences
+import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.hid.HidState
 
 /**
  * Keyboard & mouse mode, WP2 probe form: a "Type here" target that brings up the soft keyboard on
@@ -95,11 +100,31 @@ fun KeyboardMode(modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
         )
         if (debuggable) {
+            HidDebugButtons()
             ProbeSwitch("Empty-editor sentinel", sentinel) { sentinel = it }
             ProbeSwitch("Visible-password variation", visiblePassword) { visiblePassword = it }
         }
     }
 }
+
+/**
+ * WP3.7 device check, debug builds only: fixed sequences straight to `HidService` (not companion UI,
+ * so not through `ClaudeskActions`). Labels are what the adb drivers look for; they type into
+ * whatever window has focus on the Mac, so every driver checks the Mac side first
+ * (`scripts/lib-mac-focus.sh`).
+ */
+@Composable
+private fun HidDebugButtons() {
+    // Enabled only when the link is ready for keys (prior visible-block-over-silent-buffer).
+    val ready = HidHub.state.collectAsState().value == HidState.Connected
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { HidHub.send(DebugSequences.HELLO) }, enabled = ready) { Text(HELLO_LABEL) }
+        OutlinedButton(onClick = { HidHub.send(DebugSequences.CMD_SHIFT_O) }, enabled = ready) { Text("⌘⇧O") }
+        OutlinedButton(onClick = { HidHub.send(DebugSequences.CMD_ENTER) }, enabled = ready) { Text("⌘↵") }
+    }
+}
+
+private const val HELLO_LABEL = "Type \"hello\""
 
 /** A labelled, whole-row switch (debug-only probe controls; the row is the click target). */
 @Composable

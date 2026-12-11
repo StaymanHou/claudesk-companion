@@ -182,7 +182,7 @@ else
         need_line '^\| Face as `BIOMETRIC_STRONG` \|[^|]*\| \*\*supported\*\*' "the Pixel 8a face-strong cell"
         need_line '^- \*\*Stored-password conditions on the Pixel 8a \(WP4b\):\*\*' "the WP5 stored-password-conditions input"
         tbl="$(sed -n '/^### WP4 capability table/,/^### /p' "$notes")"
-        printf '%s\n' "$tbl" | grep -E '^\| ' | awk -F'|' '$4 ~ /deferred to M3/' | grep -q . \
+        printf '%s\n' "$tbl" | grep -E '^\| ' | awk -F'|' '$4 ~ /deferred to M3/' | grep . >/dev/null \
           && err "the capability table's Pixel 8a column still says 'deferred to M3'"
         # The acceptCrypto counters quoted in probes.md must match the sitting's recorded END line.
         braw="$root/probes/wp4b/results-2026-12-09.log"
@@ -198,7 +198,7 @@ else
       wp5-p1)
         need_heading "Milestone 1 verdicts"
         need_line '^\*\*Milestone 1 verdict: (go|no-go|workaround)\.\*\*' "the overall Milestone 1 verdict line"
-        head -5 "$notes" | grep -qx 'state: complete' || err "probes.md frontmatter isn't 'state: complete'"
+        head -5 "$notes" | grep -x 'state: complete' >/dev/null || err "probes.md frontmatter isn't 'state: complete'"
         vl="$(grep -n '^## Milestone 1 verdicts$' "$notes" | head -1 | cut -d: -f1)"
         wl="$(grep -n '^## WP1: ' "$notes" | head -1 | cut -d: -f1)"
         [[ -n "$vl" && -n "$wl" && "$vl" -lt "$wl" ]] || err "the Milestone 1 verdicts section isn't above ## WP1"
@@ -219,7 +219,7 @@ else
       wp5-p2)
         # D1 + product minSdk are decided and recorded consistently (arch, roadmap, CLAUDE.md).
         arch="$root/workflow-system/product/arch.md" road="$root/workflow-system/product/roadmap.md" cmd="$root/CLAUDE.md"
-        sed -n '/^## Open decisions/,/^## [^O]/p' "$arch" | grep -q 'D1' && err "arch.md still lists D1 under Open decisions"
+        sed -n '/^## Open decisions/,/^## [^O]/p' "$arch" | grep 'D1' >/dev/null && err "arch.md still lists D1 under Open decisions"
         grep -qE '^- \*\*D1 — FileVault unlock path: Bluetooth HID\*\* \(operator, [0-9]{4}-[0-9]{2}-[0-9]{2}' "$arch" \
           || err "arch.md Key Decisions lacks the dated D1 = Bluetooth HID decision"
         grep -qE '^- \*\*Product minSdk 31, kept\*\* \(operator, ' "$arch" || err "arch.md Key Decisions lacks the minSdk decision"
@@ -251,7 +251,7 @@ else
         [[ -n "$tsect" ]] || err "probes.md lacks the M2 WP2 call-log table"
         for k in 'letters' 'digits' 'symbols' 'space' 'Backspace with text' 'Backspace on an empty editor' \
                  'Enter' 'long-press alternate' 'emoji' 'glide' 'paste from the clipboard bar'; do
-          printf '%s\n' "$tsect" | grep -qE "^\| $k" || err "the M2 WP2 call-log table has no '$k' row"
+          printf '%s\n' "$tsect" | grep -E "^\| $k" >/dev/null || err "the M2 WP2 call-log table has no '$k' row"
         done
         mraw="$root/probes/m2wp2/calls-2026-12-09.log"
         if [[ -f "$mraw" ]]; then

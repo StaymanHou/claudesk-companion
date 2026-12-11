@@ -1,23 +1,136 @@
 package com.claudesk.companion
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.hid.HidService
+import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.ui.CompanionApp
+import com.claudesk.companion.ui.StripActions
 import com.claudesk.companion.ui.theme.CompanionTheme
 
 class MainActivity : ComponentActivity() {
+    private val askPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onPermissionResult() }
+
+    private val askAdvertise =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) requestDiscoverable() else HidHub.pairingCancelled()
+        }
+
+    private val discoverable =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            // The result code is the granted duration in seconds, or RESULT_CANCELED.
+            if (r.resultCode > 0) HidHub.startPairing(r.resultCode) else HidHub.pairingCancelled()
+        }
+
+    /** True after the operator tapped "Allow" on the strip: a second denial then opens the app's settings. */
+    private var askedFromStrip = false
+
+    private val stripActions =
+        StripActions(
+            askPermission = {
+                askedFromStrip = true
+                askBluetooth()
+            },
+            turnOnBluetooth = { turnOnBluetooth() },
+            connect = { HidHub.connect(this) },
+            pair = { pairMac() },
+        )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { CompanionTheme { CompanionApp() } }
+        setContent { CompanionTheme { CompanionApp(stripActions) } }
         ProbeClip.handle(this, intent)
+        DebugOverrides.handle(this, intent)
+        if (wanted().any { !granted(it) }) askBluetooth()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        HidHub.uiStarted()
+        if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+            HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+        } else if (!HidHub.userStopped.value) {
+            HidService.start(this)
+        }
+    }
+
+    override fun onStop() {
+        HidHub.uiStopped()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ProbeClip.handle(this, intent)
+        DebugOverrides.handle(this, intent)
+    }
+
+    /** POST_NOTIFICATIONS (API 33+) is asked for but not required: a denial only hides the notification. */
+    private fun wanted() =
+        buildList {
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+    private fun askBluetooth() = askPermissions.launch(wanted().toTypedArray())
+
+    private fun onPermissionResult() {
+        if (granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+            if (!HidHub.userStopped.value) HidService.start(this)
+            return
+        }
+        HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+        // After "Don't allow" twice Android stops showing the dialog; the app's settings page is the way back.
+        if (askedFromStrip && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        }
+        askedFromStrip = false
+    }
+
+    /** Pair a Mac (AC10): BLUETOOTH_ADVERTISE, then the system's "make visible" prompt; the Mac does the rest. */
+    private fun pairMac() {
+        if (HidHub.userStopped.value) HidHub.connect(this)
+        if (granted(
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+            )
+        ) {
+            requestDiscoverable()
+        } else {
+            askAdvertise.launch(Manifest.permission.BLUETOOTH_ADVERTISE)
+        }
+    }
+
+    @SuppressLint("MissingPermission") // reached only after BLUETOOTH_ADVERTISE is granted (pairMac)
+    private fun requestDiscoverable() {
+        discoverable.launch(
+            Intent(
+                BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE,
+            ).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, DISCOVERABLE_SECONDS),
+        )
+    }
+
+    @SuppressLint("MissingPermission") // only offered in the BluetoothOff state, which needs BLUETOOTH_CONNECT granted
+    private fun turnOnBluetooth() {
+        if (granted(Manifest.permission.BLUETOOTH_CONNECT)) startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    }
+
+    private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private companion object {
+        const val DISCOVERABLE_SECONDS = 120
     }
 }

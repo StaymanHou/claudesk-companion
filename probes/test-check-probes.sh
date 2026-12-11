@@ -200,6 +200,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/../scripts/test-check-ui-safe-area.sh" >/dev/null; expect "ui: test-check-ui-safe-area.sh passes" 0 $?
 "$here/../scripts/test-check-ime-bridge.sh" >/dev/null; expect "ime: test-check-ime-bridge.sh passes" 0 $?
 "$here/../scripts/test-check-adb-input-safety.sh" >/dev/null; expect "input safety: test-check-adb-input-safety.sh passes" 0 $?
+"$here/../scripts/test-check-hid-hello.sh" >/dev/null; expect "hid: test-check-hid-hello.sh passes" 0 $?
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?

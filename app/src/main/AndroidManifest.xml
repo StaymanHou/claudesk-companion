@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permissions are added only as the features that need them arrive (WP3: Bluetooth, foreground
-         service). scripts/check-manifest-permissions.sh checks the MERGED manifest against the
-         allowlist in CLAUDE.md; INTERNET is forbidden through Milestone 4. -->
+    <!-- Permissions are added only as the features that need them arrive. scripts/check-manifest-permissions.sh
+         checks the MERGED manifest against the allowlist in CLAUDE.md; INTERNET is forbidden through
+         Milestone 4. No BLUETOOTH_SCAN and no location: the Mac finds the phone, not the other way round. -->
+    <!-- M2 WP3: the HID device role (proxy, register, connect, send) and the foreground service that holds it. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- M2 WP3 Phase 3: Pair a Mac makes the phone discoverable (ACTION_REQUEST_DISCOVERABLE). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Never backed up (arch: Security model, condition 4): no cloud backup, no device transfer. -->
     <application
@@ -21,5 +28,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".hid.HidService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

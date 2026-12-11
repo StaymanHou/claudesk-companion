@@ -1,0 +1,155 @@
+package com.claudesk.companion.hid
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The process-wide handle on the HID link: the UI reads [state], [notice] and [userStopped] and calls
+ * [send], [disconnect], [connect] and [reconnect]; the running [HidService] attaches itself here. Keeping
+ * it in one place means the UI never needs a bound-service connection, and input sent while no service
+ * runs is dropped with a notice rather than lost silently.
+ */
+object HidHub {
+    private val _state = MutableStateFlow<HidState>(HidState.Unregistered)
+    val state: StateFlow<HidState> = _state.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+
+    /** The last refused-input or failed-connect notice for the connection strip; null when none. */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    private val _userStopped = MutableStateFlow(false)
+
+    /**
+     * The operator tapped Disconnect. Holds until they tap Connect or the process starts fresh (spec
+     * Assumed #7): coming back to the app does not undo it.
+     */
+    val userStopped: StateFlow<Boolean> = _userStopped.asStateFlow()
+
+    private val _paired = MutableStateFlow(true)
+
+    /** Whether a Mac is remembered (the strip offers Pair when not). */
+    val paired: StateFlow<Boolean> = _paired.asStateFlow()
+
+    private val _pairing = MutableStateFlow<String?>(null)
+
+    /** The Mac panel's pairing / forget message (instructions while discoverable, the bond-removal steps after Forget). */
+    val pairing: StateFlow<String?> = _pairing.asStateFlow()
+
+    @Volatile
+    private var service: HidService? = null
+
+    private val presence = UiPresence()
+
+    /** Whether any app activity is started (MainActivity onStart/onStop); drives the idle stop. */
+    val uiVisible: Boolean
+        get() = synchronized(presence) { presence.visible }
+
+    /** Debug builds only (MainActivity `--ei idleStopSec N`): overrides the idle stop time. Memory only. */
+    @Volatile
+    var debugIdleStopMs: Long? = null
+
+    /** Debug builds only (`--es fakePairedMac <addr>`): stands in for the remembered Mac. Memory only, never stored. */
+    @Volatile
+    var debugFakePairedMac: String? = null
+
+    /** Queue [items] for the Mac, in order. */
+    fun send(items: List<HidItem>) {
+        val s = service
+        if (s == null) {
+            _notice.value = NOT_RUNNING
+            return
+        }
+        s.enqueue(items)
+    }
+
+    fun send(item: HidItem) = send(listOf(item))
+
+    /** Unregister and stop now (strip, Mac panel or notification). */
+    fun disconnect() {
+        _userStopped.value = true
+        service?.stopByUser()
+    }
+
+    /** Undo [disconnect]: start the service again (from the foreground UI). */
+    fun connect(context: Context) {
+        _userStopped.value = false
+        _notice.value = null
+        HidService.start(context)
+    }
+
+    /** The phone is discoverable for [seconds] (Pair a Mac): the first computer that connects becomes the remembered Mac. */
+    fun startPairing(seconds: Int) {
+        _pairing.value = PAIRING_STEPS
+        service?.openPairingWindow(seconds)
+    }
+
+    /** The discoverable request was refused or cancelled. */
+    fun pairingCancelled() {
+        _pairing.value = null
+    }
+
+    /** Forget this Mac: clear the remembered Mac, stop automatic adoption, drop the link. */
+    fun forget() {
+        _pairing.value = FORGET_STEPS
+        service?.forgetMac()
+    }
+
+    /** Connect now if the link is down (Reconnect), sending nothing. */
+    fun reconnect() {
+        _notice.value = null
+        service?.reconnect() ?: run { _notice.value = NOT_RUNNING }
+    }
+
+    fun uiStarted() {
+        synchronized(presence) { presence.onStart() }?.let { service?.onUiVisibility(it) }
+    }
+
+    fun uiStopped() {
+        synchronized(presence) { presence.onStop() }?.let { service?.onUiVisibility(it) }
+    }
+
+    internal fun attach(s: HidService) {
+        service = s
+    }
+
+    /** Whether a service instance is attached (a newer one may have started while an old one tears down). */
+    internal val hasService: Boolean get() = service != null
+
+    internal fun detach(s: HidService) {
+        if (service === s) service = null
+    }
+
+    internal fun setState(s: HidState) {
+        _state.value = s
+    }
+
+    internal fun setNotice(text: String?) {
+        _notice.value = text
+    }
+
+    internal fun setPaired(p: Boolean) {
+        _paired.value = p
+    }
+
+    internal fun setPairingMessage(text: String?) {
+        _pairing.value = text
+    }
+
+    // Nothing is ever queued (prior visible-block-over-silent-buffer): every notice says "nothing sent".
+    const val NOT_RUNNING = "Keyboard service not running — nothing sent"
+    const val NOT_READY = "Not connected yet — nothing sent"
+    const val CONNECT_FAILED = "Couldn't reach the Mac"
+    const val NO_PAIRED_MAC = "No Mac paired — nothing sent"
+
+    const val PAIRING_STEPS =
+        "This phone is visible to the Mac. On the Mac: System Settings → Bluetooth → find this phone → Connect, " +
+            "then confirm the same code on both. If Keyboard Setup Assistant opens, choose ANSI."
+    const val PAIRED = "Paired with the Mac."
+    const val PAIRING_TIMED_OUT = "Not paired: the phone is no longer visible. Tap Pair a Mac to try again."
+    const val FORGET_STEPS =
+        "Forgotten. To remove the pairing completely: on this phone, Settings → Connected devices → the Mac → Forget; " +
+            "on the Mac, System Settings → Bluetooth → ⓘ next to this phone → Forget This Device."
+}

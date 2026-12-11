@@ -1,5 +1,45 @@
 # Backlog
 
+## SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT
+- **Source:** feature:verify-self (M2 WP3 Phase 3)
+- **Target level:** product:wbs
+- **Type:** gap
+- **Summary:** `scripts/check-ui-safe-area.sh` takes the first node's bounds as the screen. With a dialog open, `uiautomator dump` roots at the dialog window (960x1607), so the guard checks the safe area against the dialog rather than the 1080x2400 display, and a control in a dialog near the bottom could slip past it.
+- **Context:** M2 WP3 Phase 3, the "Forget this Mac?" dialog check, 2026-12-11. The dialog sat mid-screen, so that result holds.
+- **Suggested action:** take the screen size from `wm size` (live) or the `dumpsys window` display frame, not the dump's first node; add a dialog-rooted fixture to the self-test.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B
+- **Source:** feature:verify-codify (M2 WP3 Phase 1)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** `probes/test-check-probes.sh` test 2b ("build output / local.properties / binary files skipped") fails about 1 in 4 full runs and passes on retry. The same fixture run alone with `check-probes.sh` passed 6/6, so the flake comes from the sequence (shared scratch state between steps, e.g. `fresh()` uses `rm -rf "$scratch"/*`, which leaves dot-directories such as `.gradle`), not from the scanner.
+- **Context:** M2 WP3 Phase 1 codify, 2026-12-11. The gate doesn't run the self-tests yet (SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS), so this hasn't bitten the gate. It will once it does.
+- **Suggested action:** print the scanner's output when 2b fails, run the suite in a loop until it reproduces, and make `fresh()` clear dot-entries too (or use a new mktemp dir per fixture).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-M2-WP4-TYPE-HERE-LABEL-MISLEADS
+- **Source:** feature:verify-human (M2 WP3 Phase 1)
+- **Target level:** product:wbs (M2 WP4.2)
+- **Type:** gap
+- **Summary:** The Keyboard & mouse "Type here" field says "Typing goes to the Mac" when focused, but until WP4.2 wires the bridge to `HidService` it only logs. The operator typed with Gboard and nothing arrived.
+- **Context:** M2 WP3 Phase 1 verify-human, 2026-12-11. The WP3 debug buttons do reach the Mac; the soft-keyboard path doesn't yet.
+- **Suggested action:** WP4.2 makes the label true. If WP4 slips, relabel it now ("Typing is logged only, until WP4").
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE
+- **Source:** feature:verify-self (M2 WP3 Phase 1)
+- **Target level:** product:wbs (M2 WP6 soak)
+- **Type:** gap
+- **Summary:** Our own HID link doesn't idle off: it stayed connected 11+ minutes with no input. M1 WP1's "idles off, ~1 s wake" was the off-the-shelf app's behaviour. The operator chose to keep the link up (no first-key delay), so the WP6 soak's "failed wakes" count measures nothing unless the link is forced down.
+- **Context:** M2 WP3 Phase 1, 2026-12-11 (logcat 11:56–12:07, Mac `system_profiler` "Connected"). Wakes still happen after Mac sleep, range loss, or Disconnect → Connect.
+- **Suggested action:** reshape WP6's soak: count wakes after forced drops (Disconnect/Connect cycles, Mac sleep/wake, walking out of range), and read phone battery drain over the hour of connected idle.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
 - **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
 - **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)

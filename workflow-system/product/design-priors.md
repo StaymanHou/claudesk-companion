@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-07
+updated: 2026-12-11
 ---
 
 # Design Priors — Claudesk Companion
@@ -28,3 +28,17 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **lean:** a convenience feature must not weaken how the Mac is secured (no auto-login, no unauthenticated or open-network listener, no plain-text secrets). Get the convenience another way: biometrics, explicit pairing, Tailscale.
 - **inferred-why:** the Mac holds sensitive work and travels to untrusted places (conferences, hotels).
 - **date:** 2026-12-07
+
+## visible-block-over-silent-buffer
+- **axis:** what happens to input when the path to the Mac isn't ready (connecting, dropped, not yet accepting keys)
+- **lean:** block it visibly (controls disabled, the state shown, "nothing sent" when a key is refused). Never queue keystrokes to deliver later.
+- **inferred-why:** half-delivered or late keystrokes landing in a Claude Code session (possibly a yolo-mode one) cost more than a visible "not yet", and retyping is cheap.
+- **source:** operator, M2 WP3 Phase 2 verify-human (2026-12-11), after a buffered "hello" arrived half-typed right after a reconnect: "the actual UX should block user from entering anything while it's still connecting". The operator confirmed the inferred why by recording it as written.
+- **date:** 2026-12-11
+
+## confirm-destructive-actions
+- **axis:** friction vs. safety for actions that can't be undone with one tap
+- **lean:** an action that can't be undone with one tap (forgetting a pairing; later clearing the stored Mac password or wiping settings) asks for confirmation in a dialog first. Reversible actions (Disconnect/Connect) stay one tap.
+- **inferred-why:** the app is used one-handed and on the move, so a stray tap is likely, and undoing a destructive action can mean re-pairing from scratch or re-entering a secret.
+- **source:** operator, M2 WP3 Phase 3 verify-human (2026-12-11): "forgetting a pairing need a confirmation modal gate. same rule for anything destructive". The operator confirmed the inferred why as written ("good").
+- **date:** 2026-12-11
