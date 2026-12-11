@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11
+
+- **Task closed:** Every script that injects input into the phone now uses one shared focus guard and a clear-task relaunch (`scripts/lib-adb-guard.sh`), and the verify gate pins that on all of them (`scripts/check-adb-input-safety.sh`), so `check-ime-bridge.sh` can no longer tap into whatever app has come to the front.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS — `check-ime-bridge.sh` guards both taps and relaunches with clear-task instead of force-stop, verified on the Pixel.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-GUARD-PIN-PREFIX — the guard pin now recognises a tap or touch-down after any prefix (`sh`, `adb shell`, `adb -s X shell`), with self-test fixtures.
+
 ## 2026-12-09
 
 - **Feature shipped:** WP4b: the Pixel 8a probes WP4 deferred were caught up on the dev phone (Android 17). It holds a StrongBox unlock key that both fingerprint and face unlock, every use, and new enrollment invalidates; en-US speech is installed on the device; our own code gets the Bluetooth HID role; and a release-signed adb install shows no developer-verification prompt.

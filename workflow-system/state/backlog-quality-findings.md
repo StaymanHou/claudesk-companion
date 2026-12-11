@@ -207,16 +207,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m2-wp2-ime-bridge-probe — 2026-12-09
 
-## SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS
-- **Source:** feature:review-quality (ship 646a112)
-- **Severity:** MAJOR
-- **Location:** scripts/check-ime-bridge.sh:104-123; probes/check-probes.sh (m2wp2-p2 pins scan only drive-gboard.sh)
-- **Summary:** The live mode taps "Type here" and Gboard's "a" without the focus guard the driver now has, and relaunches with `am force-stop` + `am start` (which briefly surfaces whatever app is behind) instead of the clear-task relaunch.
-- **Why it matters:** The same incident class as 2026-12-09 (injected input reaching a chat app that came to the front). This is the regression check verify-self runs on the operator's phone, so it runs again and again.
-- **Suggested action:** Share `guard()` (e.g. `scripts/lib-adb-guard.sh`) between the driver and this script; relaunch with `-f 0x10008000`; extend the m2wp2-p2 safety pins (or a scripts-level check) to every script that runs `adb shell input`. **Do it before `check-ime-bridge.sh` next runs.**
-- **Priority:** high
-- **Status:** pending
-
 ## SURFACE-2026-12-09-QUALITY-PROBE-FLAGS-IN-KEPT-BRIDGE
 - **Source:** feature:review-quality (ship 646a112)
 - **Severity:** MAJOR
@@ -246,14 +236,3 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Move ProbeClip (and any surviving probe UI) to `src/debug`, or one shared `isDebuggable()` helper.
 - **Priority:** low
 - **Status:** pending
-
-## SURFACE-2026-12-09-QUALITY-GUARD-PIN-PREFIX
-- **Source:** feature:review-quality (ship 646a112)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:277-278
-- **Summary:** The guard-adjacency awk only recognises `sh input (tap|motionevent DOWN)`, while the text-injection grep matches any prefix.
-- **Why it matters:** An edit written as `adb shell input tap …` would skip the guard check silently.
-- **Suggested action:** Match `input (tap|motionevent DOWN)` regardless of prefix; add a self-test fixture.
-- **Priority:** low
-- **Status:** pending
-

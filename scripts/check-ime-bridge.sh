@@ -6,22 +6,25 @@
 # hard-coded coordinates.
 #
 #   scripts/check-ime-bridge.sh <package>
-#       live: one adb device, unlocked, Gboard as the keyboard. Force-stops and starts <package>,
-#       taps "Type here", then Gboard's "a" key, and checks logcat (tag Companion).
+#       live: one adb device, unlocked, Gboard as the keyboard. Relaunches <package> fresh
+#       (clear-task, never force-stop), taps "Type here", then Gboard's "a" key, and checks logcat
+#       (tag Companion). Every tap is preceded by `guard` (scripts/lib-adb-guard.sh): if anything
+#       but <package> has focus, the run aborts with exit 3 and sends no input.
 #   scripts/check-ime-bridge.sh --find <ui.xml> <package> <label>
 #       prints "x y", the centre of the smallest node of <package> whose text or content-desc is
 #       exactly <label> (exit 1 if none). Reused by the WP2 probe driver.
 #   scripts/check-ime-bridge.sh --check-log <logcat.txt>
 #       checks a saved `adb logcat -d -s 'Companion:*'` capture (self-test).
 #
-# Exit codes: 0 ok, 1 check failed, 2 usage / environment (no device, phone locked, no Gboard).
+# Exit codes: 0 ok, 1 check failed, 2 usage / environment (no device, phone locked, no Gboard),
+# 3 aborted: another window had focus.
 set -uo pipefail
 
 INPUT_TYPE=0x80091      # EditorFlags.INPUT_TYPE (pinned by EditorFlagsTest)
 IME_OPTIONS=0x11000001  # EditorFlags.IME_OPTIONS
 GBOARD=com.google.android.inputmethod.latin
 
-usage() { sed -n '2,19p' "$0" >&2; exit 2; }
+usage() { sed -n '2,20p' "$0" >&2; exit 2; }
 [[ $# -ge 1 ]] || usage
 
 find_node() { # <ui.xml> <package> <label>
@@ -82,6 +85,8 @@ case "$1" in
 esac
 [[ $# -eq 1 ]] || usage
 pkg="$1"
+# shellcheck source=lib-adb-guard.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib-adb-guard.sh"  # guard, relaunch
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/check-ime-bridge.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -101,9 +106,7 @@ fi
 adb shell settings get secure default_input_method </dev/null 2>/dev/null | grep -q "^$GBOARD/" \
   || { echo "Gboard is not the default keyboard" >&2; exit 2; }
 
-adb shell am force-stop "$pkg" </dev/null >/dev/null 2>&1
-adb shell am start -W -n "$pkg/com.claudesk.companion.MainActivity" </dev/null >/dev/null 2>&1 \
-  || { echo "cannot start $pkg" >&2; exit 2; }
+relaunch "$pkg" || { echo "cannot start $pkg" >&2; exit 2; }
 adb logcat -c </dev/null
 
 target=""
@@ -112,6 +115,7 @@ for _ in 1 2 3 4 5; do
   sleep 1
 done
 [[ -n "$target" ]] || { echo "FAIL: 'Type here' not on screen"; exit 1; }
+guard "$pkg"
 adb shell input tap $target </dev/null
 
 key=""
@@ -120,6 +124,7 @@ for _ in 1 2 3 4 5; do
   dump "$work/all.xml" --windows && key="$(find_node "$work/all.xml" "$GBOARD" "a")" && break
 done
 [[ -n "$key" ]] || { echo "FAIL: Gboard did not come up (no 'a' key on screen)"; exit 1; }
+guard "$pkg"
 adb shell input tap $key </dev/null
 sleep 1
 adb logcat -d -s 'Companion:*' </dev/null >"$work/log.txt" 2>/dev/null

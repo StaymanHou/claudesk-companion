@@ -16,6 +16,7 @@ gate=scripts/verify-auto.sh
 grep -q '^set -euo pipefail' "$gate"; ok "gate: set -euo pipefail (a failing step stops it)" $?
 grep -Eq '^\./gradlew .*ktlintCheck lintDebug testDebugUnitTest assembleDebug' "$gate"; ok "gate: runs ktlintCheck lintDebug testDebugUnitTest assembleDebug" $?
 grep -Eq '^\./scripts/check-manifest-permissions\.sh app/build/outputs/apk/debug/app-debug\.apk' "$gate"; ok "gate: runs the permission guard on the debug APK" $?
+grep -Eq '^\./scripts/check-adb-input-safety\.sh$' "$gate"; ok "gate: runs the input-safety pins" $?
 [[ -x "$gate" ]]; ok "gate: executable" $?
 
 for f in x.p12 x.pfx x.jks x.keystore; do

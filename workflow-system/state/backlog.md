@@ -101,10 +101,9 @@
 - **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.
 
 ## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
-- **Pointer:** 5 findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
-  - 2 MAJOR: `check-ime-bridge.sh` taps without the focus guard (incident class, **high**); probe-only flags (sentinel, no-password variant) still threaded through the bridge kept for WP4.
-  - 3 MINOR: the "edits" section header covers informational calls; probe hooks in `src/main`; the guard pin only matches the `sh input` prefix.
-- **Priority:** high (the unguarded-taps MAJOR), medium (the other MAJOR), low (rest)
+- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the unguarded-taps MAJOR and the guard-pin-prefix MINOR were resolved 2026-12-11):
+  - 1 MAJOR: probe-only flags (sentinel, no-password variant) still threaded through the bridge kept for WP4.
+  - 2 MINOR: the "edits" section header covers informational calls; probe hooks in `src/main`.
+- **Priority:** medium (the MAJOR), low (rest)
 - **Status:** pending
-- **Pickup shape:** the unguarded-taps fix is a small task (shared guard + clear-task relaunch + pin), due before `check-ime-bridge.sh` next runs; the probe flags go with WP4.2; the MINORs fit alongside.
-
+- **Pickup shape:** the probe flags go with WP4.2; the MINORs fit alongside.

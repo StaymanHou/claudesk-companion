@@ -31,6 +31,8 @@ set -uo pipefail
 pkg="$1" out="$2" configs="${3:-ABC}"
 here="$(cd "$(dirname "$0")" && pwd)"
 find_node="$here/../../scripts/check-ime-bridge.sh"
+# shellcheck source=../../scripts/lib-adb-guard.sh
+. "$here/../../scripts/lib-adb-guard.sh"  # guard, relaunch
 G=com.google.android.inputmethod.latin
 work="$(mktemp -d "${TMPDIR:-/tmp}/drive-gboard.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -53,15 +55,8 @@ dump() { # [--windows] -> $work/ui.xml
 }
 at() { "$find_node" --find "$work/ui.xml" "$1" "$2"; } # <package> <label> -> "x y"
 
-# Before any input: the app's own window must have focus, and the phone must be unlocked.
-guard() {
-  local w
-  w="$(sh dumpsys window 2>/dev/null)"
-  if grep -q 'isKeyguardShowing=true' <<<"$w" || ! grep -qE "mCurrentFocus=Window\{[^}]* $pkg/" <<<"$w"; then
-    echo "ABORT: $pkg is not the focused window ($(grep -m1 -o 'mCurrentFocus=[^ ]* [^ ]* [^ ]*' <<<"$w")); no input sent" >&2
-    exit 3
-  fi
-}
+# Before any input, `guard "$pkg"` (scripts/lib-adb-guard.sh): the app's own window must have focus
+# and the phone must be unlocked, else the run aborts with exit 3.
 
 # A Gboard key by label, from a fresh windows dump (layers change, so never cached across layers).
 key() {
@@ -70,13 +65,13 @@ key() {
   xy="$(at "$G" "$1")" || { echo "FAIL: Gboard key '$1' not on screen" >&2; return 1; }
   echo "$xy"
 }
-tap() { local xy; xy="$(key "$1")" || return 1; guard; sh input tap $xy; sleep 0.5; }
+tap() { local xy; xy="$(key "$1")" || return 1; guard "$pkg"; sh input tap $xy; sleep 0.5; }
 
 # Long-press <label>; optionally slide to alternate <pick> in the popup before releasing.
 long_press() {
   local xy pick="${2:-}" pxy
   xy="$(key "$1")" || return 1
-  guard
+  guard "$pkg"
   sh input motionevent DOWN $xy
   # MOVE/UP need no guard: Android delivers the rest of a touch stream to the window that got the DOWN.
   sleep 1.2
@@ -95,7 +90,7 @@ glide() {
   dump --windows
   # shellcheck disable=SC2206  # "x y" splits into two coordinates on purpose
   for l in "$@"; do xy="$(at "$G" "$l")" || { echo "FAIL: no key '$l'" >&2; return 1; }; pts+=($xy); done
-  guard
+  guard "$pkg"
   sh input motionevent DOWN ${pts[0]} ${pts[1]}
   local i n=$((${#pts[@]} / 2))
   for ((i = 1; i < n; i++)); do
@@ -123,12 +118,12 @@ for n in ET.parse(sys.argv[1]).getroot().iter("node"):
 PY
 )"
   [[ -n "$xy" ]] || { mark "$cfg/emoji-key-absent"; return 0; }
-  guard
+  guard "$pkg"
   sh input tap $xy
   local found=""
   for _ in 1 2 3 4; do sleep 1; dump --windows; xy="$(at "$G" "😀 emoji")" && found=1 && break; done
   if [[ -n "$found" ]]; then
-    mark "$cfg/emoji-panel-opened"; guard; sh input tap $xy; sleep 0.6; tap "ABC" || return 1
+    mark "$cfg/emoji-panel-opened"; guard "$pkg"; sh input tap $xy; sleep 0.6; tap "ABC" || return 1
   else
     mark "$cfg/emoji-panel-refused"
     [[ -z "${DRIVE_GBOARD_KEEP:-}" ]] || cp "$work/ui.xml" "$DRIVE_GBOARD_KEEP/emoji-refused-$cfg.xml"
@@ -160,7 +155,7 @@ switch() { # <label> <on|off>
   [[ "$(switch_state "$1")" == "$2" ]] && return 0
   for _ in 1 2; do
     xy="$(at "$pkg" "$1")" || { echo "FAIL: switch '$1' not on screen" >&2; return 1; }
-    guard
+    guard "$pkg"
     sh input tap $xy
     # One tap, then wait for it to show: tapping again before the state reads back would flip it back.
     for _ in 1 2 3 4 5 6; do sleep 0.5; [[ "$(switch_state "$1")" == "$2" ]] && return 0; done
@@ -181,7 +176,7 @@ open_keyboard() {
   local xy
   dump
   xy="$(at "$pkg" "Type here")" || xy="$(at "$pkg" "Typing goes to the Mac")" || { echo "FAIL: no typing surface" >&2; return 1; }
-  guard
+  guard "$pkg"
   sh input tap $xy
   for _ in 1 2 3 4 5; do sleep 1; dump --windows; at "$G" "a" >/dev/null && return 0; done
   echo "FAIL: Gboard did not come up" >&2; return 1
@@ -199,7 +194,7 @@ paste() {
     sleep 1; dump --windows
     xy="$(at "$G" "pasted-probe-$cfg")" || { echo "FAIL: clip 'pasted-probe-$cfg' not offered" >&2; return 1; }
   fi
-  guard
+  guard "$pkg"
   sh input tap $xy; sleep 0.6
   [[ -z "$panel" ]] || tap "Hide clipboard" || return 1
 }
@@ -209,9 +204,9 @@ configure() { # <cfg> <visible-password on|off> <sentinel on|off>
   echo "== config $cfg (visible-password $2, sentinel $3)"
   # The debug app copies "pasted-probe-<cfg>" to the clipboard itself (ProbeClip); the paste step
   # then takes it from Gboard's clipboard (see paste()).
-  # NEW_TASK | CLEAR_TASK (0x10008000) relaunches the app fresh (switches back to their defaults)
-  # without stopping it first, so no other app is brought to the front in between.
-  sh am start -W -f 0x10008000 -n "$pkg/com.claudesk.companion.MainActivity" --es probeClip "pasted-probe-$cfg" >/dev/null || return 1
+  # relaunch (NEW_TASK | CLEAR_TASK) starts the app fresh (switches back to their defaults) without
+  # stopping it first, so no other app is brought to the front in between.
+  relaunch "$pkg" --es probeClip "pasted-probe-$cfg" || return 1
   sleep 2  # let the relaunch transition finish before dumping (the old window can linger)
   switch "Visible-password variation" "$2" || return 1
   switch "Empty-editor sentinel" "$3" || return 1

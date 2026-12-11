@@ -151,12 +151,19 @@ fresh; rm "$scratch/probes/m2wp2/calls-2026-12-09.log"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing raw log caught" 1 $?
 fresh; sed -i '' '/^\*\*Operator (2026-12-09, WP2 verify-human)/d' "$scratch/workflow-system/product/probes.md"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing operator decision line caught" 1 $?
-fresh; sed -i '' 's/^tap() { local xy; xy="$(key "$1")" || return 1; guard; sh input tap/tap() { local xy; xy="$(key "$1")" || return 1; sh input tap/' "$scratch/probes/m2wp2/drive-gboard.sh"
-run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded tap in the driver caught" 1 $?
+# The driver pins are scripts/check-adb-input-safety.sh's (its own self-test has the full set); these
+# cases check that m2wp2-p2 still enforces them on the driver.
+fresh; sed -i '' 's/^tap() { local xy; xy="$(key "$1")" || return 1; guard "$pkg"; sh input tap/tap() { local xy; xy="$(key "$1")" || return 1; sh input tap/' "$scratch/probes/m2wp2/drive-gboard.sh"
+! grep -q 'return 1; guard "$pkg"; sh input tap' "$scratch/probes/m2wp2/drive-gboard.sh"; planted=$?
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded tap in the driver caught" 1 $? $planted
+fresh; printf '%s\n' 'adb shell input tap 1 2 </dev/null' >>"$scratch/probes/m2wp2/drive-gboard.sh"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded 'adb shell input tap' in the driver caught" 1 $?
 fresh; printf '%s\n' 'sh input text "x"' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 text injection in the driver caught" 1 $?
 fresh; printf '%s\n' 'sh am start -a android.settings.SETTINGS' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 another app launched by the driver caught" 1 $?
+fresh; rm "$scratch/scripts/check-adb-input-safety.sh"
+run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing input-safety check caught" 1 $?
 # 5. Unknown phase id is a usage error.
 run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
@@ -192,6 +199,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/../scripts/test-verify-auto.sh" >/dev/null; expect "gate: test-verify-auto.sh passes" 0 $?
 "$here/../scripts/test-check-ui-safe-area.sh" >/dev/null; expect "ui: test-check-ui-safe-area.sh passes" 0 $?
 "$here/../scripts/test-check-ime-bridge.sh" >/dev/null; expect "ime: test-check-ime-bridge.sh passes" 0 $?
+"$here/../scripts/test-check-adb-input-safety.sh" >/dev/null; expect "input safety: test-check-adb-input-safety.sh passes" 0 $?
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?

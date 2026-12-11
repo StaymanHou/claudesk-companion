@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Runtime Registry
@@ -9,6 +9,7 @@ updated: 2026-12-09
 - **Last:** 53s (2026-12-09), cold: the first product build on this host (Gradle 9.9.3 wrapper already cached by the M1 harness; the ktlint-gradle and JUnit downloads included). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
 - **Use timeout:** 140000
 - **History:**
+  - 6s — 2026-12-11 (warm; timeout kept at the cold figure)
   - 53s — 2026-12-09 (cold)
 
 ## cd probes/harness && ./gradlew assembleDebug

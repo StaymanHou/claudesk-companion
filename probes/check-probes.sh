@@ -265,23 +265,15 @@ else
         fi
         need_line '^\*\*Operator \([0-9]{4}-[0-9]{2}-[0-9]{2}, WP2 verify-human\):\*\* (A|B)' "the operator's WP2 verdict decision line"
         # Driver safety (2026-12-09 incident: injected keystrokes reached a chat app that came to the front):
-        # no text or key injection at all, no other app launched, and every tap / touch-down is guarded.
+        # the pins (no text or key injection, no other app launched, every tap / touch-down guarded) are
+        # scripts/check-adb-input-safety.sh's, which covers every script under scripts/ and probes/ that sends input.
         drv="$root/probes/m2wp2/drive-gboard.sh"
-        if [[ -f "$drv" ]]; then
-          grep -nE 'input (text|keyevent|keycombination|swipe|press|roll)' "$drv" | grep -v '^[0-9]*: *#' | grep -q . \
-            && err "drive-gboard.sh injects text or keys (input text/keyevent/keycombination/…)"
-          grep -nE 'am start' "$drv" | grep -v '^[0-9]*: *#' | grep -v 'com.claudesk.companion.MainActivity' | grep -q . \
-            && err "drive-gboard.sh starts an activity other than the app's own"
-          awk '
-            /^[[:space:]]*#/ { next }
-            /sh input (tap|motionevent DOWN)/ {
-              line = $0; sub(/sh input (tap|motionevent DOWN).*/, "", line)
-              if (line !~ /guard;[[:space:]]*$/ && prev !~ /^[[:space:]]*guard[[:space:]]*$/) { printf "%d\n", NR; bad = 1 }
-            }
-            NF { prev = $0 }
-            END { exit bad }' "$drv" >/dev/null || err "drive-gboard.sh has an input tap / touch-down not directly preceded by guard"
+        [[ -f "$drv" ]] || err "missing probes/m2wp2/drive-gboard.sh"
+        safety="$root/scripts/check-adb-input-safety.sh"
+        if [[ -x "$safety" ]]; then
+          sout="$("$safety" "$root")" || err "the input-safety pins fail: $(printf '%s' "$sout" | grep -v '^check-adb-input-safety' | tr '\n' ' ')"
         else
-          err "missing probes/m2wp2/drive-gboard.sh"
+          err "scripts/check-adb-input-safety.sh is missing or not executable"
         fi
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;
