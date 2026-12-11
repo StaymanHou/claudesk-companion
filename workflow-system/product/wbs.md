@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # WBS — Milestone 2: Keyboard & mouse mode
@@ -63,19 +63,20 @@ Does it compose or auto-correct anyway?
 
 **WP2 → WP3 rationale:** the IME bridge is the riskiest unknown in M2 (research headline 2). The HID link was already proven from our own code in M1 (WP4b), so it carries less risk and goes second. WP3 and the tail of WP2 can overlap if the probe waits on the operator.
 
-### WP3: HidService — registration, pairing, wake on demand
+### WP3: HidService — registration, pairing, wake on demand ✅ SHIPPED 2026-12-11 (commit 6ef70a4)
 **Description:** The foreground `HidService` from arch: the HID thread, the descriptor, registration, Mac-initiated pairing, the remembered Mac, and wake on demand with buffering, timeout and the wake log. A debug "type `hello`" button and a test chord prove it end to end before the real keyboard exists.
+**Shipped note (2026-12-11):** the wake design changed at verify-human. Buffering was replaced by **block, don't buffer**: proactive connect, ready 300 ms after CONNECTED, input disabled until ready, a 5 s timeout (operator; prior `visible-block-over-silent-buffer`). The link doesn't idle off, so WP6's soak needs forced drops (backlog SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE). Forget asks first (prior `confirm-destructive-actions`).
 **Milestone:** 2
 **Dependencies:** WP1
 **Size:** M
 **Tasks:**
-- [ ] 3.1 `HidDescriptor` (pure): report 1 keyboard (8-byte boot layout), report 2 mouse (3 buttons, 8-bit X/Y, wheel, AC Pan if cheap). Byte-exact unit tests. Sources: our harness's `HidProbe.kt` (`git show m1-probe-harness:…`) and Apache-2.0 WearMouse with the notice kept in any file we copy from.
-- [ ] 3.2 `HidService` (foreground, `connectedDevice`): one HID thread owning the proxy, `registerApp`, `connect` and `sendReport`; `state: StateFlow<HidState>`; atomic press+release items; chord items; wait items.
-- [ ] 3.3 Pairing flow: runtime `BLUETOOTH_CONNECT` / `BLUETOOTH_ADVERTISE` requests, discoverable request, numeric comparison, `pairedMac` saved in DataStore, a "Forget this Mac" action.
-- [ ] 3.4 Wake on demand: connect on input, buffer, flush on CONNECTED; one retry; 3 s timeout drops the buffer with a visible notice and a Reconnect button. The wake log line (`HID wake requested → connected in N ms` / `HID wake failed …`), with the Mac's address redacted.
-- [ ] 3.5 Lifecycle: start with the UI; explicit Disconnect; stop and unregister after the UI has been gone for a while (pick a value, e.g. 10 min, as a setting); nothing left registered when it stops.
-- [ ] 3.6 The connection strip shows `HidState` and the last failed wake.
-- [ ] 3.7 Device check: pair from scratch, then type `hello` straight away (WP1's first-connect gotcha must not recur); `ioreg` shows a live keyboard + mouse while it sends; idle for 2+ min, then press again: it wakes and the input arrives. **First phone-side chords:** ⌘⇧O and ⌘↵ in `../claudesk-scratch` (carried over from M1 WP1.3).
+- [x] 3.1 `HidDescriptor` (pure): report 1 keyboard (8-byte boot layout), report 2 mouse (3 buttons, 8-bit X/Y, wheel, AC Pan if cheap). Byte-exact unit tests. Sources: our harness's `HidProbe.kt` (`git show m1-probe-harness:…`) and Apache-2.0 WearMouse with the notice kept in any file we copy from.
+- [x] 3.2 `HidService` (foreground, `connectedDevice`): one HID thread owning the proxy, `registerApp`, `connect` and `sendReport`; `state: StateFlow<HidState>`; atomic press+release items; chord items; wait items.
+- [x] 3.3 Pairing flow: runtime `BLUETOOTH_CONNECT` / `BLUETOOTH_ADVERTISE` requests, discoverable request, numeric comparison, `pairedMac` saved in DataStore, a "Forget this Mac" action.
+- [x] 3.4 Wake on demand: connect on input, buffer, flush on CONNECTED; one retry; 3 s timeout drops the buffer with a visible notice and a Reconnect button. The wake log line (`HID wake requested → connected in N ms` / `HID wake failed …`), with the Mac's address redacted.
+- [x] 3.5 Lifecycle: start with the UI; explicit Disconnect; stop and unregister after the UI has been gone for a while (pick a value, e.g. 10 min, as a setting); nothing left registered when it stops.
+- [x] 3.6 The connection strip shows `HidState` and the last failed wake.
+- [x] 3.7 Device check: pair from scratch, then type `hello` straight away (WP1's first-connect gotcha must not recur); `ioreg` shows a live keyboard + mouse while it sends; idle for 2+ min, then press again: it wakes and the input arrives. **First phone-side chords:** ⌘⇧O and ⌘↵ in `../claudesk-scratch` (carried over from M1 WP1.3).
 
 **WP3 → WP4 rationale:** the keyboard mode is a client of `HidService` and of the WP2 bridge verdict, so both must exist first.
 

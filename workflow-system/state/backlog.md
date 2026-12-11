@@ -16,7 +16,7 @@
 - **Type:** bug
 - **Summary:** `probes/test-check-probes.sh` test 2b ("build output / local.properties / binary files skipped") fails about 1 in 4 full runs and passes on retry. The same fixture run alone with `check-probes.sh` passed 6/6, so the flake comes from the sequence (shared scratch state between steps, e.g. `fresh()` uses `rm -rf "$scratch"/*`, which leaves dot-directories such as `.gradle`), not from the scanner.
 - **Context:** M2 WP3 Phase 1 codify, 2026-12-11. The gate doesn't run the self-tests yet (SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS), so this hasn't bitten the gate. It will once it does.
-- **Suggested action:** print the scanner's output when 2b fails, run the suite in a loop until it reproduces, and make `fresh()` clear dot-entries too (or use a new mktemp dir per fixture).
+- **Suggested action:** print the scanner's output when 2b fails, run the suite in a loop until it reproduces, and make `fresh()` clear dot-entries too (or use a new mktemp dir per fixture). **Lead (2026-12-11, WP3 codify):** a pipefail + `| grep -q` SIGPIPE race made the guard pins and the wp5-p1 self-test nondeterministic; it was fixed in check-adb-input-safety.sh and check-probes.sh, after which 2b passed 3/3 full runs. Check whether 2b had the same cause (any remaining early-exit reader in a pipe under pipefail) before closing.
 - **Priority:** low
 - **Status:** pending
 
@@ -127,10 +127,10 @@
 - **Pickup shape:** one small task before M3 re-runs the sitting: driver `tee`s a machine-readable log, `wp4b-p2` parses it, plus the guard gaps and the quote fix. The destroy-once note goes to M4 planning.
 
 ## Code-quality findings — wp4-phone-platform-capabilities (2026-12-08)
-- **Pointer:** 3 open MINOR findings (the speech-finish timeout isn't marked in the log; the HID probe has no thread confinement (an M2 HidService shape warning); a duplicated WER-to-percent helper in check-probes.sh) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
+- **Pointer:** 2 open MINOR findings (the speech-finish timeout isn't marked in the log; a duplicated WER-to-percent helper in check-probes.sh; the HID thread-confinement finding was resolved by M2 WP3, 2026-12-11) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** the HID confinement note belongs in M2 planning; the other two are one small task before the M3/M4 dictation reruns.
+- **Pickup shape:** one small task before the M3/M4 dictation reruns.
 
 ## Code-quality findings — m2-wp1-app-scaffold (2026-12-09)
 - **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the docs MAJOR was resolved at WP1 finalize):
@@ -147,3 +147,12 @@
 - **Priority:** medium (the MAJOR), low (rest)
 - **Status:** pending
 - **Pickup shape:** the probe flags go with WP4.2; the MINORs fit alongside.
+
+## Code-quality findings — m2-wp3-hidservice (2026-12-11)
+- **Pointer:** 10 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CLAUDE.md MAJOR was resolved at WP3 finalize):
+  - 5 MAJOR: the settings mirror fields have writers on two threads; HidHub state ownership is special-cased; batched Thread.sleep on the HID thread; the hand-copied "link gone" reset; Pair a Mac consumed by the old Mac reconnecting.
+  - 5 MINOR: the timeout snapshot; the notice string match; leftover wake wording; a silent drop after quit; rebind not deduplicated.
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** the HidService structure MAJORs (single writer, dropLink, owner check, one message per item) fit WP4.2, when typing starts flowing through the HID thread; the HostPolicy pairing gap is a small task with tests before anyone switches Macs.
+

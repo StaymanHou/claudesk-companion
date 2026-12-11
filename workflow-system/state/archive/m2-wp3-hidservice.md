@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M2 WP3 — HidService: registration, pairing, wake on demand
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** finalize (Completed 2026-12-11)
+**Completed:** 2026-12-11 (ship commit 6ef70a4)
 **Created:** 2026-12-11
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3 (tasks 3.1–3.7); design in `arch.md` → "Milestone 2 design detail" → HidService / Report descriptor / UI shell.
@@ -317,11 +318,11 @@ Phasing: the riskiest unknown (a phone-initiated `connect` from our own code wak
     — evidence (after the fixes): clean build + `zsh -lc './scripts/verify-auto.sh'` → exit 0 in 8 s, 86 JVM tests 0 failures; `check-adb-input-safety.sh` 12/12 identical; `bash probes/test-check-probes.sh` → 68/68 three times in a row (the 2b and wp5-p1 flakes didn't recur)
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (ship commit on main; full suite reused from Phase 3 codify: "Test scope: full — last phase", gate 86 JVM tests + self-tests 68/68 ×3; nothing but runtimes.md/WIP changed since)
+- **Path:** Feature > finalize (complete) → archived
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** review-quality; finalize
-- **Open discoveries:** "Type here" label (WP4.2); link doesn't idle (WP6 soak); safe-area guard dialog root; flaky hygiene fixture 2b (root cause found and fixed in Phase 3 codify: resolve at finalize)
+- **Unvisited:** none
+- **Open discoveries:** all logged to backlog.md / backlog-quality-findings.md
 
 ## Discoveries
 [LATE-REGRESSION-2026-12-11] Phase 1 — check-adb-input-safety.sh (gate) — rule 6's `code | grep -q` under pipefail made the HID-button scan nondeterministic (a SIGPIPE race); it passed every earlier gate run by luck and was caught by the last-phase full run.
@@ -333,6 +334,43 @@ Classification: Flaky test (the failure is unrelated to the new code and inconsi
 Confidence: high that it's flaky (3 failures in ~12 full runs, passes on retry; the same fixture run in isolation passed 6/6); the root cause is not identified
 Evidence: test 2b in probes/test-check-probes.sh (M1 hygiene scan) fails only inside the full self-test sequence; Phase 1 touched no hygiene-scan code
 Action: no test or code modified; passed on retry; logged as backlog SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B
+
+## Code-Quality Review
+
+## Code-Quality Review — m2-wp3-hidservice
+(reviewer: code-quality-reviewer, ship 6ef70a4, 2026-12-11; 0 CRITICAL, 6 MAJOR, 5 MINOR; drive_mode autopilot → all auto-backlogged, see backlog-quality-findings.md `# m2-wp3-hidservice — 2026-12-11`)
+
+### Strengths
+- The link and host decisions are pure, tested modules (LinkController action lists, HostPolicy, IdleStopPolicy, UiPresence, stripView), each with an injected clock. The tests encode real field regressions (the half-typed hello, stale settle ticks).
+- Scheduled ticks check the time and the phase when they fire, so a stale tick does no harm.
+- Comments explain why, backed by measured evidence (57–82 ms → the 300 ms settle; the presence counter; one proxy request).
+- Logging respects privacy by design (device class only, no report contents; check-hid-hello fails on any address).
+- The design change is recorded in arch.md and design-priors; the Mac-focus rule has both a lib and offline pins.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [CLAUDE.md:46,138,164] CLAUDE.md still describes the buffer design and lists `ReportQueue`, not the hid/ package. — Every session loads it; it could bring back the forbidden queue.
+- [HidService.kt settings mirror fields] Writers on two threads (the DataStore collectors and the HID thread). — Breaks the confinement claim; Forget can be briefly undone.
+- [HidService.kt / HidHub.kt] HidHub.state ownership is checked only in teardown. — Old-instance writes can land after a new instance attaches.
+- [HidService.kt:158-160,574] Batched Thread.sleep in one handler message. — Blocks callbacks and ticks; WP4/WP5 will hit it.
+- [HidService.kt, 5 sites] The "link gone" reset is copied by hand; teardown omits link.onDisconnected. — Needs a dropLink() helper.
+- [HostPolicy.kt:29] The pairing window doesn't recognise the remembered address; the old Mac can use up the window. — A behavioural gap with no test.
+
+**MINOR**
+- [LinkController.kt:82-86,120] The timeout is read twice (latent stuck-in-Connecting).
+- [StripView.kt:36] Reconnect is chosen by matching the notice text.
+- [HidItem.kt:72; LinkControllerTest.kt:58] Leftover wake/buffer wording.
+- [HidService.kt:159] A post after quit drops silently.
+- [HidService.kt:244-250] rebind/pairingTimeout aren't deduplicated.
+
+### Assessment
+Solid, carefully reasoned work: the decisions that matter are pure and well tested, and the buffer→block change is documented with a clear trail. The debt sits in HidService itself (the confinement gaps, the copied reset, the special-cased state ownership, batched sleeps), none of which is breaking today, but WP4/WP5 will add more paths through the same thread. The highest-leverage fixes are cheap. The HostPolicy pairing gap is the one behavioural issue worth a test before WP4 relies on Pair a Mac.
+
+### If you disagree
+Mark a finding `[DISMISSED]` in this section before feature-finalize archives the WIP.
 
 ## Test Triage — WakeControllerTest (deleted in the Phase 2 F12 rework)
 Classification: Obsolete test (the new feature intentionally supersedes what the test checked)
@@ -351,3 +389,13 @@ Classification: Flaky test (the failure is unrelated to the new code and inconsi
 Confidence: high
 Evidence: probes/check-probes.sh:201 `head -5 "$notes" | grep -qx 'state: complete'` under `set -uo pipefail`; the standalone `check-probes.sh --complete wp5-p1` passes, and it fails only intermittently
 Action: replaced every `| grep -q…` in check-probes.sh with `| grep … >/dev/null` (grep reads all its input, so no SIGPIPE); no test file changed; re-run the suite 3× to check
+
+## Retrospect
+- **What changed in our understanding:** "Connected" isn't "ready": the Mac drops HID reports for about 60–80 ms after Bluetooth CONNECTED (measured passively: setProtocol at 8–16 ms, the Mac's HID device at 57–82 ms), so buffer-and-flush delivers half-typed input. Our own HID link doesn't idle off (M1's idle-off was the off-the-shelf app). The Mac never connects to a newly registered HID app by itself, so the bonded Mac had to be adopted from the stack's "plugged" host. The Mac is shared with other agents, so agent checks must not take its focus or type on it.
+- **Assumptions that held:** one HID thread with atomic items; the descriptor (the harness keyboard + AC Pan); Mac-initiated pairing; the pure, clock-injected decision modules (they made the redesign cheap: LinkController replaced WakeController with no service rewrite); the permission allowlist (BLUETOOTH_ADVERTISE was already on it).
+- **Assumptions that were wrong:** "wake on demand buffers input" (arch, 2026-12-09) → block, don't buffer; "the link idles off and wakes in ~1 s" → it stays up; "adopt the Mac on its first connection" → it never connects by itself; a 3 s connect timeout → 5 s (a connect took 2.97 s after a Bluetooth restart); a single UI-visibility flag → a count (relaunch ordering); the agent typing into a scratch TextEdit was acceptable → it isn't on a shared Mac.
+- **Approach delta:** Phase 2 gained a full rework (LinkController, proactive connect, settle, disabled controls) and Phase 3 a confirmation dialog, both from verify-human. The agent-side Mac checks moved to read-only instruments plus operator-run typed checks (the MAC_GREENLIGHT gate). The last-phase full run found a SIGPIPE race in the guard pins (pipefail + `grep -q`) that had passed every earlier gate by luck; fixing it also fixed the wp5-p1 self-test flake. Two new design priors: `visible-block-over-silent-buffer`, `confirm-destructive-actions`.
+
+## Communicate
+> **Feature complete:** M2 WP3 (HidService) has shipped. The phone registers as the Mac's Bluetooth keyboard + mouse, connects by itself while the app is open, keeps input disabled until the Mac can actually take keys, and handles pairing, Forget (with a confirmation), Disconnect, idle stop and Bluetooth/permission problems on the connection strip. See it in the debug app's Keyboard & mouse screen (Type "hello", ⌘⇧O, ⌘↵ and the strip's Mac panel). Requester = operator — closure notice for self-record.
+

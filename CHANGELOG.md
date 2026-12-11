@@ -5,6 +5,10 @@
 - **Task closed:** Every script that injects input into the phone now uses one shared focus guard and a clear-task relaunch (`scripts/lib-adb-guard.sh`), and the verify gate pins that on all of them (`scripts/check-adb-input-safety.sh`), so `check-ime-bridge.sh` can no longer tap into whatever app has come to the front.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-IME-CHECK-UNGUARDED-TAPS — `check-ime-bridge.sh` guards both taps and relaunches with clear-task instead of force-stop, verified on the Pixel.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-GUARD-PIN-PREFIX — the guard pin now recognises a tap or touch-down after any prefix (`sh`, `adb shell`, `adb -s X shell`), with self-test fixtures.
+- **Feature shipped:** M2 WP3 `HidService`: the phone registers as the Mac's Bluetooth keyboard + mouse, connects by itself while the app is open, keeps input blocked (never buffered) until the Mac can take keys 300 ms after connecting, adopts or pairs the Mac (Forget asks first), and shows its state, Disconnect/Connect, idle stop and Bluetooth/permission problems on a connection strip.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT — `HidService` confines the proxy, registerApp, connect, sendReport and the stack's callbacks to one dedicated HID thread instead of copying the probe's shared fields.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-CLAUDE-MD-BUFFER-DESIGN — CLAUDE.md now describes block-not-buffer, the 5 s connect timeout and the real `hid/` and `settings/` packages.
+- **Milestone:** WP3: HidService — registration, pairing, wake on demand
 
 ## 2026-12-09
 

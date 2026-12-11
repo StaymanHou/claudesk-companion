@@ -101,16 +101,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-## SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT
-- **Source:** feature:review-quality (ship 7720921)
-- **Severity:** MINOR
-- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/HidProbe.kt:38-40; ProbeLog.kt:27-41
-- **Summary:** `hid` is written on the main thread and read on the `hid-reports` thread; `registered`/`host` the reverse; `ProbeLog.result` touches the Compose list and the log file from both. No `@Volatile` or confinement.
-- **Why it matters:** fine for the throwaway probe, but M2's `HidService` and logger will start from this shape.
-- **Suggested action:** in M2, confine HID state to the single report-queue thread (or a state holder behind it) and post log lines to the main thread; don't copy the probe's field layout.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 ## SURFACE-2026-12-08-QUALITY-CHECK-PROBES-WER-FORMAT-HELPER
 - **Source:** feature:review-quality (ship 7720921)
 - **Severity:** MINOR
@@ -234,5 +224,107 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** The probe hook and debug switches live in `src/main`, gated by a runtime `FLAG_DEBUGGABLE` check duplicated in two places, rather than in a `src/debug` source set or behind `BuildConfig.DEBUG`.
 - **Why it matters:** Release ships a dead hook, and the check is copy-pasted; a debug source set fits the security-minimal posture.
 - **Suggested action:** Move ProbeClip (and any surviving probe UI) to `src/debug`, or one shared `isDebuggable()` helper.
+- **Priority:** low
+- **Status:** pending
+
+# m2-wp3-hidservice — 2026-12-11
+
+## SURFACE-2026-12-11-QUALITY-HIDSERVICE-SETTINGS-MIRROR-WRITERS
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MAJOR
+- **Location:** hid/HidService.kt:68-77,113-121,186-191,305-310,492-495
+- **Summary:** The settings mirror fields (`pairedMac`, `autoAdopt`, `connectTimeoutMs`) have three writers on two threads: the DataStore collectors on Dispatchers.Default, plus `register()`'s runBlocking reads, `forgetMac()` and `adopt()` on the HID thread.
+- **Why it matters:** This breaks the class's "HID thread only" confinement claim; a late first emission can briefly put back a `pairedMac` that Forget just cleared. WP4/WP5 will copy the pattern.
+- **Suggested action:** Make the HID thread the only writer: collectors `handler.post` their values, and drop the duplicate runBlocking startup reads.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-HIDHUB-STATE-OWNER-CHECK
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MAJOR
+- **Location:** hid/HidService.kt:145-150,589,613-616; hid/HidHub.kt:114-127
+- **Summary:** Which service instance owns the process-wide `HidHub.state` is checked only in `teardown()` (`hasService`). Other `setState` calls from an old instance can land after a new instance attaches; MainActivity and the pre-attach `goForeground` also write state directly.
+- **Why it matters:** The Disconnect→Connect race was fixed by special-casing one call site, not structurally.
+- **Suggested action:** An owner check inside the service's `setState` (`HidHub.isAttached(this)`), with the activity's writes kept only for the service-not-running states.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-HID-THREAD-BATCH-SLEEP
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MAJOR
+- **Location:** hid/HidService.kt:158-160,574
+- **Summary:** `enqueue` runs a whole `List<HidItem>` in one handler message, and `sendItem` calls `Thread.sleep` 12 ms per report gap (and for the full length of `Wait` items), so the HID thread can't handle Bluetooth callbacks, settle or timeout ticks, Forget, or teardown until the batch ends.
+- **Why it matters:** WP4 (strings: about 24 ms per character, about 2.4 s for 100 characters) and WP5 (about 100 pointer reports/s) will hit this.
+- **Suggested action:** Post each item as its own message: each item still runs without interruption, and callbacks run between items. Do it with WP4.2.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-HIDSERVICE-DROPLINK-HELPER
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MAJOR
+- **Location:** hid/HidService.kt:192-194,252-256,321-325,386-388,558-561,579-586
+- **Summary:** The "link gone" reset (`hid = null; host = null; registered = false; link.onDisconnected()`) is written out by hand in five places, and `teardown()` leaves out `link.onDisconnected()`. `sendItem`'s fallback avoids recursing through `Action.Send` only because "Ready implies host != null" happens to hold at every reset site.
+- **Why it matters:** Each new reset path has to remember the invariant.
+- **Suggested action:** Add a single `dropLink()` helper used by every reset path (and by teardown).
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MAJOR
+- **Location:** hid/HostPolicy.kt:29; hid/HidService.kt:465-485
+- **Summary:** During a pairing window, `pairing && connected && isComputer -> Adopt` doesn't check whether the connecting host is already the remembered Mac. If the old Mac reconnects within the 120 s, it uses up the window and shows "Paired with the Mac.", and the new Mac is then rejected. `onConnected` also replaces `host` without disconnecting a previously connected host.
+- **Why it matters:** A behavioural gap in Pair a Mac when switching Macs; HostPolicyTest doesn't cover it.
+- **Suggested action:** Accept (don't consume the window) when the address is the remembered one; disconnect any earlier host when adopting a new one; add the test cases.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-LINKCONTROLLER-TIMEOUT-SNAPSHOT
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MINOR
+- **Location:** hid/LinkController.kt:82-86,120
+- **Summary:** `requestConnect` schedules the final tick from the timeout read at the start, but `onTick` reads `timeoutMs()` again; raising the setting mid-connect leaves the link stuck in Connecting.
+- **Why it matters:** Latent: no UI changes that setting yet.
+- **Suggested action:** Store the timeout at the start of the connect.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MINOR
+- **Location:** ui/StripView.kt:36; hid/HidHub.kt:18-21,141-145
+- **Summary:** `stripView` chooses Reconnect by comparing the notice text to `HidHub.CONNECT_FAILED`.
+- **Why it matters:** Changing the wording would silently remove the button.
+- **Suggested action:** A typed notice enum, with its text taken from a label (as `HidState.label()` does).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-WAKE-ERA-WORDING
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MINOR
+- **Location:** hid/HidItem.kt:72; test LinkControllerTest.kt:58
+- **Summary:** Leftover wake/buffer wording: "the wake log's 'dropped k reports'" and the test name "one wake-log line".
+- **Why it matters:** The old model's vocabulary lingers.
+- **Suggested action:** Rename in the next touch.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-SEND-AFTER-QUIT-SILENT
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MINOR
+- **Location:** hid/HidService.kt:159; hid/HidHub.kt:11-12
+- **Summary:** If `send()` reads `service` just before `detach`, `handler.post` after `quitSafely()` returns false and the input is dropped with no notice.
+- **Why it matters:** Contradicts HidHub's "dropped with a notice rather than lost silently".
+- **Suggested action:** Check the post result and set the NOT_RUNNING notice.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-REBIND-NOT-DEDUPED
+- **Source:** feature:review-quality (ship 6ef70a4)
+- **Severity:** MINOR
+- **Location:** hid/HidService.kt:244-250
+- **Summary:** Each STATE_ON broadcast posts another `rebind` without removing the pending one (likewise `pairingTimeout`).
+- **Why it matters:** Harmless (both check the state when they run), but not clearly idempotent.
+- **Suggested action:** Call `removeCallbacks` before `postDelayed`.
 - **Priority:** low
 - **Status:** pending

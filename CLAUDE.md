@@ -43,7 +43,8 @@ claudesk-companion/
 ├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the Gboard driver + call log); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
-│       ├── hid/        HidService (foreground), KeyMapper (pure), HidDescriptor, ReportQueue
+│       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
+│       ├── settings/   CompanionSettings (DataStore: pairedMac, autoAdopt, connect timeout, idle stop)
 │       ├── pointer/    Trackpoint UI, TransferCurve (pure)
 │       ├── companion/  ClaudeskActions (interface), HidClaudeskActions
 │       ├── speech/     Dictation
@@ -109,6 +110,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - **Dictation never auto-sends; unlock never auto-presses Enter.** Send (⌘↵) is always a separate press. A misrecognized prompt reaching a yolo-mode CC session is expensive.
 - **Pure logic stays pure and unit-tested** (`KeyMapper`, `TransferCurve`, descriptor bytes, `HidClaudeskActions` key sequences). Device behaviour is verified on the Pixel.
 - **Kotlin style:** ktlint defaults; no `!!` outside tests; errors as sealed results (e.g. `TypeResult` reports untypable characters, never drops them).
+- **Shell scripts with `set -o pipefail`: never pipe into `grep -q`** (or another early-exit reader such as `head`). `grep -q` exits at the first match, the writer gets SIGPIPE, and `pipefail` turns the match into a timing-dependent failure. Grep a variable instead (`grep -q … <<<"$text"`) or pipe into `grep … >/dev/null`. (2026-12-11: this made `check-adb-input-safety.sh`'s pins and the `wp5-p1` self-test nondeterministic; only WP3's last-phase full run caught it.)
 - **Dark only.** No light theme, no `isSystemInDarkTheme()` branching.
 - **Verification: what the agent can and cannot see.**
   - The agent can install over `adb`, read `logcat`, and check the Mac side with `system_profiler SPBluetoothDataType`, `log stream --predicate 'subsystem == "com.apple.bluetooth"'`, or text the phone typed into a scratch file/TextEdit.
@@ -135,7 +137,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 **Milestone 2: Keyboard & mouse mode.** The operator's own app replaces the travel keyboard and mouse after login. Plan: `workflow-system/product/wbs.md` (WP1–WP6); design: `arch.md` → "Milestone 2 design detail"; research: `research.md`.
 - **WP1: ✅ shipped 2026-12-09** (commit 24ed201). The scaffold on AGP 9.5.3 / Kotlin 2.4.21 / Compose BOM 2026.12.00, the verify gate, release signing, and the edge-to-edge dark shell with the mode switcher (operator approved the frame). Also delivered: the on-device safe-area guard and the guard paydown.
 - **WP2: ✅ shipped 2026-12-09** (commit 646a112). The soft-keyboard bridge probe: **design A works**. Under the arch flags Gboard sends each keystroke as an immediate `commitText` or a `KEYCODE_DEL` / `KEYCODE_ENTER` key event, with no composing and no auto-correct, and the empty-editor Backspace needs no sentinel. The operator kept the visible-password variation (it costs glide typing and the emoji panel). Evidence: `probes.md` §M2 WP2; the bridge (`ui/keyboard/`) is kept for WP4.
-- **WP3:** `HidService`: one HID thread; Mac-initiated pairing; wake on demand, with input buffered and a 3 s timeout drop; the wake log; the first phone-side ⌘⇧O / ⌘↵ in `../claudesk-scratch`.
+- **WP3: ✅ shipped 2026-12-11** (commit 6ef70a4). `HidService` with one HID thread. Link: the app connects proactively and counts the link **ready** 300 ms after CONNECTED (the Mac drops reports sent sooner); input is **blocked, never buffered**; one retry and a 5 s connect timeout. Our link doesn't idle off (the operator kept it up). Host policy: the M1 Mac was adopted automatically; Pair a Mac adopts a new one; Forget (behind a confirmation) clears it and turns auto-adoption off. Lifecycle: idle stop 10 min after the UI leaves; Disconnect holds until Connect. The first phone-side ⌘⇧O / ⌘↵ worked in `../claudesk-scratch`. Debug extras on MainActivity: `--ez hidConnect true` (connect, no keys), `--ei idleStopSec N`, `--es fakePairedMac 00:00:00:00:00:01` (clear with `"''"`).
 - **WP4:** Keyboard mode: `KeyMapper` with macOS Option sequences and `TypeResult`, the sticky modifier row (the real ⌘), and Launch Claudesk.
 - **WP5:** Trackpoint: a plateau curve with optional negative inertia, about 100 reports/s, clicks/drag/scroll, and the keyboard ↔ pointer layout.
 - **WP6 (acceptance):** A release build, an ~1 h soak (failed wakes counted from logcat, target 0), the operator's pointer-feel notes, and a full session with no physical keyboard or mouse.
@@ -161,5 +163,5 @@ Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 star
 - **Session mode before remote:** remote use needs a readable screen on the phone.
 - **M2 HID code is our own + Apache-2.0 WearMouse, no GPL** (operator, M2 arch, 2026-12-09). It starts from the M1 harness (`HidProbe.kt` at tag `m1-probe-harness`), copies from Google's WearMouse sample with its notice kept, and only reads GPL-3.0 Bluetooth Remote, so the repo's licence stays open.
 - **The soft keyboard is bridged through our own `InputConnection`, not key events** (M2 arch, confirmed by WP2 2026-12-09): Gboard commits text rather than sending key events. No local text buffer: the Mac's field is the document. The visible-password variation stays (operator): without it Gboard auto-corrects despite `NO_SUGGESTIONS`.
-- **Wake on demand buffers input with a timeout** (M2 arch): the first key after idle arrives about 1 s late rather than being lost. After 3 s the buffer is dropped with a visible notice, so stale keys never arrive.
+- **Block, don't buffer** (operator, M2 WP3, 2026-12-11; replaces "wake on demand buffers input"): keys flushed at Bluetooth CONNECTED arrived half-typed, because the Mac drops reports for ~60–80 ms after connecting. The link counts as ready 300 ms after CONNECTED, the app connects by itself while its UI is in front, input controls stay disabled until ready, and nothing is ever queued (prior `visible-block-over-silent-buffer`). Destructive actions (Forget this Mac) ask in a dialog first (prior `confirm-destructive-actions`).
 - **Distribution:** sideloaded, signed with the operator's own key. `adb` installs are unaffected by Android developer verification. A free limited-distribution account covers self-distribution if needed from 2027.
