@@ -204,10 +204,10 @@ class PasswordVault(
         session: StoreSession,
         password: CharArray,
     ): StoreResult {
-        if (session.used) return StoreResult.Failed(VaultFailure.KEYSTORE)
+        if (session.used) return StoreResult.Failed(VaultFailure.STALE)
         session.used = true
         // Begun before another Set/Replace or a Delete completed: its slot may now hold the stored password.
-        if (session.base != current) return StoreResult.Failed(VaultFailure.KEYSTORE)
+        if (session.base != current) return StoreResult.Failed(VaultFailure.STALE)
         val verdict = PasswordRule.check(password)
         if (verdict != PasswordRule.Verdict.Ok) {
             abandon(session)
@@ -248,6 +248,18 @@ class PasswordVault(
         return StoreResult.Stored
     }
 
+    /**
+     * A Set or Replace that won't reach [store] (the prompt was cancelled, failed, or its screen closed):
+     * drop the session's new key now instead of at the next process start. The stored password, if any,
+     * is untouched. A no-op for a session already used or cancelled.
+     */
+    @Synchronized
+    fun cancel(session: StoreSession) {
+        if (session.used) return
+        session.used = true
+        abandon(session)
+    }
+
     /** Step 1 of Unlock: a cipher for the stored password. */
     @Synchronized
     fun beginUnlock(): BeginUnlock {
@@ -275,11 +287,11 @@ class PasswordVault(
         session: UnlockSession,
         block: (CharArray) -> T,
     ): UnlockResult<T> {
-        if (session.used) return UnlockResult.Failed(VaultFailure.KEYSTORE)
+        if (session.used) return UnlockResult.Failed(VaultFailure.STALE)
         session.used = true
         // Begun before a Replace or Delete moved the vault on: its slot is not the stored password any more,
         // so a missing blob there says nothing about the current one. Refuse it, never invalidate.
-        if (session.slot != current) return UnlockResult.Failed(VaultFailure.KEYSTORE)
+        if (session.slot != current) return UnlockResult.Failed(VaultFailure.STALE)
         val decoded = decode(session.slot) ?: return invalidate().let { UnlockResult.Invalidated }
         val plain =
             try {

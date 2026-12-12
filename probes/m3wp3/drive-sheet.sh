@@ -20,7 +20,7 @@
 #           `vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true
 #           unlockedDeviceRequired=true` line;
 #         - relaunches the app (clear-task), which closes the sheet and its prompt: logcat has
-#           `prompt result=dropped (sheet closed)` (the launcher's callback leaves with the sheet, so no
+#           `prompt result=dropped (closed)` (the launcher's callback leaves with the sheet, so no
 #           library result follows);
 #         - reopens the sheet: still "Not set"; `run-as` shows no vault-*.bin in no_backup/;
 #         - after the sheet closes, no window of <package> keeps SECURE;
@@ -202,7 +202,7 @@ grep -F 'vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG inva
 # Close the prompt by recreating the app (clear-task): the sheet goes away and cancels its prompt.
 relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || no "the app did not take focus back after the prompt"
 sleep 1
-grep -F 'prompt result=dropped (sheet closed)' "$out/logcat.txt" >/dev/null && ok "logcat: prompt result=dropped (sheet closed)" || no "no 'prompt result=dropped (sheet closed)' line"
+grep -F 'prompt result=dropped (closed)' "$out/logcat.txt" >/dev/null && ok "logcat: prompt result=dropped (closed)" || no "no 'prompt result=dropped (closed)' line"
 [[ "$(secure_windows)" == 0 ]] && ok "no window of $pkg keeps FLAG_SECURE after the sheet closed" || no "FLAG_SECURE left on $(secure_windows) window(s)"
 open_sheet && { has "Not set" && ok "after the cancelled Set the sheet still reads 'Not set'" || no "the sheet doesn't read 'Not set' after a cancelled Set"; }
 blobs="$(adb shell run-as "$pkg" ls no_backup/ </dev/null 2>&1)"

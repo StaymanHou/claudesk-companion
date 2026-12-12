@@ -344,7 +344,7 @@ class PasswordVaultTest {
         val v = vault()
         val session = v.session()
         assertEquals(StoreResult.Stored, v.store(session, dummy("first")))
-        assertIs<StoreResult.Failed>(v.store(session, dummy("again")))
+        assertEquals(StoreResult.Failed(VaultFailure.STALE), v.store(session, dummy("again")))
         assertContentEquals(dummy("first"), v.read())
     }
 
@@ -354,7 +354,7 @@ class PasswordVaultTest {
         v.set()
         val session = v.unlockSession()
         assertIs<UnlockResult.Ok<Unit>>(v.withPassword(session) { })
-        assertIs<UnlockResult.Failed>(v.withPassword(session) { })
+        assertEquals(UnlockResult.Failed(VaultFailure.STALE), v.withPassword(session) { })
         assertIs<VaultState.Stored>(v.state.value)
     }
 
@@ -458,7 +458,7 @@ class PasswordVaultTest {
         val stale = v.unlockSession()
         v.set(dummy("new"))
         var ran = false
-        assertEquals(UnlockResult.Failed(VaultFailure.KEYSTORE), v.withPassword(stale) { ran = true })
+        assertEquals(UnlockResult.Failed(VaultFailure.STALE), v.withPassword(stale) { ran = true })
         assertFalse(ran)
         assertIs<VaultState.Stored>(v.state.value)
         assertContentEquals(dummy("new"), v.read())
@@ -480,9 +480,43 @@ class PasswordVaultTest {
         val first = v.session()
         val second = v.session()
         assertEquals(StoreResult.Stored, v.store(second, dummy("second")))
-        assertIs<StoreResult.Failed>(v.store(first, dummy("first")))
+        assertEquals(StoreResult.Failed(VaultFailure.STALE), v.store(first, dummy("first")))
         assertIs<VaultState.Stored>(v.state.value)
         assertContentEquals(dummy("second"), v.read())
+    }
+
+    @Test
+    fun `cancel drops a Set's new key at once and leaves the vault Empty`() {
+        val v = vault()
+        val session = v.session()
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        v.cancel(session)
+        assertTrue(keys.aliases().isEmpty())
+        assertEquals(VaultState.Empty, v.state.value)
+        assertEquals(StoreResult.Failed(VaultFailure.STALE), v.store(session, dummy()), "a cancelled session can't store")
+    }
+
+    @Test
+    fun `cancel drops a Replace's new key and keeps the stored password`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        val session = v.session()
+        assertEquals(setOf(Slot.A.alias, Slot.B.alias), keys.aliases())
+        v.cancel(session)
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        assertIs<VaultState.Stored>(v.state.value)
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `cancel after a store, or twice, changes nothing`() {
+        val v = vault()
+        val session = v.session()
+        assertEquals(StoreResult.Stored, v.store(session, dummy("stored")))
+        v.cancel(session)
+        v.cancel(session)
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        assertContentEquals(dummy("stored"), v.read())
     }
 
     @Test

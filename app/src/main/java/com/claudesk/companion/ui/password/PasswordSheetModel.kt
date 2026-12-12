@@ -1,6 +1,7 @@
 package com.claudesk.companion.ui.password
 
 import com.claudesk.companion.secrets.ClearResult
+import com.claudesk.companion.secrets.FlowEnd
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PromptOutcome
 import com.claudesk.companion.secrets.SecurityLevel
@@ -28,6 +29,7 @@ object PasswordSheetModel {
     const val DEVICE_LOCKED = "Unlock the phone, then try again"
     const val SAVED = "Saved"
     const val DELETED = "Deleted"
+    const val STALE = "That request was overtaken by another change. Try again"
     const val INVALIDATED_MESSAGE = "Fingerprint or face enrollment changed. Set the Mac password again."
 
     private val dateFormat = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
@@ -104,6 +106,7 @@ object PasswordSheetModel {
             VaultFailure.NO_BIOMETRIC -> NO_BIOMETRIC
             VaultFailure.KEYSTORE -> "The phone's key store refused. Try again"
             VaultFailure.STORAGE -> "Couldn't write the password file. Try again"
+            VaultFailure.STALE -> STALE
         }
 
     fun storeMessage(result: StoreResult): String =
@@ -112,6 +115,16 @@ object PasswordSheetModel {
             is StoreResult.Refused -> refusal(result.verdict) ?: "Enter the Mac password"
             is StoreResult.Failed -> failureMessage(result.reason)
         }
+
+    /** What the sheet says when a Set/Replace run ends ([com.claudesk.companion.secrets.PromptFlow]). */
+    fun endMessage(end: FlowEnd<StoreResult>): String? =
+        when (end) {
+            is FlowEnd.Done -> storeMessage(end.result)
+            is FlowEnd.PromptClosed -> promptMessage(end.outcome)
+        }
+
+    /** Whether the run's end clears the field (and hides a revealed password): only once it is stored. */
+    fun clearsField(end: FlowEnd<StoreResult>): Boolean = end is FlowEnd.Done && end.result == StoreResult.Stored
 
     fun clearMessage(result: ClearResult): String =
         when (result) {

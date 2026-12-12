@@ -75,6 +75,12 @@ enum class VaultFailure {
 
     /** The blob couldn't be written. */
     STORAGE,
+
+    /**
+     * A session used twice, or begun before the vault moved on (another Set/Replace or a Delete
+     * completed in between): a caller race, not a Keystore refusal. Nothing was changed.
+     */
+    STALE,
 }
 
 /**

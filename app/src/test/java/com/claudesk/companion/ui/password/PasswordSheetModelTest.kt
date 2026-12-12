@@ -1,6 +1,7 @@
 package com.claudesk.companion.ui.password
 
 import com.claudesk.companion.secrets.ClearResult
+import com.claudesk.companion.secrets.FlowEnd
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PromptOutcome
 import com.claudesk.companion.secrets.SecurityLevel
@@ -104,5 +105,30 @@ class PasswordSheetModelTest {
         assertEquals("Saved", PasswordSheetModel.notice(VaultState.Invalidated, "Saved"))
         assertNull(PasswordSheetModel.notice(VaultState.Empty, null))
         assertNull(PasswordSheetModel.notice(null, null))
+    }
+
+    @Test
+    fun `a stale session has its own message, not the key store's`() {
+        assertEquals(PasswordSheetModel.STALE, PasswordSheetModel.failureMessage(VaultFailure.STALE))
+        assertTrue(PasswordSheetModel.STALE != PasswordSheetModel.failureMessage(VaultFailure.KEYSTORE))
+    }
+
+    @Test
+    fun `a run's end maps to the sheet's message, and only a stored password clears the field`() {
+        val stored = FlowEnd.Done(StoreResult.Stored)
+        assertEquals("Saved", PasswordSheetModel.endMessage(stored))
+        assertTrue(PasswordSheetModel.clearsField(stored))
+
+        val failed = FlowEnd.Done(StoreResult.Failed(VaultFailure.NO_BIOMETRIC))
+        assertEquals(PasswordSheetModel.NO_BIOMETRIC, PasswordSheetModel.endMessage(failed))
+        assertFalse(PasswordSheetModel.clearsField(failed), "a failed save keeps what was typed, to try again")
+
+        val refused = FlowEnd.Done<StoreResult>(StoreResult.Refused(PasswordRule.Verdict.ControlCharacter(2)))
+        assertEquals("Character 3 is a control character, which can't be typed", PasswordSheetModel.endMessage(refused))
+        assertFalse(PasswordSheetModel.clearsField(refused))
+
+        assertNull(PasswordSheetModel.endMessage(FlowEnd.PromptClosed(PromptOutcome.Cancelled)))
+        assertEquals(PasswordSheetModel.LOCKOUT, PasswordSheetModel.endMessage(FlowEnd.PromptClosed(PromptOutcome.Lockout)))
+        assertFalse(PasswordSheetModel.clearsField(FlowEnd.PromptClosed(PromptOutcome.Cancelled)))
     }
 }

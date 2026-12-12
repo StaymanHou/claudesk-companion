@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,19 +40,22 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.HidHub
-import com.claudesk.companion.secrets.BeginStore
 import com.claudesk.companion.secrets.BiometricGate
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PasswordVault
 import com.claudesk.companion.secrets.PromptCopy
-import com.claudesk.companion.secrets.PromptOutcome
+import com.claudesk.companion.secrets.PromptFlow
+import com.claudesk.companion.secrets.PromptPort
+import com.claudesk.companion.secrets.SetSteps
 import com.claudesk.companion.secrets.StoreResult
 import com.claudesk.companion.secrets.VaultHub
+import com.claudesk.companion.secrets.VaultThreads
 import com.claudesk.companion.secrets.rememberBiometricGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import javax.crypto.Cipher
 
 /**
  * The Mac password sheet (M3 WBS 3.3; arch → Milestone 3 design detail → UI): the state line, Set or
@@ -81,79 +85,36 @@ fun MacPasswordSheet(
 
     val field = rememberTextFieldState()
     var reveal by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val pending = remember { PendingStore() }
-    val gateRef = remember { GateRef() }
 
-    // Step 1 of a Set/Replace, also re-run by "Try face again": a fresh key and cipher, then the prompt.
-    fun begin(
-        v: PasswordVault,
-        password: CharArray,
-    ) {
-        scope.launch {
-            val g = gateRef.gate
-            when (val begun = withContext(Dispatchers.Default) { v.beginStore() }) {
-                is BeginStore.Ready ->
-                    if (g != null) {
-                        pending.put(begun.session, password)
-                        g.launch(begun.session.cipher, PromptCopy.SET)
-                    } else {
-                        password.fill('\u0000')
-                        busy = false
-                    }
-                is BeginStore.Failed -> {
-                    password.fill('\u0000')
-                    message = PasswordSheetModel.failureMessage(begun.reason)
-                    busy = false
-                }
-            }
-        }
-    }
-
-    val gate =
-        rememberBiometricGate { outcome ->
-            val p = pending.take() ?: return@rememberBiometricGate
-            val v = vault
-            if (outcome is PromptOutcome.TryAgain && v != null) {
-                // The prompt closed; open it again with a fresh cipher so the face sensor gets a new window.
-                // The typed password stays pending (not zeroed) for the retry.
-                begin(v, p.password)
-            } else if (outcome is PromptOutcome.Authenticated && v != null) {
-                scope.launch {
-                    val result =
-                        try {
-                            withContext(Dispatchers.Default) { v.store(p.session, p.password) }
-                        } finally {
-                            p.zero()
-                        }
-                    message = PasswordSheetModel.storeMessage(result)
-                    if (result == StoreResult.Stored) {
+    // The Set/Replace sequence lives in PromptFlow (unit-tested); the sheet only shows it.
+    val port = remember { GatePort() }
+    val flow =
+        remember {
+            PromptFlow<PasswordVault.StoreSession, StoreResult>(
+                prompt = port,
+                threads = VaultThreads,
+                log = { Log.i(AppInfo.LOG_TAG, it) },
+                onEnd = { end ->
+                    message = PasswordSheetModel.endMessage(end)
+                    if (PasswordSheetModel.clearsField(end)) {
                         field.clearText()
                         reveal = false
                     }
-                    busy = false
-                }
-            } else {
-                p.zero()
-                message = PasswordSheetModel.promptMessage(outcome)
-                busy = false
-            }
+                },
+            )
         }
-    gateRef.gate = gate
+    val busy by flow.busy.collectAsState()
+    val gate = rememberBiometricGate { flow.onOutcome(it) }
+    SideEffect { port.gate = gate }
 
     SecureWindow()
     DisposableEffect(Unit) {
         onDispose {
-            // Leaving the sheet: clear the field, drop a pending password, close a prompt still open.
+            // Leaving the sheet: clear the field; the flow closes a prompt still open and zeroes the copy.
             field.clearText()
-            pending.take()?.let {
-                it.zero()
-                gate.cancel()
-                // The launcher's callback goes away with the sheet, so no result follows: say so here.
-                Log.i(AppInfo.LOG_TAG, "prompt result=dropped (sheet closed)")
-            }
+            flow.dispose()
         }
     }
 
@@ -204,9 +165,8 @@ fun MacPasswordSheet(
                     onClick = {
                         val v = vault ?: return@Button
                         val text = field.text
-                        busy = true
                         message = null
-                        begin(v, CharArray(text.length) { text[it] })
+                        flow.start(SetSteps(v, CharArray(text.length) { text[it] }))
                     },
                     enabled = PasswordSheetModel.saveEnabled(verdict, busy, state),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -262,31 +222,20 @@ private fun SecureWindow() {
     }
 }
 
-/** The sheet's gate, for the "Try face again" retry started from inside the gate's own callback. */
-private class GateRef {
+/** The sheet's [PromptPort]: the gate is made after the flow (its callback calls the flow), so it is set here. */
+private class GatePort : PromptPort {
     var gate: BiometricGate? = null
-}
 
-/** The Set waiting at the prompt: its session and the password copied from the field, zeroed when done. */
-private class PendingStore {
-    class Pending(
-        val session: PasswordVault.StoreSession,
-        val password: CharArray,
+    override fun launch(
+        cipher: Cipher,
+        copy: PromptCopy,
     ) {
-        fun zero() = password.fill('\u0000')
+        gate?.launch(cipher, copy)
     }
 
-    private var pending: Pending? = null
-
-    fun put(
-        session: PasswordVault.StoreSession,
-        password: CharArray,
-    ) {
-        pending?.zero()
-        pending = Pending(session, password)
+    override fun cancel() {
+        gate?.cancel()
     }
-
-    fun take(): Pending? = pending.also { pending = null }
 }
 
 /** Labels the device drivers look for. */
