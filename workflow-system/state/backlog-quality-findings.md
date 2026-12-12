@@ -328,3 +328,65 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Call `removeCallbacks` before `postDelayed`.
 - **Priority:** low
 - **Status:** pending
+
+# m2-wp4-keyboard-mode — 2026-12-11
+
+## SURFACE-2026-12-11-QUALITY-LAUNCH-KDOC-INTERLEAVE
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** ui/keyboard/Modifiers.kt:149
+- **Summary:** The `LaunchClaudesk` KDoc says "one run of queue items, so nothing else interleaves", but since WP4 P1.1 each item is its own HID-thread message: Bluetooth callbacks or a link drop can run between ⌘Space, the letters and Return.
+- **Why it matters:** A reader may rely on stronger atomicity than the queue gives.
+- **Suggested action:** Reword the KDoc (main-thread sends don't interleave; a link drop mid-run refuses the rest).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** hid/HidService.kt:173
+- **Summary:** `items.all { handler.post {…} }` stops at the first failed post; if the HID thread quits mid-batch, earlier items were taken, but `HidHub.send` shows NOT_RUNNING ("nothing sent").
+- **Why it matters:** A rare inaccurate notice.
+- **Suggested action:** Return how many items were taken, or word the notice for a partial send.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-IMETRANSLATOR-LIFETIME-KDOC
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** ui/keyboard/ImeTranslator.kt:34
+- **Summary:** The KDoc says "one instance per text input session", but `HidImeSink` keeps one translator for the screen's lifetime; it's correct only because SessionStart/SessionEnd reset `composing`.
+- **Why it matters:** The documented lifetime doesn't match the real one.
+- **Suggested action:** Say it is reset at session boundaries.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-SETSTATEIFNOSERVICE-PUBLIC
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** hid/HidHub.kt:183
+- **Summary:** `setStateIfNoService` is public while the hub's other state mutators are `internal`.
+- **Why it matters:** A wider API than needed.
+- **Suggested action:** Make it `internal` (MainActivity is in the same module).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-MOD-DESCRIPTION-CONSTANTS
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** ui/keyboard/ModifierRow.kt:81
+- **Summary:** Content descriptions come from `state.name.lowercase()` ("⌘ off/armed/locked"), and `check-adb-input-safety.sh` HID_LABELS and `drive-keyboard.sh` match those exact strings; renaming an enum constant would silently break both.
+- **Why it matters:** Hidden coupling between Kotlin enum names and shell pins.
+- **Suggested action:** Explicit description constants, like `DRY_RUN_BANNER`, and one source for `check-adb-input-safety.sh`'s HID_LABELS. While there, give the row keys unambiguous descriptions (e.g. "Esc key", "Left arrow key") and add them to HID_LABELS. The WP4 refactor added all four modifiers × three states, but left the bare row-key words out because they would match unrelated scripts (the remainder of review MAJOR "HID_LABELS coverage").
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-11-QUALITY-KEYMAPPERTEST-RELATIVE-PATHS
+- **Source:** feature:review-quality (ship 35d909d)
+- **Severity:** MINOR
+- **Location:** test KeyMapperTest.kt:103,170
+- **Summary:** The unit test reads `../probes/m2wp4/us-option-layer.tsv` and writes `build/keymap/keymap.tsv` relative to Gradle's working directory.
+- **Why it matters:** Implicit coupling to the working directory, and a side-effect artifact.
+- **Suggested action:** A system property set in app/build.gradle.kts, or a comment stating the contract.
+- **Priority:** low
+- **Status:** pending

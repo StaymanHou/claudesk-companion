@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP4 — Keyboard mode (typing, modifiers, non-ASCII, Launch Claudesk)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** refactor (complete)
 **Created:** 2026-12-11
 **Entry:** spec (complex feature)
 **WBS:** Milestone 2, WP4 (tasks 4.1–4.6); depends on WP2 (design A) and WP3 (HidService), both shipped.
@@ -356,10 +356,10 @@ No open unknowns. Next: `/feature-plan` (F4).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" in 19 s; unit tests 402, failures 0; `bash probes/test-check-probes.sh` → exit 0, 69 ok (after retargeting the 2 obsolete m2wp2-p2 fixtures, see ## Test Triage); `bash probes/check-probes.sh` → exit 0; device: `installDebug` + `probes/m2wp4/drive-keyboard.sh dry … tmp/p3-codify` → "0 failure(s)" (10 ok), then "hidDryRun=off".
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** feature-review-quality against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** feature-finalize (refactor done; WIP to archive, CHANGELOG, docs)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** finalize → reflect → handoff
 - **Open discoveries:** SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK (debug tooling)
 
 ## Test Triage — probes/test-check-probes.sh "m2wp2-p2 unguarded tap in the driver caught"
@@ -373,6 +373,46 @@ Classification: Obsolete test: this feature intentionally replaced what the test
 Confidence: high
 Evidence: the fixture appends `sh am start -a android.settings.SETTINGS` to the driver. Rule 4 of check-adb-input-safety.sh applies only to scripts that send input, and the stub sends none, so the launch isn't checked. That's correct for a script that can't type anywhere; the fixture relied on the old driver's taps.
 Action: retarget the fixture: append a guarded tap (`guard "$pkg"; sh input tap 1 2`) together with the launch, so the file is an input-sending script again and rule 4 must catch the other app. Then re-run. **Done:** passes (caught).
+
+## Refactor (F40, 2026-12-11)
+- **CRITICAL fixed:** the hold-to-repeat cancellation. `KeyRepeat.during(scope, send) { waitForUpOrCancellation() }` is an `inline` helper, so it can run inside Compose's restricted pointer scope. It starts the repeat and cancels it in a `finally`, so a gesture cancelled mid-hold (the key disabled when the link drops) stops the repeat. New ModifiersTest cases: "releasing the key stops the repeat" and "a gesture cancelled mid-hold … stops the repeat too". Mutation control: the `finally` removed → 1 failure; restored → pass. On device, hold ← 1 s → 15/16 keys, then nothing after release.
+- **MAJOR fixed:** `drive-keyboard.sh` `ui()` and `check-ime-bridge.sh`'s Gboard check grep a variable instead of piping into `grep -q`.
+- **MAJOR mostly fixed:** `HID_LABELS` now has all four modifiers × off/armed/locked, plus a self-test (65). The bare row-key words (Esc, Left …) are folded into backlog SURFACE-2026-12-11-QUALITY-MOD-DESCRIPTION-CONSTANTS (unambiguous descriptions + one source for the labels).
+- **Also:** `drive-keyboard.sh dry` waits up to 8 s for the dry-run banner instead of a fixed 1.5 s. A cold start right after `installDebug` failed the old wait (nothing was tapped; every tap is banner-gated). A force-stopped cold start then passed 10/10. That force-stop was a manual deviation from the "relaunch, never force-stop" rule, on our own app only.
+- **Evidence:** `./scripts/verify-auto.sh` → exit 0; unit tests 404, 0 failures; `probes/test-check-probes.sh` → exit 0 (69); `check-probes.sh` → exit 0; device `drive-keyboard.sh dry` → 0 failures (warm and cold), dry run off afterwards.
+
+## Code-Quality Review — m2-wp4-keyboard-mode
+
+(reviewer: code-quality-reviewer, ship 35d909d, 2026-12-11; 1 CRITICAL, 2 MAJOR, 6 MINOR; drive_mode autopilot → CRITICAL → refactor (F40). The 2 MAJORs ride along in the refactor because both concern the input-safety guard and are a few lines each. The 6 MINORs are auto-backlogged in backlog-quality-findings.md `# m2-wp4-keyboard-mode — 2026-12-11`.)
+
+### Strengths
+- The Option table comes from the Mac's own layout data and is checked against it again (UCKeyTranslate + exported TSV). Untypable characters come back as a sealed `TypeResult.Untypable`.
+- Redaction holds at every layer (`ImeCall`, `ImeAction.Type`, `WithMods.Send` toString), and `check-ime-bridge.sh` fails on any quoted-text IME line.
+- The WP3 paydown landed: one `dropLink()`, owner-checked state, settings read once and written only on the HID thread, and a `HidLink` seam with `HidHubTest`.
+- The safety tooling grew with the risk: `dry_tap`/`dry_hold` (banner-gated), rule 6 extended, the lib's own taps must follow `guard`, and the negative self-tests are there.
+- Decision logic is pure and unit-tested (`ModifierRowState`, `withMods`, `typeAreaLabel`, `controlsEnabled`, `LaunchClaudesk.items`, `KeyRepeat.whileHeld`). The WP2 probe paths are gone.
+
+### Issues
+**CRITICAL**
+- [ui/keyboard/ModifierRow.kt:117-123] Hold-to-repeat can run away. The repeat job runs in `rememberCoroutineScope()`, and `repeat.cancel()` runs only after a normal `waitForUpOrCancellation()` return, with no `try/finally`. `pointerInput(enabled)` restarts when `enabled` flips (the link drops), cancelling the gesture before `repeat.cancel()`. The orphan keeps calling `send()` every 50 ms; each refused send calls `requestConnect`, so once the link is back, Backspace or arrows hit whatever has the Mac's focus. Fix: `try { waitForUpOrCancellation() } finally { repeat.cancel() }` (or a child of the gesture scope), plus a test that flips `enabled` mid-hold.
+
+**MAJOR**
+- [probes/m2wp4/drive-keyboard.sh:44] `adb shell dumpsys window … | grep -q 'isKeyguardShowing=true' && …` under pipefail: the "never pipe into grep -q" convention. A SIGPIPE can let the locked-phone check pass silently. `dry_tap`/`guard` still re-check before every tap. Grep a variable instead.
+- [scripts/check-adb-input-safety.sh:40] `HID_LABELS` covers only ⌘'s states. ⌥/⌃/⇧ and Esc/Tab/arrows/Delete/Return also send HID, so a driver naming only those escapes rule 6.
+
+**MINOR**
+- [ui/keyboard/Modifiers.kt:149] The LaunchClaudesk KDoc says "nothing else interleaves", but per-item posting lets BT callbacks or a link drop run between items.
+- [hid/HidService.kt:173] `items.all { handler.post }` stops at the first failed post; part of the batch may already be taken while the notice says "nothing sent".
+- [ui/keyboard/ImeTranslator.kt:34] The KDoc says "one instance per session", but `HidImeSink` keeps one across sessions (reset at SessionStart/End).
+- [hid/HidHub.kt:183] `setStateIfNoService` is public; `internal` is enough.
+- [ui/keyboard/ModifierRow.kt:81] The content descriptions come from `state.name.lowercase()`, and shell pins and drivers match those exact strings; they should be explicit constants.
+- [test KeyMapperTest.kt:103,170] It reads `../probes/…` and writes `build/keymap/keymap.tsv` relative to the working directory, implicitly.
+
+### Assessment
+Careful work that advances the codebase: the paydowns landed, the pure/device split keeps the decision logic tested, and the input-safety posture is designed in. The one gap is the hold-to-repeat gesture's cancellation path, which can turn into a runaway Backspace on the shared Mac. Fix it before WP5 reuses the pattern for the trackpoint. The shell side drifts in two places: a forbidden `grep -q` pipe, and an HID-label list that covers one modifier out of four.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
 
 ## Discoveries
 [SURFACED-2026-12-11] Phase 2 verify-self — `--es fakePairedMac` doesn't drop a link that is already up: the app stays Connected to the real Mac, so a Gboard tap would still type there. Device checks that tap keys use the dry run; the fake Mac only after Disconnect→Connect. Logged as SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK.

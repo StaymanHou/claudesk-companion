@@ -116,7 +116,8 @@ adb shell dumpsys window </dev/null >"$work/window.txt" 2>/dev/null || { echo "a
 if grep -q 'isKeyguardShowing=true' "$work/window.txt"; then
   echo "the phone is locked (secure keyguard): unlock it first" >&2; exit 2
 fi
-adb shell settings get secure default_input_method </dev/null 2>/dev/null | grep -q "^$GBOARD/" \
+ime="$(adb shell settings get secure default_input_method </dev/null 2>/dev/null)"
+grep -q "^$GBOARD/" <<<"$ime" \
   || { echo "Gboard is not the default keyboard" >&2; exit 2; }
 
 relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }

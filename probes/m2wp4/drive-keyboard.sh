@@ -41,7 +41,9 @@ ok() { echo "ok   - $1"; }
 no() { echo "FAIL - $1"; fails=$((fails + 1)); }
 
 ui() { # fresh dump of every window → $out/ui.xml
-  adb shell dumpsys window </dev/null 2>/dev/null | grep -q 'isKeyguardShowing=true' && { echo "the phone is locked" >&2; exit 2; }
+  local w
+  w="$(adb shell dumpsys window </dev/null 2>/dev/null)"  # a variable, not a pipe into grep -q (pipefail + SIGPIPE)
+  grep -q 'isKeyguardShowing=true' <<<"$w" && { echo "the phone is locked" >&2; exit 2; }
   adb shell rm -f /sdcard/drive-keyboard.xml </dev/null >/dev/null 2>&1
   adb shell uiautomator dump --windows /sdcard/drive-keyboard.xml </dev/null >/dev/null 2>&1
   adb pull /sdcard/drive-keyboard.xml "$out/ui.xml" </dev/null >/dev/null 2>&1
@@ -76,8 +78,10 @@ dry() {
   trap 'log_stop; relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
   log_start
   relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
-  sleep 1.5; ui
-  has "$pkg" "Dry run — nothing reaches the Mac" || { no "no dry-run banner after relaunch"; return; }
+  # A cold start (e.g. right after installDebug) can take a few seconds to compose: wait for the banner.
+  local _
+  for _ in $(seq 1 16); do sleep 0.5; ui; has "$pkg" "Dry run — nothing reaches the Mac" && break; done
+  has "$pkg" "Dry run — nothing reaches the Mac" || { no "no dry-run banner within 8 s of the relaunch"; return; }
   local dpi px m n xy
   dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
   px=$(( 48 * dpi / 160 ))

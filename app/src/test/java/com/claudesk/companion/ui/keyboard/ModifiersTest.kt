@@ -7,6 +7,7 @@ import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.KeyMapper
 import com.claudesk.companion.hid.Usage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -151,5 +152,35 @@ class ModifiersTest {
             }
         }
         assertEquals(List<HidItem>(3) { HidItem.Key(Usage.LEFT) }, sent)
+    }
+
+    @Test
+    fun `releasing the key stops the repeat`() {
+        var sends = 0
+        runBlocking {
+            KeyRepeat.during(this, { sends++ }, wait = { delay(5) }) { delay(30) }
+            val atRelease = sends
+            delay(60)
+            assertEquals(atRelease, sends, "no key after release")
+        }
+        assertTrue(sends >= 2)
+    }
+
+    @Test
+    fun `a gesture cancelled mid-hold (the key disabled when the link drops) stops the repeat too`() {
+        var sends = 0
+        runBlocking {
+            try {
+                KeyRepeat.during(this, { sends++ }, wait = { delay(5) }) {
+                    delay(30)
+                    throw CancellationException("pointerInput restarted: enabled became false")
+                }
+            } catch (_: CancellationException) {
+            }
+            val atCancel = sends
+            delay(60)
+            assertEquals(atCancel, sends, "the repeat must not outlive a cancelled gesture")
+        }
+        assertTrue(sends >= 2)
     }
 }

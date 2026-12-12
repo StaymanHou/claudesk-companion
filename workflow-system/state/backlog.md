@@ -1,5 +1,11 @@
 # Backlog
 
+## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
+- **Pointer:** 6 MINOR findings from the WP4 code-quality review (KDoc accuracy ×2, a partial-batch notice, an API visibility, the enum-name ↔ shell-pin coupling, KeyMapperTest's relative paths). See [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode — 2026-12-11`. The CRITICAL and 2 MAJORs were fixed in WP4's refactor.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
+
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
 - **Target level:** product:wbs

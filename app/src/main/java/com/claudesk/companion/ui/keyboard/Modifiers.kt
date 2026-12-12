@@ -5,7 +5,10 @@ import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.KeyMapper
 import com.claudesk.companion.hid.Usage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A sticky modifier on the row (arch → "The modifier row"), with its HID bit and its key cap. */
 enum class StickyMod(
@@ -140,6 +143,35 @@ object KeyRepeat {
         while (true) {
             send()
             wait(EVERY_MS)
+        }
+    }
+
+    /** Start [whileHeld] in [scope]; the caller cancels the job when the hold ends. */
+    fun start(
+        scope: CoroutineScope,
+        send: () -> Unit,
+        wait: suspend (Long) -> Unit = { delay(it) },
+    ): Job = scope.launch { whileHeld(send, wait) }
+
+    /**
+     * One hold of a repeating key: the repeat runs while [release] does, and stops when it returns **or
+     * throws**. A gesture is cancelled, not released, when the key is disabled mid-hold (the link dropped,
+     * so `pointerInput(enabled)` restarts). Without the `finally`, the orphaned repeat kept sending every
+     * [EVERY_MS], and each refused key asked for a reconnect, so once the link came back the keys reached
+     * whatever had the Mac's focus (WP4 code-quality review, CRITICAL). `inline`, so [release] can call
+     * the gesture scope's restricted suspend functions (`waitForUpOrCancellation`).
+     */
+    inline fun <T> during(
+        scope: CoroutineScope,
+        noinline send: () -> Unit,
+        noinline wait: suspend (Long) -> Unit = { delay(it) },
+        release: () -> T,
+    ): T {
+        val repeat = start(scope, send, wait)
+        try {
+            return release()
+        } finally {
+            repeat.cancel()
         }
     }
 }

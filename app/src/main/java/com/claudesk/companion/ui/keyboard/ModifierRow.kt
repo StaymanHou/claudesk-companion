@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /**
  * The keys a soft keyboard lacks (arch → "The modifier row"), two rows of six, each at least 48 dp tall:
@@ -118,9 +117,7 @@ private fun RowScope.RowKeyCap(
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
                         awaitFirstDown()
-                        val repeat = scope.launch { KeyRepeat.whileHeld({ send.value() }) }
-                        waitForUpOrCancellation()
-                        repeat.cancel()
+                        KeyRepeat.during(scope, { send.value() }) { waitForUpOrCancellation() }
                     }
                 }
         } else {

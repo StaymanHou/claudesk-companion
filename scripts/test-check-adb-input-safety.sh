@@ -98,6 +98,8 @@ S
 }
 freshd; run; rc=$?; grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Launch Claudesk driver tapping only through dry_tap passes (no lib-mac-focus needed)" 0 $rc $?
 freshd; printf '%s\n' 'guard "$pkg"; adb shell input tap 3 4  # Type here' >>"$drv"; run; expect "rule 6: a direct tap on Type here (Gboard types on the Mac) caught" 1 $?
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="⇧ armed"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/shift.sh"; run
+expect "rule 6: a driver naming only another modifier (⇧ armed) and tapping directly caught" 1 $?
 freshd; printf '%s\n' 'adb shell am force-stop "$pkg"' >>"$drv"; run; expect "rules 1-4 apply to a dry_tap-only script (force-stop caught)" 1 $?
 freshd; sed -i '' '/lib-adb-guard.sh/d' "$drv"; run; expect "a dry_tap caller that doesn't source the lib caught" 1 $?
 freshd; awk 'BEGIN{d=0} /^dry_tap\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"
