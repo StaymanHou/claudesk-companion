@@ -18,6 +18,7 @@
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-COUNT-TAG-FILTER — `count` ignores every non-Companion line up front, with a fixture of failure-shaped lines on another tag.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-PIDFILE-TRUST — `soak.sh` kills only a pid that is still a `soak.sh start` stream, and the stream's waits are interruptible, so `stop` ends it at once.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-CLAUDE-MD-M2WP6-STRUCTURE — CLAUDE.md's project structure lists `probes/m2wp6/`.
+- **Product cycle complete:** Milestone 2 (keyboard & mouse mode): the phone now replaces the travel keyboard and mouse after login with its own signed app (Gboard typing with a real ⌘ and the Mac's whole Option layer, a laptop-style trackpad with Left/Right buttons, a Launch Claudesk key, and a link that blocks input until the Mac is ready), recorded as go, provisional until the operator's dogfood feedback confirms the full no-keyboard session and the soak.
 
 ## 2026-12-11
 

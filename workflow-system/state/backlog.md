@@ -4,13 +4,13 @@
 - **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
   - 3 MINOR: leftover trackpoint/nub names; the speed mode's restore; the dry_drag/hid_move duplication.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the MINORs fit any later pointer touch.
 
 ## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
 - **Pointer:** 6 MINOR findings from the WP4 code-quality review (KDoc accuracy ×2, a partial-batch notice, an API visibility, the enum-name ↔ shell-pin coupling, KeyMapperTest's relative paths). See [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode — 2026-12-11`. The CRITICAL and 2 MAJORs were fixed in WP4's refactor.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
 ## SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
@@ -24,7 +24,7 @@
   2. Record the counts and the operator's yes/no on the full session in `probes.md` §M2 acceptance, and turn the verdict from provisional to final.
   3. Any failed wake or fallback becomes a fix or a SURFACE.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (open on purpose: it awaits the operator's dogfood feedback and turns M2's verdict from provisional to final; M2 cycle closed 2026-12-12)
 
 ## SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT
 - **Source:** session-reflect (after M2 WP5)
@@ -34,7 +34,7 @@
 - **Context:** found at WP5 reflect by grepping for the pattern. Not triggered so far, because every WP4 Mac run had the greenlight.
 - **Suggested action:** call `_mac_greenlit` first in both functions (as `drive-pointer.sh macrun` now does), and add a stub-binary self-test like `probes/m2wp5/test-drive-pointer.sh` to `probes/m2wp4/test-drive-keyboard.sh`. A one-file task.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
@@ -44,7 +44,7 @@
 - **Context:** M2 WP4 Phase 2 verify-self, 2026-12-11. The runner noticed the strip still read Connected after the relaunch and didn't tap. It got a refusing state with Disconnect → Connect (the new service tries the fake Mac and fails after 5 s). From WP4 on, a Gboard tap with a live link types on the Mac.
 - **Suggested action:** Make `fakePairedMac=set` drop a live link to any other host (`dropLink` + disconnect), or have it refuse while connected. Note the caveat next to the extras in CLAUDE.md. Meanwhile, device checks that tap keys use `--ez hidDryRun true`.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT
 - **Source:** feature:verify-self (M2 WP3 Phase 3)
@@ -54,7 +54,7 @@
 - **Context:** M2 WP3 Phase 3, the "Forget this Mac?" dialog check, 2026-12-11. The dialog sat mid-screen, so that result holds.
 - **Suggested action:** take the screen size from `wm size` (live) or the `dumpsys window` display frame, not the dump's first node; add a dialog-rooted fixture to the self-test.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B
 - **Source:** feature:verify-codify (M2 WP3 Phase 1)
@@ -64,7 +64,7 @@
 - **Context:** M2 WP3 Phase 1 codify, 2026-12-11. The gate doesn't run the self-tests yet (SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS), so this hasn't bitten the gate. It will once it does.
 - **Suggested action:** print the scanner's output when 2b fails, run the suite in a loop until it reproduces, and make `fresh()` clear dot-entries too (or use a new mktemp dir per fixture). **Lead (2026-12-11, WP3 codify):** a pipefail + `| grep -q` SIGPIPE race made the guard pins and the wp5-p1 self-test nondeterministic; it was fixed in check-adb-input-safety.sh and check-probes.sh, after which 2b passed 3/3 full runs. Check whether 2b had the same cause (any remaining early-exit reader in a pipe under pipefail) before closing.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
 - **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
@@ -74,7 +74,7 @@
 - **Context:** M6 as planned needs a Claudesk-side stream of one workspace's CC pane plus input into it (an inbox feature-request), and the phone-side rendering. The idea swaps that for (1) a way to enable Remote Control on a specific session from the phone, which probably needs Claudesk (M5's link, or a hotkey/slash command in that session); (2) launching the Claude app, plus a deep link to the session, whose existence is unverified. **Conflicts with `[PRIOR: one-interface-no-app-switching]`**, which says never "go use the other tool for that", even when it's cheaper to build. The operator's own words now favour build cost for this content mode, so the prior may need narrowing (e.g. "controls stay in one app; a full content view may hand off to the official app"), or this stays a stopgap. Also touches `input-device-first` (session mode is the secondary content mode) and M7 (Remote Control may already cover remote use).
 - **Suggested action:** at M6 planning (or sooner, in a roadmap revision): (a) quick-research whether Claude Code Remote Control can be enabled per session non-interactively and whether the Claude Android app has a session deep link; (b) put the prior conflict to the operator: narrow the prior, or keep M6 native; (c) if adopted, M6 shrinks to "enable + open" and M7 may shrink too.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING
 - **Source:** feature:build (WP4b Phase 2)
@@ -143,13 +143,13 @@
   - 1 MAJOR: the gate doesn't run its guards' self-tests.
   - 3 MINOR: the safe-area guard ignores side insets; it breaks its exit-code contract on edge inputs; `Mode.fromName` has no production caller.
 - **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.
 
 ## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): MINOR, probe hooks in `src/main` (ProbeClip, DebugOverrides) rather than a debug source set. The unguarded-taps MAJOR and guard-pin-prefix MINOR were resolved 2026-12-11; the probe-flags MAJOR and edits-header MINOR by M2 WP4.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** a small task moving debug hooks to `src/debug` (WP4 added `hidDryRun` and `probeClipB64` there too).
 
 ## Code-quality findings — m2-wp3-hidservice (2026-12-11)
@@ -157,5 +157,5 @@
   - 1 MAJOR: Pair a Mac is consumed by the old Mac reconnecting (HostPolicy).
   - 2 MINOR: the connect-timeout snapshot; the strip's notice string match.
 - **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the HostPolicy pairing gap is a small task with tests before anyone switches Macs; the MINORs fit any later HidService touch.

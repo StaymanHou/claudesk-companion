@@ -1,12 +1,12 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09, from `research.md`). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09, from `research.md`; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -28,7 +28,7 @@ updated: 2026-12-09
 - Android builds deploy to a **physical phone over `adb`** (USB or wireless debugging). Docker Desktop on macOS cannot pass USB devices through, and the emulator has no Bluetooth HID, which is the app's core. The same reasoning Claudesk records for Tauri applies: the toolchain targets host hardware.
 - **Toolchain (installed at WBS WP3, 2026-12-08):** OpenJDK 21 (Homebrew `openjdk@21`; the Temurin cask needs sudo), the Android command-line tools (Homebrew cask `android-commandlinetools`) with `platform-tools`, `platforms;android-37.x` and `build-tools;37.0.0`, and `adb` from Homebrew `android-platform-tools`. Gradle comes from the wrapper. `JAVA_HOME` and `ANDROID_HOME` are set in `~/.zprofile`, so non-login shells (the agent's) run Gradle as `zsh -lc './gradlew …'`.
 - **Canonical commands** (all from the repo root):
-  - `./scripts/verify-auto.sh`: the **single per-phase verify-auto gate**. Runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then the manifest-permission guard (see "Security model").
+  - `./scripts/verify-auto.sh`: the **single per-phase verify-auto gate**. Runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug`, then the manifest-permission guard (see "Security model") and the input-safety pins (`scripts/check-adb-input-safety.sh`: every script that sends adb input uses the focus guard).
   - `./gradlew installDebug` (or `adb install -r app/build/outputs/apk/debug/app-debug.apk`) to deploy.
   - `adb logcat -s 'Companion:*'` to read the app's log tag.
   - `scripts/check-ui-safe-area.sh <package> "<expected text>"`: the on-device layout guard (app in front, phone unlocked). Every text-bearing or clickable node must lie inside the safe area read from `dumpsys window`. Self-tested from fixtures by `scripts/test-check-ui-safe-area.sh`.
@@ -71,7 +71,8 @@ flowchart LR
   - `sendChord(chord)`: press the modifiers + key, then release everything.
   - `sendText(text): TypeResult`: types what it can and reports untypable characters, never dropping them silently.
   - `sendPointer(dx, dy, buttons, wheel)`.
-  - `state: StateFlow<HidState>` (Unregistered / Registered / Connecting / Connected(device) / Error).
+  - `state: StateFlow<HidState>` (Unregistered / Registered / Connecting / Connected / Error). Which host is connected is the service's business (`HostPolicy`), not a field of the state.
+  - **As built (M2):** callers reach the service through `HidHub` (the process-wide handle) and enqueue `HidItem`s (key, chord, text, wait, pointer). The link and lifecycle rules are pure, unit-tested classes: `LinkController` (connect, readiness, retry, timeout), `HostPolicy` (which host is adopted), `IdleStopPolicy` and `UiPresence` (idle stop).
 - **`KeyMapper`** (`hid/`, **pure**): maps a character or named chord to an HID usage ID plus modifier bits, for a **US ANSI** Mac layout. It also builds the report descriptor bytes. Fully unit-tested; the layout assumption is checked live in M1.
 - **`Trackpad`** (`pointer/`, revised 2026-12-12 from a trackpoint): a laptop-style trackpad. One finger moves the pointer by its movement (position control, a mild speed-based gain), two fingers scroll, and a tap on the pad does nothing. Dedicated Left/Right click buttons sit below it. A frame-paced loop emits about 100 reports/s while a finger is down. One setting: pointer speed.
 - **`KeyboardMode`** (`ui/keyboard/`): a focused text field that forwards each committed character and IME action to `HidService.sendText`/`sendChord`, plus an on-screen row for what a soft keyboard lacks: ⌘ ⌥ ⌃ ⇧ as sticky modifiers, Esc, Tab, arrows, Enter, Delete. Also the **Launch Claudesk** macro (⌘Space → "Claudesk" → ↵, with short waits between steps).
@@ -98,16 +99,17 @@ flowchart LR
 
 ```
 app/src/main/java/com/claudesk/companion/
-  hid/        HidService, KeyMapper, HidDescriptor, ReportQueue
-  pointer/    Trackpad (UI), PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure), PointerController
+  hid/        HidService, HidHub, HidItem, HidState, LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), KeyMapper, HidDescriptor, PointerSink
+  settings/   CompanionSettings (DataStore)
+  pointer/    Trackpad (UI), PointerSpeedSheet, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll / ScrollMapper / ReportPacer (pure), PointerController
   companion/  ClaudeskActions, HidClaudeskActions
   speech/     Dictation
   secrets/    PasswordVault
   unlock/     Unlocker, HidUnlocker (D1)
-  ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
+  ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), companion/
 app/src/test/  pure JVM tests (KeyMapper, PointerMotion and the trackpad maths, HidClaudeskActions sequences, descriptor bytes)
-scripts/verify-auto.sh (M2), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256
-probes/       M1 probe notes and their checks (the throwaway harness is archived at tag m1-probe-harness)
+scripts/verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-adb-input-safety.sh, check-ui-safe-area.sh, check-ime-bridge.sh, check-hid-hello.sh, lib-adb-guard.sh + lib-mac-focus.sh (the phone-side and Mac-side input guards), test-*.sh
+probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp6/; the throwaway M1 harness is archived at tag m1-probe-harness)
 ```
 
 ## Data Flow (M2–M4)
@@ -129,7 +131,7 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad
 - **Wake log (the soak instrument):** every requested connect logs one line on tag `Companion`: `HID connect requested → ready in <N> ms` or `HID connect failed after <N> ms` (revised 2026-12-11; a connect the Mac starts logs `HID link ready (Mac-initiated)`). Refused input logs `HID input refused (…)`. The soak counts failed connects from logcat. Debug builds can trigger a connect with no keys (`am start … --ez hidConnect true`).
 - **Never send without a connected host.** The service, not the UI, owns "which host is connected". That's the structural answer to WP1's first-connect gotcha (input not arriving until the off-the-shelf app's screens were worked), which the M2 pairing check tests directly: pair, then type at once.
 - **Pairing:** Mac-initiated, as in WP1. The app asks for `BLUETOOTH_ADVERTISE` and makes the phone discoverable (`ACTION_REQUEST_DISCOVERABLE`); the Mac's Bluetooth settings connect; both sides confirm numeric comparison; the app stores the Mac's address in DataStore as `pairedMac`. macOS's Keyboard Setup Assistant may open: choose ANSI. **Host policy (WP3, `HostPolicy`):** during the Pair a Mac window (120 s) the first Computer-class host that connects becomes `pairedMac`. With none remembered, a bonded computer is adopted automatically (this is how the M1 bond was taken on without re-pairing). **Forget this Mac** clears `pairedMac` and turns that automatic adoption off, so the still-bonded Mac isn't re-adopted; the app then tells the operator to remove the bond on both sides (no public API removes a bond). Any other host is disconnected and gets no reports. No `BLUETOOTH_SCAN`, no Companion Device Manager (the Mac finds the phone, not the other way round).
-- **Lifecycle:** the foreground service (`connectedDevice` type, same type in manifest and `startForeground`) starts with the app's UI and holds the registration while the app is visible or recently used. It unregisters and stops on an explicit "Disconnect" in the app or when the UI has been gone for a while (the exact policy is a WBS detail). Nothing stays registered after the service stops (WP4b showed the clean `unregistered` path).
+- **Lifecycle:** the foreground service (`connectedDevice` type, same type in manifest and `startForeground`) starts with the app's UI and holds the registration while the app is visible or recently used. It unregisters and stops on an explicit "Disconnect" in the app (held until Connect) or 10 minutes after the UI leaves (idle stop, a setting). Nothing stays registered after the service stops (WP4b showed the clean `unregistered` path).
 
 ### Report descriptor (`HidDescriptor`, pure, unit-tested bytes)
 - Report 1, keyboard: the standard 8-byte boot-style report (modifier byte, reserved, 6 key slots). Same layout as the M1 harness.
@@ -165,7 +167,7 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad
 - **Pacing:** a `withFrameNanos` loop while a finger is down, coalesced to **about 100 reports/s** (at most one per frame), with a **sub-count remainder** and the ±127 split. No all-zero reports.
 - **Two fingers scroll** (`TwoFingerScroll`, pure): the midpoint's movement goes to `ScrollMapper` → wheel (up = positive) and AC Pan. It re-anchors when a finger lands or lifts. Once fewer than two fingers remain, the rest of the touch does nothing (operator decision).
 - **A tap on the pad does nothing** (operator). No tap-to-click and no tap-and-drag. Clicks come only from the **dedicated Left/Right buttons** (tap = click; hold Left + move a finger on the pad = drag).
-- **Stop rules:** every gesture runs through `PointerController` (`push`/`scroll`/`holdButton`), whose `finally` stops it when the gesture is cancelled (link drop, keyboard up, app leaves). A cancelled hold sends buttons-up only while the link is ready. Each gesture logs once (`PointerSink`), never per report and never coordinates.
+- **Stop rules:** every gesture runs through `PointerController` (`push`/`scroll`/`holdButton`), whose `finally` stops it when the gesture is cancelled (link drop, keyboard up, app leaves). A cancelled hold sends buttons-up only while the link is ready. A Left/Right hold lasts until that finger lifts, even if it slides off the button (M2 WP6, `awaitLift`). Each gesture logs once (`PointerSink`), never per report and never coordinates.
 - **Setting:** pointer speed, 0.25–4× (default 1×), in the Speed panel. The Mac's Mouse → Tracking speed applies on top.
 
 ### UI shell
@@ -176,7 +178,7 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad
 
 ### M2 verification additions
 - **verify-self (agent):** install over adb; logcat wake lines; `ioreg -r -c IOHIDDevice` captured while the phone sends input; phone-typed text read back from a scratch TextEdit file: the ASCII corpus, the Option-sequence table, and chords like ⌘A / ⌘C / ⌘V in that file.
-- **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (about 60 min connected-idle with occasional typing; failed wakes counted from logcat, target zero); **pointer feel** notes on the trackpad, and the speed default.
+- **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (re-scoped at WP6, since our link doesn't idle: wakes after forced drops, such as Disconnect/Connect, Mac sleep or out of range, counted from the app's log by `probes/m2wp6/soak.sh`; a pass is no failed wakes, no unresolved connects, no send failures; the hour itself was deferred to dogfooding); **pointer feel** notes on the trackpad, and the speed default.
 
 ## Security model
 
@@ -196,7 +198,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 
 - **verify-auto:** `./scripts/verify-auto.sh` (lint, ktlint, unit tests, assemble, merged-manifest permission guard).
 - **verify-self:** the agent installs on the development phone (the Pixel 8a) over `adb` and reads `adb logcat`. It **cannot** observe the Mac side of HID by itself, except through Mac-side instruments it can run:
-  - `ioreg -r -c IOHIDDevice`, captured **while the phone is sending input**, to confirm a live HID keyboard + mouse (`system_profiler SPBluetoothDataType` shows the phone as "Mobile Phone" and not connected whenever it's idle, because the link is on demand: M1 WP1);
+  - `ioreg -r -c IOHIDDevice`, captured **while the phone is sending input**, to confirm a live HID keyboard + mouse (`system_profiler SPBluetoothDataType` shows the phone as "Mobile Phone", and not connected whenever the link is down; M1's off-the-shelf app idled the link off, while our own link stays up);
   - a scratch text file or a `TextEdit` window it reads back after phone-typed input;
   - `log stream --predicate 'subsystem == "com.apple.bluetooth"'` for drops.
 
@@ -251,3 +253,7 @@ Decision: HID code provenance is our own code + Apache-2.0 WearMouse, no GPL (op
 ## Revision 2026-12-12 (M2 WP5: trackpad)
 
 The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a scroll strip) is replaced by a **trackpad**: position control with a mild speed-based gain and a 1€ filter, two-finger scroll, no tap action, and dedicated Left/Right buttons. This was the operator's call at WP5 verify-human, after they tried the trackpoint on the Pixel. Pointer reports are unchanged (same descriptor, same queue item), and so are the stop rules and the per-gesture logging. Settings: `pointerSpeed` replaces the trackpoint parameters and the negative-inertia switch. See "Trackpad" in Milestone 2 design detail and the Key Decision.
+
+## Revision 2026-12-12 (M2 cycle close: resync to the code)
+
+`product-finalize` checked this doc against the built app. No design changed. The edits record what the code shows: `HidHub`/`HidItem` and the pure link classes (`LinkController`, `HostPolicy`, `IdleStopPolicy`, `UiPresence`) in the package layout; the `settings/` package; `HidState.Connected` carries no device; the gate's input-safety pins; the 10-minute idle stop; the click hold lasting until lift (WP6); the soak re-scoped to wakes after forced drops; and that our link stays up rather than idling off.
