@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -166,10 +167,10 @@ private fun ClickButton(
             }.pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 awaitEachGesture {
-                    awaitFirstDown().consume()
+                    val down = awaitFirstDown().also { it.consume() }
                     pressed = true
                     try {
-                        controller.holdButton(bit) { waitForUpOrCancellation() }
+                        controller.holdButton(bit) { awaitLift(down.id) }
                     } finally {
                         pressed = false
                     }
@@ -182,6 +183,19 @@ private fun ClickButton(
             color = if (pressed && enabled) colors.onPrimary else colors.onSurface.copy(alpha = alphaFor(enabled)),
             style = MaterialTheme.typography.titleMedium,
         )
+    }
+}
+
+/**
+ * Wait until pointer [id] lifts, wherever it is now. Unlike `waitForUpOrCancellation`, a finger that slides
+ * off the button (a thumb drifting during a hold-Left drag) keeps the hold; only a lift (or a pointer
+ * that disappears from the stream) ends it. Cancellation still propagates, so `holdButton`'s `finally`
+ * releases the button when the gesture is cancelled (link drop, keyboard up, app gone).
+ */
+private suspend fun AwaitPointerEventScope.awaitLift(id: PointerId) {
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: return
+        if (!change.pressed) return
     }
 }
 

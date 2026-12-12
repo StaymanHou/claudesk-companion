@@ -14,6 +14,19 @@
 - **Status:** pending
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
+## SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
+- **Source:** feature:verify-human (M2 WP6 Phase 3)
+- **Target level:** product:wbs (M2 exit criteria)
+- **Type:** gap
+- **Summary:** M2's two time-bound exit criteria were deferred by the operator to natural dogfooding: a full working session with no physical keyboard or mouse, and about an hour of use with no failed wakes after forced drops (Disconnect/Connect, Mac sleep/wake, out of range). The hold-Left drag with thumb drift (fixed at WP6) also hasn't been tried in hand yet.
+- **Context:** WP6, 2026-12-12. Operator: "I won't be using it for 1 hour tho. I guess i'll just naturally dogfood it once it's released. and provide feedback afterward." `probes.md` §M2 acceptance records M2 as **go, provisional**. The soak capture keeps running on the release app (`probes/m2wp6/run-2026-12-12/`, gitignored), so natural use is counted.
+- **Suggested action:** when the operator gives feedback:
+  1. Run `bash probes/m2wp6/soak.sh stop probes/m2wp6/run-2026-12-12`. If the stream died (Mac reboot), use `soak.sh count probes/m2wp6/run-2026-12-12/logcat.txt` instead.
+  2. Record the counts and the operator's yes/no on the full session in `probes.md` §M2 acceptance, and turn the verdict from provisional to final.
+  3. Any failed wake or fallback becomes a fix or a SURFACE.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT
 - **Source:** session-reflect (after M2 WP5)
 - **Target level:** product:wbs

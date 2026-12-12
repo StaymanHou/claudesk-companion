@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * - a held button is cleared, and its buttons-up report goes out only if the link is still ready. If it
  *   isn't, the Mac's own disconnect has already released it.
  * The functions are `inline` (like `KeyRepeat.during`) so `release` can call the gesture scope's
- * restricted suspend functions (`waitForUpOrCancellation`).
+ * restricted suspend functions (the button's `awaitLift`).
  */
 class PointerController(
     @PublishedApi internal val open: () -> PointerSink = { HidHub.openPointerSink() },
@@ -31,8 +31,10 @@ class PointerController(
     internal var held: Int = 0
 
     /**
-     * Hold [button] down while [release] runs (it returns when the finger lifts): press now, buttons-up in
-     * the `finally`. A tap is a hold with an immediate release: a click.
+     * Hold [button] down while [release] runs: press now, buttons-up in the `finally`. [release] returns
+     * when the finger **lifts**, wherever it is by then (the button's `awaitLift`: sliding off the button
+     * keeps the hold, so a hold-Left drag doesn't drop early), or throws when the gesture is cancelled.
+     * A tap is a hold with an immediate release: a click.
      */
     inline fun <T> holdButton(
         button: Int,

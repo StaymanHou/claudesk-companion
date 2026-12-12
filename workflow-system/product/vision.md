@@ -1,7 +1,7 @@
 ---
 stage: vision
 state: complete
-updated: 2026-12-07
+updated: 2026-12-12
 ---
 
 # Vision — Claudesk Companion
@@ -20,7 +20,7 @@ A second, smaller problem: in a conference room the operator may want to leave t
 
 One interface with **three modes**, switched in one tap:
 
-1. **Keyboard & mouse mode.** The phone presents itself to the Mac as a Bluetooth keyboard + pointing device (Android's Bluetooth HID-device API), so it works with **no software on the Mac** and **before login**. Typing uses the phone's own keyboard; pointing uses an on-screen trackpoint (IBM TrackPoint "red dot" feel), not a full-screen touchpad. Includes a **biometric password key**: the Mac login password is stored on the phone, encrypted and gated behind a fingerprint/face check, and typed as keystrokes at the login or FileVault screen. Includes a **one-press "launch Claudesk"** macro.
+1. **Keyboard & mouse mode.** The phone presents itself to the Mac as a Bluetooth keyboard + pointing device (Android's Bluetooth HID-device API), so it works with **no software on the Mac** and **before login**. Typing uses the phone's own keyboard; pointing uses an on-screen laptop-style trackpad with dedicated Left/Right click buttons. Includes a **biometric password key**: the Mac login password is stored on the phone, encrypted and gated behind a fingerprint/face check, and typed as keystrokes at the login or FileVault screen. Includes a **one-press "launch Claudesk"** macro.
 2. **Companion mode** (the core). A Codex-Micro-style control surface for Claudesk:
    - **Agent keys**: one per open workspace, showing the workspace name + its status dot (idle / running / awaiting input / background work, the same states Claudesk's filmstrip shows); press one to bring that workspace to center stage.
    - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), the result delivered into the focused workspace's Prompt panel.
@@ -60,7 +60,7 @@ Implications:
 
 1. **An input device first; a condensed output device second — when the Mac's screen is in view.** The Mac's screen stays the primary display. The phone shows only what an input device needs (status, a selection, a mode); the session view is an occasional mode, and the right panel (editor, diff, docs) stays on the Mac. **In remote use** (Mac out of sight) the phone may show content, but still only one workspace's CC session, never the right panel. So **session mode ships before, or with, the remote milestone**: without it a remote operator cannot read an `AskUserQuestion`'s options.
 2. **One app, one interface.** Keyboard & mouse, companion, and session modes live in one app and one tap apart. The operator should never have to switch apps (or pair a different device) to move between them. A rough, clustered first version is fine; the end state is integrated.
-3. **Feasibility before features.** Every risky premise is proven on real hardware before anything is built on it: the phone as a Bluetooth keyboard at the FileVault unlock screen, HID typing of dictated text, the trackpoint feel. Off-the-shelf apps are acceptable instruments for the first probes.
+3. **Feasibility before features.** Every risky premise is proven on real hardware before anything is built on it: the phone as a Bluetooth keyboard at the FileVault unlock screen, HID typing of dictated text, the trackpad feel. Off-the-shelf apps are acceptable instruments for the first probes.
 4. **Reuse Claudesk before extending it.** If an existing Claudesk hotkey or surface does the job over the HID channel, use it. Ask Claudesk for a new listener or API only where something must flow back to the phone or work out of Bluetooth range.
 5. **The network channel is a remote shell; secure it as one.** Claudesk runs Claude Code in yolo mode, so anything that can inject text into a session can run commands on the Mac. The listener requires explicit pairing and authentication, is never reachable from an open network, and its remote form goes over Tailscale only.
    **Stored login password (accepted 2026-12-07 grill, under five conditions):** (1) encrypted under a hardware-backed Keystore key (StrongBox on the Pixel 8a); (2) a fresh strong-biometric check on **every** use, no validity window; (3) the key is invalidated on new biometric enrollment; (4) excluded from Android/Google backup; (5) typed only over the HID link to the paired Mac, and **never followed by an automatic Enter**, so a mis-aimed press cannot submit the password into whatever has focus.

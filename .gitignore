@@ -4,6 +4,8 @@ __pycache__/
 *.pyc
 tmp/
 tests/results/*.json
+# Raw soak captures (M2 WP6): logcat of the operator's real session; only the counts go into probes.md
+probes/m2wp6/run-*/
 .playwright-mcp/
 
 # Per-machine Claude Code state (NOT shared between developers)

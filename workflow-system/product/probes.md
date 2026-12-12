@@ -1,7 +1,7 @@
 ---
 stage: probes
 state: complete
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # Probes: evidence and verdicts (Milestones 1–2)
@@ -411,3 +411,42 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 - **Where both exist, the single key wins** (`Î` = ⌥⇧D, not ⌥I then ⇧I).
 
 **Result:** `KeyMapper`'s table has 223 rows (95 printable ASCII + 128 Option-layer characters). Every row matched the layout data (`rows=223 mismatches=0`). A deliberately broken row (`é` → ⌥E A) was reported as a mismatch (`got U+00E1`, exit 1).
+
+## M2 acceptance (WP6, 2026-12-12)
+
+**What was run:** the release build on the `<pixel>`, a fix for the drag hold, and the soak instrument. The hour-long acceptance session (the soak with forced drops, and a full working session with no physical keyboard or mouse) was **deferred by the operator to natural dogfooding**: "I won't be using it for 1 hour tho. I guess i'll just naturally dogfood it once it's released. and provide feedback afterward." Tracked as backlog SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
+
+**Release build:**
+- `assembleRelease`, signed by the pinned release key (`scripts/check-release-signing.sh`).
+- The merged manifest has 6 permissions and no `INTERNET`.
+- `adb install -r` over the WP1-era release install (same key, so data is kept). No developer-verification prompt.
+- **First launch** showed the runtime-permission dialog, because that install had never been granted any. The three permissions (Bluetooth connect/advertise, notifications) were granted with `adb shell pm grant`.
+- **Hand-over:** the debug app's HID service was stopped first (`--ez hidDisconnect true`). The release app then registered, auto-adopted the bonded `<mac-mini>`, and logged "connect requested → ready in 2116 ms".
+- The Mac's `ioreg` shows one Bluetooth HID device, vendor 0x00E0, with usages (1,6) keyboard and (1,2) mouse.
+- The safe-area guard passes on the release app.
+
+**Drag hold (backlog MAJOR SURFACE-2026-12-12-QUALITY-BUTTON-HOLD-ENDS-ON-SLIDE-OFF):**
+- **The bug:** a Left/Right hold ended when the thumb slid off the button, because `waitForUpOrCancellation` returns on leaving bounds.
+- **The fix:** the hold now waits for that pointer to lift (`awaitLift`).
+- **The check:** `probes/m2wp5/drive-pointer.sh dry` gained a slide-off case. A 2.4 s drag from Left click onto the pad logs one gesture, "2 reports (buttons=1 motion=0 scroll=0 ms=4639)". The new `ms=` field is the press → lift length, so an early release would read about 500.
+- Not yet tried in hand: that is part of the dogfood feedback.
+
+**Soak instrument (`probes/m2wp6/soak.sh`):**
+- **Reshaped** per SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE: our link stays up, so it counts wakes after **forced drops** rather than idle wakes.
+- **Data source:** it parses the app's own wake log (`LinkController`: "connect requested → ready in N ms", "link ready (Mac-initiated)", "connect failed after N ms") and `HidService`'s state, refusal and stop lines.
+- **Output:** `wakes`, `drops`, `failed_wakes`, `down_at_end`, `refused`, `send_failed` and stop reasons. It adds battery drain when the phone is unplugged at both ends.
+- **Self-test** (`test-soak.sh`, run by `probes/test-check-probes.sh`): fixture logs, a stub adb, and a pin that fails if the app renames a line the soak counts.
+- **Capture:** running since 11:33 on the release app's uid (`probes/m2wp6/run-2026-12-12/`, gitignored), so natural use is counted. At WP6 close it held only the operator's typing (soft-keyboard bridge lines: lengths and key codes, no text): `wakes=0 drops=0 failed_wakes=0 down_at_end=0`. It started on mains power at 100%, so its battery line will read n/a unless the phone is unplugged at both start and stop.
+
+**Pointer:**
+- Trackpad feel: the operator says "all good". It was approved in hand at WP5 (2026-12-12).
+- **Pointer-speed default:** **1.00×**, kept (operator).
+
+**Verdicts:**
+- **Release build installed and live:** go.
+- **Trackpad feel / speed default:** go, 1.00×.
+- **Soak (failed wakes after forced drops, target 0):** **not run**. The instrument is ready; the measurement comes from dogfooding.
+- **Full session with no physical keyboard or mouse:** **not run**. The operator's dogfood feedback answers it.
+
+**M2 verdict: go, provisional.** Every M2 deliverable is built and verified on the device. The two exit criteria that need an hour of the operator's real use (the full session, and the soak with no failed wakes) close with the dogfood feedback. Any failure it reports becomes a fix or a backlog item.
+

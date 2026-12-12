@@ -11,9 +11,10 @@ class PointerSinkTest {
     private val logged = mutableListOf<String>()
     private val delivered = mutableListOf<HidItem.Pointer>()
     private var ready = true
+    private var clock = 1_000L
 
     private fun sink(dryRun: Boolean = false) =
-        HubPointerSink(dryRun = dryRun, linkReady = { ready }, deliver = { delivered += it }, log = { logged += it })
+        HubPointerSink(dryRun = dryRun, linkReady = { ready }, deliver = { delivered += it }, log = { logged += it }, nowMs = { clock })
 
     private val move = HidItem.Pointer(dx = 3, dy = -2)
 
@@ -42,10 +43,21 @@ class PointerSinkTest {
         repeat(150) { s.send(move) }
         s.send(HidItem.Pointer(buttons = 1, dx = 1))
         s.send(HidItem.Pointer(wheel = 2))
+        clock += 2_345
         s.close()
         s.close() // idempotent
         assertTrue(delivered.isEmpty())
-        assertEquals(listOf("HID dry-run: pointer gesture 152 reports (buttons=1 motion=751 scroll=2)"), logged)
+        assertEquals(listOf("HID dry-run: pointer gesture 152 reports (buttons=1 motion=751 scroll=2 ms=2345)"), logged)
+    }
+
+    @Test
+    fun `a dry-run button hold logs its length from open to close (press to lift)`() {
+        val s = sink(dryRun = true)
+        s.send(HidItem.Pointer(buttons = 1))
+        clock += 4_800 // the finger slid off the button and lifted 4.8 s later
+        s.send(HidItem.Pointer(buttons = 0))
+        s.close()
+        assertEquals(listOf("HID dry-run: pointer gesture 2 reports (buttons=1 motion=0 scroll=0 ms=4800)"), logged)
     }
 
     @Test

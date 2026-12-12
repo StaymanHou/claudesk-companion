@@ -16,6 +16,9 @@ Audience: the single operator. A personal tool, sideloaded, no Play Store. The r
 ## Tech Stack
 
 - **Kotlin** + **Jetpack Compose** (Material 3, **dark only**), single `:app` module, application id `com.claudesk.companion`, **minSdk 31**. **Debug builds install as `com.claudesk.companion.debug`**, a separate app beside the release one, so launch/check the id that matches the build you just installed (`am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity` for debug; `com.claudesk.companion/.MainActivity` for release).
+  - **Run one of the two apps' HID service at a time** (M2 WP6; what happens when both register wasn't tested).
+    - To switch from debug to release: stop the debug service with `am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity -f 0x10008000 --ez hidDisconnect true` (it logs "HID unregistered and proxy closed"), then launch release. Release auto-adopts the bonded Mac and is ready in ~2 s.
+    - A first launch asks for Bluetooth connect/advertise and notifications in a system dialog. Grant them with `adb shell pm grant com.claudesk.companion android.permission.<P>`; never tap into the permission controller.
 - **Bluetooth HID:** platform `android.bluetooth.BluetoothHidDevice` (Classic HID device role), one keyboard + mouse report descriptor. No third-party Bluetooth library.
 - **Secrets:** `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key (StrongBox when available).
 - **Speech:** platform `SpeechRecognizer`, on-device when available.

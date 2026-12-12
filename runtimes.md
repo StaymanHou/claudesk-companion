@@ -9,11 +9,24 @@ updated: 2026-12-12
 - **Last:** 53s (2026-12-09), cold: the first product build on this host (Gradle 9.9.3 wrapper already cached by the M1 harness; the ktlint-gradle and JUnit downloads included). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
 - **Use timeout:** 140000
 - **History:**
+  - 20s — 2026-12-12 (after `gradlew clean`, M2 WP6 last-phase codify)
   - 15s — 2026-12-12 (after `gradlew clean`, M2 WP5 Phase 3 codify, 451 tests; timeout kept at the cold figure)
   - 19s — 2026-12-11 (M2 WP4 Phase 3 codify, full gate after source changes; warm)
   - 8s — 2026-12-11 (after `gradlew clean`, M2 WP3 ship; Gradle caches warm)
   - 6s — 2026-12-11 (warm; timeout kept at the cold figure)
   - 53s — 2026-12-09 (cold)
+
+## zsh -lc './gradlew assembleRelease'
+- **Last:** 23s (2026-12-12), warm Gradle daemon and caches (M2 WP6). Run `scripts/check-release-signing.sh` after it.
+- **Use timeout:** 140000 (kept at the gate's cold figure)
+- **History:**
+  - 23s — 2026-12-12
+
+## bash probes/test-check-probes.sh
+- **Last:** 110s (2026-12-12), all guard self-tests (71), M2 WP6.
+- **Use timeout:** 240000
+- **History:**
+  - 110s — 2026-12-12
 
 ## cd probes/harness && ./gradlew assembleDebug
 - **Last:** 144s (2026-12-08), cold: first-ever build on this host (43s wrapper/plugin resolution + 101s dependency download and build). A warm rebuild takes ~20s.

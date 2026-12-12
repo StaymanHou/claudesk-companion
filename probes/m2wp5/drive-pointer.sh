@@ -11,6 +11,9 @@
 #         - a resting finger (1 s) and a tap on the pad → no gesture line at all (they send nothing);
 #         - a Left click tap → one gesture of 2 reports, 1 with buttons (press, then buttons-up);
 #         - a Right click tap → the same.
+#         - (WP6) a Left hold whose thumb slides off the button onto the pad (a 2.4 s `dry_drag`) keeps
+#           the press until the lift: exactly one gesture, 2 reports, 1 with buttons, no motion (the pad
+#           never sees that finger), and its logged length ms >= 2000 (an early release reads ~500).
 #       Two-finger scroll can't be driven (adb `input` is one finger): unit tests and the Mac check cover it.
 #       Ends by relaunching with the dry run off.
 #   probes/m2wp5/drive-pointer.sh disabled <package> <out-dir>
@@ -37,7 +40,7 @@
 # environment, 3 aborted by a guard (nothing was sent), 4 no MAC_GREENLIGHT.
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,36p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" >&2; exit 2; }  # the whole header
 mode="$1" pkg="$2" out="$3"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -136,7 +139,30 @@ dry() {
       no "$b tap: no pointer-gesture line"
     fi
   done
+  slide_off "$cy"
   grep -q 'HID input refused\|HID pointer refused' "$out/logcat.txt" && no "logcat shows refused input in the dry run"
+}
+
+slide_off() { # <pad-centre-y>: a Left hold that slides off the button onto the pad keeps the press until the lift
+  local x1 y1 x2 y2 lx ly m l n held
+  read -r x1 y1 x2 y2 <<<"$(box "Left click")" || { no "slide-off: no Left click on screen"; return; }
+  lx=$(( (x1 + x2) / 2 )); ly=$(( (y1 + y2) / 2 ))
+  # A 2.4 s drag (12 steps; adb's per-call overhead makes it longer) from the button's centre to the pad's
+  # centre: the finger leaves the button within the first ~0.5 s and stays down on the pad until the lift.
+  # The sink logs the gesture's length (open → close = press → lift) as ms=: a hold that ended when the
+  # finger left the button would read ~500, one that lasts to the lift reads >= the drag's 2400 ms.
+  m=$(mark); dry_drag "$pkg" "$lx" "$ly" "$lx" "$1" 2400 12
+  if l="$(gesture_line "$m" 3)"; then
+    n="$(grep -c -F 'HID dry-run: pointer gesture' <<<"$(since "$m")")"
+    held="$(field ms "$l")"
+    if [[ "$n" == 1 && "${l%% reports*}" == 2 && "$(field buttons "$l")" == 1 && "$(field motion "$l")" == 0 && "${held:-0}" -ge 2000 ]]; then
+      ok "slide-off: the press lasted to the lift, ${held} ms ($l)"
+    else
+      no "slide-off: $n gesture line(s), first $l (want 1: 2 reports, buttons=1, motion=0, ms >= 2000)"
+    fi
+  else
+    no "slide-off: no pointer-gesture line after the lift"
+  fi
 }
 
 disabled() {
