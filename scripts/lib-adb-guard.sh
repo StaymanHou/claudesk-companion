@@ -21,6 +21,12 @@
 #   dry_hold <pkg> <x> <y> <ms>
 #       (M2 WP4) Like dry_tap, but presses for <ms> before lifting: a long press (a sticky modifier's
 #       lock) or a held key (hold-to-repeat). Same banner check and guard; a touch stream, not a swipe.
+#   dry_drag <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
+#       (M2 WP5) Like dry_hold, but the finger moves: down at (x1,y1), then [steps] (default 8) MOVEs
+#       spread over <ms> to (x2,y2), then up there. A one-finger trackpad move. Same banner check
+#       and guard; a touch stream (motionevent), never `input swipe`. One finger only (adb `input` has no
+#       multi-touch), so two-finger scroll and a Left-click hold *during* a move are unit-test and
+#       Mac-side checks, not this.
 #   relaunch <pkg> [am start args…]
 #       Starts <pkg>'s MainActivity with NEW_TASK | CLEAR_TASK (-f 0x10008000), which recreates it
 #       fresh without stopping it first, then waits (read-only, up to ~5 s) for its window to take
@@ -92,4 +98,22 @@ dry_hold() { # <pkg> <x> <y> <ms>
   adb shell input motionevent DOWN "$2" "$3" </dev/null
   sleep "$(awk -v ms="$4" 'BEGIN { printf "%.3f", ms / 1000 }')"
   adb shell input motionevent UP "$2" "$3" </dev/null
+}
+
+dry_drag() { # <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
+  [[ $# -eq 6 || $# -eq 7 ]] || { echo "dry_drag: usage: dry_drag <pkg> <x1> <y1> <x2> <y2> <ms> [steps]" >&2; exit 2; }
+  if ! _dry_run_shown "$1"; then
+    echo "ABORT: $1 isn't showing its dry-run banner ('$DRY_RUN_BANNER'); the drag could reach the Mac, so nothing was sent" >&2
+    exit 3
+  fi
+  local steps="${7:-8}" i x y pause
+  pause="$(awk -v ms="$6" -v n="$steps" 'BEGIN { printf "%.3f", ms / 1000 / n }')"
+  guard "$1"
+  adb shell input motionevent DOWN "$2" "$3" </dev/null
+  for i in $(seq 1 "$steps"); do
+    x=$(( $2 + ($4 - $2) * i / steps )); y=$(( $3 + ($5 - $3) * i / steps ))
+    adb shell input motionevent MOVE "$x" "$y" </dev/null
+    sleep "$pause"
+  done
+  adb shell input motionevent UP "$4" "$5" </dev/null
 }

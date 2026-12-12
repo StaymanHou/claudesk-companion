@@ -104,6 +104,15 @@ freshd; printf '%s\n' 'adb shell am force-stop "$pkg"' >>"$drv"; run; expect "ru
 freshd; sed -i '' '/lib-adb-guard.sh/d' "$drv"; run; expect "a dry_tap caller that doesn't source the lib caught" 1 $?
 freshd; awk 'BEGIN{d=0} /^dry_tap\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"
 run; expect "lib: dry_tap's tap without a guard line before it caught" 1 $?
+# rule 6 (WP5): the pointer pad's labels send HID input too; dry_drag is an allowed way to drive them
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_drag "$pkg" 1 2 3 4 1000  # Trackpad' >"$root/probes/x/nub.sh"; run; rc=$?
+grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Trackpad driver dragging only through dry_drag passes" 0 $rc $?
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="Left click"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/click.sh"; run
+expect "rule 6: a direct tap on Left click caught" 1 $?
+fresh; printf '%s\n' 'dry_drag "$pkg" 1 2 3 4 500  # Trackpad' >"$root/probes/x/scroll.sh"; run
+expect "a dry_drag caller that doesn't source the lib caught" 1 $?
+fresh; awk 'BEGIN{d=0} /^dry_drag\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"
+run; expect "lib: dry_drag's touch-down without a guard line before it caught" 1 $?
 "$check" a b >/dev/null 2>&1; expect "usage: two arguments exit 2" 2 $?
 "$check" "$scratch/nowhere" >/dev/null 2>&1; expect "usage: a root without scripts/ exits 2" 2 $?
 
@@ -156,6 +165,15 @@ win com.example.chat false; dump "$banner" $P; lib "dry_tap $P 7 8"; rc=$?; grep
 expect "dry_tap: banner but another window focused -> exit 3, no tap" 3 $rc $((r == 0))
 lib "dry_tap $P 7"; expect "dry_tap: missing coordinates is a usage error (exit 2)" 2 $?
 win com.example.chat false; lib "relaunch $P || exit 9"; expect "relaunch: focus never arrives -> non-zero" 9 $?
+# dry_drag (WP5): a guarded touch stream, only with the banner
+win $P false; dump "$banner" $P; lib "dry_drag $P 10 20 50 20 80 4"; rc=$?
+grep -q 'shell input motionevent DOWN 10 20' "$STUB_LOG" && grep -q 'shell input motionevent MOVE 30 20' "$STUB_LOG" && grep -q 'shell input motionevent UP 50 20' "$STUB_LOG"
+expect "dry_drag: banner shown -> DOWN, interpolated MOVEs, UP at the end" 0 $rc $?
+n=$(grep -c 'motionevent MOVE' "$STUB_LOG"); [[ $n -eq 4 ]]; expect "dry_drag: [steps] MOVEs (4)" 0 $?
+grep -q 'input swipe' "$STUB_LOG"; r=$?; expect "dry_drag never swipes" 0 $((r == 0))
+win $P false; dump "Type here" $P; lib "dry_drag $P 10 20 50 20 80"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "dry_drag: no banner -> exit 3, nothing sent" 3 $rc $((r == 0))
+lib "dry_drag $P 1 2 3"; expect "dry_drag: missing arguments is a usage error (exit 2)" 2 $?
 
 # ---------- the Mac-side focus library, against stub osascript + adb ----------
 cat >"$bin/osascript" <<'S'
@@ -182,6 +200,17 @@ expect "hid_tap: both guards pass -> the tap is sent" 0 $rc $?
 nogo() { PATH="$bin:$PATH" MAC_GREENLIGHT= bash -c ". '$repo/scripts/lib-mac-focus.sh'; MAC_SCRATCH_NAME=hid-scratch.txt; $1; echo reached" >"$scratch/out" 2>&1; }
 : >"$STUB_LOG"; win $P false; STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt nogo "hid_tap $P 1 2"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
 expect "hid_tap: no MAC_GREENLIGHT -> exit 4, no tap" 4 $rc $((r == 0))
+# hid_move (WP5): the Mac guard, the phone guard, then a one-finger stream; refused without a greenlight
+: >"$STUB_LOG"; win $P false; STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt mac "hid_move $P 10 20 50 20 80 4"; rc=$?
+grep -q 'shell input motionevent DOWN 10 20' "$STUB_LOG" && grep -q 'shell input motionevent UP 50 20' "$STUB_LOG"
+expect "hid_move: both guards pass -> DOWN, MOVEs, UP" 0 $rc $?
+: >"$STUB_LOG"; mac "hid_move $P 10 20 50 20 80 4"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "hid_move: Mac guard fails -> exit 3, nothing sent" 3 $rc $((r == 0))
+: >"$STUB_LOG"; STUB_FRONT=TextEdit STUB_DOC=hid-scratch.txt nogo "hid_move $P 10 20 50 20 80 4"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "hid_move: no MAC_GREENLIGHT -> exit 4, nothing sent" 4 $rc $((r == 0))
+fresh6; sed -i '' '/^hid_move()/,/^}/{/^  mac_guard$/d;}' "$root/scripts/lib-mac-focus.sh"; run; expect "rule 6: lib-mac-focus hid_move touch-down without mac_guard caught" 1 $?
+fresh; printf '%s\n' 'hid_move "$pkg" 1 2 3 4 500  # Trackpad' >"$root/probes/x/mv.sh"; run
+expect "a hid_move caller that doesn't source lib-mac-focus caught" 1 $?
 cat >"$bin/open" <<'S'
 #!/usr/bin/env bash
 echo "open $*" >>"$STUB_LOG"

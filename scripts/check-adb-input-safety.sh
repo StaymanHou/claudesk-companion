@@ -14,9 +14,9 @@
 #      `guard …` alone on the previous non-blank line. (MOVE/UP need none: Android delivers the rest
 #      of a touch stream to the window that got the DOWN.)
 #   6. (M2 WP3, WP4) a script that names a phone button which makes the phone SEND HID input to the Mac
-#      (the labels in HID_LABELS below) must not tap itself: it taps through `hid_tap` (lib-mac-focus.sh:
+#      (the labels in HID_LABELS below) must not tap itself: it taps through `hid_tap` / `hid_move` (lib-mac-focus.sh:
 #      checks the Mac's frontmost window first, needs MAC_GREENLIGHT=1; a script calling it must source
-#      that lib) or `dry_tap` / `dry_hold` (lib-adb-guard.sh: tap or press only while the app shows its dry-run
+#      that lib) or `dry_tap` / `dry_hold` / `dry_drag` (lib-adb-guard.sh: tap, press or drag only while the app shows its dry-run
 #      banner, so nothing reaches the Mac). In lib-mac-focus.sh, every tap line must be directly preceded by a
 #      `mac_guard` line; in lib-adb-guard.sh, every tap and touch-down by a `guard` line.
 # Rules 3 and 4 also apply to scripts/lib-adb-guard.sh itself. Full-line comments are ignored;
@@ -36,8 +36,8 @@ SENDS='(^|[^[:alnum:]_.-])input[[:space:]]+(tap|text|keyevent|keycombination|swi
 
 # Phone buttons that send HID input to the Mac: the WP3.7 debug buttons, and (WP4) Launch Claudesk and
 # the modifier row's key descriptions. Gboard's own keys also type on the Mac since WP4: a driver that
-# taps them names "Type here" (the bridge), so that counts too. Extend as WP5 adds drivers.
-HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here')
+# taps them names "Type here" (the bridge), so that counts too. WP5: the pointer pad (Trackpad.kt's labels).
+HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Trackpad' 'Left click' 'Right click')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 
@@ -64,7 +64,7 @@ has() { grep -qE -- "$2" <<<"$1"; }      # <text> <ERE>
 hasF() { grep -qF -- "$2" <<<"$1"; }     # <text> <fixed string>
 
 # A call to the lib's tap helpers sends input too (WP4: dry_tap, hid_tap), so rules 1-4 apply to its caller.
-TAPS='(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(dry_tap|dry_hold|hid_tap)([[:space:]]|$)'
+TAPS='(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(dry_tap|dry_hold|dry_drag|hid_tap|hid_move)([[:space:]]|$)'
 
 while IFS= read -r f; do
   c="$(code "$f")"
@@ -105,14 +105,14 @@ while IFS= read -r f; do
   c="$(code "$f")"
   # Only drivers count: a script that sends input or sources a guard lib (a doc checker that merely
   # mentions a label in a regex, like probes/check-probes.sh, is not one).
-  has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|dry_tap|dry_hold|guard|relaunch)([[:space:]]|$)' || continue
+  has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|hid_move|dry_tap|dry_hold|dry_drag|guard|relaunch)([[:space:]]|$)' || continue
   named=0
   for l in "${HID_LABELS[@]}"; do hasF "$c" "$l" && named=1; done
   [[ $named -eq 1 ]] || continue
   hid_scanned=$((hid_scanned + 1))
-  if has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)hid_tap([[:space:]]|$)'; then
+  if has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)hid_(tap|move)([[:space:]]|$)'; then
     has "$c" '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-mac-focus\.sh' \
-      || hit "$rel: calls hid_tap but doesn't source scripts/lib-mac-focus.sh"
+      || hit "$rel: calls hid_tap/hid_move but doesn't source scripts/lib-mac-focus.sh"
   fi
   while IFS=: read -r n l; do hit "$rel:$n: taps directly; tap HID-sending buttons with hid_tap (lib-mac-focus.sh) or dry_tap (lib-adb-guard.sh)"; done \
     < <(grep -E '(^|[^[:alnum:]_.-])input[[:space:]]+(tap|motionevent)([[:space:]]|$)' <<<"$c")

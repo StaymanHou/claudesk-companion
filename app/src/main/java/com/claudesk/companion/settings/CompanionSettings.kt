@@ -5,11 +5,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.claudesk.companion.hid.LinkController
+import com.claudesk.companion.pointer.PointerSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,6 +29,13 @@ class CompanionSettings(
     private val store = context.applicationContext.store
 
     val idleStopMinutes: Flow<Int> = store.data.map { it[IDLE_STOP_MINUTES] ?: DEFAULT_IDLE_STOP_MINUTES }
+
+    /** The trackpad's pointer speed (WP5, the Pointer panel), 1.0 until changed. */
+    val pointerSpeed: Flow<Float> = store.data.map { PointerSettings.clamp(it[POINTER_SPEED] ?: PointerSettings.DEFAULT_SPEED) }
+
+    suspend fun setPointerSpeed(speed: Float) {
+        store.edit { it[POINTER_SPEED] = PointerSettings.clamp(speed) }
+    }
 
     /**
      * The settings `HidService` mirrors on its HID thread, read once when it starts. The service is their
@@ -67,5 +76,6 @@ class CompanionSettings(
         private val CONNECT_TIMEOUT_MS = longPreferencesKey("connectTimeoutMs")
         private val IDLE_STOP_MINUTES = intPreferencesKey("idleStopMinutes")
         private val AUTO_ADOPT = booleanPreferencesKey("autoAdopt")
+        private val POINTER_SPEED = floatPreferencesKey("pointerSpeed")
     }
 }

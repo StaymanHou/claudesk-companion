@@ -11,7 +11,7 @@ updated: 2026-12-09
 ## Tech Stack
 
 - **Language: Kotlin** (current stable, K2 compiler). The app is built on Android-only system APIs (HID device, biometric + Keystore, speech, foreground services), and Kotlin is their first-class language. (research.md)
-- **UI: Jetpack Compose (Material 3), dark theme only**, matching Claudesk's always-dark rule. Compose's pointer-input APIs give the trackpoint low-latency drag deltas without a custom `View`.
+- **UI: Jetpack Compose (Material 3), dark theme only**, matching Claudesk's always-dark rule. Compose's pointer-input APIs give the trackpad low-latency, multi-touch finger positions without a custom `View`.
 - **Bluetooth HID: platform `android.bluetooth.BluetoothHidDevice`** (Classic Bluetooth HID device role), with one combined keyboard + mouse report descriptor. No third-party Bluetooth library.
 - **Biometrics + secrets: `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key.** See "Security model".
 - **Speech: platform `android.speech.SpeechRecognizer`**: on-device when available, else the default recognizer.
@@ -19,7 +19,7 @@ updated: 2026-12-09
 - **Build:** Gradle (Kotlin DSL) with the wrapper checked in, **Android Gradle Plugin 9.5.x** with its **built-in Kotlin** (no `org.jetbrains.kotlin.android` plugin; `org.jetbrains.kotlin.plugin.compose` for the Compose compiler; the Kotlin version is the one AGP bundles unless something forces newer), **Compose BOM 2026.08.00 or newer** (needs compileSdk 37, AGP ≥ 9.1.1), version catalog (`gradle/libs.versions.toml`) with exact patch versions pinned at scaffold time. **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable. _[Confirmed by the operator at WP5, 2026-12-09: the Pixel 8a (API 37) installs it. The `<oneplus>` (Android 9) is out of product testing: it can't be a Bluetooth keyboard, hold the unlock key or dictate offline (`probes.md` §WP4 capability table), so lowering minSdk for it would buy layout checks only.]_
 - **Lint and format:** Android Lint + ktlint via `org.jlleitschuh.gradle.ktlint` (15.x, which supports built-in Kotlin; its `ktlintCheck` task is the one `verify-auto.sh` runs). Warnings are errors in the verify gate.
 - **Tests:** JUnit 5 (plain JUnit Jupiter, `testOptions.unitTests.all { it.useJUnitPlatform() }`, no third-party Android JUnit plugin, since every planned test is a local JVM test) + `kotlin.test` for pure JVM logic. Device-level checks run on the development phone, the **Pixel 8a** (see "Verification"). _[2026-12-08, operator, final: the Pixel 8a is the dev phone. An earlier same-day plan used the `<oneplus>`, but WP4 found it can't be a Bluetooth keyboard.]_ The emulator has no Bluetooth HID, so it isn't a verification target for HID.
-- **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, trackpoint sensitivity, mode last used). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 (D1 = Bluetooth HID).
+- **Database / infrastructure:** none. Settings go in Jetpack DataStore (paired-device address, pointer speed). The only secret is the encrypted password blob (see below). No server, no network permission in M2–M4 (D1 = Bluetooth HID).
 - **Application id:** `com.claudesk.companion`. Debug builds install as `com.claudesk.companion.debug` (`applicationIdSuffix`), a separate app beside the release one, so a debug install never replaces the release app whose key must never change.
 
 ## Dev Environment
@@ -43,7 +43,7 @@ flowchart LR
   subgraph Phone["Android app (com.claudesk.companion)"]
     UI["Compose UI<br/>ModeSwitcher: Keyboard&Mouse | Companion"]
     KB["KeyboardMode<br/>soft-keyboard bridge + modifier/arrow/Esc row"]
-    TP["Trackpoint<br/>offset → velocity curve"]
+    TP["Trackpad<br/>finger delta × speed gain"]
     CM["CompanionMode<br/>agent keys, prompt, send, dictate, arrows, Enter"]
     ACT["ClaudeskActions (interface)<br/>M4 impl: HidClaudeskActions"]
     DIC["Dictation<br/>SpeechRecognizer"]
@@ -73,7 +73,7 @@ flowchart LR
   - `sendPointer(dx, dy, buttons, wheel)`.
   - `state: StateFlow<HidState>` (Unregistered / Registered / Connecting / Connected(device) / Error).
 - **`KeyMapper`** (`hid/`, **pure**): maps a character or named chord to an HID usage ID plus modifier bits, for a **US ANSI** Mac layout. It also builds the report descriptor bytes. Fully unit-tested; the layout assumption is checked live in M1.
-- **`Trackpoint`** (`pointer/`): a Compose surface with a fixed nub. The drag offset from the nub's centre maps to pointer velocity through a **pure transfer function** (dead zone → gentle ramp → steeper ramp → cap, TrackPoint-style; parameters in settings). A frame-paced loop emits about 100 reports/s while held. Two click buttons plus a scroll strip.
+- **`Trackpad`** (`pointer/`, revised 2026-12-12 from a trackpoint): a laptop-style trackpad. One finger moves the pointer by its movement (position control, a mild speed-based gain), two fingers scroll, and a tap on the pad does nothing. Dedicated Left/Right click buttons sit below it. A frame-paced loop emits about 100 reports/s while a finger is down. One setting: pointer speed.
 - **`KeyboardMode`** (`ui/keyboard/`): a focused text field that forwards each committed character and IME action to `HidService.sendText`/`sendChord`, plus an on-screen row for what a soft keyboard lacks: ⌘ ⌥ ⌃ ⇧ as sticky modifiers, Esc, Tab, arrows, Enter, Delete. Also the **Launch Claudesk** macro (⌘Space → "Claudesk" → ↵, with short waits between steps).
 - **`ClaudeskActions`** (`companion/`, **interface**): the companion's vocabulary of Claudesk operations: `focusWorkspace(n)`, `focusPrompt()`, `sendPrompt()`, `deliverText(text)`, `arrow(dir)`, `enter()`, `escape()`. **M4's only implementation, `HidClaudeskActions`, expresses each one as a Claudesk hotkey** (verified in `../claudesk` 2026-12-07):
 
@@ -99,13 +99,13 @@ flowchart LR
 ```
 app/src/main/java/com/claudesk/companion/
   hid/        HidService, KeyMapper, HidDescriptor, ReportQueue
-  pointer/    Trackpoint (UI), TransferCurve (pure)
+  pointer/    Trackpad (UI), PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure), PointerController
   companion/  ClaudeskActions, HidClaudeskActions
   speech/     Dictation
   secrets/    PasswordVault
   unlock/     Unlocker, HidUnlocker (D1)
   ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-app/src/test/  pure JVM tests (KeyMapper, TransferCurve, HidClaudeskActions sequences, descriptor bytes)
+app/src/test/  pure JVM tests (KeyMapper, PointerMotion and the trackpad maths, HidClaudeskActions sequences, descriptor bytes)
 scripts/verify-auto.sh (M2), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256
 probes/       M1 probe notes and their checks (the throwaway harness is archived at tag m1-probe-harness)
 ```
@@ -113,14 +113,14 @@ probes/       M1 probe notes and their checks (the throwaway harness is archived
 ## Data Flow (M2–M4)
 
 - **Typing:** IME commit → `KeyboardMode` → `HidService.sendText` → `KeyMapper` → report queue → Bluetooth HID → the Mac's focused app.
-- **Pointing:** nub drag offset → `TransferCurve` → `(dx, dy)` about 100 Hz → `sendPointer` → Mac cursor.
+- **Pointing:** finger position → 1€ filter → movement × `TrackpadGain` → `(dx, dy)` about 100 Hz → `HidItem.Pointer` → Mac cursor.
 - **Agent key N:** `CompanionMode` → `HidClaudeskActions.focusWorkspace(N)` → `sendChord(⌘⇧N)` → Claudesk promotes tile N.
 - **Dictation:** hold Dictate → `SpeechRecognizer` (on the phone) → final text → `deliverText` → ⌘⇧O → `sendText(text)`. The operator presses **Send** (⌘↵) separately: dictation never sends a prompt by itself, so a misrecognition can be fixed first.
 - **Cold-boot unlock (M3):** Unlock key → `BiometricPrompt` → Keystore decrypts → `Unlocker.unlock(pw)` → typed over HID, no Enter → the plaintext is zeroed.
 
 ## Milestone 2 design detail
 
-Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`/`TransferCurve`, the Launch Claudesk macro and the mode switcher. `PasswordVault`/`Unlocker` (M3), `ClaudeskActions`/`CompanionMode`/`Dictation` (M4) are **not built in M2**, and neither are their dependencies: **no `androidx.biometric` in M2**, so its injected `USE_FINGERPRINT` (backlog) is an M3 concern.
+Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad (`pointer/`), the Launch Claudesk macro and the mode switcher. `PasswordVault`/`Unlocker` (M3), `ClaudeskActions`/`CompanionMode`/`Dictation` (M4) are **not built in M2**, and neither are their dependencies: **no `androidx.biometric` in M2**, so its injected `USE_FINGERPRINT` (backlog) is an M3 concern.
 
 ### HidService
 - **Thread confinement:** one dedicated HID thread owns the profile proxy, `registerApp`, `connect` and every `sendReport`. The report queue *is* that thread's work queue. Other threads only enqueue and read `state: StateFlow<HidState>`. (Answers the WP4 quality finding about the probe's missing confinement.)
@@ -159,21 +159,24 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`
   - **No typed text in logs:** IME log lines carry kinds and lengths only, in every build.
   - **A debug dry run** (`--ez hidDryRun true`, with an on-screen banner) sends nothing to the Mac, so phone-side checks can tap keys; `dry_tap`/`dry_hold` in `scripts/lib-adb-guard.sh` refuse without the banner.
 
-### Trackpoint + TransferCurve
-- The nub's **drag offset from its centre** stands in for TrackPoint force (a phone touchscreen reports contact area, not force).
-- `TransferCurve` (pure): dead zone → accelerating ramp → **velocity plateau**, reached smoothly (IBM's Rutledge & Selker force-to-motion family). An optional **negative-inertia** term (Barrett et al., CHI '95) amplifies changes in offset. It's a setting, **off by default**, and the pointer-feel session decides.
-- A `withFrameNanos` loop while the nub is held, coalesced to **about 100 reports/s**, carrying a **sub-pixel remainder** so slow drags still move.
-- Two click buttons (left, right; press-and-hold = drag) and a scroll strip mapped to the wheel byte.
+### Trackpad (revised 2026-12-12 at M2 WP5 verify-human; was "Trackpoint + TransferCurve")
+- **Why the change:** the operator tried the first build, a TrackPoint-style rate control where the push distance set the speed, and rejected it: "it should not be like a joystick in a mobile game. It should more or less feel like the trackpad on a laptop." Desktop trackpads use **position control with a velocity-dependent gain** (libinput, Android `AccelerationCurve`), confirmed by a quick-research pass. The TrackPoint curve and negative inertia (Rutledge & Selker; Barrett et al.) were dropped with the joystick model.
+- **One finger moves the pointer** (`PointerMotion`, pure): each display frame, the finger's position goes through a **1€ filter** (Casiez et al., CHI 2012; 4 Hz minimum cutoff, so the pointer stops within tens of ms when the finger stops). The movement since the last frame × `countsPerDp` (2) × **`TrackpadGain`** (1× below 60 dp/s, smoothly up to 2× at 800 dp/s) × the speed setting gives pointer counts. The phone's curve stays mild because macOS applies its own mouse acceleration and Tracking speed on top. A **3 dp touch slop** before motion starts, never sent, so a resting finger or a tap moves nothing and nothing jumps. Lift and re-place to go further.
+- **Pacing:** a `withFrameNanos` loop while a finger is down, coalesced to **about 100 reports/s** (at most one per frame), with a **sub-count remainder** and the ±127 split. No all-zero reports.
+- **Two fingers scroll** (`TwoFingerScroll`, pure): the midpoint's movement goes to `ScrollMapper` → wheel (up = positive) and AC Pan. It re-anchors when a finger lands or lifts. Once fewer than two fingers remain, the rest of the touch does nothing (operator decision).
+- **A tap on the pad does nothing** (operator). No tap-to-click and no tap-and-drag. Clicks come only from the **dedicated Left/Right buttons** (tap = click; hold Left + move a finger on the pad = drag).
+- **Stop rules:** every gesture runs through `PointerController` (`push`/`scroll`/`holdButton`), whose `finally` stops it when the gesture is cancelled (link drop, keyboard up, app leaves). A cancelled hold sends buttons-up only while the link is ready. Each gesture logs once (`PointerSink`), never per report and never coordinates.
+- **Setting:** pointer speed, 0.25–4× (default 1×), in the Speed panel. The Mac's Mouse → Tracking speed applies on top.
 
 ### UI shell
 - One `Activity`; a top-level Compose state picks the mode (`ModeSwitcher`, one mode in M2). Material 3, dark only.
 - **Edge-to-edge (enforced from target SDK 36):** `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` (it covers cutouts too), `Modifier.safeDrawingPadding()` outside `Scaffold`, and no double IME padding. Verified on the Pixel: no key or the nub sits under the status bar, cutout or gesture bar.
-- Settings (DataStore): `pairedMac`, `autoAdopt` (off after Forget), connect timeout (5 s), idle stop (10 min), trackpoint parameters, negative inertia on/off, last mode.
+- Settings (DataStore): `pairedMac`, `autoAdopt` (off after Forget), connect timeout (5 s), idle stop (10 min), `pointerSpeed` (1.0).
 - A connection strip on every screen: `HidState` (Unregistered / Registered / Connecting / Connected / Error), plus the last failed-wake notice.
 
 ### M2 verification additions
 - **verify-self (agent):** install over adb; logcat wake lines; `ioreg -r -c IOHIDDevice` captured while the phone sends input; phone-typed text read back from a scratch TextEdit file: the ASCII corpus, the Option-sequence table, and chords like ⌘A / ⌘C / ⌘V in that file.
-- **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (about 60 min connected-idle with occasional typing; failed wakes counted from logcat, target zero); **pointer feel** notes with negative inertia off and on.
+- **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (about 60 min connected-idle with occasional typing; failed wakes counted from logcat, target zero); **pointer feel** notes on the trackpad, and the speed default.
 
 ## Security model
 
@@ -223,6 +226,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **M2 HID code provenance: our own + Apache-2.0 WearMouse, no GPL** (operator, 2026-12-09, chose the recommended option): M2 starts from the M1 harness's own descriptor and registration code, copies from Google's WearMouse sample (Apache-2.0, notice kept) where useful, and only reads Bluetooth Remote (GPL-3.0). Why: keeps the repo's licence open for a later public release at no cost. Resolves backlog SURFACE-2026-12-08-M2-HID-CODE-REUSE-LICENSE.
 - **Soft-keyboard bridge through our own `InputConnection`, not key events** (2026-12-09, research): Gboard writes text via `commitText`/composing, not key events, so the keyboard mode owns the `InputConnection` and keeps no local text. Spiked first in M2; the diffed text field is the fallback.
 - ~~**Wake on demand buffers input, with a timeout** (2026-12-09)~~ **Superseded 2026-12-11 (M2 WP3, operator):** **block, don't buffer.** Buffered keys flushed at Bluetooth CONNECTED reached the Mac only partly (it drops the first reports right after a connection). Now the link counts as ready only when the Mac can take keys; the app connects by itself while its UI is in front; input controls are disabled until ready, and nothing is queued (prior `visible-block-over-silent-buffer`). Also measured: our link doesn't idle off by itself (it stayed up 11+ min), and the operator chose to keep it up.
+- **Trackpad, not trackpoint** (operator, 2026-12-12, M2 WP5 verify-human): position control with a mild speed-based gain and a 1€ filter; two-finger scroll; **a tap on the pad does nothing**; **dedicated Left/Right click buttons** (operator). Why: the operator expects the phone to feel like the laptop trackpad they know, where the pointer follows the finger and stops when it stops, not like a game joystick. Rejected: the TrackPoint-style rate control with optional negative inertia that M2 research had proposed.
 - **US ANSI layout assumption** for HID text: the operator's Mac layout, confirmed live in M1. Untypable characters are reported, never dropped.
 
 ## Open decisions
@@ -243,3 +247,7 @@ Added "Milestone 2 design detail" from the M2 research pass (`research.md`):
 - M2's verify additions.
 
 Decision: HID code provenance is our own code + Apache-2.0 WearMouse, no GPL (operator). No change to M1–M4's boundaries, the security model, the permission allowlist or the forward-compatibility seams. `androidx.biometric` waits for M3.
+
+## Revision 2026-12-12 (M2 WP5: trackpad)
+
+The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a scroll strip) is replaced by a **trackpad**: position control with a mild speed-based gain and a 1€ filter, two-finger scroll, no tap action, and dedicated Left/Right buttons. This was the operator's call at WP5 verify-human, after they tried the trackpoint on the Pixel. Pointer reports are unchanged (same descriptor, same queue item), and so are the stop rules and the per-gesture logging. Settings: `pointerSpeed` replaces the trackpoint parameters and the negative-inertia switch. See "Trackpad" in Milestone 2 design detail and the Key Decision.

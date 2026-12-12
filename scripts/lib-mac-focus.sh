@@ -24,6 +24,10 @@
 #       Prints the scratch document's current text (unsaved edits included).
 #   hid_tap <pkg> <x> <y>
 #       mac_guard, then the phone-side guard (lib-adb-guard.sh), then the tap.
+#   hid_move <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
+#       (M2 WP5) mac_guard, then the phone-side guard, then a one-finger touch stream on the trackpad:
+#       down at (x1,y1), [steps] (default 8) MOVEs over <ms> to (x2,y2), up. It MOVES THE MAC'S POINTER
+#       (no click), so it needs the same greenlight as hid_tap.
 
 # shellcheck source=lib-adb-guard.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib-adb-guard.sh"  # guard, relaunch
@@ -78,4 +82,19 @@ hid_tap() { # <pkg> <x> <y>
   _mac_greenlit
   mac_guard
   guard "$1"; adb shell input tap "$2" "$3" </dev/null
+}
+
+hid_move() { # <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
+  [[ $# -eq 6 || $# -eq 7 ]] || { echo "hid_move: usage: hid_move <pkg> <x1> <y1> <x2> <y2> <ms> [steps]" >&2; exit 2; }
+  _mac_greenlit
+  local steps="${7:-8}" i x y pause
+  pause="$(awk -v ms="$6" -v n="$steps" 'BEGIN { printf "%.3f", ms / 1000 / n }')"
+  mac_guard
+  guard "$1"; adb shell input motionevent DOWN "$2" "$3" </dev/null
+  for i in $(seq 1 "$steps"); do
+    x=$(( $2 + ($4 - $2) * i / steps )); y=$(( $3 + ($5 - $3) * i / steps ))
+    adb shell input motionevent MOVE "$x" "$y" </dev/null
+    sleep "$pause"
+  done
+  adb shell input motionevent UP "$4" "$5" </dev/null
 }

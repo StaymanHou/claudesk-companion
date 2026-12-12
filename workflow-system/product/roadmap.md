@@ -40,9 +40,9 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - Bluetooth HID registration and pairing with the Mac; reconnect on app launch. The link is on demand (idles off, wakes in ~1 s on input), so `HidService` must wake it reliably every time, and the first-connect case (input not arriving until the app's own screens were worked) must not recur.
 - Typing via the phone's own keyboard (incl. the modifier keys, Esc, Tab, arrows, Enter that a soft keyboard lacks). It has a **real ⌘ modifier**, which the off-the-shelf app lacked; M2 sends the first phone-side ⌘ chords (M1 hotkeys verdict: go by equivalence only).
 - Non-ASCII text (`é — “”`, emoji) is typed as macOS Option sequences where one exists, and otherwise reported as untypable through `TypeResult`, never dropped silently (M1 text-fidelity verdict: workaround).
-- An on-screen **trackpoint** (TrackPoint "red dot" feel: pressure/offset → pointer velocity), left/right click, scroll.
+- An on-screen **trackpad** (laptop-trackpad feel: the pointer follows the finger), dedicated left/right click, two-finger scroll. (Revised 2026-12-12 from a trackpoint, operator.)
 - A **launch Claudesk** key (a macro: ⌘Space, "Claudesk", ↵).
-- Screens drawn edge-to-edge (target SDK 35+) apply window insets, so no key or the trackpoint sits under the status or gesture bar.
+- Screens drawn edge-to-edge (target SDK 35+) apply window insets, so no key or the trackpad sits under the status or gesture bar.
 **Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched. Includes the soak and pointer-feel checks deferred from M1: about an hour connected with occasional typing and no failed wakes, plus the operator's notes on trackpoint feel.
 
 ### Milestone 3: Biometric login key

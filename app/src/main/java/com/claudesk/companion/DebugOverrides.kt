@@ -15,12 +15,15 @@ import com.claudesk.companion.hid.HidHub
  *   am start … --es fakePairedMac "''"           clears it (over adb a bare "" is dropped and am start fails)
  *   am start … --ez hidConnect true               connect to the remembered Mac now, sending nothing
  *   am start … --ez hidDryRun true|false          dry run: nothing reaches the Mac; each send logs a summary
+ *   am start … --ez hidDisconnect true|false      (WP5) the Mac panel's Disconnect (true) or Connect (false), so a
+ *                                                  device check can see the controls disabled without tapping
  */
 object DebugOverrides {
     const val IDLE_STOP_SEC = "idleStopSec"
     const val FAKE_PAIRED_MAC = "fakePairedMac"
     const val HID_CONNECT = "hidConnect"
     const val HID_DRY_RUN = "hidDryRun"
+    const val HID_DISCONNECT = "hidDisconnect"
 
     fun handle(
         context: Context,
@@ -42,6 +45,15 @@ object DebugOverrides {
             val on = intent.getBooleanExtra(HID_DRY_RUN, false)
             HidHub.debugDryRun = on
             Log.i(AppInfo.LOG_TAG, "debug override hidDryRun=${if (on) "on" else "off"}")
+        }
+        if (intent.hasExtra(HID_DISCONNECT)) {
+            val off = intent.getBooleanExtra(HID_DISCONNECT, false)
+            Log.i(AppInfo.LOG_TAG, "debug hidDisconnect=$off")
+            if (off) {
+                HidHub.disconnect()
+            } else if (HidHub.userStopped.value) {
+                HidHub.connect(context)
+            }
         }
         if (intent.getBooleanExtra(HID_CONNECT, false)) {
             Log.i(AppInfo.LOG_TAG, "debug hidConnect")

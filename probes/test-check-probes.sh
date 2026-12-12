@@ -206,6 +206,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?
 "$here/m2wp4/test-drive-keyboard.sh" >/dev/null; expect "m2wp4: test-drive-keyboard.sh passes" 0 $?
+"$here/m2wp5/test-drive-pointer.sh" >/dev/null; expect "m2wp5: test-drive-pointer.sh passes (mac refuses before any call)" 0 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/../scripts/check-release-signing.sh"

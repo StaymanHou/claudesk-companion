@@ -83,9 +83,26 @@ object HidHub {
     /** Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is sent, and the strip says so. */
     fun send(items: List<HidItem>) {
         if (debugDryRun) return log("HID dry-run: ${summary(items)}")
+        deliver(items)
+    }
+
+    private fun deliver(items: List<HidItem>) {
         val s = service
         if (s == null || !s.enqueue(items)) _notice.value = NOT_RUNNING
     }
+
+    /**
+     * A sink for one pointer gesture (WP5): its reports go to the same queue as keys, but it logs once per
+     * gesture, not once per report ([PointerSink]). "Ready" is the strip's state: the link is up and the Mac
+     * takes input.
+     */
+    fun openPointerSink(): PointerSink =
+        HubPointerSink(
+            dryRun = debugDryRun,
+            linkReady = { _state.value == HidState.Connected },
+            deliver = { deliver(listOf(it)) },
+            log = { log(it) },
+        )
 
     fun send(item: HidItem) = send(listOf(item))
 

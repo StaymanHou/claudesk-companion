@@ -40,18 +40,18 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver); the M1 harness app is archived at tag m1-probe-harness
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
-│       ├── settings/   CompanionSettings (DataStore: pairedMac, autoAdopt, connect timeout, idle stop)
-│       ├── pointer/    Trackpoint UI, TransferCurve (pure)
+│       ├── settings/   CompanionSettings (DataStore: pairedMac, autoAdopt, connect timeout, idle stop, pointerSpeed)
+│       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
 │       ├── companion/  ClaudeskActions (interface), HidClaudeskActions
 │       ├── speech/     Dictation
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` tap only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
+└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` / `dry_drag` touch only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard with `hid_tap` / `hid_move`, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
 ```
 
 (`app/` was scaffolded by M2 WBS WP1 (2026-12-09). M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the gate and its guards (the release-signing and merged-manifest permission guards moved there from the probe harness at WP5.4). The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
@@ -108,7 +108,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - **`ClaudeskActions` is the stable seam.** Companion UI never calls `HidService` directly. Milestone 5 swaps in a network-link implementation behind the same interface.
 - **One serialized HID report queue.** Every key, chord, text and pointer report goes through `HidService`'s single queue, so a held modifier can never leak between chords.
 - **Dictation never auto-sends; unlock never auto-presses Enter.** Send (⌘↵) is always a separate press. A misrecognized prompt reaching a yolo-mode CC session is expensive.
-- **Pure logic stays pure and unit-tested** (`KeyMapper`, `TransferCurve`, descriptor bytes, `HidClaudeskActions` key sequences). Device behaviour is verified on the Pixel.
+- **Pure logic stays pure and unit-tested** (`KeyMapper`, `PointerMotion` and the trackpad maths, descriptor bytes, `HidClaudeskActions` key sequences). Device behaviour is verified on the Pixel.
 - **Kotlin style:** ktlint defaults; no `!!` outside tests; errors as sealed results (e.g. `TypeResult` reports untypable characters, never drops them).
 - **Shell scripts with `set -o pipefail`: never pipe into `grep -q`** (or another early-exit reader such as `head`). `grep -q` exits at the first match, the writer gets SIGPIPE, and `pipefail` turns the match into a timing-dependent failure. Grep a variable instead (`grep -q … <<<"$text"`) or pipe into `grep … >/dev/null`. (2026-12-11: this made `check-adb-input-safety.sh`'s pins and the `wp5-p1` self-test nondeterministic; only WP3's last-phase full run caught it.)
 - **Dark only.** No light theme, no `isSystemInDarkTheme()` branching.
@@ -147,7 +147,15 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **Device checks:**
     - phone-side, `probes/m2wp4/drive-keyboard.sh dry`, where every tap is a banner-gated `dry_tap`/`dry_hold`;
     - on the Mac, `MAC_GREENLIGHT=1 … mac` (~75 s) or `… launch`.
-- **WP5:** Trackpoint: a plateau curve with optional negative inertia, about 100 reports/s, clicks/drag/scroll, and the keyboard ↔ pointer layout.
+- **WP5:** **Trackpad, not trackpoint** (operator, 2026-12-12, after trying the trackpoint: "not like a joystick… like the trackpad on a laptop"; arch → "Trackpad").
+  - One finger moves the pointer by its movement (1€ filter, a mild 1–2× speed gain, 3 dp slop), and it stops when the finger stops.
+  - Two fingers scroll.
+  - **A tap on the pad does nothing**; clicks come only from the **dedicated Left/Right buttons** (hold Left + move = drag).
+  - Pointer speed 0.25–4× in the Speed panel.
+  - Every gesture stops in a `finally` (`PointerController`) and logs once per gesture (`PointerSink`).
+  - Device checks: `probes/m2wp5/drive-pointer.sh dry|disabled|speed` (phone only); `MAC_GREENLIGHT=1 … mac` moves the Mac pointer (no clicks).
+  - Debug extra `--ez hidDisconnect true|false` (Disconnect/Connect without taps).
+  - adb `input` is one finger, so two-finger scroll is checked by `TwoFingerScrollTest` and by hand.
 - **WP6 (acceptance):** A release build, an ~1 h soak (failed wakes counted from logcat, target 0), the operator's pointer-feel notes, and a full session with no physical keyboard or mouse.
 
 Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 starts after WP3.

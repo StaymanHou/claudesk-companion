@@ -93,24 +93,24 @@ Does it compose or auto-correct anyway?
 - [x] 4.5 Launch Claudesk key: ⌘Space → wait → "Claudesk" → wait → Return, as queue items.
 - [x] 4.6 Device check (agent): type the WP1 ASCII corpus (`probes/wp1/corpus.txt`) and the Option table into a scratch TextEdit file with substitutions off, and diff (`probes/wp1/diff-corpus.sh`); ⌘A / ⌘C / ⌘V in that file; no doubled characters in a terminal; Launch Claudesk brings Claudesk up.
 
-**WP4 → WP5 rationale:** typing is used every minute and pointing less, and the trackpoint needs the mode's layout (IME up vs. down) that WP4 settles. Both share only `HidService`, so WP5 can start in parallel once WP3 is done if that's useful.
+**WP4 → WP5 rationale:** typing is used every minute and pointing less, and the trackpad needs the mode's layout (IME up vs. down) that WP4 settles. Both share only `HidService`, so WP5 can start in parallel once WP3 is done if that's useful.
 
 **As built (2026-12-11):**
 - 4.1's table is the Mac's whole U.S. Option layer (128 characters), read with `UCKeyTranslate` (`probes/m2wp4/option-table.swift`, read-only), not taken from Keyboard Viewer, which would take the shared Mac's focus.
 - 4.6 ran under the operator's greenlight (`probes/m2wp4/drive-keyboard.sh mac`): the corpus had no HID loss, the Option line was exact 128/128, and ⌘A/⌘C/⌘V gave identical text. The operator checked Launch Claudesk and the terminal (a CC session) by hand.
 
-### WP5: Trackpoint — pointing, clicks, scroll
-**Description:** The on-screen trackpoint inside the Keyboard & mouse mode: `TransferCurve` (plateau, optional negative inertia), the frame-paced report loop, two buttons with drag, and the scroll strip. The mode layout gets settled here: the IME up shows the modifier row; the IME down shows the trackpoint filling the screen; one key switches between them.
+### WP5: Trackpad — pointing, clicks, scroll (revised 2026-12-12: trackpad, not trackpoint)
+**Description:** The pointer half of Keyboard & mouse mode. The first build was the planned trackpoint (TransferCurve plateau + optional negative inertia, a nub, a scroll strip). The operator rejected it at verify-human ("not like a joystick… like the trackpad on a laptop"), and it became a **trackpad**: one finger moves the pointer (position control, 1€ filter, a mild speed-based gain), two fingers scroll, a tap does nothing, and dedicated Left/Right click buttons sit below. The mode layout: IME up shows the modifier row; IME down shows the trackpad filling the screen; "Type here" and a Pointer key switch between them.
 **Milestone:** 2
 **Dependencies:** WP3 (WP4 for the final layout)
 **Size:** M
 **Tasks:**
-- [ ] 5.1 `TransferCurve` (pure): dead zone → ramp → smooth plateau; an optional negative-inertia term (setting, off by default); a sub-pixel remainder. Unit tests: monotonic, capped, zero in the dead zone, slow drags accumulate.
-- [ ] 5.2 `Trackpoint` composable: a fixed nub; offset → curve → `sendPointer` through a `withFrameNanos` loop coalesced to about 100 reports/s while held.
-- [ ] 5.3 Left/right buttons (press-and-hold drags), scroll strip → wheel (and pan if the descriptor has it).
-- [ ] 5.4 The mode layout: the keyboard ↔ pointer switch within the one mode. If the right arrangement isn't obvious after a first try on the Pixel, run `/util-option-mockup` for 2–3 layouts and let the operator pick.
-- [ ] 5.5 Settings: curve parameters, negative inertia on/off.
-- [ ] 5.6 Device check (agent): `ioreg` shows mouse usage while dragging; the pointer moves, clicks and scrolls. Feel is WP6's operator session.
+- [ ] 5.1 Pointer maths (pure): `PointerMotion` (filter → gain → sub-count remainder → ~100 reports/s), `TrackpadGain`, `OneEuroFilter`, `TwoFingerScroll`, `ScrollMapper`. Unit tests: stops when the finger stops, slop, no jump, slow 1× / fast boosted, rates, ±127.
+- [ ] 5.2 `Trackpad` composable + `PointerController` (every gesture stops in a `finally`; per-gesture logs via `PointerSink`).
+- [ ] 5.3 Left/Right buttons (tap = click, hold = drag); two-finger scroll → wheel + AC Pan; no tap action on the pad.
+- [ ] 5.4 The mode layout: the keyboard ↔ pointer switch within the one mode.
+- [ ] 5.5 Settings: pointer speed (0.25–4×), the Speed panel.
+- [ ] 5.6 Device checks: `probes/m2wp5/drive-pointer.sh` dry / disabled / speed (phone only), and `mac` (ioreg mouse usage + the pointer moves; greenlight only). Feel is WP6's operator session.
 
 **WP5 → WP6 rationale:** the acceptance run needs every M2 capability in place.
 
@@ -119,18 +119,18 @@ Does it compose or auto-correct anyway?
 **Milestone:** 2
 **Dependencies:** WP4, WP5
 **Size:** S
-**Learning objective:** Does the release-signed app replace the travel keyboard and mouse for real work? Does the on-demand link wake every time across about an hour? How does the trackpoint feel, with negative inertia off and on?
+**Learning objective:** Does the release-signed app replace the travel keyboard and mouse for real work? Does the on-demand link wake every time across about an hour? How does the trackpad feel, and what pointer speed suits it?
 **Timebox:** about 1.5 h of operator time, mostly background (the soak runs during ordinary work)
 **Success criterion:** `probes.md` §M2 acceptance records:
 - the soak: duration, wakes, **failed wakes (target 0)**, counted by the agent from the logcat wake lines;
-- the operator's pointer-feel notes and the chosen negative-inertia default;
+- the operator's trackpad-feel notes and the chosen pointer-speed default;
 - a yes/no on "a full working session after login with no physical keyboard or mouse touched", with anything that forced a fallback.
 
 This closes the roadmap M2 exit criteria and resolves SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE.
 **Tasks:**
 - [ ] 6.1 `assembleRelease` → signing check → `adb install` the release build on the Pixel.
 - [ ] 6.2 Soak: about 60 min with the phone as the only keyboard and pointer, occasional typing with idle gaps; the agent pulls `adb logcat -s 'Companion:*'` and counts wakes and failures.
-- [ ] 6.3 Pointer-feel session: a few minutes each with negative inertia off and on; operator notes; set the default.
+- [ ] 6.3 Trackpad-feel session: a few minutes of real pointing, clicking, dragging and scrolling; operator notes; set the speed default.
 - [ ] 6.4 Record the verdicts; any failure becomes a backlog SURFACE or a fix before M2 closes.
 
 ---
@@ -141,7 +141,7 @@ This closes the roadmap M2 exit criteria and resolves SURFACE-2026-12-07-M2-HID-
 WP1 ──► WP2 (probe: IME bridge) ──┐
   │                               ├──► WP4 (keyboard mode) ──┐
   └──► WP3 (HidService) ──────────┤                          ├──► WP6 (acceptance)
-                                  └──► WP5 (trackpoint) ─────┘
+                                  └──► WP5 (trackpad) ───────┘
 ```
 
 - **Critical path:** WP1 → WP2 → WP4 → WP6 (the IME bridge is the long pole by risk). WP3 is on it too, since WP4 needs it.
