@@ -33,7 +33,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - A go / no-go / workaround verdict per premise.
 **Exit Criteria:** every premise above has a recorded verdict, and the operator has picked M3's unlock path (Bluetooth HID / SSH pre-boot / USB dongle / unlock-by-hand-at-boot-only) from that evidence. _[2026-12-08: D1 was briefly deferred with M3, then restored. M1 closes with D1 **and** the product-minSdk decision, after a Pixel 8a catch-up probe session.]_ That choice is a security tradeoff under prior `never-trade-mac-security-for-convenience` (SSH keeps Remote Login on), so it is the operator's, not the agent's. _[2026-12-09 (WP5): every premise has a verdict (`probes.md` §Milestone 1 verdicts, overall **go**); the operator picked **Bluetooth HID** for D1 and kept product **minSdk 31** (arch.md → Key Decisions).]_
 
-### Milestone 2: Keyboard & mouse mode
+### Milestone 2: Keyboard & mouse mode ✅ go, provisional 2026-12-12 (WBS WP1–WP6; the full-session and soak exit criteria close with dogfood feedback, SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK)
 **Goal:** the operator's own app replaces the travel keyboard and mouse after login.
 **Deliverables:**
 - Android app skeleton with a **mode switcher** (one tap between modes; only this mode exists yet), signed with the operator's release key, installed by `adb`.

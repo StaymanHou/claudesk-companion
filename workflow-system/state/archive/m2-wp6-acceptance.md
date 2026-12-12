@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP6 — Milestone 2 acceptance (soak, trackpad feel, a full session)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-12 (ship 71cd507)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple: a probe WP; no new models, no architecture decisions)
 **WBS:** Milestone 2, WP6 (tasks 6.1–6.4). Depends on WP4 and WP5; both shipped.
@@ -173,12 +173,66 @@ Two inputs reshape the WBS text:
     — coverage: a docs-only phase. No new behaviour; the soak counter's pins (test-soak.sh case 10) and PointerSettingsTest already cover what the docs claim.
     — evidence: `gradlew clean` then `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK" (20s); `bash probes/test-check-probes.sh` → "71 passed, 0 failed" (110s)
 
+## Code-Quality Review — m2-wp6-acceptance
+
+### Strengths
+- The drag-hold fix is small and in the right place. `awaitLift(down.id)` (Trackpad.kt:195-200) follows one pointer to its lift and stays cancellable, so `holdButton`'s `finally` still releases the button. That keeps the "every gesture loop cancels in a `finally`" convention, and its KDoc says why it differs from `waitForUpOrCancellation`.
+- The F9b back-loop replaced a check that could not fail with one that can: `ms=` from an injected monotonic clock, pinned by a unit test, and asserted on the device against an early release of about 500 ms.
+- `test-soak.sh` case 10 ties each counted log line to the app line that writes it, with a recorded negative control.
+- `soak.sh` follows the project's shell rules: pipefail-safe, `</dev/null` on every adb shell, the device-shell quoting, a detached stream, no input sent, and raw captures gitignored.
+- The docs are honest about what was not run: the soak and the full session are "not run", the verdict is "go, provisional", and the backlog item gives exact commands.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/m2wp6/soak.sh:27,32,57,73] `down_at_end` ("the last `HID state` line isn't Connected") is part of the soak's pass rule, but the app's logging doesn't support it in either direction.
+  - **False pass:** a service stop (idle stop, user Disconnect) detaches before `teardown()`, and the final Unregistered isn't logged (HidService.kt:154-159, 588, 630-633), so a log that ends with the link stopped reads `down_at_end=0`.
+  - **False fail:** a Mac-sleep drop while the app is in the background logs `HID state Registered` and never reconnects (`connectIfWanted` needs `uiVisible`, :219-222), so it reads `down_at_end=1` although nothing failed.
+  - Fixture 2 (test-soak.sh:38-40) shows a sequence the detach-first path doesn't log.
+  - This matters because the instrument turns M2's "go, provisional" into a final verdict, and dogfooding will hit both cases.
+
+**MINOR**
+- [probes/m2wp5/drive-pointer.sh:148, :201] `read -r … <<<"$(box …)" || {…}` never takes the `||` branch: a here-string always gives `read` a line. If the node is missing, the banner-gated `dry_drag` runs from (0,0) into the status bar. Capture the output into a variable and check it is non-empty first.
+- [probes/m2wp6/test-soak.sh:146-153] The "soak.sh still matches" grep scans the whole file, header included. 6 of the 9 patterns appear in the header, so deleting the awk regexes wouldn't fail the test. Restrict the grep to the `count()` body.
+- [probes/m2wp6/soak.sh:51-61; test-soak.sh:89-91] Only `lines` is limited to ` Companion: `. The other matchers fire on any tag, so the "other tags ignored" fixture claims more than it tests.
+- [probes/m2wp6/soak.sh:94,118-124] `stop` and `start` trust `stream.pid` without checking that the pid is still the stream, which is a risk after a reboot. A stream blocked in `adb wait-for-device` handles TERM late, so it can be orphaned.
+- [CLAUDE.md:46] The Project Structure `probes/` line doesn't list `m2wp6/`.
+
+### Assessment
+The app change is minimal and correct, and the probe tooling is careful and well tested. The main gap is meaning: `down_at_end` and the header's pass rule assume a scripted session with the app in front. Detach-before-teardown and background-only reconnect make that signal unreliable in the unscripted dogfooding that M2's final verdict now depends on, so fix it before the dogfood `soak.sh stop`. The other findings are small test-strength and guard-correctness fixes.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - An on-device check can pass while proving nothing. The first slide-off check's mid-drag sleep fired before the touch-down (the guard takes ~2.9 s), and its end check couldn't tell an early release from a late one. Logging the gesture's own length (`ms=`) made the check able to fail.
+  - The app already logged a wake instrument (LinkController's "ready in N ms" / "connect failed"). Reading it beat inferring wakes from state lines.
+- **Assumptions that held:**
+  - The release key and the WP1-era install upgraded in place.
+  - The release app adopted the bonded Mac by itself, ready in ~2 s.
+  - The drag fix was a two-line change.
+- **Assumptions that were wrong:**
+  - **The hour-long soak and full session would run inside WP6.** The operator deferred them to natural dogfooding, so M2 closes as go, provisional.
+  - **The release install would be ready to use.** It had none of its runtime permissions, so it opened in the system dialog, and they were granted with `pm grant`.
+  - **soak.sh would work first time.** It had two bugs that only a live run showed: the background stream held the caller's stdout, and the device shell split the `date` format.
+  - **The soak's `down_at_end` pass rule would hold.** The review found it assumes a scripted, UI-in-front session; a backlogged MAJOR covers it.
+- **Approach delta:**
+  - Phase 1 back-looped once (F9b) to rework the vacuous check.
+  - Phase 2 parsed the app's wake log instead of state lines, and added `SOAK_SINCE` for back-fill.
+  - Phase 3 became a deferral, with the capture left running.
+  - Phase 4 recorded "not run" honestly rather than a soak result.
+
+**Closure (requester = operator; for your own record):** M2 WP6 has shipped. The release app is on the phone and holds the link, the drag hold survives a drifting thumb, and a soak capture counts your everyday use. M2 is go, provisional, until your dogfood feedback, tracked in backlog SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > finalize (complete) → refactor (F18: the review's 1 MAJOR + 5 MINOR, all in WP6's own files)
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none
-- **Open discoveries:** SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK (backlog)
+- **Open discoveries:** SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

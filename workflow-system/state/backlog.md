@@ -1,12 +1,11 @@
 # Backlog
 
 ## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
-- **Pointer:** 6 findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`:
-  - 2 MAJOR: vision.md still describes the trackpoint and rules out a touchpad (the other stale docs were fixed at finalize); a Left/Right hold ends when the thumb slides off the button (an early drag drop).
-  - 4 MINOR: leftover trackpoint/nub names; the driver's usage range; the speed mode's restore; the dry_drag/hid_move duplication.
-- **Priority:** medium (MAJOR), low (rest)
+- **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
+  - 3 MINOR: leftover trackpoint/nub names; the speed mode's restore; the dry_drag/hid_move duplication.
+- **Priority:** low (all)
 - **Status:** pending
-- **Pickup shape:** the vision.md wording at WP6 planning (needs the operator's OK); the button-hold MAJOR is a small task before WP6's drag check; the MINORs fit any later pointer touch.
+- **Pickup shape:** the MINORs fit any later pointer touch.
 
 ## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
 - **Pointer:** 6 MINOR findings from the WP4 code-quality review (KDoc accuracy ×2, a partial-batch notice, an API visibility, the enum-name ↔ shell-pin coupling, KeyMapperTest's relative paths). See [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode — 2026-12-11`. The CRITICAL and 2 MAJORs were fixed in WP4's refactor.
@@ -14,13 +13,21 @@
 - **Status:** pending
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
+## Code-quality findings — m2-wp6-acceptance (2026-12-12)
+- **Pointer:** 6 findings from the WP6 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp6-acceptance — 2026-12-12`:
+  - 1 MAJOR: the soak's `down_at_end` pass rule is unreliable in unscripted use (detach-before-teardown hides stops; background drops read as down).
+  - 5 MINOR: drive-pointer's here-string read guard never fires; the test-soak pin also matches the header; count's tag filter; stream.pid trust; CLAUDE.md structure line.
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** fix the MAJOR before the dogfood `soak.sh stop` (it decides M2's final verdict); the MINORs fit the same small task.
+
 ## SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
 - **Source:** feature:verify-human (M2 WP6 Phase 3)
 - **Target level:** product:wbs (M2 exit criteria)
 - **Type:** gap
 - **Summary:** M2's two time-bound exit criteria were deferred by the operator to natural dogfooding: a full working session with no physical keyboard or mouse, and about an hour of use with no failed wakes after forced drops (Disconnect/Connect, Mac sleep/wake, out of range). The hold-Left drag with thumb drift (fixed at WP6) also hasn't been tried in hand yet.
 - **Context:** WP6, 2026-12-12. Operator: "I won't be using it for 1 hour tho. I guess i'll just naturally dogfood it once it's released. and provide feedback afterward." `probes.md` §M2 acceptance records M2 as **go, provisional**. The soak capture keeps running on the release app (`probes/m2wp6/run-2026-12-12/`, gitignored), so natural use is counted.
-- **Suggested action:** when the operator gives feedback:
+- **Suggested action:** first fix SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE (the `down_at_end` reading). Then, when the operator gives feedback:
   1. Run `bash probes/m2wp6/soak.sh stop probes/m2wp6/run-2026-12-12`. If the stream died (Mac reboot), use `soak.sh count probes/m2wp6/run-2026-12-12/logcat.txt` instead.
   2. Record the counts and the operator's yes/no on the full session in `probes.md` §M2 acceptance, and turn the verdict from provisional to final.
   3. Any failed wake or fallback becomes a fix or a SURFACE.
@@ -67,16 +74,6 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE
-- **Source:** feature:verify-self (M2 WP3 Phase 1)
-- **Target level:** product:wbs (M2 WP6 soak)
-- **Type:** gap
-- **Summary:** Our own HID link doesn't idle off: it stayed connected 11+ minutes with no input. M1 WP1's "idles off, ~1 s wake" was the off-the-shelf app's behaviour. The operator chose to keep the link up (no first-key delay), so the WP6 soak's "failed wakes" count measures nothing unless the link is forced down.
-- **Context:** M2 WP3 Phase 1, 2026-12-11 (logcat 11:56–12:07, Mac `system_profiler` "Connected"). Wakes still happen after Mac sleep, range loss, or Disconnect → Connect.
-- **Suggested action:** reshape WP6's soak: count wakes after forced drops (Disconnect/Connect cycles, Mac sleep/wake, walking out of range), and read phone battery drain over the hour of connected idle.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
 - **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
 - **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)
@@ -121,16 +118,6 @@
 - **Context:** the permission is only used by the pre-API 28 FingerprintManager path. The harness (minSdk 28) removes it with `<uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />`; WP4's guard caught it, as the merged-manifest check is meant to.
 - **Suggested action:** M2's manifest carries the same `tools:node="remove"` line, with a comment saying why; the guard stays strict.
 - **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE
-- **Source:** feature:build (WP1 probe, Phase 3)
-- **Target level:** product:wbs
-- **Type:** new-work
-- **Summary:** When M2 is decomposed, include a 1-hour soak of our own `HidService` and a pointer-feel baseline against our pointer (a trackpad since M2 WP5); WP1 deferred both.
-- **Context:** WP1 showed the phone's Bluetooth HID link is on demand (idles to not_connected, wakes in ~1 s on input), so a "disconnects per hour" count on the off-the-shelf app measured nothing useful. The real questions are "does it wake reliably every time?" (reconnect handling lives in `HidService`) and "what does the pointer feel like?" (the M2 trackpoint curve). Evidence: `workflow-system/product/probes.md` §WP1 Reconnect/Soak/Pointer baseline.
-- **Suggested action:** add a WP or verify-human step to M2: (1) 60 min connected-idle with occasional typing, counting failed wakes (input sent, nothing arrived) rather than idle disconnects; (2) a few minutes of operator pointer use with notes.
-- **Priority:** medium
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)

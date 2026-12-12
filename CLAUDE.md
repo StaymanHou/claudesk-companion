@@ -161,7 +161,11 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Device checks: `probes/m2wp5/drive-pointer.sh dry|disabled|speed` (phone only); `MAC_GREENLIGHT=1 … mac` moves the Mac pointer (no clicks).
   - Debug extra `--ez hidDisconnect true|false` (Disconnect/Connect without taps).
   - adb `input` is one finger, so two-finger scroll is checked by `TwoFingerScrollTest` and by hand.
-- **WP6 (acceptance):** A release build, an ~1 h soak (failed wakes counted from logcat, target 0), the operator's pointer-feel notes, and a full session with no physical keyboard or mouse.
+- **WP6: ✅ shipped 2026-12-12** (commit 71cd507). **M2 is go, provisional.**
+  - The release build is on the phone and holds the HID link.
+  - The drag hold now lasts until lift, even if the thumb slides off the button.
+  - **Soak instrument:** `probes/m2wp6/soak.sh start|stop|count` parses the app's wake log (wakes after forced drops, failed wakes, refused input).
+  - The operator deferred the hour-long soak and the full no-keyboard session to dogfooding. A capture keeps running in `probes/m2wp6/run-2026-12-12/` (gitignored), and SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK finalizes the verdict. Fix SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE before its final count.
 
 Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 starts after WP3.
 

@@ -114,7 +114,7 @@ Does it compose or auto-correct anyway?
 
 **WP5 → WP6 rationale:** the acceptance run needs every M2 capability in place.
 
-### WP6: Milestone 2 acceptance — soak, pointer feel, a full session
+### WP6: Milestone 2 acceptance — soak, pointer feel, a full session ✅ SHIPPED 2026-12-12 (commit 71cd507; M2 go, provisional)
 **Type:** probe
 **Milestone:** 2
 **Dependencies:** WP4, WP5
@@ -128,10 +128,10 @@ Does it compose or auto-correct anyway?
 
 This closes the roadmap M2 exit criteria and resolves SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE.
 **Tasks:**
-- [ ] 6.1 `assembleRelease` → signing check → `adb install` the release build on the Pixel.
-- [ ] 6.2 Soak: about 60 min with the phone as the only keyboard and pointer, occasional typing with idle gaps; the agent pulls `adb logcat -s 'Companion:*'` and counts wakes and failures.
-- [ ] 6.3 Trackpad-feel session: a few minutes of real pointing, clicking, dragging and scrolling; operator notes; set the speed default.
-- [ ] 6.4 Record the verdicts; any failure becomes a backlog SURFACE or a fix before M2 closes.
+- [x] 6.1 `assembleRelease` → signing check → `adb install` the release build on the Pixel.
+- [x] 6.2 Soak (re-scoped 2026-12-12): the instrument `probes/m2wp6/soak.sh` counts wakes after forced drops (our link doesn't idle). The operator deferred the hour itself to dogfooding: the capture keeps running, and the measurement is SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
+- [x] 6.3 Trackpad feel: "all good" (operator); speed default kept at 1.00×. The drag hold was fixed first (slide-off keeps the hold); trying it in hand is part of the dogfood feedback.
+- [x] 6.4 Record the verdicts; any failure becomes a backlog SURFACE or a fix before M2 closes.
 
 ---
 

@@ -303,26 +303,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m2-wp5-trackpoint — 2026-12-12
 
-## SURFACE-2026-12-12-QUALITY-TRACKPAD-DOCS-STALE
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MAJOR
-- **Location:** workflow-system/product/vision.md:23, :63
-- **Summary:** vision.md still says pointing uses "an on-screen trackpoint (IBM TrackPoint "red dot" feel), not a full-screen touchpad" (:23) and "the trackpoint feel" (:63), which rules out the trackpad that shipped. (The roadmap/WBS exit criteria, wbs.md:17, CLAUDE.md:8 and arch.md:173 were fixed at WP5 finalize, 2026-12-12.)
-- **Why it matters:** vision.md is the identity doc the planning skills read; left stale it steers later planning back toward the rejected model.
-- **Suggested action:** propose a vision.md wording to the operator (their sign-off needed for an identity doc), e.g. "an on-screen laptop-style trackpad with dedicated click buttons", then edit.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-BUTTON-HOLD-ENDS-ON-SLIDE-OFF
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MAJOR
-- **Location:** app/src/main/java/com/claudesk/companion/pointer/Trackpad.kt:172 (and the PointerController.kt:34 KDoc)
-- **Summary:** `holdButton(bit) { waitForUpOrCancellation() }` returns when the thumb leaves the button's area (or the change is consumed), not only on lift, so a "hold Left + move a finger on the pad" drag drops partway if the thumb drifts.
-- **Why it matters:** Drag is a spec'd gesture and the buttons are the only way to click. adb can't drive two fingers, so only WP6's hand-on session would catch it. It fails safe (releases rather than sticks).
-- **Suggested action:** Wait for that pointer id to lift, ignoring bounds (a small helper that loops on awaitPointerEvent until the change is no longer pressed), and fix the KDoc. A small task before or during WP6.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-12-QUALITY-TRACKPOINT-NAMES-REMAIN
 - **Source:** feature:review-quality (ship 219ba33)
 - **Severity:** MINOR
@@ -330,16 +310,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** Names and comments from the rejected trackpoint remain: "The trackpoint's gestures", the method `push`, "a nub push", the fixture `probes/x/nub.sh`, "trackpoint WPs".
 - **Why it matters:** Readers will look for a nub that no longer exists.
 - **Suggested action:** Rename (`push` → `track` or `move`) and fix the comments.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-DRIVE-POINTER-USAGE-RANGE
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MINOR
-- **Location:** probes/m2wp5/drive-pointer.sh:40, :262
-- **Summary:** `sed -n '2,36p' "$0"` stops one line short of the header, so the usage text never lists exit codes 3 (guard abort) and 4 (no MAC_GREENLIGHT).
-- **Why it matters:** The refusal codes are the useful part of a greenlight-gated driver's usage text.
-- **Suggested action:** Print through the last header line (or compute the range from the first non-comment line).
 - **Priority:** low
 - **Status:** pending
 
@@ -362,3 +332,69 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** A shared post-guard helper, with the rule-5 pin taught about it; one `dp()` helper in the driver.
 - **Priority:** low
 - **Status:** pending
+
+# m2-wp6-acceptance — 2026-12-12
+
+## SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MAJOR
+- **Location:** probes/m2wp6/soak.sh:27,32,57,73; probes/m2wp6/test-soak.sh:38-40
+- **Summary:** `down_at_end` ("the last `HID state` line isn't Connected") is part of the soak's pass rule, but the app's logging doesn't support it.
+  - **False pass:** a service stop (idle stop, user Disconnect) detaches before `teardown()`, and the final Unregistered isn't logged (HidService.kt:154-159, 588, 630-633).
+  - **False fail:** a background Mac-sleep drop logs `HID state Registered` and never reconnects without the UI in front (`connectIfWanted`, :219-222), so nothing failed but it reads down.
+  - Fixture 2 encodes a stop sequence the app doesn't log.
+- **Why it matters:** this instrument turns M2's "go, provisional" into the final verdict (SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK), and unscripted dogfooding hits both cases.
+- **Suggested action:** before the dogfood `soak.sh stop`, judge `down_at_end` together with `stops` and the last lines' order. For example, report the final state with its cause (stopped / background drop / failed reconnect) instead of a bare pass rule, or limit the pass rule to scripted sessions and say so in the header. Fix fixture 2 to match the app's real stop logging.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-HERESTRING-READ-GUARD-NEVER-FIRES
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MINOR
+- **Location:** probes/m2wp5/drive-pointer.sh:148, :201
+- **Summary:** `read -r … <<<"$(box …)" || {…}` never takes the `||` branch, because a here-string always gives `read` a line. If the node is missing, the banner-gated `dry_drag` runs from (0,0) into the status bar, which breaks "touch streams on labelled nodes only".
+- **Why it matters:** a missing node becomes a touch at an unlabelled spot and a misleading later failure.
+- **Suggested action:** `b="$(box "Left click")" || { no …; return; }; read -r x1 y1 x2 y2 <<<"$b"`, at both sites.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-TEST-SOAK-PIN-MATCHES-HEADER
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MINOR
+- **Location:** probes/m2wp6/test-soak.sh:146-153
+- **Summary:** The "soak.sh still matches each of them" grep scans the whole file, header comment included. 6 of the 9 patterns appear in the header, so deleting the awk regexes wouldn't fail the test.
+- **Why it matters:** the pin is weaker than its comment claims.
+- **Suggested action:** grep only the `count()` body (e.g. `sed -n '/^count()/,/^}/p'`).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-SOAK-COUNT-TAG-FILTER
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MINOR
+- **Location:** probes/m2wp6/soak.sh:51-61; probes/m2wp6/test-soak.sh:89-91
+- **Summary:** Only the `lines` counter is limited to ` Companion: ` lines; the other matchers fire on any tag. The "other tags ignored" fixture passes only because its line says Connected.
+- **Why it matters:** `count <file>` is documented for any logcat file, and the fixture claims more than it tests.
+- **Suggested action:** skip non-Companion lines up front (`!/ Companion: / { next }`), and make the fixture use a non-Connected state on another tag.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-SOAK-PIDFILE-TRUST
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MINOR
+- **Location:** probes/m2wp6/soak.sh:94,118-124
+- **Summary:** `stop` and `start`'s "already running" check trust `stream.pid` without checking that the pid is still the stream, which is unsafe after a reboot. A stream blocked in `adb wait-for-device` handles TERM late and can be orphaned.
+- **Why it matters:** `stop` could kill an unrelated process. Low risk on a single-operator Mac.
+- **Suggested action:** check `ps -p "$pid" -o command=` contains `soak.sh start` before killing; kill the child adb too.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-CLAUDE-MD-M2WP6-STRUCTURE
+- **Source:** feature:review-quality (ship 71cd507)
+- **Severity:** MINOR
+- **Location:** CLAUDE.md:46
+- **Summary:** The Project Structure `probes/` line doesn't list `m2wp6/` (the soak instrument and its gitignored run dirs).
+- **Why it matters:** small doc drift.
+- **Suggested action:** add it, probably at finalize's CLAUDE.md update.
+- **Priority:** low
+- **Status:** pending
+

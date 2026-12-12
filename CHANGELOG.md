@@ -5,6 +5,13 @@
 - **Feature shipped:** M2 WP5 Trackpad: the phone's Keyboard & mouse mode gains a laptop-style trackpad, where one finger moves the pointer (1€-filtered, a mild speed gain) and two fingers scroll while a tap does nothing, with dedicated Left/Right click buttons, a 0.25–4× pointer-speed slider, gestures that stop safely when cancelled, and phone-side and greenlight-gated Mac checks. It replaces the planned trackpoint after the operator tried it.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TRACKPAD-DOCS-STALE (partial) — the roadmap/WBS exit criteria, wbs.md, CLAUDE.md and arch.md now describe the trackpad; only vision.md's wording, which needs the operator's OK, stays open.
 - **Milestone:** WP5: Trackpad — pointing, clicks, scroll
+- **Feature shipped:** M2 WP6 acceptance: the release-signed app is installed on the phone and holds the Bluetooth link, a Left/Right click hold now lasts until the finger lifts even when the thumb slides off the button, and `probes/m2wp6/soak.sh` counts link wakes and failures from the app's own log. M2 is recorded as go, provisional, because the operator deferred the hour-long soak and the full no-keyboard session to everyday dogfooding.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-BUTTON-HOLD-ENDS-ON-SLIDE-OFF — the click button now waits for that finger to lift (`awaitLift`), checked on the phone by a slide-off drag that logs a 4.6 s hold.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TRACKPAD-DOCS-STALE — vision.md now describes the laptop-style trackpad with Left/Right buttons instead of the trackpoint (operator OK).
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-DRIVE-POINTER-USAGE-RANGE — `drive-pointer.sh` prints its whole header as usage, exit codes included.
+- **Backlog resolved:** SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE — the soak was reshaped to count wakes after forced drops and its instrument was built; the measurement itself moved to SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
+- **Backlog resolved:** SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE — the trackpad-feel baseline is recorded (operator: all good, 1.00× default) and the soak now has its own instrument, with the hour-long run carried by SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
+- **Milestone:** WP6: Milestone 2 acceptance — soak, pointer feel, a full session
 
 ## 2026-12-11
 
