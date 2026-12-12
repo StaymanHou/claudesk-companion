@@ -2,7 +2,8 @@
 # On-device check of the vault key (M3 WP2): the debug app's `--ez vaultSelfTest true` makes a throwaway
 # Keystore key with the vault's flags, logs its properties and whether an unauthenticated use is refused,
 # and deletes it. This check runs it and asserts the line: StrongBox, per-use strong biometric,
-# invalidated by enrollment, unusable while locked, an unauthenticated use refused, the key deleted.
+# invalidated by enrollment, unusable while locked, an unauthenticated use refused (by an authentication
+# error, not any exception), the key deleted. Self-test: scripts/test-check-vault-selftest.sh.
 # No password is involved and no input is sent anywhere (no taps, nothing to the Mac).
 #
 # The debug app is launched with `--ez hidDisconnect true` in the same intent, so its HID service never
@@ -15,7 +16,7 @@
 # Exit codes: 0 ok, 1 check failed, 2 usage / environment (no device, phone locked, no line logged).
 set -uo pipefail
 
-usage() { sed -n '2,15p' "$0" >&2; exit 2; }
+usage() { sed -n '2,16p' "$0" >&2; exit 2; }
 
 EXPECT=(
   'security=STRONGBOX'
@@ -47,6 +48,14 @@ check_log() { # <logcat text file>
       fails=$((fails + 1))
     fi
   done
+  # Only an authentication refusal counts: any other exception at the use (e.g. an init failure) proves
+  # nothing about per-use authentication (WP2 review, SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-REFUSAL-TOO-BROAD).
+  if grep -qE ' refusedBy=(IllegalBlockSizeException|UserNotAuthenticatedException)( |$)' <<<"$line"; then
+    echo "ok - refusedBy is an authentication refusal"
+  else
+    echo "FAIL: refusedBy is not IllegalBlockSizeException or UserNotAuthenticatedException" >&2
+    fails=$((fails + 1))
+  fi
   # The vault never logs a password, a length or bytes: only the self-test and override lines here.
   if grep -E 'Companion' "$1" | grep -vE 'vault self-test|debug hidDisconnect|debug override|IME ' >/dev/null; then
     echo "note: other Companion lines present (not from the self-test):" >&2

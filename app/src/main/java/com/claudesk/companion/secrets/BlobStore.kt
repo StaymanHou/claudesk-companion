@@ -2,6 +2,7 @@ package com.claudesk.companion.secrets
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * The vault's two key/file slots. A Replace writes the slot not in use and deletes the old one only once
@@ -28,7 +29,7 @@ interface BlobStore {
         bytes: ByteArray,
     )
 
-    /** Overwrite the slot's blob with zeros, then delete it. No-op when absent. */
+    /** Overwrite the slot's blob with zeros, then delete it. No-op when absent. Throws `IOException` if it stays. */
     fun clear(slot: Slot)
 
     /** When the slot's blob was written (epoch ms), or null when absent. */
@@ -66,7 +67,7 @@ class FileBlobStore(
                 it.write(ByteArray(f.length().toInt()))
                 it.fd.sync()
             }
-            f.delete()
+            if (!f.delete()) throw IOException("could not delete a vault blob")
         }
     }
 

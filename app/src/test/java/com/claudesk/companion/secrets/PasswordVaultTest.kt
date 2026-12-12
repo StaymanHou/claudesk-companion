@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import javax.crypto.AEADBadTagException
+import java.io.IOException
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,26 +18,48 @@ class PasswordVaultTest {
     lateinit var dir: File
 
     private val keys = FakeVaultKeyStore()
-    private val blobs by lazy { FileBlobStore(dir) }
+    private val blobs by lazy { FailingBlobStore(FileBlobStore(dir)) }
+
+    /** The real file store, with writes or clears that can be made to fail as a full or broken disk would. */
+    private class FailingBlobStore(
+        private val inner: BlobStore,
+    ) : BlobStore by inner {
+        var failWrite = false
+        var failClear = false
+
+        override fun write(
+            slot: Slot,
+            bytes: ByteArray,
+        ) {
+            if (failWrite) throw IOException("disk full (fake)")
+            inner.write(slot, bytes)
+        }
+
+        override fun clear(slot: Slot) {
+            if (failClear) throw IOException("cannot delete (fake)")
+            inner.clear(slot)
+        }
+    }
 
     // Obvious dummies, never a real password.
     private fun dummy(text: String = "dummy-Pw!1") = text.toCharArray()
 
     private fun vault() = PasswordVault(keys, blobs)
 
-    private fun PasswordVault.set(pw: CharArray = dummy()) = store(beginStore(), pw)
+    private fun PasswordVault.session(): PasswordVault.StoreSession = assertIs<BeginStore.Ready>(beginStore()).session
 
-    private fun PasswordVault.read(): CharArray {
-        val session = assertNotNull(beginUnlock())
-        return withPassword(session) { it.copyOf() }
-    }
+    private fun PasswordVault.set(pw: CharArray = dummy()) = assertEquals(StoreResult.Stored, store(session(), pw))
+
+    private fun PasswordVault.unlockSession(): PasswordVault.UnlockSession = assertIs<BeginUnlock.Ready>(beginUnlock()).session
+
+    private fun PasswordVault.read(): CharArray = assertIs<UnlockResult.Ok<CharArray>>(withPassword(unlockSession()) { it.copyOf() }).value
 
     private fun files() = dir.listFiles()?.map { it.name }?.sorted() ?: emptyList()
 
     @Test
     fun `a fresh vault is Empty`() {
         assertEquals(VaultState.Empty, vault().state.value)
-        assertNull(vault().beginUnlock())
+        assertEquals(BeginUnlock.NothingStored, vault().beginUnlock())
     }
 
     @Test
@@ -72,7 +94,7 @@ class PasswordVaultTest {
         val v = vault()
         v.set()
         var seen: CharArray? = null
-        v.withPassword(assertNotNull(v.beginUnlock())) { seen = it }
+        v.withPassword(v.unlockSession()) { seen = it }
         assertTrue(assertNotNull(seen).all { it == '\u0000' })
     }
 
@@ -82,7 +104,7 @@ class PasswordVaultTest {
         v.set()
         var seen: CharArray? = null
         assertThrows<IllegalStateException> {
-            v.withPassword(assertNotNull(v.beginUnlock())) {
+            v.withPassword(v.unlockSession()) {
                 seen = it
                 error("block failed")
             }
@@ -106,7 +128,7 @@ class PasswordVaultTest {
         val v = vault()
         v.set()
         keys.invalidate(Slot.A.alias)
-        assertNull(v.beginUnlock())
+        assertEquals(BeginUnlock.Invalidated, v.beginUnlock())
         assertEquals(VaultState.Invalidated, v.state.value)
         assertEquals(emptyList(), files())
         assertTrue(keys.aliases().isEmpty())
@@ -136,7 +158,7 @@ class PasswordVaultTest {
     fun `clear from Stored leaves no blob and no key`() {
         val v = vault()
         v.set()
-        v.clear()
+        assertEquals(ClearResult.Cleared, v.clear())
         assertEquals(VaultState.Empty, v.state.value)
         assertEquals(emptyList(), files())
         assertTrue(keys.aliases().isEmpty())
@@ -144,22 +166,85 @@ class PasswordVaultTest {
     }
 
     @Test
-    fun `a refused password throws before anything is encrypted or written`() {
+    fun `a refused password is a Refused result, before anything is encrypted or written`() {
         val v = vault()
-        val session = v.beginStore()
         for (bad in listOf(dummy("line\nbreak"), dummy("tab\there"), CharArray(0), dummy("café"))) {
-            assertThrows<IllegalArgumentException> { v.store(session, bad) }
+            assertIs<StoreResult.Refused>(v.store(v.session(), bad))
         }
         assertTrue(keys.doFinalInputs.isEmpty())
         assertEquals(emptyList(), files())
+        assertTrue(keys.aliases().isEmpty(), "the refused Set's key is dropped")
         assertEquals(VaultState.Empty, v.state.value)
     }
 
     @Test
-    fun `the refusal message names the problem, not the characters`() {
+    fun `the refusal names the problem by position, not the characters`() {
         val v = vault()
-        val e = assertThrows<IllegalArgumentException> { v.store(v.beginStore(), dummy("secret\n")) }
-        assertFalse(assertNotNull(e.message).contains("secret"))
+        val r = assertIs<StoreResult.Refused>(v.store(v.session(), dummy("secret\n")))
+        assertEquals(PasswordRule.Verdict.ControlCharacter(6), r.verdict)
+        assertFalse(r.toString().contains("secret"))
+    }
+
+    @Test
+    fun `a refused Replace keeps the stored password`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        assertIs<StoreResult.Refused>(v.store(v.session(), dummy("bad\t")))
+        assertIs<VaultState.Stored>(v.state.value)
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `key generation refused is a Failed result and the state is unchanged`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        keys.refuseGenerate = VaultFailure.NO_BIOMETRIC
+        assertEquals(BeginStore.Failed(VaultFailure.NO_BIOMETRIC), v.beginStore())
+        assertIs<VaultState.Stored>(v.state.value)
+        keys.refuseGenerate = null
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `a key that vanished under a live vault reads as Invalidated at unlock, not a crash`() {
+        val v = vault()
+        v.set()
+        keys.vanish(Slot.A.alias)
+        assertEquals(BeginUnlock.Invalidated, v.beginUnlock())
+        assertEquals(VaultState.Invalidated, v.state.value)
+        assertEquals(emptyList(), files())
+    }
+
+    @Test
+    fun `cipher init refused (phone locked) fails the unlock and keeps the password`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        keys.refuseInit = VaultFailure.DEVICE_LOCKED
+        assertEquals(BeginUnlock.Failed(VaultFailure.DEVICE_LOCKED), v.beginUnlock())
+        assertIs<VaultState.Stored>(v.state.value)
+        assertEquals(listOf("vault-a.bin"), files())
+        keys.refuseInit = null
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `cipher init refused when the vault opens keeps it Stored`() {
+        vault().set(dummy("keep-me"))
+        keys.refuseInit = VaultFailure.DEVICE_LOCKED
+        val reopened = vault()
+        assertIs<VaultState.Stored>(reopened.state.value)
+        keys.refuseInit = null
+        assertContentEquals(dummy("keep-me"), reopened.read())
+    }
+
+    @Test
+    fun `encrypt cipher refused at beginStore is a Failed result and no key is left`() {
+        val v = vault()
+        keys.refuseInit = VaultFailure.KEYSTORE
+        assertEquals(BeginStore.Failed(VaultFailure.KEYSTORE), v.beginStore())
+        assertTrue(keys.aliases().isEmpty())
+        assertEquals(VaultState.Empty, v.state.value)
     }
 
     @Test
@@ -191,7 +276,7 @@ class PasswordVaultTest {
     fun `a replace cancelled at the prompt keeps the old password`() {
         val v = vault()
         v.set(dummy("keep-me"))
-        v.beginStore() // the prompt is cancelled: store is never called
+        v.session() // the prompt is cancelled: store is never called
         assertIs<VaultState.Stored>(v.state.value)
         assertContentEquals(dummy("keep-me"), v.read())
         // The cancelled slot's key is a leftover, removed on the next open.
@@ -222,10 +307,196 @@ class PasswordVaultTest {
         val f = File(dir, "vault-a.bin")
         val bytes = f.readBytes().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
         f.writeBytes(bytes)
-        val session = assertNotNull(v.beginUnlock())
-        assertThrows<AEADBadTagException> { v.withPassword(session) { } }
+        var ran = false
+        assertEquals(UnlockResult.Invalidated, v.withPassword(v.unlockSession()) { ran = true })
+        assertFalse(ran, "the block never sees a tampered password")
         assertEquals(VaultState.Invalidated, v.state.value)
         assertEquals(emptyList(), files())
+    }
+
+    @Test
+    fun `an encrypt refused at store (no biometric passed) is Failed, keeps the old password and drops the new key`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        val session = v.session()
+        keys.refuseDoFinal = true
+        assertEquals(StoreResult.Failed(VaultFailure.KEYSTORE), v.store(session, dummy("new-one")))
+        keys.refuseDoFinal = false
+        assertIs<VaultState.Stored>(v.state.value)
+        assertEquals(listOf("vault-a.bin"), files())
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `a blob write that fails at store is Failed(STORAGE) and keeps the old password`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        blobs.failWrite = true
+        assertEquals(StoreResult.Failed(VaultFailure.STORAGE), v.store(v.session(), dummy("new-one")))
+        blobs.failWrite = false
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `a store session used twice is Failed, not a throw`() {
+        val v = vault()
+        val session = v.session()
+        assertEquals(StoreResult.Stored, v.store(session, dummy("first")))
+        assertIs<StoreResult.Failed>(v.store(session, dummy("again")))
+        assertContentEquals(dummy("first"), v.read())
+    }
+
+    @Test
+    fun `an unlock session used twice is Failed, not a throw`() {
+        val v = vault()
+        v.set()
+        val session = v.unlockSession()
+        assertIs<UnlockResult.Ok<Unit>>(v.withPassword(session) { })
+        assertIs<UnlockResult.Failed>(v.withPassword(session) { })
+        assertIs<VaultState.Stored>(v.state.value)
+    }
+
+    @Test
+    fun `a decrypt refused at withPassword is Failed, the block never runs, and the password is kept`() {
+        val v = vault()
+        v.set()
+        val session = v.unlockSession()
+        keys.refuseDoFinal = true
+        var ran = false
+        assertEquals(UnlockResult.Failed(VaultFailure.KEYSTORE), v.withPassword(session) { ran = true })
+        keys.refuseDoFinal = false
+        assertFalse(ran)
+        assertIs<VaultState.Stored>(v.state.value)
+    }
+
+    @Test
+    fun `an alias lookup refused at unlock is Failed and keeps the password`() {
+        val v = vault()
+        v.set(dummy("keep-me"))
+        keys.refuseExists = VaultFailure.KEYSTORE
+        assertEquals(BeginUnlock.Failed(VaultFailure.KEYSTORE), v.beginUnlock())
+        keys.refuseExists = null
+        assertContentEquals(dummy("keep-me"), v.read())
+    }
+
+    @Test
+    fun `an alias lookup refused when the vault opens keeps it Stored`() {
+        vault().set(dummy("keep-me"))
+        keys.refuseExists = VaultFailure.KEYSTORE
+        val reopened = vault()
+        assertIs<VaultState.Stored>(reopened.state.value)
+        keys.refuseExists = null
+        assertContentEquals(dummy("keep-me"), reopened.read())
+    }
+
+    @Test
+    fun `clear that can't remove the blob says so and doesn't claim Empty`() {
+        val v = vault()
+        v.set()
+        blobs.failClear = true
+        assertEquals(ClearResult.Failed(VaultFailure.STORAGE), v.clear())
+        assertTrue(v.state.value != VaultState.Empty, "a blob is still on disk")
+        blobs.failClear = false
+    }
+
+    @Test
+    fun `clear that can't delete the key says so`() {
+        val v = vault()
+        v.set()
+        keys.refuseDelete = VaultFailure.KEYSTORE
+        assertEquals(ClearResult.Failed(VaultFailure.KEYSTORE), v.clear())
+        keys.refuseDelete = null
+    }
+
+    @Test
+    fun `invalidation still reports Invalidated when its cleanup fails, and never throws`() {
+        val v = vault()
+        v.set()
+        keys.invalidate(Slot.A.alias)
+        blobs.failClear = true
+        keys.refuseDelete = VaultFailure.KEYSTORE
+        assertEquals(BeginUnlock.Invalidated, v.beginUnlock())
+        assertEquals(VaultState.Invalidated, v.state.value)
+    }
+
+    @Test
+    fun `opening a vault whose leftover cleanup fails doesn't crash`() {
+        val v = vault()
+        v.set()
+        v.session() // a cancelled Replace leaves slot B's key
+        keys.refuseDelete = VaultFailure.KEYSTORE
+        assertIs<VaultState.Stored>(vault().state.value)
+    }
+
+    @Test
+    fun `KeyInfo refused after the blob is written still gives Stored, with the level unknown`() {
+        val v = vault()
+        val session = v.session()
+        keys.refuseFacts = VaultFailure.KEYSTORE
+        assertEquals(StoreResult.Stored, v.store(session, dummy("kept")))
+        assertEquals(SecurityLevel.UNKNOWN, assertIs<VaultState.Stored>(v.state.value).securityLevel)
+        assertEquals(SecurityLevel.UNKNOWN, assertIs<VaultState.Stored>(vault().state.value).securityLevel)
+        keys.refuseFacts = null
+        assertContentEquals(dummy("kept"), v.read())
+    }
+
+    @Test
+    fun `KeyInfo refused right after generation is a Failed beginStore`() {
+        val v = vault()
+        keys.refuseFacts = VaultFailure.KEYSTORE
+        assertEquals(BeginStore.Failed(VaultFailure.KEYSTORE), v.beginStore())
+        keys.refuseFacts = null
+        assertTrue(keys.aliases().isEmpty())
+    }
+
+    @Test
+    fun `an unlock begun before a Replace is refused and leaves the new password alone`() {
+        val v = vault()
+        v.set(dummy("old"))
+        val stale = v.unlockSession()
+        v.set(dummy("new"))
+        var ran = false
+        assertEquals(UnlockResult.Failed(VaultFailure.KEYSTORE), v.withPassword(stale) { ran = true })
+        assertFalse(ran)
+        assertIs<VaultState.Stored>(v.state.value)
+        assertContentEquals(dummy("new"), v.read())
+    }
+
+    @Test
+    fun `an unlock begun before a Delete is refused and the vault stays Empty`() {
+        val v = vault()
+        v.set()
+        val stale = v.unlockSession()
+        v.clear()
+        assertIs<UnlockResult.Failed>(v.withPassword(stale) { })
+        assertEquals(VaultState.Empty, v.state.value)
+    }
+
+    @Test
+    fun `a Set begun before another Set completed is refused and keeps the completed one`() {
+        val v = vault()
+        val first = v.session()
+        val second = v.session()
+        assertEquals(StoreResult.Stored, v.store(second, dummy("second")))
+        assertIs<StoreResult.Failed>(v.store(first, dummy("first")))
+        assertIs<VaultState.Stored>(v.state.value)
+        assertContentEquals(dummy("second"), v.read())
+    }
+
+    @Test
+    fun `a blob that became unreadable between beginUnlock and withPassword clears the vault, and the block never runs`() {
+        val v = vault()
+        v.set()
+        val session = v.unlockSession()
+        File(dir, "vault-a.bin").writeBytes(byteArrayOf(9, 9, 9))
+        var ran = false
+        assertEquals(UnlockResult.Invalidated, v.withPassword(session) { ran = true })
+        assertFalse(ran)
+        assertEquals(VaultState.Invalidated, v.state.value)
+        assertEquals(emptyList(), files())
+        assertTrue(keys.aliases().isEmpty())
     }
 
     @Test

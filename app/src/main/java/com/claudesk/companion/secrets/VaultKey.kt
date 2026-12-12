@@ -1,13 +1,17 @@
 package com.claudesk.companion.secrets
 
-import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import android.security.keystore.UserNotAuthenticatedException
+import java.security.GeneralSecurityException
+import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStore
+import java.security.KeyStoreException
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -19,16 +23,33 @@ import javax.crypto.spec.GCMParameterSpec
  * StrongBox first (TEE only if StrongBox refuses), a fresh strong biometric for every use, invalidated
  * by a new fingerprint or face, and unusable while the phone is locked. The WP4b probe proved these
  * flags on the Pixel 8a (`probes.md` §Pixel 8a catch-up).
+ *
+ * Every Keystore failure leaves as one of our own two types: [KeyInvalidated] (new enrollment, or the key
+ * is gone) or [VaultKeystoreError] (anything else, classified). [isDeviceLocked] tells a refusal caused
+ * by a locked phone from the rest; the Keystore's own exceptions don't say so reliably.
  */
-class VaultKey : VaultKeyStore {
+class VaultKey(
+    private val isDeviceLocked: () -> Boolean = { false },
+) : VaultKeyStore {
     private val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     override fun generate(alias: String): KeyFacts {
         delete(alias)
         try {
-            make(alias, strongBox = true)
-        } catch (e: StrongBoxUnavailableException) {
-            make(alias, strongBox = false)
+            try {
+                make(alias, strongBox = true)
+            } catch (e: StrongBoxUnavailableException) {
+                make(alias, strongBox = false)
+            }
+        } catch (e: InvalidAlgorithmParameterException) {
+            // "At least one biometric must be enrolled to create keys requiring user authentication".
+            throw VaultKeystoreError(if (isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.NO_BIOMETRIC, e)
+        } catch (e: IllegalStateException) {
+            throw VaultKeystoreError(if (isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.NO_BIOMETRIC, e)
+        } catch (e: GeneralSecurityException) {
+            throw refusal(e)
+        } catch (e: ProviderException) {
+            throw refusal(e)
         }
         return facts(alias)
     }
@@ -55,7 +76,14 @@ class VaultKey : VaultKeyStore {
         }
     }
 
-    override fun exists(alias: String): Boolean = keyStore.containsAlias(alias)
+    override fun exists(alias: String): Boolean =
+        try {
+            keyStore.containsAlias(alias)
+        } catch (e: KeyStoreException) {
+            throw refusal(e)
+        } catch (e: ProviderException) {
+            throw refusal(e)
+        }
 
     override fun encryptCipher(alias: String): Cipher = cipher { init(Cipher.ENCRYPT_MODE, key(alias)) }
 
@@ -69,15 +97,40 @@ class VaultKey : VaultKeyStore {
             Cipher.getInstance(TRANSFORMATION).apply(init)
         } catch (e: KeyPermanentlyInvalidatedException) {
             throw KeyInvalidated(e)
+        } catch (e: GeneralSecurityException) {
+            throw refusal(e)
+        } catch (e: ProviderException) {
+            throw refusal(e)
         }
 
+    /** A refusal other than invalidation: a locked phone, or something else. */
+    private fun refusal(e: Exception): VaultKeystoreError =
+        VaultKeystoreError(
+            if (e is UserNotAuthenticatedException || isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.KEYSTORE,
+            e,
+        )
+
     override fun delete(alias: String) {
-        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+        try {
+            if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+        } catch (e: KeyStoreException) {
+            throw refusal(e)
+        } catch (e: ProviderException) {
+            throw refusal(e)
+        }
     }
 
     override fun facts(alias: String): KeyFacts {
         val key = key(alias)
-        val info = SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java) as KeyInfo
+        val info =
+            try {
+                SecretKeyFactory.getInstance(key.algorithm, ANDROID_KEYSTORE).getKeySpec(key, KeyInfo::class.java) as KeyInfo
+            } catch (e: GeneralSecurityException) {
+                throw refusal(e)
+            } catch (e: ProviderException) {
+                // AndroidKeyStoreSecretKeyFactorySpi wraps Keystore errors as ProviderException.
+                throw refusal(e)
+            }
         return KeyFacts(
             securityLevel =
                 when (info.securityLevel) {
@@ -94,7 +147,15 @@ class VaultKey : VaultKeyStore {
         )
     }
 
-    private fun key(alias: String): SecretKey = keyStore.getKey(alias, null) as SecretKey
+    /** The key, or [KeyInvalidated] when it is gone (e.g. deleted with the phone's screen lock). */
+    private fun key(alias: String): SecretKey =
+        try {
+            keyStore.getKey(alias, null) as? SecretKey
+        } catch (e: GeneralSecurityException) {
+            throw refusal(e)
+        } catch (e: ProviderException) {
+            throw refusal(e)
+        } ?: throw KeyInvalidated()
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -102,8 +163,5 @@ class VaultKey : VaultKeyStore {
         private const val KEY_BITS = 256
         private const val TAG_BITS = 128
         private const val API_37 = 37
-
-        /** The app's vault: the Keystore key plus blobs in `noBackupFilesDir`. */
-        fun vault(context: Context) = PasswordVault(VaultKey(), FileBlobStore(context.noBackupFilesDir))
     }
 }

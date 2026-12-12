@@ -6,14 +6,24 @@ import java.security.SecureRandom
 import java.security.spec.AlgorithmParameterSpec
 import javax.crypto.Cipher
 import javax.crypto.CipherSpi
+import javax.crypto.IllegalBlockSizeException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * A [VaultKeyStore] with JDK AES-GCM keys in memory. [invalidate] makes an alias behave like a Keystore key
- * after a new fingerprint enrollment. Every cipher it hands out records the input arrays its `doFinal`
- * saw, so a test can check the vault zeroed its plaintext buffer afterwards.
+ * A [VaultKeyStore] with JDK AES-GCM keys in memory, failing the way [VaultKey] does:
+ * - [invalidate] makes an alias behave like a Keystore key after a new fingerprint enrollment;
+ * - [vanish] deletes a key behind the vault's back (the phone's screen lock removed);
+ * - [refuseInit] / [refuseGenerate] make cipher init / key generation refuse with a [VaultKeystoreError]
+ *   (e.g. the phone is locked, or no biometric is enrolled);
+ * - [refuseExists] / [refuseDelete] / [refuseFacts] make the Keystore's alias lookups and `KeyInfo` refuse
+ *   the same way;
+ * - [refuseDoFinal] makes every cipher's `doFinal` throw `IllegalBlockSizeException`, as an unauthenticated
+ *   use does on the phone.
+ *
+ * Every cipher it hands out records the input arrays its `doFinal` saw, so a test can check the vault
+ * zeroed its plaintext buffer afterwards.
  */
 class FakeVaultKeyStore : VaultKeyStore {
     private val keys = mutableMapOf<String, SecretKey>()
@@ -21,21 +31,35 @@ class FakeVaultKeyStore : VaultKeyStore {
     val doFinalInputs = mutableListOf<ByteArray>()
     var generated = 0
         private set
+    var refuseInit: VaultFailure? = null
+    var refuseGenerate: VaultFailure? = null
+    var refuseExists: VaultFailure? = null
+    var refuseDelete: VaultFailure? = null
+    var refuseFacts: VaultFailure? = null
+    var refuseDoFinal = false
 
     fun invalidate(alias: String) {
         invalidated += alias
     }
 
+    fun vanish(alias: String) {
+        keys -= alias
+    }
+
     fun aliases(): Set<String> = keys.keys.toSet()
 
     override fun generate(alias: String): KeyFacts {
+        refuseGenerate?.let { throw VaultKeystoreError(it) }
         generated++
         invalidated -= alias
         keys[alias] = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         return facts(alias)
     }
 
-    override fun exists(alias: String) = alias in keys
+    override fun exists(alias: String): Boolean {
+        refuseExists?.let { throw VaultKeystoreError(it) }
+        return alias in keys
+    }
 
     override fun encryptCipher(alias: String): Cipher {
         val key = usable(alias)
@@ -55,22 +79,28 @@ class FakeVaultKeyStore : VaultKeyStore {
 
     private fun usable(alias: String): SecretKey {
         if (alias in invalidated) throw KeyInvalidated()
-        return keys[alias] ?: error("no key $alias")
+        val key = keys[alias] ?: throw KeyInvalidated()
+        refuseInit?.let { throw VaultKeystoreError(it) }
+        return key
     }
 
     override fun delete(alias: String) {
+        refuseDelete?.let { throw VaultKeystoreError(it) }
         keys -= alias
         invalidated -= alias
     }
 
-    override fun facts(alias: String) =
-        KeyFacts(
+    override fun facts(alias: String): KeyFacts {
+        if (alias !in keys) throw KeyInvalidated()
+        refuseFacts?.let { throw VaultKeystoreError(it) }
+        return KeyFacts(
             SecurityLevel.STRONGBOX,
             perUse = true,
             biometricStrongOnly = true,
             invalidatedByEnrollment = true,
             unlockedDeviceRequired = true,
         )
+    }
 
     private fun recording(
         inner: Cipher,
@@ -78,7 +108,7 @@ class FakeVaultKeyStore : VaultKeyStore {
         key: Key,
         spec: AlgorithmParameterSpec?,
     ): Cipher {
-        val spi = RecordingSpi(inner, doFinalInputs)
+        val spi = RecordingSpi(inner, doFinalInputs) { refuseDoFinal }
         return object : Cipher(spi, inner.provider, "AES/GCM/NoPadding") {}.apply {
             if (spec == null) init(mode, key) else init(mode, key, spec)
         }
@@ -88,6 +118,7 @@ class FakeVaultKeyStore : VaultKeyStore {
     private class RecordingSpi(
         private val inner: Cipher,
         private val seen: MutableList<ByteArray>,
+        private val refuse: () -> Boolean,
     ) : CipherSpi() {
         override fun engineSetMode(mode: String?) = Unit
 
@@ -140,6 +171,7 @@ class FakeVaultKeyStore : VaultKeyStore {
             inputOffset: Int,
             inputLen: Int,
         ): ByteArray? {
+            if (refuse()) throw IllegalBlockSizeException("not authenticated (fake)")
             input?.let { seen += it }
             return inner.doFinal(input, inputOffset, inputLen)
         }
@@ -151,6 +183,7 @@ class FakeVaultKeyStore : VaultKeyStore {
             output: ByteArray?,
             outputOffset: Int,
         ): Int {
+            if (refuse()) throw IllegalBlockSizeException("not authenticated (fake)")
             input?.let { seen += it }
             return inner.doFinal(input, inputOffset, inputLen, output, outputOffset)
         }

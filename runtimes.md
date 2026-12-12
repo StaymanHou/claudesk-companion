@@ -23,9 +23,10 @@ updated: 2026-12-12
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 110s (2026-12-12), all guard self-tests (71), M2 WP6.
-- **Use timeout:** 240000
+- **Last:** 102s (2026-12-12), all guard self-tests (72), M3 WP3 Phase 1 codify.
+- **Use timeout:** 213000
 - **History:**
+  - 102s — 2026-12-12
   - 110s — 2026-12-12
 
 ## cd probes/harness && ./gradlew assembleDebug
