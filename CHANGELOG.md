@@ -12,6 +12,12 @@
 - **Backlog resolved:** SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE — the soak was reshaped to count wakes after forced drops and its instrument was built; the measurement itself moved to SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
 - **Backlog resolved:** SURFACE-2026-12-07-M2-HID-SOAK-AND-POINTER-BASELINE — the trackpad-feel baseline is recorded (operator: all good, 1.00× default) and the soak now has its own instrument, with the hour-long run carried by SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK.
 - **Milestone:** WP6: Milestone 2 acceptance — soak, pointer feel, a full session
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE — `soak.sh count` reports the link's final state with its cause (`final=stopped(<reason>)`, `registered`, …) and `connecting_at_end`, and passes on failed wakes, unresolved connects and send failures, so a service stop or a background drop no longer misreads.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-HERESTRING-READ-GUARD-NEVER-FIRES — `drive-pointer.sh` captures each node's bounds before reading them, so a missing node fails the check instead of touching (0,0).
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TEST-SOAK-PIN-MATCHES-HEADER — the soak self-test's pin greps only the `count()` program, and removing a matcher now fails it.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-COUNT-TAG-FILTER — `count` ignores every non-Companion line up front, with a fixture of failure-shaped lines on another tag.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-PIDFILE-TRUST — `soak.sh` kills only a pid that is still a `soak.sh start` stream, and the stream's waits are interruptible, so `stop` ends it at once.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-CLAUDE-MD-M2WP6-STRUCTURE — CLAUDE.md's project structure lists `probes/m2wp6/`.
 
 ## 2026-12-11
 

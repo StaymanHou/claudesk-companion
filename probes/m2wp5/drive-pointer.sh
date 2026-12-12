@@ -116,7 +116,8 @@ dry() {
 
   dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
   dx=$(( 80 * dpi / 160 ))  # an 80 dp finger move
-  read -r x1 y1 x2 y2 <<<"$(box Trackpad)"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
+  b="$(box Trackpad)" || { no "no Trackpad bounds in the dump"; return; }
+  read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   m=$(mark); dry_drag "$pkg" $(( cx - dx / 2 )) "$cy" $(( cx + dx / 2 )) "$cy" 800 12
   if l="$(gesture_line "$m" 5)"; then
     motion="$(field motion "$l")"
@@ -144,8 +145,11 @@ dry() {
 }
 
 slide_off() { # <pad-centre-y>: a Left hold that slides off the button onto the pad keeps the press until the lift
-  local x1 y1 x2 y2 lx ly m l n held
-  read -r x1 y1 x2 y2 <<<"$(box "Left click")" || { no "slide-off: no Left click on screen"; return; }
+  local x1 y1 x2 y2 lx ly m l n held b
+  # Capture first: `read <<<"$(box …)"` always succeeds (a here-string gives read a line), so a missing node
+  # would become a touch stream from (0,0) instead of a failure.
+  b="$(box "Left click")" || { no "slide-off: no Left click on screen"; return; }
+  read -r x1 y1 x2 y2 <<<"$b"
   lx=$(( (x1 + x2) / 2 )); ly=$(( (y1 + y2) / 2 ))
   # A 2.4 s drag (12 steps; adb's per-call overhead makes it longer) from the button's centre to the pad's
   # centre: the finger leaves the button within the first ~0.5 s and stays down on the pad until the lift.
@@ -184,21 +188,23 @@ disabled() {
 }
 
 move80() { # <mark-var>: an 80 dp move across the trackpad's centre (dry run); prints the gesture's motion
-  local dpi dx x1 y1 x2 y2 cx cy m l
+  local dpi dx x1 y1 x2 y2 cx cy m l b
   dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
   dx=$(( 80 * dpi / 160 ))
-  ui; read -r x1 y1 x2 y2 <<<"$(box Trackpad)"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
+  ui; b="$(box Trackpad)" || return 1
+  read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   m=$(mark); dry_drag "$pkg" $(( cx - dx / 2 )) "$cy" $(( cx + dx / 2 )) "$cy" 800 12
   l="$(gesture_line "$m" 5)" || return 1
   field motion "$l"
 }
 
 speed_to() { # <min|max>: open the Speed panel and tap that end of the slider
-  local x1 y1 x2 y2 _
+  local x1 y1 x2 y2 _ b
   ui; has Speed || { no "no Speed key on screen"; return 1; }
   dry_tap "$pkg" $(at Speed)
   for _ in 1 2 3 4 5 6; do sleep 0.5; ui; has "Pointer speed slider" && break; done
-  read -r x1 y1 x2 y2 <<<"$(box "Pointer speed slider")" || { no "the Speed panel has no slider"; return 1; }
+  b="$(box "Pointer speed slider")" || { no "the Speed panel has no slider"; return 1; }
+  read -r x1 y1 x2 y2 <<<"$b"
   # A drag to that end (a plain tap on the track doesn't move this slider inside the sheet).
   if [[ "$1" == min ]]; then
     dry_drag "$pkg" $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )) $(( x1 + 4 )) $(( (y1 + y2) / 2 )) 400 6
@@ -238,7 +244,7 @@ mouse_at() { osascript -l JavaScript -e 'ObjC.import("AppKit"); var p = $.NSEven
 screen_w() { osascript -l JavaScript -e 'ObjC.import("AppKit"); Math.round($.NSScreen.mainScreen.frame.size.width)' 2>/dev/null; }
 
 macrun() {
-  local before after dpi dx x1 y1 x2 y2 cx cy probe from to sw
+  local before after dpi dx x1 y1 x2 y2 cx cy probe from to sw b
   # The greenlight first, before any trap or Mac/phone call: without it nothing at all happens
   # (a trap set earlier would run `tell application "TextEdit"` on exit and start TextEdit).
   _mac_greenlit
@@ -249,7 +255,8 @@ macrun() {
   has Trackpad || { no "no Trackpad on screen (is the keyboard up?)"; return; }
   dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
   dx=$(( 120 * dpi / 160 ))
-  read -r x1 y1 x2 y2 <<<"$(box Trackpad)"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
+  b="$(box Trackpad)" || { no "no Trackpad bounds in the dump"; return; }
+  read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   mac_focus_scratch "$root/tmp/m2wp5-pointer.txt" || { no "scratch TextEdit document didn't come to the front"; return; }
   before="$(mouse_at)"
   # Move toward the middle of the screen, so a pointer parked at an edge still visibly moves.

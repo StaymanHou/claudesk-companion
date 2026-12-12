@@ -43,7 +43,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver); the M1 harness app is archived at tag m1-probe-harness
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver), m2wp6/ (`soak.sh`, the link-soak counter, and its self-test; raw captures in gitignored `run-*/`); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
@@ -165,7 +165,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - The release build is on the phone and holds the HID link.
   - The drag hold now lasts until lift, even if the thumb slides off the button.
   - **Soak instrument:** `probes/m2wp6/soak.sh start|stop|count` parses the app's wake log (wakes after forced drops, failed wakes, refused input).
-  - The operator deferred the hour-long soak and the full no-keyboard session to dogfooding. A capture keeps running in `probes/m2wp6/run-2026-12-12/` (gitignored), and SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK finalizes the verdict. Fix SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE before its final count.
+  - The operator deferred the hour-long soak and the full no-keyboard session to dogfooding. A capture keeps running in `probes/m2wp6/run-2026-12-12/` (gitignored), and SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK finalizes the verdict. A soak passes on `failed_wakes=0 connecting_at_end=0 send_failed=0`; `final` is context only.
 
 Critical path: WP1 → WP2 → WP4 → WP6. WP3 runs alongside WP2, and WP5 starts after WP3.
 

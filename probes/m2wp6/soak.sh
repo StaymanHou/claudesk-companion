@@ -24,12 +24,17 @@
 #         ready_ms_median  the median requested wake, ms
 #         drops            "HID conn state=disconnected" (the link went down, for any reason)
 #         failed_wakes     "HID connect failed after N ms" (the 5 s connect timeout: the strip offers Reconnect)
-#         down_at_end      1 if the last "HID state" line isn't Connected (a link still down when the log ends)
+#         final            the link's state when the log ends: connected, registered (up, no link: e.g. dropped
+#                          while the app was in the background, which reconnects only with its UI in front),
+#                          connecting, error, starting, or stopped(<reason>) after a service stop (the stop path
+#                          detaches before teardown, so it logs no last "HID state" line: the stop lines tell it)
+#         connecting_at_end 1 if the log ends mid-connect (a requested wake that never resolved)
 #         refused          "HID input refused" (input pressed while not ready: blocked, never buffered)
 #         pointer_refused  "HID pointer refused"
 #         send_failed      "HID send failed" (a report the stack wouldn't take)
 #         stops            "HID service stopping (<reason>)" reasons, comma-separated ("-" if none)
-#       A soak passes when failed_wakes=0, down_at_end=0 and send_failed=0.
+#       A soak passes when failed_wakes=0, connecting_at_end=0 and send_failed=0. `final` is context, not a
+#       verdict: registered or stopped(…) at the end is normal in unscripted use.
 #
 # bash 3.2 compatible. Exit codes: 0 ok, 2 usage / environment.
 set -uo pipefail
@@ -41,7 +46,8 @@ cmd="$1" arg="$2"
 count() { # <logcat-file>
   [[ -r "$1" ]] || { echo "no log at $1" >&2; exit 2; }
   awk '!seen[$0]++' "$1" | awk '
-    / Companion: / {
+    !/ Companion: / { next }  # only the Companion tag counts
+    {
       lines++
       t = $2; sub(/\..*/, "", t); split(t, h, ":"); s = h[1] * 3600 + h[2] * 60 + h[3]
       if (first == "") first = s
@@ -54,11 +60,13 @@ count() { # <logcat-file>
     /HID link ready \(Mac-initiated\)/ { mac++ }
     /HID conn state=disconnected/ { drops++ }
     /HID connect failed after/ { failed++ }
-    /HID state / { st = $0; sub(/.*HID state /, "", st); state = st }
+    /HID state / { st = $0; sub(/.*HID state /, "", st); sub(/\(.*/, "", st); final = tolower(st) }
+    /HID service started/ { final = "starting"; reason = "" }
+    /HID service stopped/ || /HID unregistered and proxy closed/ { final = "stopped(" (reason == "" ? "?" : reason) ")" }
     /HID input refused/ { refused++ }
     /HID pointer refused/ { prefused++ }
     /HID send failed/ { sendfail++ }
-    /HID service stopping \(/ { r = $0; sub(/.*stopping \(/, "", r); sub(/\).*/, "", r); stops = stops (stops == "" ? "" : ",") r }
+    /HID service stopping \(/ { r = $0; sub(/.*stopping \(/, "", r); sub(/\).*/, "", r); stops = stops (stops == "" ? "" : ",") r; reason = r }
     END {
       n = requested + 0
       # insertion sort (n is small) for the median and max
@@ -70,7 +78,8 @@ count() { # <logcat-file>
       printf "requested=%d\nmac_initiated=%d\n", n, mac
       printf "ready_ms_max=%d\nready_ms_median=%d\n", (n > 0 ? ms[n] : 0), med
       printf "drops=%d\nfailed_wakes=%d\n", drops, failed
-      printf "down_at_end=%d\n", (state != "" && state != "Connected") ? 1 : 0
+      printf "final=%s\n", (final == "" ? "-" : final)
+      printf "connecting_at_end=%d\n", (final == "connecting") ? 1 : 0
       printf "refused=%d\npointer_refused=%d\nsend_failed=%d\n", refused, prefused, sendfail
       printf "stops=%s\n", (stops == "" ? "-" : stops)
     }'
@@ -88,10 +97,16 @@ battery() { # <file>: epoch, level, powered (any power source on)
 
 val() { sed -n "s/^$1=//p" "$2"; }  # <key> <file>
 
+is_stream() { # <pid>: true only if it is alive and is a `soak.sh start` process (a stale pid file can name anything)
+  local c
+  c="$(ps -p "$1" -o command= 2>/dev/null)" || return 1
+  [[ "$c" == *"soak.sh start"* ]]
+}
+
 start() { # <out> [pkg]
   local out="$1" pkg="${2:-com.claudesk.companion}" uid
   mkdir -p "$out" || exit 2
-  [[ -f "$out/stream.pid" ]] && kill -0 "$(cat "$out/stream.pid")" 2>/dev/null && { echo "a stream is already running for $out" >&2; exit 2; }
+  [[ -f "$out/stream.pid" ]] && is_stream "$(cat "$out/stream.pid")" && { echo "a stream is already running for $out" >&2; exit 2; }
   uid="$(adb shell cmd package list packages -U "$pkg" </dev/null 2>/dev/null | awk -v p="package:$pkg" '$1 == p { sub(/uid:/, "", $2); print $2 }' | tr -d '\r')"
   [[ -n "$uid" ]] || { echo "$pkg isn't installed (or no device)" >&2; exit 2; }
   battery "$out/battery-start.txt" || { echo "can't read the battery (no device?)" >&2; exit 2; }
@@ -103,12 +118,16 @@ start() { # <out> [pkg]
     child=""
     trap '[[ -n "$child" ]] && kill "$child" 2>/dev/null; exit 0' TERM INT
     while :; do
-      adb wait-for-device </dev/null >/dev/null 2>&1
+      adb wait-for-device </dev/null >/dev/null 2>&1 &
+      child=$!
+      wait "$child"
       last="$(tail -n 1 "$out/logcat.txt" | awk '/ Companion: / { print $1 " " $2 }')"
       adb logcat -v threadtime --uid="$uid" -T "${last:-$since}" -s 'Companion:*' </dev/null >>"$out/logcat.txt" 2>/dev/null &
       child=$!
       wait "$child"
-      sleep 2
+      sleep 2 &  # every wait is a background child + `wait`, so TERM is handled at once
+      child=$!
+      wait "$child"
     done
   ) </dev/null >/dev/null 2>&1 &  # detached from the caller's stdout, so `$(soak.sh start …)` returns
   echo $! >"$out/stream.pid"
@@ -119,8 +138,13 @@ stop() { # <out>
   local out="$1" pid mins drain
   [[ -f "$out/stream.pid" ]] || { echo "no stream.pid in $out" >&2; exit 2; }
   pid="$(cat "$out/stream.pid")"
-  kill "$pid" 2>/dev/null
-  for _ in 1 2 3 4 5; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  if is_stream "$pid"; then
+    kill "$pid" 2>/dev/null  # its trap kills the current child (logcat, wait-for-device or the pause)
+    for _ in 1 2 3 4 5; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    pkill -TERM -P "$pid" 2>/dev/null  # belt and braces for a child the trap missed
+  else
+    echo "stream.pid ($pid) isn't a running soak stream (already gone, or the Mac restarted): nothing killed" >&2
+  fi
   rm -f "$out/stream.pid"
   battery "$out/battery-end.txt" || echo "can't read the battery at stop" >&2
   count "$out/logcat.txt"

@@ -13,21 +13,13 @@
 - **Status:** pending
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
-## Code-quality findings — m2-wp6-acceptance (2026-12-12)
-- **Pointer:** 6 findings from the WP6 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp6-acceptance — 2026-12-12`:
-  - 1 MAJOR: the soak's `down_at_end` pass rule is unreliable in unscripted use (detach-before-teardown hides stops; background drops read as down).
-  - 5 MINOR: drive-pointer's here-string read guard never fires; the test-soak pin also matches the header; count's tag filter; stream.pid trust; CLAUDE.md structure line.
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** pending
-- **Pickup shape:** fix the MAJOR before the dogfood `soak.sh stop` (it decides M2's final verdict); the MINORs fit the same small task.
-
 ## SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
 - **Source:** feature:verify-human (M2 WP6 Phase 3)
 - **Target level:** product:wbs (M2 exit criteria)
 - **Type:** gap
 - **Summary:** M2's two time-bound exit criteria were deferred by the operator to natural dogfooding: a full working session with no physical keyboard or mouse, and about an hour of use with no failed wakes after forced drops (Disconnect/Connect, Mac sleep/wake, out of range). The hold-Left drag with thumb drift (fixed at WP6) also hasn't been tried in hand yet.
 - **Context:** WP6, 2026-12-12. Operator: "I won't be using it for 1 hour tho. I guess i'll just naturally dogfood it once it's released. and provide feedback afterward." `probes.md` §M2 acceptance records M2 as **go, provisional**. The soak capture keeps running on the release app (`probes/m2wp6/run-2026-12-12/`, gitignored), so natural use is counted.
-- **Suggested action:** first fix SURFACE-2026-12-12-QUALITY-SOAK-DOWN-AT-END-UNRELIABLE (the `down_at_end` reading). Then, when the operator gives feedback:
+- **Suggested action:** when the operator gives feedback:
   1. Run `bash probes/m2wp6/soak.sh stop probes/m2wp6/run-2026-12-12`. If the stream died (Mac reboot), use `soak.sh count probes/m2wp6/run-2026-12-12/logcat.txt` instead.
   2. Record the counts and the operator's yes/no on the full session in `probes.md` §M2 acceptance, and turn the verdict from provisional to final.
   3. Any failed wake or fallback becomes a fix or a SURFACE.
