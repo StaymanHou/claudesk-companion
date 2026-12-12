@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP2 — PasswordVault core (key, blob, rule, state)
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple. The design is fixed in `arch.md` → "Milestone 3 design detail" → PasswordVault, and the tasks come from WBS 2.1–2.6.)
 **WBS:** Milestone 3, WP2. No dependencies; runs alongside WP1, the FileVault probe, which waits on the operator's next natural restart.
@@ -67,7 +67,17 @@ The pure parts and the state machine are unit-tested over fakes, because the age
     — coverage: no integration boundary (phase adds isolated new artifacts only). The behaviours are pure functions, so the unit tests written at build time (PasswordRuleTest 8, VaultBlobTest 6, BackupRulesTest 2) are the highest-level tests that reach them and already pin every outcome. No duplicates added.
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"
 
-- [ ] Phase 2: VaultKey, the PasswordVault state machine, and the on-device key self-test  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [x] Phase 2: VaultKey, the PasswordVault state machine, and the on-device key self-test  <!-- status: done -->
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes. The operator said "start wp2", and WP3/WP4 build on the vault.
+  - Requirements unchanged: yes. Arch → M3 design detail → PasswordVault is unchanged since the plan.
+  - Solution still feasible: yes. Phase 1's pure parts are in. `KeyInfo.isUnlockedDeviceRequired()` exists from API 36.1 (`api-versions.xml`), so the self-test can read the flag instead of reporting `requested`.
+  - No superior alternative discovered: yes.
+  **Verdict:** proceed
+  **Build-time plan adjustments (recorded at P2.1–P2.3, 2026-12-12):**
+  - **Two key/file slots (`mac-password-a` + `vault-a.bin`, `mac-password-b` + `vault-b.bin`)** replace the single alias `mac-password-v1`. A Replace writes the other slot and deletes the old one only after the new blob is on disk, so a Replace cancelled at the prompt keeps the old password. With one alias, generating the new key would have destroyed the old password before the operator confirmed.
+  - **P2.3 dropped: no new `CompanionSettings` fields.** The security level is read live from `KeyInfo`, and "stored at" is the blob file's modification time. That's one source of truth instead of two that can drift.
+  - **`PasswordVault` has no Android imports.** `VaultKey` (the Keystore implementation) maps `KeyPermanentlyInvalidatedException` to our own `KeyInvalidated`, so the vault and `FileBlobStore` run in plain JVM tests. `FileBlobStore` is tested against a real temp directory.
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. The merged-manifest guard is unchanged: no new permission.
   - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.secrets.PasswordVaultTest"'` exits 0. It runs over a fake key store, which hands out JDK `AES/GCM/NoPadding` ciphers with a software key, and a fake blob store. It covers:
@@ -80,37 +90,55 @@ The pure parts and the state machine are unit-tested over fakes, because the age
     - a malformed blob on disk reads as `Invalidated`-like "set again", not a crash (decided below);
     - the plaintext byte buffer passed to `doFinal` is zeroed after `store`.
   - CLI (state-changing, debug app on the Pixel only: creates and deletes a throwaway Keystore key under a separate alias, `vault-selftest`):
-    - `adb shell am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity --ez vaultSelfTest true`, then `adb logcat -d -s 'Companion:*'`, shows one line `vault self-test security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=requested unauthenticatedUse=refused deleted=true`;
+    - `adb shell am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity --ez vaultSelfTest true`, then `adb logcat -d -s 'Companion:*'`, shows one line `vault self-test security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true unauthenticatedUse=refused refusedBy=<Exception> deleted=true`; [Revised 2026-12-12 at build: `KeyInfo.isUnlockedDeviceRequired()` exists from API 36.1, so the flag is read, not `requested`; `refusedBy=` names the exception]
     - `unauthenticatedUse=refused` means an encrypt `doFinal` without a biometric threw (`UserNotAuthenticatedException` or `IllegalBlockSizeException` caused by it): per-use authentication is enforced;
-    - the self-test never touches `mac-password-v1` or `vault.bin`.
-  - CLI: on the same device, `adb shell run-as com.claudesk.companion.debug ls no_backup/` shows no `vault.bin` (nothing stored by the self-test).
+    - the self-test never touches the vault's slots (`mac-password-a`/`-b`, `vault-a.bin`/`vault-b.bin`).
+  - CLI: on the same device, `adb shell run-as com.claudesk.companion.debug ls no_backup/` shows no `vault-a.bin` or `vault-b.bin` (nothing stored by the self-test).
   - CLI: `adb logcat -d -s 'Companion:*'` across the self-test contains no line with a plaintext length or ciphertext bytes. Only the self-test line and the debug-override line appear.
   **Alignment questions:**
   - (decision) A malformed or unreadable `vault.bin` (e.g. a future format, or a truncated write that somehow survived the rename) is treated as **"Enrollment changed: set again"-like: the vault clears itself and reports `Invalidated`**, instead of a separate "Corrupt" state. Reason: the remedy is the same (set the password again), and a fourth state would need its own UI copy in WP3. OK?
-  - [ ] P2.1 `secrets/VaultKey.kt`, behind a `VaultKeyStore` interface so the state machine is testable:
+  - [x] P2.1 `secrets/VaultKey.kt`, behind a `VaultKeyStore` interface so the state machine is testable:
     - `generate(alias)` uses StrongBox and retries on TEE after `StrongBoxUnavailableException`, with the arch flags (`setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setUnlockedDeviceRequired(true)`);
     - `encryptCipher(alias)`, `decryptCipher(alias, iv)`, `delete(alias)`, `exists(alias)`;
-    - `info(alias): KeyFacts` with security level, per-use, auth type and invalidate-on-enroll, read from `KeyInfo`. `KeyInfo` has no getter for unlocked-device-required, so the self-test reports it as `requested` (check at build; if a getter exists, use it).  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `secrets/PasswordVault.kt`: the states `Empty` / `Stored(securityLevel, storedAt)` / `Invalidated`, over `VaultKeyStore` + `BlobStore` (the `noBackupFilesDir/vault.bin` implementation: temp file + `renameTo`, and `clear()` zero-overwrites before delete) + a clock.
+    - `info(alias): KeyFacts` with security level, per-use, auth type and invalidate-on-enroll, read from `KeyInfo`. `KeyInfo` has no getter for unlocked-device-required, so the self-test reports it as `requested` (check at build; if a getter exists, use it).  <!-- status: done -->
+  - [x] P2.2 `secrets/PasswordVault.kt`: the states `Empty` / `Stored(securityLevel, storedAt)` / `Invalidated`, over `VaultKeyStore` + `BlobStore` (the `noBackupFilesDir/vault.bin` implementation: temp file + `renameTo`, and `clear()` zero-overwrites before delete) + a clock.
     - `cipherForEncrypt()` makes a new key for every set.
     - `cipherForDecrypt()` handles invalidation.
     - `store(cipher, CharArray)` checks `PasswordRule` first. It encodes ASCII chars to bytes with no `String`, and zeroes the buffer.
     - `withPassword(cipher, block: (CharArray) -> T): T` zeroes in a `finally`.
     - `clear()`.
-    - `state: StateFlow<VaultState>`, loaded from disk plus settings at construction.  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `CompanionSettings`: `vaultSecurityLevel` (string) and `passwordStoredAt` (epoch ms), written on store and removed on clear. Not secret.  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `DebugOverrides`: `--ez vaultSelfTest true` (debug builds only). It generates `vault-selftest`, logs the `KeyFacts`, tries one unauthenticated encrypt `doFinal` on a dummy byte (expecting a refusal), deletes the alias, and logs the single result line. Document the extra in the KDoc header.  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 `PasswordVaultTest` as listed, with `FakeVaultKeyStore` and `FakeBlobStore` in `src/test`.  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+    - `state: StateFlow<VaultState>`, loaded from disk plus settings at construction.  <!-- status: done -->
+  - [x] P2.3 `CompanionSettings`: `vaultSecurityLevel` (string) and `passwordStoredAt` (epoch ms), written on store and removed on clear. Not secret.  <!-- status: dropped (build-time adjustment: security level read live from KeyInfo, storedAt = the blob file mtime) -->
+  - [x] P2.4 `DebugOverrides`: `--ez vaultSelfTest true` (debug builds only). It generates `vault-selftest`, logs the `KeyFacts`, tries one unauthenticated encrypt `doFinal` on a dummy byte (expecting a refusal), deletes the alias, and logs the single result line. Document the extra in the KDoc header.  <!-- status: done -->
+  - [x] P2.5 `PasswordVaultTest` as listed, with `FakeVaultKeyStore` and `FakeBlobStore` in `src/test`.  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (after one ktlint fix: FakeVaultKeyStore's `KeyFacts(...)` call was over 140 chars; lint accepts the `SDK_INT >= 37` guard on `KeyInfo.isUnlockedDeviceRequired`). Manifest guard unchanged: 6 permissions
+    — evidence: `gradlew testDebugUnitTest --tests "com.claudesk.companion.secrets.*"` → exit 0; PasswordVaultTest 21/21, PasswordRuleTest 8, VaultBlobTest 6, BackupRulesTest 2
+    — evidence: `grep "^import android"` in PasswordVault.kt and BlobStore.kt → none (exit 1); `grep "Log.|println"` across `secrets/` → none (exit 1): the vault itself logs nothing
+  - [x] verify-self  <!-- status: done -->
+    Integration boundary: `DebugOverrides`, the existing set of debug launch options, gains `vaultSelfTest`. The consuming surface is driven below (`am start … --ez vaultSelfTest true`).
+    - [x] verify-auto.sh exits 0, manifest unchanged — evidence: exit 0, "checked 6 requested permission(s) … OK", "verify-auto: OK"; no USE_BIOMETRIC / USE_FINGERPRINT / INTERNET
+    - [x] PasswordVaultTest covers every listed case — evidence: exit 0, 21/21; the runner read each assertion. Note: the test "…zeroed after store and after unlock" checks only store's buffer, since unlock's doFinal input is ciphertext. Rename it at codify.
+    - [x] the consuming surface: `am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity -f 0x10008000 --ez hidDisconnect true --ez vaultSelfTest true` → logcat "vault self-test security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true unauthenticatedUse=refused refusedBy=IllegalBlockSizeException deleted=true"; keystore2 at the same moment: "Error::Km(KEY_USER_NOT_AUTHENTICATED) for AppUid(10390)" (the debug app). The debug HID service never started (`dumpsys activity services` → nothing); the release app (same pid) was brought back to the front.
+    - [x] nothing stored — evidence: `run-as com.claudesk.companion.debug ls no_backup/` → "No such file or directory"; no vault-*.bin anywhere in the data dir
+    - [x] logcat clean — evidence: after `logcat -c`, Companion lines: "debug hidDisconnect=true", the self-test line, plus one release-app line ("IME closeConnection()", another uid). No lengths, bytes or ciphertext.
+    - [x] align (decision): a malformed/unreadable blob → the vault clears itself → `Invalidated` — evidence: PasswordVaultTest "a malformed blob on disk reads as Invalidated and is cleared", "a tampered blob fails its tag and clears the vault" (also rethrows AEADBadTagException to the caller), "a blob whose key is gone reads as Invalidated"
+  - [x] verify-human  <!-- status: done -->
+    - [x] P2.verify-human.1 (decision) unreadable vault file → the vault clears itself and reports `Invalidated` ("set again"), with no separate "Corrupt" state  <!-- status: done — operator 2026-12-12: "Same as re-enroll (Recommended)" -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — last phase
+    - **Coverage:** the vault's behaviours are pinned by PasswordVaultTest (21, written at build), including the operator's decision (P2.verify-human.1: malformed, tampered or keyless → `Invalidated`).
+    - **Consuming surface (`DebugOverrides` → `vaultSelfTest`):** new `scripts/check-vault-selftest.sh`. It launches the debug app with `hidDisconnect` + `vaultSelfTest` in one intent, polls logcat for the app's own line, asserts the 7 fields, and brings the release app back if it had focus. Its `--check-log` mode is self-tested offline: good → 0; `unauthenticatedUse=allowed` → 1; `security=TEE` → 1; no line → 2.
+    - **Rename:** "…zeroed after store and after unlock" → "…at store is zeroed afterwards". It checked store only (flagged by verify-self).
+    - Fixed in passing: the script first piped into `grep -q` under pipefail (the CLAUDE.md rule), and now greps a variable.
+    — evidence: `bash scripts/check-vault-selftest.sh` (live, Pixel) → exit 0, 7× ok, "vault self-test: OK"; release app back in focus
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (4 s warm); PasswordVaultTest 21/21
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (Phase 2 first task)
+- **Path:** Feature > ship
+- **Active scope:** ship (both phases `[x]`)
 - **Blocked:** none
-- **Unvisited:** none after Phase 2
+- **Unvisited:** ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries

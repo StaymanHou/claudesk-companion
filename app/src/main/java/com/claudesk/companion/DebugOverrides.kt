@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.secrets.VaultKey
+import com.claudesk.companion.secrets.VaultSelfTest
 
 /**
  * WP3 verify hooks, **debug builds only** (release builds ignore the extras). Memory only: nothing is stored,
@@ -17,6 +19,9 @@ import com.claudesk.companion.hid.HidHub
  *   am start … --ez hidDryRun true|false          dry run: nothing reaches the Mac; each send logs a summary
  *   am start … --ez hidDisconnect true|false      (WP5) the Mac panel's Disconnect (true) or Connect (false), so a
  *                                                  device check can see the controls disabled without tapping
+ *   am start … --ez vaultSelfTest true            (M3 WP2) make a throwaway Keystore key with the vault's flags, log
+ *                                                  its properties and that an unauthenticated use is refused, delete it.
+ *                                                  Never touches the stored password.
  */
 object DebugOverrides {
     const val IDLE_STOP_SEC = "idleStopSec"
@@ -24,6 +29,7 @@ object DebugOverrides {
     const val HID_CONNECT = "hidConnect"
     const val HID_DRY_RUN = "hidDryRun"
     const val HID_DISCONNECT = "hidDisconnect"
+    const val VAULT_SELF_TEST = "vaultSelfTest"
 
     fun handle(
         context: Context,
@@ -54,6 +60,9 @@ object DebugOverrides {
             } else if (HidHub.userStopped.value) {
                 HidHub.connect(context)
             }
+        }
+        if (intent.getBooleanExtra(VAULT_SELF_TEST, false)) {
+            Log.i(AppInfo.LOG_TAG, VaultSelfTest.run(VaultKey()))
         }
         if (intent.getBooleanExtra(HID_CONNECT, false)) {
             Log.i(AppInfo.LOG_TAG, "debug hidConnect")
