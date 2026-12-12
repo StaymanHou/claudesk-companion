@@ -1,0 +1,118 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M3 WP2 — PasswordVault core (key, blob, rule, state)
+
+**Workflow:** feature
+**State:** verify-codify (phase 1 complete)
+**Created:** 2026-12-12
+**Entry:** plan (small/simple. The design is fixed in `arch.md` → "Milestone 3 design detail" → PasswordVault, and the tasks come from WBS 2.1–2.6.)
+**WBS:** Milestone 3, WP2. No dependencies; runs alongside WP1, the FileVault probe, which waits on the operator's next natural restart.
+
+## Problem Statement
+M3 needs a place to keep the Mac password that meets stored-password conditions 1, 3 and 4 (arch → Security model):
+- an AES-256-GCM Android Keystore key that is StrongBox-backed, needs a strong biometric on every use, is invalidated by new enrollment, and works only while the phone is unlocked;
+- the ciphertext in one file in `noBackupFilesDir`;
+- nothing backed up.
+
+WP2 builds that store **with no UI and no biometric prompt** (WP3 adds those). It has four parts:
+- **`PasswordRule`:** printable ASCII only, so no Return or Tab can ever come from the password (condition 5's groundwork).
+- **`VaultBlob`:** the file format.
+- **`VaultKey`:** the Keystore key.
+- **`PasswordVault`:** the `Empty` / `Stored` / `Invalidated` state machine.
+
+The pure parts and the state machine are unit-tested over fakes, because the agent can't pass a biometric. On the Pixel, a debug-only self-test proves the key's properties: key *creation* needs no authentication, and an unauthenticated *use* must be refused.
+
+**No third-party dependency:** platform Keystore and JDK crypto only. `androidx.biometric` arrives in WP3.
+
+**Rules for this WP:**
+- **No real password anywhere**, not in tests, logs or commits. Test values are obvious dummies.
+- **Plaintext is never a `String`:** `CharArray` in and out, and byte buffers zeroed in `finally`. Log lines carry states and booleans, never lengths of the plaintext or characters.
+- **The agent never sends input to the Mac.** WP2 sends nothing over HID at all.
+
+**Out of scope:**
+- the prompt, the sheet, `FLAG_SECURE` (WP3);
+- `UnlockKeys`, `HidItem.Secret`, the Unlock key (WP4);
+- backlog items.
+
+## Work Tree
+
+- [x] Phase 1: The pure parts — PasswordRule, VaultBlob, and a backup-rules guard  <!-- status: done -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0 with the new tests in the run.
+  - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.secrets.*"'` exits 0. The tests cover:
+    - `PasswordRuleTest`: every control character U+0000–U+001F and U+007F is refused with `ControlCharacter(index)`; a non-ASCII letter and an emoji (surrogate pair) are refused as `NotAscii(index)`; empty and 129 characters are refused; all 95 printable ASCII characters in one 95-character password are accepted.
+    - `VaultBlobTest`: round trip; truncated input, wrong version and IV length ≠ 12 are each rejected as a distinct `Malformed` reason.
+    - `BackupRulesTest`: it parses `app/src/main/res/xml/data_extraction_rules.xml` and asserts that both `<cloud-backup>` and `<device-transfer>` exclude `root`, `file`, `database`, `sharedpref` and `external` with `path="."`, and that the manifest still says `allowBackup="false"`.
+  - CLI: `grep -rn "toString()\|String(" app/src/main/java/com/claudesk/companion/secrets/PasswordRule.kt` finds no conversion of the password to a `String`.
+  **Alignment questions:**
+  - none (the rule's behaviour is fixed in arch, and the operator sees it in WP3's sheet)
+  - [x] P1.1 `secrets/PasswordRule.kt` (pure): `check(password: CharArray): Verdict`, returning `Ok` / `Empty` / `TooLong(max = 128)` / `ControlCharacter(index)` / `NotAscii(index)`. The first problem wins. No `String` is built from the input, and verdicts carry indices, never characters.  <!-- status: done -->
+  - [x] P1.2 `secrets/VaultBlob.kt` (pure): `encode(iv, ciphertext): ByteArray` = `[1][12][iv][ct+tag]`; `decode(bytes): Decoded | Malformed(reason)`. Constants `VERSION = 1` and `IV_LENGTH = 12`.  <!-- status: done -->
+  - [x] P1.3 `BackupRulesTest`: a JVM test (working directory = the module) that reads the extraction rules XML and `AndroidManifest.xml`. A later edit that loosens either one turns the gate red (WBS 2.5).  <!-- status: done -->
+  - [x] P1.4 `PasswordRuleTest`, `VaultBlobTest` as listed in the outcomes.  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (8 s warm: ktlint, lintDebug, all unit tests, assembleDebug, manifest guard 6 permissions, input-safety pins)
+    — evidence: `gradlew testDebugUnitTest --tests "com.claudesk.companion.secrets.*"` → exit 0; PasswordRuleTest 8/8, VaultBlobTest 6/6, BackupRulesTest 2/2
+    — evidence: `grep -n "toString()\|String(" secrets/PasswordRule.kt` → no match (exit 1)
+  - [x] verify-self  <!-- status: done -->
+    No integration boundary: the phase adds isolated new artifacts only (nothing imports `secrets/` yet).
+    - [x] verify-auto.sh exits 0 with the new tests in the run — evidence: exit 0, "verify-auto: OK"; a fresh unfiltered `testDebugUnitTest`: 468 tests, 0 failures, including the 3 `secrets` suites
+    - [x] the `secrets.*` tests cover every listed case — evidence: exit 0; BackupRulesTest 2, PasswordRuleTest 8, VaultBlobTest 6, all green; the runner read each assertion. Mutation replay: dropping device-transfer's `sharedpref` exclude → the set-equality check fails (missing=['sharedpref'])
+    - [x] no password → `String` conversion in PasswordRule.kt — evidence: grep exit 1; only a KDoc mention
+  - [x] verify-human  <!-- status: done --> — zero admissible leaves (F11)
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last 53s cold, 8 s warm this phase)
+    — coverage: no integration boundary (phase adds isolated new artifacts only). The behaviours are pure functions, so the unit tests written at build time (PasswordRuleTest 8, VaultBlobTest 6, BackupRulesTest 2) are the highest-level tests that reach them and already pin every outcome. No duplicates added.
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"
+
+- [ ] Phase 2: VaultKey, the PasswordVault state machine, and the on-device key self-test  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. The merged-manifest guard is unchanged: no new permission.
+  - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.secrets.PasswordVaultTest"'` exits 0. It runs over a fake key store, which hands out JDK `AES/GCM/NoPadding` ciphers with a software key, and a fake blob store. It covers:
+    - a fresh vault is `Empty`;
+    - `store` → `Stored(securityLevel, storedAt)`, and the blob decodes;
+    - `withPassword` returns the same characters, and the `CharArray` handed to the block is all zeros after it returns, **including when the block throws**;
+    - when the key store's decrypt-cipher init throws `KeyPermanentlyInvalidatedException`, the vault deletes the blob and the key and becomes `Invalidated`;
+    - `clear()` from `Stored` leaves no blob and no key, giving `Empty`;
+    - `store` of a password that `PasswordRule` refuses throws before touching the key or the file;
+    - a malformed blob on disk reads as `Invalidated`-like "set again", not a crash (decided below);
+    - the plaintext byte buffer passed to `doFinal` is zeroed after `store`.
+  - CLI (state-changing, debug app on the Pixel only: creates and deletes a throwaway Keystore key under a separate alias, `vault-selftest`):
+    - `adb shell am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity --ez vaultSelfTest true`, then `adb logcat -d -s 'Companion:*'`, shows one line `vault self-test security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=requested unauthenticatedUse=refused deleted=true`;
+    - `unauthenticatedUse=refused` means an encrypt `doFinal` without a biometric threw (`UserNotAuthenticatedException` or `IllegalBlockSizeException` caused by it): per-use authentication is enforced;
+    - the self-test never touches `mac-password-v1` or `vault.bin`.
+  - CLI: on the same device, `adb shell run-as com.claudesk.companion.debug ls no_backup/` shows no `vault.bin` (nothing stored by the self-test).
+  - CLI: `adb logcat -d -s 'Companion:*'` across the self-test contains no line with a plaintext length or ciphertext bytes. Only the self-test line and the debug-override line appear.
+  **Alignment questions:**
+  - (decision) A malformed or unreadable `vault.bin` (e.g. a future format, or a truncated write that somehow survived the rename) is treated as **"Enrollment changed: set again"-like: the vault clears itself and reports `Invalidated`**, instead of a separate "Corrupt" state. Reason: the remedy is the same (set the password again), and a fourth state would need its own UI copy in WP3. OK?
+  - [ ] P2.1 `secrets/VaultKey.kt`, behind a `VaultKeyStore` interface so the state machine is testable:
+    - `generate(alias)` uses StrongBox and retries on TEE after `StrongBoxUnavailableException`, with the arch flags (`setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setUnlockedDeviceRequired(true)`);
+    - `encryptCipher(alias)`, `decryptCipher(alias, iv)`, `delete(alias)`, `exists(alias)`;
+    - `info(alias): KeyFacts` with security level, per-use, auth type and invalidate-on-enroll, read from `KeyInfo`. `KeyInfo` has no getter for unlocked-device-required, so the self-test reports it as `requested` (check at build; if a getter exists, use it).  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 `secrets/PasswordVault.kt`: the states `Empty` / `Stored(securityLevel, storedAt)` / `Invalidated`, over `VaultKeyStore` + `BlobStore` (the `noBackupFilesDir/vault.bin` implementation: temp file + `renameTo`, and `clear()` zero-overwrites before delete) + a clock.
+    - `cipherForEncrypt()` makes a new key for every set.
+    - `cipherForDecrypt()` handles invalidation.
+    - `store(cipher, CharArray)` checks `PasswordRule` first. It encodes ASCII chars to bytes with no `String`, and zeroes the buffer.
+    - `withPassword(cipher, block: (CharArray) -> T): T` zeroes in a `finally`.
+    - `clear()`.
+    - `state: StateFlow<VaultState>`, loaded from disk plus settings at construction.  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `CompanionSettings`: `vaultSecurityLevel` (string) and `passwordStoredAt` (epoch ms), written on store and removed on clear. Not secret.  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 `DebugOverrides`: `--ez vaultSelfTest true` (debug builds only). It generates `vault-selftest`, logs the `KeyFacts`, tries one unauthenticated encrypt `doFinal` on a dummy byte (expecting a refusal), deletes the alias, and logs the single result line. Document the extra in the KDoc header.  <!-- status: NOT-STARTED -->
+  - [ ] P2.5 `PasswordVaultTest` as listed, with `FakeVaultKeyStore` and `FakeBlobStore` in `src/test`.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (Phase 2 first task)
+- **Blocked:** none
+- **Unvisited:** none after Phase 2
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
