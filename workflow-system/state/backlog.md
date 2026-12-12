@@ -36,16 +36,6 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-11-M2-WP4-TYPE-HERE-LABEL-MISLEADS
-- **Source:** feature:verify-human (M2 WP3 Phase 1)
-- **Target level:** product:wbs (M2 WP4.2)
-- **Type:** gap
-- **Summary:** The Keyboard & mouse "Type here" field says "Typing goes to the Mac" when focused, but until WP4.2 wires the bridge to `HidService` it only logs. The operator typed with Gboard and nothing arrived.
-- **Context:** M2 WP3 Phase 1 verify-human, 2026-12-11. The WP3 debug buttons do reach the Mac; the soft-keyboard path doesn't yet.
-- **Suggested action:** WP4.2 makes the label true. If WP4 slips, relabel it now ("Typing is logged only, until WP4").
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE
 - **Source:** feature:verify-self (M2 WP3 Phase 1)
 - **Target level:** product:wbs (M2 WP6 soak)
@@ -63,16 +53,6 @@
 - **Summary:** Instead of building Session mode (M6), use the official Claude mobile app. The companion gets a button that turns on Claude Code **Remote Control** for one chosen session, then opens the Claude app, ideally straight to that session. Operator: "could be a good enough solution for me so that we don't have to build it out ourselves."
 - **Context:** M6 as planned needs a Claudesk-side stream of one workspace's CC pane plus input into it (an inbox feature-request), and the phone-side rendering. The idea swaps that for (1) a way to enable Remote Control on a specific session from the phone, which probably needs Claudesk (M5's link, or a hotkey/slash command in that session); (2) launching the Claude app, plus a deep link to the session, whose existence is unverified. **Conflicts with `[PRIOR: one-interface-no-app-switching]`**, which says never "go use the other tool for that", even when it's cheaper to build. The operator's own words now favour build cost for this content mode, so the prior may need narrowing (e.g. "controls stay in one app; a full content view may hand off to the official app"), or this stays a stopgap. Also touches `input-device-first` (session mode is the secondary content mode) and M7 (Remote Control may already cover remote use).
 - **Suggested action:** at M6 planning (or sooner, in a roadmap revision): (a) quick-research whether Claude Code Remote Control can be enabled per session non-interactively and whether the Claude Android app has a session deep link; (b) put the prior conflict to the operator: narrow the prior, or keep M6 native; (c) if adopted, M6 shrinks to "enable + open" and M7 may shrink too.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT
-- **Source:** feature:verify-self (M2 WP2 Phase 1)
-- **Target level:** product:wbs (M2 WP4.2: `HidInputConnection` → `HidService`)
-- **Type:** gap
-- **Summary:** WP2's probe sink logs every `InputConnection` call with its text (`IME commitText("a", 1)`) to logcat under `Companion`, in every build type. Keyboard mode will type whatever the operator types on the Mac, including passwords after login.
-- **Context:** Logging the text is the WP2 probe's purpose (the call-log table). The bridge code is kept for WP4 (WBS WP2 success criterion), so the sink travels with it unless WP4 changes it. logcat is readable over adb and in bug reports.
-- **Suggested action:** WP4.2 replaces the logging sink with the `HidService` one; any remaining IME log line carries call kinds and lengths only (e.g. `commitText(len=1)`), never the text, and full-text logging is debug-only behind an explicit switch.
 - **Priority:** medium
 - **Status:** pending
 
@@ -157,18 +137,15 @@
 - **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.
 
 ## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
-- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the unguarded-taps MAJOR and the guard-pin-prefix MINOR were resolved 2026-12-11):
-  - 1 MAJOR: probe-only flags (sentinel, no-password variant) still threaded through the bridge kept for WP4.
-  - 2 MINOR: the "edits" section header covers informational calls; probe hooks in `src/main`.
-- **Priority:** medium (the MAJOR), low (rest)
+- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): MINOR, probe hooks in `src/main` (ProbeClip, DebugOverrides) rather than a debug source set. The unguarded-taps MAJOR and guard-pin-prefix MINOR were resolved 2026-12-11; the probe-flags MAJOR and edits-header MINOR by M2 WP4.
+- **Priority:** low
 - **Status:** pending
-- **Pickup shape:** the probe flags go with WP4.2; the MINORs fit alongside.
+- **Pickup shape:** a small task moving debug hooks to `src/debug` (WP4 added `hidDryRun` and `probeClipB64` there too).
 
 ## Code-quality findings — m2-wp3-hidservice (2026-12-11)
-- **Pointer:** 10 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CLAUDE.md MAJOR was resolved at WP3 finalize):
-  - 5 MAJOR: the settings mirror fields have writers on two threads; HidHub state ownership is special-cased; batched Thread.sleep on the HID thread; the hand-copied "link gone" reset; Pair a Mac consumed by the old Mac reconnecting.
-  - 5 MINOR: the timeout snapshot; the notice string match; leftover wake wording; a silent drop after quit; rebind not deduplicated.
+- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CLAUDE.md MAJOR was resolved at WP3 finalize; the single-writer, owner-check, batch-sleep and dropLink MAJORs and the wake-wording, send-after-quit and rebind MINORs by M2 WP4):
+  - 1 MAJOR: Pair a Mac is consumed by the old Mac reconnecting (HostPolicy).
+  - 2 MINOR: the connect-timeout snapshot; the strip's notice string match.
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** pending
-- **Pickup shape:** the HidService structure MAJORs (single writer, dropLink, owner check, one message per item) fit WP4.2, when typing starts flowing through the HID thread; the HostPolicy pairing gap is a small task with tests before anyone switches Macs.
-
+- **Pickup shape:** the HostPolicy pairing gap is a small task with tests before anyone switches Macs; the MINORs fit any later HidService touch.

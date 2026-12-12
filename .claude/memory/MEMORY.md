@@ -2,3 +2,4 @@
 - [Lead with agent evidence](operator-time-lead-with-agent-evidence.md) — operator is time-constrained; physical steps only when nothing else answers
 - [Dictates long prompts](operator-dictates-long-prompts.md) — median ~100 words; transcripts label dictated blocks; size dictation tests for long paused speech
 - [No Mac focus or typing without a greenlight](no-mac-focus-or-hid-without-go.md) — avoid taking Mac focus / typing onto it; if needed, pause, ask, say how long
+- [Bounded slices for scripted WIP edits](scripted-wip-edits-bounded-slices.md) — slice a section from its heading to the next "## " and assert non-empty; replace("", x) corrupts the file

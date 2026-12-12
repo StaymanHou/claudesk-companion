@@ -197,26 +197,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m2-wp2-ime-bridge-probe — 2026-12-09
 
-## SURFACE-2026-12-09-QUALITY-PROBE-FLAGS-IN-KEPT-BRIDGE
-- **Source:** feature:review-quality (ship 646a112)
-- **Severity:** MAJOR
-- **Location:** ui/keyboard/HidInputConnection.kt:33-42, HidTextInput.kt:23-92, EditorFlags.kt:35-42, KeyboardMode.kt:49,98
-- **Summary:** The bridge kept for WP4 still threads both probe variants: the empty-editor `sentinel` and the `visiblePassword=false` input type. arch says no sentinel, and the operator kept the visible-password variation. `sentinel=` is also in the `SessionStart` log format and `check-ime-bridge.sh`'s parser.
-- **Why it matters:** WP4 builds on this code; two dead flags on every constructor and modifier call obscure the seam.
-- **Suggested action:** WP4.2: drop `sentinel` and `INPUT_TYPE_NO_PASSWORD_VARIATION` / `visiblePassword` (and the debug switches), adjust `SessionStart` and `check-ime-bridge.sh --check-log`. Keep the WP2 driver runnable from tag/commit 646a112 if the probe is ever re-run.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-09-QUALITY-EDITS-SECTION-HEADER
-- **Source:** feature:review-quality (ship 646a112)
-- **Severity:** MINOR
-- **Location:** ui/keyboard/HidInputConnection.kt:72,111
-- **Summary:** The "edits: what WP4 turns into HID reports" header also covers `commitCorrection`, `commitCompletion`, `commitContent`, `setSelection`, `setComposingRegion` and `performContextMenuAction`. `commitCorrection` is informational (the text arrives via `commitText`).
-- **Why it matters:** Read as WP4's translation contract, it would double-send corrected text.
-- **Suggested action:** Split the section: translated edits vs. consumed-and-logged calls; say `commitCorrection` is informational.
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN
 - **Source:** feature:review-quality (ship 646a112)
 - **Severity:** MINOR
@@ -228,46 +208,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Status:** pending
 
 # m2-wp3-hidservice — 2026-12-11
-
-## SURFACE-2026-12-11-QUALITY-HIDSERVICE-SETTINGS-MIRROR-WRITERS
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MAJOR
-- **Location:** hid/HidService.kt:68-77,113-121,186-191,305-310,492-495
-- **Summary:** The settings mirror fields (`pairedMac`, `autoAdopt`, `connectTimeoutMs`) have three writers on two threads: the DataStore collectors on Dispatchers.Default, plus `register()`'s runBlocking reads, `forgetMac()` and `adopt()` on the HID thread.
-- **Why it matters:** This breaks the class's "HID thread only" confinement claim; a late first emission can briefly put back a `pairedMac` that Forget just cleared. WP4/WP5 will copy the pattern.
-- **Suggested action:** Make the HID thread the only writer: collectors `handler.post` their values, and drop the duplicate runBlocking startup reads.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-HIDHUB-STATE-OWNER-CHECK
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MAJOR
-- **Location:** hid/HidService.kt:145-150,589,613-616; hid/HidHub.kt:114-127
-- **Summary:** Which service instance owns the process-wide `HidHub.state` is checked only in `teardown()` (`hasService`). Other `setState` calls from an old instance can land after a new instance attaches; MainActivity and the pre-attach `goForeground` also write state directly.
-- **Why it matters:** The Disconnect→Connect race was fixed by special-casing one call site, not structurally.
-- **Suggested action:** An owner check inside the service's `setState` (`HidHub.isAttached(this)`), with the activity's writes kept only for the service-not-running states.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-HID-THREAD-BATCH-SLEEP
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MAJOR
-- **Location:** hid/HidService.kt:158-160,574
-- **Summary:** `enqueue` runs a whole `List<HidItem>` in one handler message, and `sendItem` calls `Thread.sleep` 12 ms per report gap (and for the full length of `Wait` items), so the HID thread can't handle Bluetooth callbacks, settle or timeout ticks, Forget, or teardown until the batch ends.
-- **Why it matters:** WP4 (strings: about 24 ms per character, about 2.4 s for 100 characters) and WP5 (about 100 pointer reports/s) will hit this.
-- **Suggested action:** Post each item as its own message: each item still runs without interruption, and callbacks run between items. Do it with WP4.2.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-HIDSERVICE-DROPLINK-HELPER
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MAJOR
-- **Location:** hid/HidService.kt:192-194,252-256,321-325,386-388,558-561,579-586
-- **Summary:** The "link gone" reset (`hid = null; host = null; registered = false; link.onDisconnected()`) is written out by hand in five places, and `teardown()` leaves out `link.onDisconnected()`. `sendItem`'s fallback avoids recursing through `Action.Send` only because "Ready implies host != null" happens to hold at every reset site.
-- **Why it matters:** Each new reset path has to remember the invariant.
-- **Suggested action:** Add a single `dropLink()` helper used by every reset path (and by teardown).
-- **Priority:** medium
-- **Status:** pending
 
 ## SURFACE-2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS
 - **Source:** feature:review-quality (ship 6ef70a4)
@@ -296,36 +236,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `stripView` chooses Reconnect by comparing the notice text to `HidHub.CONNECT_FAILED`.
 - **Why it matters:** Changing the wording would silently remove the button.
 - **Suggested action:** A typed notice enum, with its text taken from a label (as `HidState.label()` does).
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-WAKE-ERA-WORDING
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MINOR
-- **Location:** hid/HidItem.kt:72; test LinkControllerTest.kt:58
-- **Summary:** Leftover wake/buffer wording: "the wake log's 'dropped k reports'" and the test name "one wake-log line".
-- **Why it matters:** The old model's vocabulary lingers.
-- **Suggested action:** Rename in the next touch.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-SEND-AFTER-QUIT-SILENT
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MINOR
-- **Location:** hid/HidService.kt:159; hid/HidHub.kt:11-12
-- **Summary:** If `send()` reads `service` just before `detach`, `handler.post` after `quitSafely()` returns false and the input is dropped with no notice.
-- **Why it matters:** Contradicts HidHub's "dropped with a notice rather than lost silently".
-- **Suggested action:** Check the post result and set the NOT_RUNNING notice.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-REBIND-NOT-DEDUPED
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MINOR
-- **Location:** hid/HidService.kt:244-250
-- **Summary:** Each STATE_ON broadcast posts another `rebind` without removing the pending one (likewise `pairingTimeout`).
-- **Why it matters:** Harmless (both check the state when they run), but not clearly idempotent.
-- **Suggested action:** Call `removeCallbacks` before `postDelayed`.
 - **Priority:** low
 - **Status:** pending
 

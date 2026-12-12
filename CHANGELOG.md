@@ -9,6 +9,19 @@
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-HID-PROBE-THREAD-CONFINEMENT — `HidService` confines the proxy, registerApp, connect, sendReport and the stack's callbacks to one dedicated HID thread instead of copying the probe's shared fields.
 - **Backlog resolved:** SURFACE-2026-12-11-QUALITY-CLAUDE-MD-BUFFER-DESIGN — CLAUDE.md now describes block-not-buffer, the 5 s connect timeout and the real `hid/` and `settings/` packages.
 - **Milestone:** WP3: HidService — registration, pairing, wake on demand
+- **Feature shipped:** M2 WP4 Keyboard mode: Gboard on the phone types on the Mac through our own InputConnection; `KeyMapper` covers ASCII and the Mac's whole U.S. Option layer (128 characters, checked against the layout data); untypable characters are named on the phone; a sticky ⌘ ⌥ ⌃ ⇧ row with Esc, Tab, arrows (held to repeat), ⌫ and ⏎; a Launch Claudesk key; no typed text in logcat; and a banner-gated dry run for phone-side checks.
+- **Backlog resolved:** SURFACE-2026-12-11-M2-WP4-TYPE-HERE-LABEL-MISLEADS — the type area now says "Typing goes to the Mac" only while the link is ready, and "Not connected — nothing is sent" otherwise.
+- **Backlog resolved:** SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT — IME log lines and toString show kinds and lengths only, in every build, and check-ime-bridge.sh fails on any quoted text.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-PROBE-FLAGS-IN-KEPT-BRIDGE — the sentinel and visible-password probe paths are gone from the bridge, its log line and check-ime-bridge.sh.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-EDITS-SECTION-HEADER — HidInputConnection separates the edits that are typed from the ones consumed and logged; commitCorrection is informational.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-HIDSERVICE-SETTINGS-MIRROR-WRITERS — the link settings are read once at start and written only by the HID thread; no runBlocking.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-HIDHUB-STATE-OWNER-CHECK — only the attached service writes HidHub's state (setState(owner, …), setStateIfNoService), pinned by HidHubTest through a HidLink seam.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-HID-THREAD-BATCH-SLEEP — each HidItem is its own HID-thread message, so callbacks and teardown run between items.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-HIDSERVICE-DROPLINK-HELPER — one dropLink() does every "link gone" reset, teardown included.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-WAKE-ERA-WORDING — the leftover wake/buffer wording in HidItem and LinkControllerTest is gone.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-SEND-AFTER-QUIT-SILENT — HidHub.send shows the NOT_RUNNING notice when the service's thread has quit.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-REBIND-NOT-DEDUPED — the rebind and pairing-timeout callbacks are removed before they're re-posted.
+- **Milestone:** WP4: Keyboard mode — typing, modifiers, non-ASCII, Launch Claudesk
 
 ## 2026-12-09
 

@@ -80,20 +80,24 @@ Does it compose or auto-correct anyway?
 
 **WP3 → WP4 rationale:** the keyboard mode is a client of `HidService` and of the WP2 bridge verdict, so both must exist first.
 
-### WP4: Keyboard mode — typing, modifiers, non-ASCII, Launch Claudesk
+### WP4: Keyboard mode — typing, modifiers, non-ASCII, Launch Claudesk ✅ SHIPPED 2026-12-11 (commit 35d909d; refactor 719dab6)
 **Description:** `KeyMapper` and the real typing surface: the WP2 bridge wired to `HidService`, the sticky modifier row (the real ⌘), Option-sequence non-ASCII with `TypeResult`, and the Launch Claudesk macro.
 **Milestone:** 2
 **Dependencies:** WP2 (bridge verdict), WP3
 **Size:** M
 **Tasks:**
-- [ ] 4.1 `KeyMapper` (pure, US ANSI): printable ASCII → usage + Shift; the Option-sequence table (⌥E / ⌥N confirmed; ⌥U, ⌥\`, ⌥I, —, –, “ ”, ‘ ’, … confirmed in Keyboard Viewer before pinning); `TypeResult` with `Untypable(chars)`. Unit tests for every table row and for the untypable path.
-- [ ] 4.2 `HidInputConnection` → `HidService` (design A, or B if WP2 says so): commit → `sendText`, delete → Backspace, Enter → Return; armed modifiers apply to the next character.
-- [ ] 4.3 Modifier row: ⌘ ⌥ ⌃ ⇧ sticky (tap = next key, long press = lock), Esc, Tab, arrows, Return, Delete; visible armed and locked states.
-- [ ] 4.4 Untypable characters show on the phone (a short notice naming them), never dropped silently.
-- [ ] 4.5 Launch Claudesk key: ⌘Space → wait → "Claudesk" → wait → Return, as queue items.
-- [ ] 4.6 Device check (agent): type the WP1 ASCII corpus (`probes/wp1/corpus.txt`) and the Option table into a scratch TextEdit file with substitutions off, and diff (`probes/wp1/diff-corpus.sh`); ⌘A / ⌘C / ⌘V in that file; no doubled characters in a terminal; Launch Claudesk brings Claudesk up.
+- [x] 4.1 `KeyMapper` (pure, US ANSI): printable ASCII → usage + Shift; the Option-sequence table (⌥E / ⌥N confirmed; ⌥U, ⌥\`, ⌥I, —, –, “ ”, ‘ ’, … confirmed in Keyboard Viewer before pinning); `TypeResult` with `Untypable(chars)`. Unit tests for every table row and for the untypable path.
+- [x] 4.2 `HidInputConnection` → `HidService` (design A, or B if WP2 says so): commit → `sendText`, delete → Backspace, Enter → Return; armed modifiers apply to the next character.
+- [x] 4.3 Modifier row: ⌘ ⌥ ⌃ ⇧ sticky (tap = next key, long press = lock), Esc, Tab, arrows, Return, Delete; visible armed and locked states.
+- [x] 4.4 Untypable characters show on the phone (a short notice naming them), never dropped silently.
+- [x] 4.5 Launch Claudesk key: ⌘Space → wait → "Claudesk" → wait → Return, as queue items.
+- [x] 4.6 Device check (agent): type the WP1 ASCII corpus (`probes/wp1/corpus.txt`) and the Option table into a scratch TextEdit file with substitutions off, and diff (`probes/wp1/diff-corpus.sh`); ⌘A / ⌘C / ⌘V in that file; no doubled characters in a terminal; Launch Claudesk brings Claudesk up.
 
 **WP4 → WP5 rationale:** typing is used every minute and pointing less, and the trackpoint needs the mode's layout (IME up vs. down) that WP4 settles. Both share only `HidService`, so WP5 can start in parallel once WP3 is done if that's useful.
+
+**As built (2026-12-11):**
+- 4.1's table is the Mac's whole U.S. Option layer (128 characters), read with `UCKeyTranslate` (`probes/m2wp4/option-table.swift`, read-only), not taken from Keyboard Viewer, which would take the shared Mac's focus.
+- 4.6 ran under the operator's greenlight (`probes/m2wp4/drive-keyboard.sh mac`): the corpus had no HID loss, the Option line was exact 128/128, and ⌘A/⌘C/⌘V gave identical text. The operator checked Launch Claudesk and the terminal (a CC session) by hand.
 
 ### WP5: Trackpoint — pointing, clicks, scroll
 **Description:** The on-screen trackpoint inside the Keyboard & mouse mode: `TransferCurve` (plateau, optional negative inertia), the frame-paced report loop, two buttons with drag, and the scroll strip. The mode layout gets settled here: the IME up shows the modifier row; the IME down shows the trackpoint filling the screen; one key switches between them.

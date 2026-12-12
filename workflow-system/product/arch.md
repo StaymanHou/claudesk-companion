@@ -138,7 +138,7 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`
 
 ### KeyMapper (pure, US ANSI)
 - Printable ASCII → usage + Shift, as M1 proved faithful.
-- **Non-ASCII → macOS Option sequences**, as a table: `é` = ⌥E then E (dead key), `ñ` = ⌥N then N, and the same pattern for ⌥U (diaeresis), ⌥\` (grave), ⌥I (circumflex); `—` ⌥⇧-, `–` ⌥-, `“ ”` ⌥[ / ⌥⇧[, `‘ ’` ⌥] / ⌥⇧], `…` ⌥;. ⌥E and ⌥N are confirmed by Apple's docs; the rest are confirmed in Keyboard Viewer during M2 and pinned as unit tests. Characters with no sequence (emoji, CJK, …) come back in `TypeResult.Untypable`, which the UI shows. **Never dropped silently.**
+- **Non-ASCII → macOS Option sequences**, as a table: `é` = ⌥E then E (dead key), `ñ` = ⌥N then N, and the same pattern for ⌥U (diaeresis), ⌥\` (grave), ⌥I (circumflex); `—` ⌥⇧-, `–` ⌥-, `“ ”` ⌥[ / ⌥⇧[, `‘ ’` ⌥] / ⌥⇧], `…` ⌥;. **As built (M2 WP4):** the table is the Mac's whole U.S. Option layer (128 characters: 91 single ⌥/⌥⇧ keys plus the five dead keys, with a single key preferred over a dead-key pair). It was read from the layout data with `UCKeyTranslate` (`probes/m2wp4/option-table.swift`, read-only) and is checked row by row against a checked-in golden copy (`probes/m2wp4/us-option-layer.tsv`); on the Mac it typed 128/128 exactly. Characters with no sequence (emoji, CJK, …) come back in `TypeResult.Untypable`, which the UI shows. **Never dropped silently.**
 
 ### KeyboardMode: the soft-keyboard bridge
 - **The design (spiked in M2 WP2, 2026-12-09: design A confirmed with Gboard, `probes.md` §M2 WP2):** a Compose input node built on `PlatformTextInputModifierNode` → `establishTextInputSession { startInputMethod(request) }`, whose `createInputConnection(EditorInfo)` returns our own `HidInputConnection`. It keeps **no local text**: the Mac's focused field is the document.
@@ -152,7 +152,12 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, `Trackpoint`
 - **Empty-editor Backspace:** covered natively. Gboard sends `KEYCODE_DEL` even when the editor reports no text (WP2), so no sentinel.
 - **Fallback (not needed, WP2):** a `BasicTextField` whose edits are diffed into backspaces + new characters, cleared periodically.
 - **The modifier row** (always on screen above the IME): ⌘ ⌥ ⌃ ⇧ as sticky toggles (one tap = next key; a long press locks it), Esc, Tab, ← ↑ ↓ →, Return, Delete. Row keys go straight to `sendChord`.
-- **Launch Claudesk:** a macro queued as items: ⌘Space → wait 300 ms → `sendText("Claudesk")` → wait 300 ms → Return. Waits are queue items, so nothing interleaves. The values are tunable after the first real use.
+- **Launch Claudesk:** a macro queued as items: ⌘Space → wait 300 ms → `sendText("Claudesk")` → wait 300 ms → Return. Waits are queue items, so no other input interleaves (each item is its own HID-thread message since WP4, so a link drop mid-macro refuses the rest). The values are tunable after the first real use.
+- **As built (M2 WP4):**
+  - **Armed row modifiers apply to the next input's first key** (⌘ armed + Gboard `s` = ⌘S), then disarm; a first character that needs an Option sequence is refused with a notice.
+  - **Arrows and ⌫ repeat while held** (400 ms, then every 50 ms; each repeat is one atomic key item). The repeat is cancelled in a `finally` (`KeyRepeat.during`), so a gesture cancelled mid-hold (the key disabled when the link drops) stops it. Without that, the WP4 review found a runaway that reached the Mac after reconnect. WP5's pointer loop must follow the same rule.
+  - **No typed text in logs:** IME log lines carry kinds and lengths only, in every build.
+  - **A debug dry run** (`--ez hidDryRun true`, with an on-screen banner) sends nothing to the Mac, so phone-side checks can tap keys; `dry_tap`/`dry_hold` in `scripts/lib-adb-guard.sh` refuse without the banner.
 
 ### Trackpoint + TransferCurve
 - The nub's **drag offset from its centre** stands in for TrackPoint force (a phone touchscreen reports contact area, not force).

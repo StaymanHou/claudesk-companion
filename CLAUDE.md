@@ -40,7 +40,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the Gboard driver + call log); the M1 harness app is archived at tag m1-probe-harness
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
@@ -51,7 +51,7 @@ claudesk-companion/
 │       ├── secrets/    PasswordVault
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID)
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input) + lib-mac-focus.sh (the Mac-side guard, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
+└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` tap only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
 ```
 
 (`app/` was scaffolded by M2 WBS WP1 (2026-12-09). M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the gate and its guards (the release-signing and merged-manifest permission guards moved there from the probe harness at WP5.4). The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
@@ -138,7 +138,15 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **WP1: ✅ shipped 2026-12-09** (commit 24ed201). The scaffold on AGP 9.5.3 / Kotlin 2.4.21 / Compose BOM 2026.12.00, the verify gate, release signing, and the edge-to-edge dark shell with the mode switcher (operator approved the frame). Also delivered: the on-device safe-area guard and the guard paydown.
 - **WP2: ✅ shipped 2026-12-09** (commit 646a112). The soft-keyboard bridge probe: **design A works**. Under the arch flags Gboard sends each keystroke as an immediate `commitText` or a `KEYCODE_DEL` / `KEYCODE_ENTER` key event, with no composing and no auto-correct, and the empty-editor Backspace needs no sentinel. The operator kept the visible-password variation (it costs glide typing and the emoji panel). Evidence: `probes.md` §M2 WP2; the bridge (`ui/keyboard/`) is kept for WP4.
 - **WP3: ✅ shipped 2026-12-11** (commit 6ef70a4). `HidService` with one HID thread. Link: the app connects proactively and counts the link **ready** 300 ms after CONNECTED (the Mac drops reports sent sooner); input is **blocked, never buffered**; one retry and a 5 s connect timeout. Our link doesn't idle off (the operator kept it up). Host policy: the M1 Mac was adopted automatically; Pair a Mac adopts a new one; Forget (behind a confirmation) clears it and turns auto-adoption off. Lifecycle: idle stop 10 min after the UI leaves; Disconnect holds until Connect. The first phone-side ⌘⇧O / ⌘↵ worked in `../claudesk-scratch`. Debug extras on MainActivity: `--ez hidConnect true` (connect, no keys), `--ei idleStopSec N`, `--es fakePairedMac 00:00:00:00:00:01` (clear with `"''"`; ⚠️ it does **not** drop a link that's already up: backlog SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK), and from WP4 `--ez hidDryRun true|false` (nothing reaches the Mac; each send logs a summary). **Since WP4 a Gboard tap with the link up types on the Mac**, so any device check that taps keys runs in the dry run.
-- **WP4:** Keyboard mode: `KeyMapper` with macOS Option sequences and `TypeResult`, the sticky modifier row (the real ⌘), and Launch Claudesk.
+- **WP4: ✅ shipped 2026-12-11** (commit 35d909d; refactor 719dab6). Gboard types on the Mac through our `InputConnection` → `ImeTranslator` → `HidHub`.
+  - **Characters:** `KeyMapper` covers ASCII plus the Mac's whole U.S. Option layer (128 characters, checked against the layout data). Anything else is named on the strip ("Not sent: 🙂").
+  - **Modifier row:** sticky ⌘ ⌥ ⌃ ⇧ (tap = next key, long press = lock; they also apply to the next Gboard key), plus Esc, Tab, arrows, ⌫ and ⏎. Arrows and ⌫ repeat while held.
+  - **Launch Claudesk** is one run of queue items.
+  - **No typed text in logcat.**
+  - **⚠️ Any gesture loop that sends input (repeat, and WP5's pointer) must cancel in a `finally`.** A cancelled gesture otherwise leaves it running, and it reaches the Mac after a reconnect (WP4 review CRITICAL; `KeyRepeat.during`).
+  - **Device checks:**
+    - phone-side, `probes/m2wp4/drive-keyboard.sh dry`, where every tap is a banner-gated `dry_tap`/`dry_hold`;
+    - on the Mac, `MAC_GREENLIGHT=1 … mac` (~75 s) or `… launch`.
 - **WP5:** Trackpoint: a plateau curve with optional negative inertia, about 100 reports/s, clicks/drag/scroll, and the keyboard ↔ pointer layout.
 - **WP6 (acceptance):** A release build, an ~1 h soak (failed wakes counted from logcat, target 0), the operator's pointer-feel notes, and a full session with no physical keyboard or mouse.
 
