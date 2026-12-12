@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.ui.password.MacPasswordSheet
+import com.claudesk.companion.ui.password.PASSWORD_KEY
 
 /** What the strip's buttons do that needs the Activity (permission dialog, system Bluetooth dialog, starting the service). */
 class StripActions(
@@ -50,7 +52,9 @@ fun ConnectionStrip(actions: StripActions) {
     val notice by HidHub.notice.collectAsState()
     val stopped by HidHub.userStopped.collectAsState()
     val paired by HidHub.paired.collectAsState()
+    val dryRun by HidHub.dryRun.collectAsState()
     var panel by remember { mutableStateOf(false) }
+    var passwordSheet by remember { mutableStateOf(false) }
     val view = stripView(state, notice, stopped, paired)
 
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -84,7 +88,13 @@ fun ConnectionStrip(actions: StripActions) {
             TextButton(onClick = { panel = true }) { Text("Mac") }
         }
     }
-    if (panel) MacPanel(view, stopped, paired, actions) { panel = false }
+    if (panel) {
+        MacPanel(view, stopped, paired, dryRun, actions, onPassword = {
+            panel = false
+            passwordSheet = true
+        }) { panel = false }
+    }
+    if (passwordSheet) MacPasswordSheet(dryRun) { passwordSheet = false }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,7 +103,9 @@ private fun MacPanel(
     view: StripView,
     stopped: Boolean,
     paired: Boolean,
+    dryRun: Boolean,
     actions: StripActions,
+    onPassword: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val message by HidHub.pairing.collectAsState()
@@ -117,6 +129,10 @@ private fun MacPanel(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // A sheet is its own window: repeat the dry-run banner so it shows and dry_tap can drive the panel.
+            if (dryRun) {
+                Text(HidHub.DRY_RUN_BANNER, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+            }
             Text("Mac", style = MaterialTheme.typography.titleLarge)
             Text(view.text, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (stopped) {
@@ -133,6 +149,8 @@ private fun MacPanel(
             OutlinedButton(onClick = { actions.pair() }, Modifier.fillMaxWidth()) { Text("Pair a Mac") }
             // Destructive, so it asks first (operator, 2026-12-11: "forgetting a pairing needs a confirmation modal gate").
             OutlinedButton(onClick = { confirmForget = true }, Modifier.fillMaxWidth(), enabled = paired) { Text("Forget this Mac") }
+            // M3 WP3: the stored Mac password lives here, with the Mac's other settings, not on the input surface.
+            OutlinedButton(onClick = onPassword, Modifier.fillMaxWidth()) { Text(PASSWORD_KEY) }
             message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         }
     }

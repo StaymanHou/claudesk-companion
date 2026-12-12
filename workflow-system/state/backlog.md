@@ -8,6 +8,16 @@
 - **Status:** pending
 - **Pickup shape:** the 4 MAJORs are one small refactor of `secrets/` best done **at the start of M3 WP3**, before the first caller exists (the reviewer: "cheap now, expensive once WP3 wires biometric callbacks").
 
+## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
+- **Source:** feature:verify-self (M3 WP3 Phase 2)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** On a cold debug process (right after `installDebug`), a launch with `--ez hidDisconnect true` in the intent still let the debug app's HID service connect to the Mac ("HID connect requested → ready in 1226 ms", "HID state Connected") about 0.5 s **before** "debug hidDisconnect=true" was logged and the service stopped. The same launch on a warm process didn't connect. CLAUDE.md (and `check-vault-selftest.sh`, `drive-sheet.sh`) rely on "launch with `hidDisconnect` in the same intent, so the debug HID service never starts".
+- **Context:** M3 WP3 Phase 2 verify-self, run 1, logcat in the session scratchpad (`sheet-run1/logcat.txt` lines 2–3). Nothing was sent: no taps had happened yet, and the service stopped within ~0.6 s. But for that moment two apps' HID services were up, which "one HID service at a time" (CLAUDE.md, M2 WP6) says was never tested, and the release app's link may have dropped. The connect began ~1.5 s before the overrides were handled, so something starts the service before `MainActivity.onCreate` processes the intent's extras (`relaunch` is a single `am start -W`). Pre-existing M2 code, not WP3. **Reproduced** on the Phase 2 re-run (16:02:12, ~0.8 s, again right after `installDebug`), while the release app had no process at all.
+- **Suggested action:** find what starts `HidService` on a cold launch before `DebugOverrides.handle` runs (check `onCreate`'s order, any process-start path in `HidHub`, and whether `UiPresence`/`onStart` races `onNewIntent`). Make the debug override apply before any connect (e.g. read the `hidDisconnect` extra in `onCreate` before anything can start the service), then pin it with a cold-launch check: install, launch with `hidDisconnect`, and assert no `HID connect requested` line.
+- **Priority:** medium
+- **Status:** pending
+
 ## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
 - **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
   - 3 MINOR: leftover trackpoint/nub names; the speed mode's restore; the dry_drag/hid_move duplication.

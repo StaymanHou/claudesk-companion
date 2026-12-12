@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Permissions are added only as the features that need them arrive. scripts/check-manifest-permissions.sh
          checks the MERGED manifest against the allowlist in CLAUDE.md; INTERNET is forbidden through
@@ -11,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- M3 WP3: androidx.biometric brings USE_BIOMETRIC (on the allowlist) and also USE_FINGERPRINT, for its
+         pre-API 28 FingerprintManager path. minSdk is 31, so that path never runs: remove it, and the
+         merged-manifest guard stays strict (backlog SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT). -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
 
     <!-- Never backed up (arch: Security model, condition 4): no cloud backup, no device transfer. -->
     <application

@@ -50,12 +50,21 @@ except ET.ParseError as e:
 nodes = list(root.iter("node"))
 if not nodes:
     print("empty UI dump", file=sys.stderr); sys.exit(2)
-screen = box(nodes[0].get("bounds"))
-width, height = screen[2], screen[3]
+# The display's size comes from `dumpsys window` ("DisplayFrames w=… h=…", rotation-aware), not from the
+# dump's first node: with a dialog or bottom sheet open the dump roots at that window, so its first node is
+# the dialog, and a control under the navigation bar would have been checked against the wrong bottom
+# (SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT). Old captures without the line fall back to the first node.
+win_text = open(win_path).read()
+frames = re.search(r"DisplayFrames w=(\d+) h=(\d+)", win_text)
+if frames:
+    width, height = int(frames.group(1)), int(frames.group(2))
+else:
+    screen = box(nodes[0].get("bounds"))
+    width, height = screen[2], screen[3]
 
 # Insets: the deepest top inset (status bar, cutout) and the highest bottom one (navigation bar).
 top, bottom = 0, height
-for kind, frame in re.findall(r"type=(statusBars|displayCutout|navigationBars) frame=(\[[^]]*\]\[[^]]*\])", open(win_path).read()):
+for kind, frame in re.findall(r"type=(statusBars|displayCutout|navigationBars) frame=(\[[^]]*\]\[[^]]*\])", win_text):
     l, t, r, b = box(frame)
     if r - l <= 0 or b - t <= 0:
         continue  # an empty source: not on screen

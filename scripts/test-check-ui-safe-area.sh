@@ -76,5 +76,27 @@ case_ "another full-width clickable under the status bar still fails" 1
 ui "$(n 'Close sheet' '[0,0][1080,1490]' true)"
 case_ "the exemption is for the content-desc, not a visible text" 1
 
+# Dialog- and sheet-rooted dumps (SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT): with a dialog or bottom
+# sheet open, uiautomator's dump roots at that window, so the screen must come from dumpsys's DisplayFrames.
+cp "$scratch/win" "$scratch/win-legacy"
+echo "  DisplayFrames w=1080 h=2400 r=0" >>"$scratch/win"
+rooted() { # <root bounds> <child node lines...>: a dump whose root is a dialog/sheet window of the app
+  local root="$1"; shift
+  { echo "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">"
+    echo "<node text=\"\" package=\"$pkg\" clickable=\"false\" bounds=\"$root\">"
+    printf '%s\n' "$@"
+    echo "</node></hierarchy>"; } >"$scratch/ui"
+}
+rooted '[60,397][1020,2004]' "$(n 'Delete' '[700,1880][980,1980]' true)"
+case_ "a dialog-rooted dump is checked against the display, not the dialog" 0 "Delete"
+grep -q 'screen 1080x2400' "$scratch/out"; r=$?
+if [[ $r == 0 ]]; then echo "ok   - the dialog-rooted run reports the display size"; pass=$((pass + 1)); else
+  echo "FAIL - the dialog-rooted run reports the display size"; sed 's/^/       /' "$scratch/out"; failn=$((failn + 1)); fi
+rooted '[0,1300][1080,2400]' "$(n 'Set' '[63,2340][1017,2400]' true)"
+case_ "a sheet control over the navigation bar fails" 1
+rooted '[0,1300][1080,2400]' "$(n 'Set' '[63,2200][1017,2300]' true)"
+case_ "a sheet control above the navigation bar passes" 0 "Set"
+cp "$scratch/win-legacy" "$scratch/win"
+
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

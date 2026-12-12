@@ -23,9 +23,10 @@ updated: 2026-12-12
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 102s (2026-12-12), all guard self-tests (72), M3 WP3 Phase 1 codify.
-- **Use timeout:** 213000
+- **Last:** 112s (2026-12-12), all guard self-tests (73), M3 WP3 Phase 2 codify.
+- **Use timeout:** 228000
 - **History:**
+  - 112s — 2026-12-12
   - 102s — 2026-12-12
   - 110s — 2026-12-12
 

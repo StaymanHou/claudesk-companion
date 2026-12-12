@@ -38,11 +38,22 @@ object PasswordRule {
     }
 
     /** The first problem wins: emptiness and length before characters, then the first bad character. */
-    fun check(password: CharArray): Verdict {
-        if (password.isEmpty()) return Verdict.Empty
-        if (password.size > MAX_LENGTH) return Verdict.TooLong()
-        for (i in password.indices) {
-            val c = password[i]
+    fun check(password: CharArray): Verdict = check(password.size) { password[it] }
+
+    /**
+     * The same check over the sheet's live field text, read char by char, so checking as the operator types
+     * needs no copy of the password (and never a `String`).
+     */
+    fun check(password: CharSequence): Verdict = check(password.length) { password[it] }
+
+    private inline fun check(
+        size: Int,
+        charAt: (Int) -> Char,
+    ): Verdict {
+        if (size == 0) return Verdict.Empty
+        if (size > MAX_LENGTH) return Verdict.TooLong()
+        for (i in 0 until size) {
+            val c = charAt(i)
             when {
                 c < FIRST_PRINTABLE || c == DELETE -> return Verdict.ControlCharacter(i)
                 c > LAST_PRINTABLE -> return Verdict.NotAscii(i)

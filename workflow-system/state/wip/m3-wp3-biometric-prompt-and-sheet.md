@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP3 — Biometric prompt and the Mac password sheet
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple). The design is already fixed in `arch.md` → "Milestone 3 design detail" (Biometric prompt, UI) and in WBS 3.1–3.5, so a spec would repeat them.
 **WBS:** Milestone 3, WP3. Depends on WP2 (shipped daab893). WP4 (Unlock key) consumes it.
@@ -121,7 +121,25 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; all unit tests 512, 0 failures
     — evidence: `bash probes/test-check-probes.sh` → exit 0, "72 passed, 0 failed", incl. "ok - vault: test-check-vault-selftest.sh passes" (102 s; runtimes.md updated)
 
-- [ ] Phase 2: Biometric library and the Mac password sheet (Set / Replace / Delete)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [x] Phase 2: Biometric library and the Mac password sheet (Set / Replace / Delete)  <!-- status: done -->
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes. WP3 is on M3's critical path (WP4 needs the prompt and a stored password).
+  - Requirements unchanged: yes. Arch → Biometric prompt / UI is unchanged; Phase 1 only hardened the vault underneath.
+  - Solution still feasible: yes. `androidx.biometric` 1.4.0 + `biometric-compose` resolve, and the launcher API compiles against a `ComponentActivity`.
+  - No superior alternative discovered: yes.
+  **Verdict:** proceed
+  **Build-time adjustments (2026-12-12):**
+  - **P2.1 in-place check, from the jars' bytecode:**
+    - `rememberAuthenticationLauncher(AuthenticationResultCallback)` exists, and so do `AuthenticationRequest.Biometric.Builder(title, vararg Fallback)`, `Strength.Class3(CryptoObject)`, `AuthenticationResult.Success.crypto`, `CustomOption` and `CustomFallbackSelected`.
+    - `Fallback.DefaultCancel` is Kotlin-internal. With no fallback given, the library adds the system's own "Cancel" (`android.R.string.cancel`) itself, so the Set prompt passes none: still no device-PIN fallback.
+    - The error codes are read as `BiometricPrompt.ERROR_*`, because `BiometricConstants` is package-private.
+    - At runtime, verify-self checks that the prompt opens with the CryptoObject. Only a real biometric can prove the authorised `doFinal`, so that is verify-human.
+    - **Launcher API kept; no FragmentActivity fallback needed.**
+  - **Messages show in the sheet, not on the strip:** the operator is looking at the sheet. The strip mapping stays WP4's, for the Unlock key.
+  - **The Mac panel (also a bottom sheet) now repeats the dry-run banner**, so `dry_tap` can reach its "Mac password" button (M2 rule for sheets a device check touches).
+  - **`PasswordRule.check(CharSequence)`:** Save's enabled state is checked against the live field text char by char, with no `CharArray` copy per keystroke. A copy is made only at Save and zeroed after `store` or a cancel.
+  - **The `prompt result=<outcome>` log line** (planned for P3.2) is in from Phase 2, because the driver reads it.
+  - **New device driver `probes/m3wp3/drive-sheet.sh sheet <pkg> <out>`:** phone only, banner-gated `dry_tap`s, passes `check-adb-input-safety.sh`. It drives this phase's sheet outcomes end to end.
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. The merged-manifest guard passes with `USE_BIOMETRIC` added and **no `USE_FINGERPRINT`** (resolves SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT).
   - CLI: `zsh -lc './gradlew testDebugUnitTest'` exits 0, and a pure `PasswordSheetModel` test covers:
@@ -142,21 +160,52 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
   **Alignment questions:**
   - (decision) **Where the sheet opens from:** a **Mac password** button in the Mac panel (next to Pair / Forget), not a new key on the Keyboard & mouse surface. Reason: it's a rare settings action, and the main surface stays for input (`input-device-first`). WP4 adds a second door: the Unlock key opens the sheet when nothing is stored. OK?
   - Set a dummy password with **fingerprint**, then Replace it with **face**, then Delete it (one dialog). Does the sheet read and feel right: state line, reveal toggle, the field cleared after save, Delete's wording?
-  - [ ] P2.1 Add `androidx.biometric:biometric` + `biometric-compose` **1.4.0** (exact pins) to the version catalog. Remove `USE_FINGERPRINT` in the manifest with `tools:node="remove"` and a comment saying why. **First, an in-place check (provisional gate):** `rememberAuthenticationLauncher` accepts `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))` from a `ComponentActivity`, and the authenticated result hands back a cipher that `doFinal`s. If not, switch to the legacy `BiometricPrompt` + `MainActivity : FragmentActivity` and record why in arch → Key Decisions.  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `secrets/BiometricGate.kt` (the prompt seam, so Phase 3 and WP4 reuse it): `authenticate(cipher, copy) → Authenticated(cipher) | Cancelled | Lockout | Error(code)`. Strong biometric only, no device credential. Prompt copy as in arch (Set: "Save the Mac password"; WP4's Unlock copy is defined here but not used yet).  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `ui/password/MacPasswordSheet.kt` + pure `PasswordSheetModel`:
+  - [x] P2.1 Add `androidx.biometric:biometric` + `biometric-compose` **1.4.0** (exact pins) to the version catalog. Remove `USE_FINGERPRINT` in the manifest with `tools:node="remove"` and a comment saying why. **First, an in-place check (provisional gate):** `rememberAuthenticationLauncher` accepts `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))` from a `ComponentActivity`, and the authenticated result hands back a cipher that `doFinal`s. If not, switch to the legacy `BiometricPrompt` + `MainActivity : FragmentActivity` and record why in arch → Key Decisions.  <!-- status: done -->
+  - [x] P2.2 `secrets/BiometricGate.kt` (the prompt seam, so Phase 3 and WP4 reuse it): `authenticate(cipher, copy) → Authenticated(cipher) | Cancelled | Lockout | Error(code)`. Strong biometric only, no device credential. Prompt copy as in arch (Set: "Save the Mac password"; WP4's Unlock copy is defined here but not used yet).  <!-- status: done -->
+  - [x] P2.3 `ui/password/MacPasswordSheet.kt` + pure `PasswordSheetModel`:
     - the state line;
     - Set/Replace: `OutlinedSecureTextField(TextFieldState)` + a reveal toggle → `PasswordRule` → `beginStore` → prompt → `store`. The field's state is cleared on save and on dismiss, and the password is copied to a `CharArray` that is zeroed after `store`, never a `String`;
     - Delete behind a confirmation dialog (`[PRIOR: confirm-destructive-actions]`; the dialog repeats the dry-run banner);
     - the dry-run banner repeated in the sheet.
-    Vault calls run on `Dispatchers.Default` (off the main thread). **One Set/Replace at a time** (Phase 1 verify-self audit): Save is disabled while a prompt is open, so two `StoreSession`s on the same slot can't overlap.  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `FLAG_SECURE` on the activity's window and on the sheet's window while the sheet is open, cleared on close (a `DisposableEffect`).  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 The **Mac password** button in the Mac panel. `VaultHub` logs the `vault key …` line from `KeyFacts` after each generate (booleans and the level only).  <!-- status: NOT-STARTED -->
-  - [ ] P2.6 `check-ui-safe-area.sh` reads the display size from `wm size` (or the `dumpsys window` display frame), not the dump's first node, plus a dialog-rooted fixture in its self-test. Without this a bottom sheet can't be checked against the nav bar (resolves SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT).  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+    Vault calls run on `Dispatchers.Default` (off the main thread). **One Set/Replace at a time** (Phase 1 verify-self audit): Save is disabled while a prompt is open, so two `StoreSession`s on the same slot can't overlap.  <!-- status: done -->
+  - [x] P2.4 `FLAG_SECURE` on the activity's window and on the sheet's window while the sheet is open, cleared on close (a `DisposableEffect`).  <!-- status: done -->
+  - [x] P2.5 The **Mac password** button in the Mac panel. `VaultHub` logs the `vault key …` line from `KeyFacts` after each generate (booleans and the level only).  <!-- status: done -->
+  - [ ] Debug HID service connects on a cold launch before the intent's hidDisconnect applies  <!-- status: SURFACED: pre-existing M2 behaviour; backlog SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT -->
+  - [x] P2.6 `check-ui-safe-area.sh` reads the display size from `wm size` (or the `dumpsys window` display frame), not the dump's first node, plus a dialog-rooted fixture in its self-test. Without this a bottom sheet can't be checked against the nav bar (resolves SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT).  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (34 s: new dependencies). ktlint and lintDebug clean; all unit tests 525, 0 failures (PasswordSheetModelTest 7, PromptOutcomeTest 5, PasswordRuleTest 9, PasswordVaultTest 44)
+    — evidence: manifest guard "checked 7 requested permission(s) … OK". `aapt2 dump permissions` on the debug APK: BLUETOOTH_CONNECT, BLUETOOTH_ADVERTISE, FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE, POST_NOTIFICATIONS, **USE_BIOMETRIC**, plus the APK's own DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION. **No USE_FINGERPRINT**, no INTERNET
+    — evidence: `bash scripts/test-check-ui-safe-area.sh` → "18 passed, 0 failed" (incl. the dialog- and sheet-rooted fixtures); `check-adb-input-safety.sh` → "6 input-sending script(s) checked … OK" (incl. the new drive-sheet.sh)
+  - [x] verify-self  <!-- status: done (one in-place shortcut, re-verified by a fresh runner) -->
+    Integration boundary: the existing Mac panel (`ConnectionStrip.MacPanel`) gains the "Mac password" button and the dry-run banner. Driven through `probes/m3wp3/drive-sheet.sh` on the Pixel (below).
+    - [x] P2.vs.1 verify-auto.sh exit 0; merged manifest has USE_BIOMETRIC and no USE_FINGERPRINT — evidence: "checked 7 requested permission(s) … OK"; `grep -c FINGERPRINT` on the merged debug manifest → 0
+    - [x] P2.vs.2 the model and outcome tests cover every bullet — evidence: `gradlew testDebugUnitTest` → exit 0; PasswordSheetModelTest 7/7, PromptOutcomeTest 5/5. State line, Save rule, refusals by 1-based position with no character, Set/Replace, and Lockout / NoBiometric / DEVICE_LOCKED copy are all pinned. The recorded drift (refusal wording; messages shown in the sheet) is as noted at build.
+    - [x] P2.vs.3 the Mac panel's "Mac password" opens the sheet: banner, title, "Not set", secure field (EditText password=true, Show toggle), Set disabled and Delete disabled — evidence: `drive-sheet.sh` runs 1+2, "ok - the Mac panel's 'Mac password' button opens the sheet", "ok - Set is disabled with the field empty", "ok - Delete is disabled with nothing stored"
+    - [x] P2.vs.4 FLAG_SECURE — evidence: "ok - FLAG_SECURE on 2 windows of com.claudesk.companion.debug while the sheet is open", "ok - no window … keeps FLAG_SECURE after the sheet closed"; manual dumpsys afterwards: MainActivity fl= without SECURE
+    - [x] P2.vs.5 Set with a dummy, prompt in front, cancelled Set stores nothing — evidence:
+      - "ok - the biometric prompt took focus: Window{… u0 BiometricPrompt}" (the launcher opens with the CryptoObject);
+      - logcat "vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true";
+      - after the relaunch the sheet still reads "Not set"; no vault-*.bin in no_backup/;
+      - no `aaa`/length in logcat.
+    - [x] P2.vs.6 safe area with the sheet open, against the display — evidence: "checked 14 node(s) of com.claudesk.companion.debug against safe area y 121-2337 (screen 1080x2400)" / OK
+    - [x] P2.vs.7 driver exits 0 — evidence (fresh runner, after the shortcut fix): `bash probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug …/drive-sheet-rerun1` → exit 0, "drive-sheet: OK" (15/15); logcat "prompt result=dropped (sheet closed)" and the vault key line; `grep -c aaa` → 0; debug HidService count 0 afterwards
+      — run 1+2: the driver's own extra check `prompt result=cancelled` failed. The clear-task relaunch disposes the sheet, and with it the launcher's callback, so no library result follows. Fix: the sheet's onDispose logs `prompt result=dropped (sheet closed)` when a Set was pending, and the driver expects that.
+    - [x] align (decision) where the sheet opens from — evidence: the Mac panel, top to bottom: dry-run banner, "Mac", "Off — keyboard link stopped", then Connect (filled), Pair a Mac, Forget this Mac, **Mac password** (outlined). The Keyboard & mouse surface has no password key. Screenshot: `/private/tmp/claude-501/s/233928181343/scratchpad/sheet-run2/mac-panel.png`, dump `…/sheet-run2/mac-panel.xml`
+    - [x] align Set with fingerprint, Replace with face, Delete — evidence: the sheet (nothing stored) reads banner / "Mac password" / "Not set" / secure field "Mac password" + "Show" / Set (disabled) / Delete (disabled) / footer "The Unlock key types it at the Mac's FileVault screen after a fingerprint or face check. It never presses Enter." Dump `/private/tmp/claude-501/s/233928181343/scratchpad/sheet-run2/ui.xml`. The biometric path itself is operator-only.
+    - Finding (pre-existing, not this phase): on a cold process the debug HID service connected before the intent's `hidDisconnect` applied: ~0.5 s on run 1 and ~0.8 s on the re-run (both right after `installDebug`; run 2 on a warm process didn't). Nothing was sent → backlog SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT.
+  - [x] verify-human  <!-- status: done -->
+    - [x] P2.verify-human.1 Happy path with a real biometric (dummy password): Set with fingerprint, Replace with face, try Show, Delete through its dialog. Does the sheet read and feel right?  <!-- status: done — operator 2026-12-12: "all good" -->
+      — evidence (read-only, after the operator's run): logcat `vault key security=STRONGBOX … unlockedDeviceRequired=true` → `prompt result=authenticated` (16:12:31 / 35, Set), and again (16:12:51 / 53, Replace). The authorised cipher's `doFinal` stored the password, which proves the launcher's CryptoObject path end to end. `run-as … ls no_backup/` is empty after Delete.
+    - [x] P2.verify-human.2 (decision) The sheet opens from a "Mac password" button in the Mac panel, not a key on the Keyboard & mouse surface  <!-- status: done — operator 2026-12-12: "go with your recommendation" (Mac panel) -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` 13 s this run; guard self-tests 112 s)
+    - **Coverage:**
+      - unit tests pin the sheet's words and rules (PasswordSheetModelTest 7), the prompt outcome mapping and the key log line (PromptOutcomeTest 5), and the CharSequence rule (PasswordRuleTest 9);
+      - the safe-area guard's dialog- and sheet-rooted fixtures are in its self-test (18).
+    - **Consuming surface (the Mac panel → the sheet):** `probes/m3wp3/drive-sheet.sh` drives it end to end on the Pixel. Its `FLAG_SECURE` counter moved to `probes/m3wp3/secure_windows.py` and is pinned offline by the new `probes/m3wp3/test-drive-sheet.sh` (8: two windows counted; none after close; exact package match both ways; a prefix-sharing package not counted; SECURE as a whole flag; SECURE outside fl= ignored; usage exits). That self-test is registered in `probes/test-check-probes.sh`.
+    - **Biometric success path:** operator-only (verify-human.1). Its evidence is the two `prompt result=authenticated` lines after `vault key …`; not codifiable without a biometric.
+    — evidence: `bash probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug …/codify-sheet` (after the refactor) → exit 0, "drive-sheet: OK" (15/15)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "73 passed, 0 failed" incl. "ok - m3wp3: test-drive-sheet.sh passes" (112 s; runtimes.md updated)
 
 - [ ] Phase 3: "Try face again" and the enrollment-invalidation path  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -178,12 +227,14 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (androidx.biometric 1.4.0 + the in-place launcher/CryptoObject check)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 ("Try face again" custom fallback)
 - **Blocked:** none
-- **Unvisited:** Phase 3 ("Try face again" + invalidation path)
+- **Unvisited:** none after Phase 3 (then ship)
 - **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+[SHORTCUT-2026-12-12] P2.vs.7 — the driver's prompt-cancel check failed because a clear-task relaunch disposes the sheet with the launcher's callback, so no library result follows. Extended P2.3's sheet onDispose to log `prompt result=dropped (sheet closed)` when a Set was pending, and the driver to expect it. Re-verified by a freshly spawned verify-self runner: drive-sheet.sh exit 0, 15/15.
+[SURFACED-2026-12-12] Phase 2 — the debug HID service connects on a cold launch before the intent's `hidDisconnect` applies (twice, ~0.5–0.8 s, nothing sent) → backlog SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT.

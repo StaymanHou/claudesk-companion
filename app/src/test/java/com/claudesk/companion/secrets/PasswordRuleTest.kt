@@ -68,4 +68,11 @@ class PasswordRuleTest {
         assertFalse(text.contains("sec"), text)
         assertEquals("ControlCharacter(index=3)", text)
     }
+
+    @Test
+    fun `the CharSequence check gives the same verdicts as the CharArray one`() {
+        val samples =
+            listOf("", "ok-Pw 1!", "tab\there", "line\nbreak", "café", "x".repeat(129), "\u007F", " ~")
+        for (s in samples) assertEquals(PasswordRule.check(s.toCharArray()), PasswordRule.check(s as CharSequence), s)
+    }
 }
