@@ -332,3 +332,90 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** A shared post-guard helper, with the rule-5 pin taught about it; one `dp()` helper in the driver.
 - **Priority:** low
 - **Status:** pending
+
+# m3-wp2-password-vault-core — 2026-12-12
+
+## SURFACE-2026-12-12-QUALITY-VAULT-KEYSTORE-FAILURES-ESCAPE
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/VaultKey.kt:67, :97; PasswordVault.kt:78, :131
+- **Summary:** Only `KeyPermanentlyInvalidatedException` is translated, and `key()` is an unchecked `getKey(...) as SecretKey` cast of a nullable. If a key disappears under a live vault (e.g. the phone's screen lock is removed, which deletes auth-bound keys), `beginUnlock()` throws an NPE. A `Cipher.init` refused while the phone is locked (`setUnlockedDeviceRequired`) escapes raw, and can crash construction via `init → refresh()`. The fake's `error("no key")` hides both.
+- **Why it matters:** WP3/WP4 call these on the unlock path; a crash there is worse than "set again".
+- **Suggested action:** `key()` returns null → `KeyInvalidated` (or a "key missing" result); map other `GeneralSecurityException`s on init to a result; `beginUnlock` checks `exists()`; add fake modes + tests for "key vanished while open" and "init refused".
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-SINGLE-OWNER
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:66-72; VaultKey.kt:107
+- **Summary:** `VaultKey.vault(context)` builds a new `PasswordVault` on every call, and each instance's `init → refresh()` deletes keys that have no blob. A second instance made while another's `StoreSession` waits at the biometric prompt destroys that session's key. `refresh()` is public and `current` unsynchronised.
+- **Why it matters:** the failure would surface confusingly in WP3's UI build.
+- **Suggested action:** one process-wide vault (like `HidHub`), e.g. a lazy singleton holder; make `refresh()` internal or guard it; document the single-instance rule.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-SCRIPT-NO-SELFTEST
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MAJOR
+- **Location:** scripts/check-vault-selftest.sh
+- **Summary:** Every other `scripts/check-*.sh` has a `scripts/test-check-*.sh`. This one's `--check-log` was only tested ad hoc (good → 0, allowed → 1, TEE → 1, no line → 2), with fixtures in the scratchpad, not committed.
+- **Why it matters:** the parser (one-line count, field matching, exit codes) can drift silently.
+- **Suggested action:** add `scripts/test-check-vault-selftest.sh` with 3–4 saved-log fixtures.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-ERRORS-NOT-SEALED
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:106, :143-155
+- **Summary:** The failure modes are thrown (`AEADBadTagException` rethrown, `IllegalStateException` for an unreadable blob, `IllegalArgumentException` for a refused password), and `beginUnlock` signals nothing/invalidated with `null` plus a state side effect. CLAUDE.md's Kotlin style says "errors as sealed results".
+- **Why it matters:** WP3 is the first caller; changing to `StoreResult` / `UnlockResult` now is free, later it's two edits.
+- **Suggested action:** sealed results for `beginUnlock`, `store`, `withPassword`; fold this with the Keystore-failure fix above.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-NEWER-BY-MTIME
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:68
+- **Summary:** "Newer blob wins" uses file mtimes: equal times keep slot A (maybe the older one), and a phone clock change can flip the order. Crash recovery only; worst case the old password survives.
+- **Suggested action:** a generation counter in the blob header (a v2 format) makes the choice deterministic.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-REFUSAL-TOO-BROAD
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/VaultSelfTest.kt:25; scripts/check-vault-selftest.sh:26
+- **Summary:** Any exception from `encryptCipher(...).doFinal` counts as `refused`, including an `init` failure unrelated to authentication, and the shell check doesn't assert `refusedBy=`.
+- **Suggested action:** require `refusedBy=IllegalBlockSizeException|UserNotAuthenticatedException` in the check (or log the root cause).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-MAIN-THREAD
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/DebugOverrides.kt:65
+- **Summary:** The debug self-test generates a StrongBox key on the main thread in `onCreate`/`onNewIntent`. Debug-only, so jank at most, but WP3 shouldn't copy the pattern.
+- **Suggested action:** run vault Keystore work off the main thread from WP3 on; optionally move the self-test too.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-ARCH-API-DRIFT
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/arch.md:95, :121, :194
+- **Summary:** arch still describes `set(password)`, `withPassword(activity)` and a single `vault.bin`; the code has `beginStore`/`store`, `beginUnlock`/`withPassword(session)` and two `vault-a/b.bin` slots.
+- **Suggested action:** an "As built (M3 WP2)" note in arch (feature-finalize's doc pass).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** app/src/test/java/com/claudesk/companion/secrets/PasswordVaultTest.kt:198
+- **Summary:** `vault().let { keys.aliases() }` hides that building a new vault runs the cleanup.
+- **Suggested action:** a named local, e.g. `vault() // reopen runs refresh`.
+- **Priority:** low
+- **Status:** pending

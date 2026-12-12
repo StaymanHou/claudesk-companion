@@ -1,5 +1,13 @@
 # Backlog
 
+## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
+- **Pointer:** 9 findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`.
+  - 4 MAJOR: Keystore failures other than invalidation escape raw (incl. a nullable cast); no single vault owner (a second instance deletes an in-flight key); `check-vault-selftest.sh` has no committed self-test; failures are thrown, not sealed results.
+  - 5 MINOR: newer-blob-by-mtime; the self-test counts any exception as a refusal; the self-test runs on the main thread; arch's API text drifted; a test idiom.
+- **Priority:** medium (MAJORs), low (MINORs)
+- **Status:** pending
+- **Pickup shape:** the 4 MAJORs are one small refactor of `secrets/` best done **at the start of M3 WP3**, before the first caller exists (the reviewer: "cheap now, expensive once WP3 wires biometric callbacks"). The arch drift MINOR goes in WP2's finalize doc pass.
+
 ## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
 - **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
   - 3 MINOR: leftover trackpoint/nub names; the speed mode's restore; the dry_drag/hid_move duplication.

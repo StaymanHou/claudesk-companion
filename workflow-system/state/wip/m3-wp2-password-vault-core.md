@@ -135,10 +135,10 @@ The pure parts and the state machine are unit-tested over fakes, because the age
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (4 s warm); PasswordVaultTest 21/21
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality against ship commit daab893 (feature range bd0b9a6^..daab893)
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 4 MAJOR + 5 MINOR auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality, finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none
 
 ## Ship
@@ -146,6 +146,40 @@ The pure parts and the state machine are unit-tested over fakes, because the age
 - Linters and guards: `verify-auto.sh` re-run at ship → exit 0, "verify-auto: OK".
 - Cleanup: working tree clean; no TODO/FIXME in `secrets/`, its tests or `check-vault-selftest.sh`.
 - Release: commits bd0b9a6 (Phase 1) and daab893 (Phase 2) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
+
+## Code-Quality Review — m3-wp2-password-vault-core
+
+Reviewed range bd0b9a6^..7b897e8 (ship 7b897e8). drive_mode=autopilot: 0 CRITICAL; the 4 MAJORs and 5 MINORs were auto-backlogged to `backlog-quality-findings.md` → `# m3-wp2-password-vault-core — 2026-12-12` (pointer in `backlog.md`).
+
+### Strengths
+- The seams (`VaultKeyStore`, `BlobStore`) are well placed, and `KeyPermanentlyInvalidatedException` is mapped to the app's own `KeyInvalidated`, so the whole state machine runs as a plain JVM test against a real temp directory.
+- Plaintext handling is disciplined: never a `String`, buffers zeroed in `finally` (even when the block throws), and the recording `CipherSpi` proves the store-side zeroing.
+- The two-slot Replace fixes a real flaw in the planned single-alias design; it is recorded in the WIP and pinned by a cancelled-Replace test.
+- `PasswordRule` and `VaultBlob` return sealed results, and verdicts never leak characters (a `toString()` test pins this).
+- `BackupRulesTest` turns condition 4 into a gate check.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [VaultKey.kt:67, :97; PasswordVault.kt:78, :131] Keystore failures other than invalidation escape raw: a vanished key gives a nullable-cast NPE in `beginUnlock()`, and an init refused while the phone is locked can crash `init → refresh()`. → SURFACE-2026-12-12-QUALITY-VAULT-KEYSTORE-FAILURES-ESCAPE
+- [PasswordVault.kt:66-72; VaultKey.kt:107] No single vault owner: a second instance's `refresh()` deletes another's in-flight key. → SURFACE-2026-12-12-QUALITY-VAULT-SINGLE-OWNER
+- [scripts/check-vault-selftest.sh] No committed `test-check-vault-selftest.sh` (the repo pattern). → SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-SCRIPT-NO-SELFTEST
+- [PasswordVault.kt:106, :143-155] Failures are thrown or signalled by `null`, not sealed results (CLAUDE.md style). → SURFACE-2026-12-12-QUALITY-VAULT-ERRORS-NOT-SEALED
+
+**MINOR**
+- [PasswordVault.kt:68] Newer-blob-by-mtime ties and clock changes. → …-VAULT-NEWER-BY-MTIME
+- [VaultSelfTest.kt:25; check-vault-selftest.sh:26] Any exception counts as `refused`; `refusedBy=` isn't asserted. → …-VAULT-SELFTEST-REFUSAL-TOO-BROAD
+- [DebugOverrides.kt:65] The self-test generates a key on the main thread. → …-VAULT-SELFTEST-MAIN-THREAD
+- [arch.md:95, :121, :194] arch's API and file names drifted from the build. → …-VAULT-ARCH-API-DRIFT
+- [PasswordVaultTest.kt:198] The `vault().let { keys.aliases() }` idiom. → …-VAULT-TEST-REOPEN-IDIOM
+
+### Assessment
+A well-built, carefully scoped foundation. The debt sits at the boundary WP3 crosses first: Keystore failures outside the one translated exception crash instead of reporting `Invalidated`; nothing stops two vault instances from deleting each other's in-flight key; and the API throws JCA exceptions instead of using sealed results. All three are cheap to fix before any caller exists. The missing committed self-test for `check-vault-selftest.sh` should come with that work.
+
+### If you disagree
+Mark a finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
