@@ -199,9 +199,16 @@ WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours con
 ### Biometric prompt
 - `androidx.biometric` **1.4.0** + `biometric-compose`: `rememberAuthenticationLauncher` with `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))`. `MainActivity` stays a `ComponentActivity`. **No device-credential fallback** (condition 2: biometric only). Fallback if the new API misbehaves: the legacy `BiometricPrompt` class, which needs `MainActivity : FragmentActivity` (the M1 harness's setup).
 - **The prompt opens only on an explicit tap** (face-timing finding, backlog SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING): the operator is then looking at the phone.
-- **"Try face again"** is a custom fallback option in the prompt (1.4.0, Android 36.1+; the Pixel is API 37), next to Cancel. `CustomFallbackSelected` → re-initialise the cipher → launch again. Plan B, if the probe shows a relaunch doesn't restart the face sensor: a "Try again" button on our own screen after the prompt closes.
+- **"Try face again"** is a custom fallback option in the prompt (1.4.0, Android 36.1+; the Pixel is API 37). `CustomFallbackSelected` → a fresh session (new cipher) → launch again.
+  - **As built (M3 WP3):** the prompt gets two `CustomOption`s, "Cancel" then "Try face again" (`PromptOptions`). The library's own `DefaultCancel` is internal and is added only when no fallback is given, and below API 36.1 it keeps only the first option, so Cancel comes first.
+  - On the Pixel (API 37.2) the first screen shows the system's X (Cancel), its biometric icon (which retries face in one tap) and "Verify another way", behind which our two options are listed. The operator kept this as is, and Plan B (our own "Try again" button) was not built.
 - Prompt copy, Unlock: title "Unlock the Mac", subtitle "Types your Mac password. No Enter." Set: "Save the Mac password".
-- Errors map to the strip: cancelled → nothing; lockout → "Too many tries. Use the PIN to unlock the phone's biometrics, then try again"; invalidated → the `Invalidated` state above.
+- Errors map to the strip: cancelled → nothing; lockout → "Too many tries. Use the PIN to unlock the phone's biometrics, then try again"; invalidated → the `Invalidated` state above. (As built in WP3, the Set flow shows these in the sheet, where the operator is looking; the strip mapping is WP4's, for the Unlock key.) The prompt logs `prompt result=<outcome>`, names only.
+- **As built (M3 WP3), the vault's contract:**
+  - sealed results (`BeginStore`, `StoreResult`, `BeginUnlock`, `UnlockResult`, `ClearResult`); no public method throws;
+  - single-use sessions; a stale session (the vault moved on) is refused and never invalidates;
+  - one process-wide vault (`VaultHub`, which also logs `vault key security=… perUse=… authType=… invalidateOnEnroll=… unlockedDeviceRequired=…` for each new key);
+  - Keystore failures sorted by `KeystoreFailures.classify` over the whole cause chain (`KeyInvalidated` / `DEVICE_LOCKED` / `NO_BIOMETRIC` / `KEYSTORE` / `STORAGE`).
 
 ### Unlocker (`unlock/`)
 - **`PasswordRule` (pure):** printable ASCII only (U+0020–U+007E), length 1–128. Anything else is refused **at set time** with a message naming the problem (control character, or a character outside ASCII), and checked again before typing. Why printable ASCII: M1 proved ASCII faithful at the FileVault screen; Return and Tab can't come from the password (condition 5); the FileVault screen falls back to the U.S. layout, so Option sequences there are unproven and not needed.
@@ -211,7 +218,7 @@ WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours con
 
 ### UI
 - **Unlock key** in Keyboard & mouse mode, next to Launch Claudesk. Enabled only when the vault is `Stored` **and** the link is ready (block, don't buffer: prior `visible-block-over-silent-buffer`). With no password stored, tapping it opens the Mac password sheet.
-- **Mac password sheet** (a bottom sheet, like the Speed panel): state (`Not set` / `Stored, StrongBox, <date>` / `Enrollment changed: set again`), **Set** or **Replace** (an `OutlinedSecureTextField` with a reveal toggle, then the biometric prompt that encrypts), and **Delete** behind a confirmation dialog (prior `confirm-destructive-actions`). Replace needs no dialog: it is a deliberate entry plus a biometric. One field with a reveal toggle, no "type it twice": the operator is storing an existing password, not inventing one, and a typo shows itself at the first unlock.
+- **Mac password sheet** (a bottom sheet, like the Speed panel; as built, opened from a **Mac password** button in the Mac panel, per the operator at WP3): state (`Not set` / `Stored, StrongBox, <date>` / `Enrollment changed: set again`), **Set** or **Replace** (an `OutlinedSecureTextField` with a reveal toggle, then the biometric prompt that encrypts), and **Delete** behind a confirmation dialog (prior `confirm-destructive-actions`). Replace needs no dialog: it is a deliberate entry plus a biometric. One field with a reveal toggle, no "type it twice": the operator is storing an existing password, not inventing one, and a typo shows itself at the first unlock.
 - **`FLAG_SECURE`** on the window while the sheet is open, cleared when it closes: no screenshot and no Recents thumbnail of a revealed password. (A sheet is its own window, so the flag is set on the sheet's window and on the activity's.) In the debug dry run the sheet repeats `HidHub.DRY_RUN_BANNER` (M2 rule for sheets).
 
 ### M3 verification additions
@@ -301,6 +308,15 @@ The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a
 ## Revision 2026-12-12 (M2 cycle close: resync to the code)
 
 `product-finalize` checked this doc against the built app. No design changed. The edits record what the code shows: `HidHub`/`HidItem` and the pure link classes (`LinkController`, `HostPolicy`, `IdleStopPolicy`, `UiPresence`) in the package layout; the `settings/` package; `HidState.Connected` carries no device; the gate's input-safety pins; the 10-minute idle stop; the click hold lasting until lift (WP6); the soak re-scoped to wakes after forced drops; and that our link stays up rather than idling off.
+
+## Revision 2026-12-12 (M3 WP3 finalize: resync to the code)
+
+Biometric prompt and UI resynced to the WP3 build:
+- the launcher API is kept (no FragmentActivity fallback);
+- the two custom options, and their placement behind "Verify another way" on API 37.2 (operator: keep; Plan B not built);
+- the sheet's entry point in the Mac panel;
+- Set-flow messages shown in the sheet;
+- the vault's sealed-result contract, `VaultHub`, and `KeystoreFailures`.
 
 ## Revision 2026-12-12 (Milestone 3 detail)
 

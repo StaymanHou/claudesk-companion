@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP3 — Biometric prompt and the Mac password sheet
 
 **Workflow:** feature
-**State:** ship (complete; commits 6c37d41, fdb9272, e90ee31 on local main, no remote: nothing is pushed yet)
+**State:** Completed 2026-12-12 (ship e90ee31 / 3b0dda2; review 6e42568)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple). The design is already fixed in `arch.md` → "Milestone 3 design detail" (Biometric prompt, UI) and in WBS 3.1–3.5, so a spec would repeat them.
 **WBS:** Milestone 3, WP3. Depends on WP2 (shipped daab893). WP4 (Unlock key) consumes it.
@@ -322,10 +322,10 @@ Evidence: codify3/ui.xml shows "Stored, StrongBox, 12 Dec 2026" and "Replace", a
 Action: the driver now starts from a known state. In a `.debug` package only (never release), when the sheet reads "Stored", it deletes the dummy through the sheet's own Delete → confirm dialog (banner-gated `dry_tap`, declared state change on the debug app's own vault) and checks "Not set". Every tap on a looked-up label goes through `tap_label`, which records a FAIL and stops when the label is missing.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review-quality done: 0 CRITICAL / 2 MAJOR / 7 MINOR, auto-backlogged)
+- **Path:** Feature > finalize (done)
+- **Active scope:** none (archived)
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** none
 
 ## Discoveries
@@ -333,3 +333,30 @@ Action: the driver now starts from a known state. In a `.debug` package only (ne
      Each entry is also logged to workflow-system/state/backlog.md -->
 [SHORTCUT-2026-12-12] P2.vs.7 — the driver's prompt-cancel check failed because a clear-task relaunch disposes the sheet with the launcher's callback, so no library result follows. Extended P2.3's sheet onDispose to log `prompt result=dropped (sheet closed)` when a Set was pending, and the driver to expect it. Re-verified by a freshly spawned verify-self runner: drive-sheet.sh exit 0, 15/15.
 [SURFACED-2026-12-12] Phase 2 — the debug HID service connects on a cold launch before the intent's `hidDisconnect` applies (twice, ~0.5–0.8 s, nothing sent) → backlog SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT.
+
+## Retrospect
+- **What changed in our understanding:**
+  - `androidx.biometric` 1.4.0's launcher API works with a `CryptoObject` from a `ComponentActivity`, but its prompt model differs from the docs' picture. `DefaultCancel` is internal and is added only with no fallback. Below API 36.1 only the first fallback survives. On API 37.2 the platform puts custom options behind "Verify another way", next to its own one-tap face-retry icon.
+  - Reading the library's bytecode (`javap`) answered each of these faster than the docs could.
+- **Assumptions that held:**
+  - The vault's seam (`VaultKeyStore` + `BlobStore`) let every failure path be unit-tested.
+  - `FLAG_SECURE` on the activity plus the sheet's own window (`securePolicy`) covers screenshots and Recents.
+  - The cancelled-Set path stores nothing.
+  - The operator's real-biometric Set/Replace/Delete worked first time.
+- **Assumptions that were wrong:**
+  - "Fix the 4 MAJORs" took three verify-self runs. Each audit found another throw path (cleanup, then `ProviderException`, then stale sessions).
+  - The plan expected "Try face again" next to Cancel on the prompt's first screen.
+  - The driver assumed an empty debug vault, but the operator's hand check legitimately left a dummy.
+  - `--ez hidDisconnect true` in the launch intent doesn't stop a cold debug process from connecting first (new backlog item).
+- **Approach delta:**
+  - Messages show in the sheet rather than the strip.
+  - The `prompt result=` log arrived in Phase 2 instead of Phase 3.
+  - `PasswordRule` gained a `CharSequence` check so the live field is never copied.
+  - The safe-area guard was fixed in passing (it needed it to check a sheet).
+  - Plan B was not built (operator kept the system's layout).
+  - The phone-side driver grew a Delete-dialog path and fails cleanly on a missing label.
+
+## Closure
+> **Feature complete:** M3 WP3 (biometric prompt + Mac password sheet) has shipped. The phone can now set, replace and delete the stored Mac password from the Mac panel's **Mac password** sheet, each save behind a fresh fingerprint or face check (StrongBox key, no PIN fallback, `FLAG_SECURE`). To see it: **Mac → Mac password** in the app, or `probes/m3wp3/drive-sheet.sh` for the phone-side check.
+
+Requester = operator — closure notice for self-record.

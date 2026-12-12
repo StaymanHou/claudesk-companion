@@ -77,27 +77,36 @@ updated: 2026-12-12
 
 **WP2 → WP3 rationale:** the prompt and sheet need a working vault to drive. Building the vault headless first puts its maths and state machine under unit tests before any biometric UI exists to test through.
 
-### WP3: Biometric prompt and the Mac password sheet
+### WP3: Biometric prompt and the Mac password sheet ✅ SHIPPED 2026-12-12 (commit e90ee31)
 **Description:** `androidx.biometric` 1.4.0 (+ `biometric-compose`) with the launcher API, and the sheet that sets, replaces and deletes the stored password. Covers condition 2 and demonstrates 1, 3 and 4 in use.
 **Milestone:** 3
 **Dependencies:** WP2
 **Size:** M
+**As built:**
+- Phase 1 fixed WP2's 4 review MAJORs first: sealed results, one process-wide `VaultHub`, Keystore failures classified (cause chain walked), and the self-test's own self-test.
+- The launcher API worked: no FragmentActivity fallback.
+- The sheet opens from a "Mac password" button in the Mac panel (operator).
+- On API 37.2, "Try face again" sits behind the system's "Verify another way", and the system's own icon is the one-tap face retry (operator: keep as is; Plan B not built).
+- Condition 3's evidence is the `KeyInfo` line (`invalidateOnEnroll=true`) plus WP4b (operator skipped the enrollment demo).
+- The safe-area guard now measures against the display.
+- 2 review MAJORs (an un-zeroed copy if the sheet closes mid-`beginStore`, and an inline untested Set controller) are backlogged to fix at the start of WP4.
+
 **Tasks:**
-- [ ] 3.1 Add `androidx.biometric:biometric` + `biometric-compose` 1.4.0 (exact pins). Remove the injected `USE_FINGERPRINT` with `tools:node="remove"`, and confirm the merged-manifest guard passes (resolves SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT). `MainActivity` stays a `ComponentActivity`. If the launcher API can't take a `CryptoObject` in practice, switch to the legacy `BiometricPrompt` + `FragmentActivity` and record why in arch.
-- [ ] 3.2 `rememberAuthenticationLauncher` with `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))`, no device-credential fallback, and a custom fallback **"Try face again"** that re-initialises the cipher and relaunches. Plan B, if a relaunch doesn't restart face: our own "Try again" button after the prompt closes (decided at this WP's verify-human). Map the errors (cancel, lockout, invalidated) to the strip, as in arch.
-- [ ] 3.3 Mac password sheet:
+- [x] 3.1 Add `androidx.biometric:biometric` + `biometric-compose` 1.4.0 (exact pins). Remove the injected `USE_FINGERPRINT` with `tools:node="remove"`, and confirm the merged-manifest guard passes (resolves SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT). `MainActivity` stays a `ComponentActivity`. If the launcher API can't take a `CryptoObject` in practice, switch to the legacy `BiometricPrompt` + `FragmentActivity` and record why in arch.
+- [x] 3.2 `rememberAuthenticationLauncher` with `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))`, no device-credential fallback, and a custom fallback **"Try face again"** that re-initialises the cipher and relaunches. Plan B, if a relaunch doesn't restart face: our own "Try again" button after the prompt closes (decided at this WP's verify-human). Map the errors (cancel, lockout, invalidated) to the strip, as in arch.
+- [x] 3.3 Mac password sheet:
   - **state line:** Not set / Stored, StrongBox, <date> / Enrollment changed: set again;
   - **Set / Replace:** `OutlinedSecureTextField` + reveal toggle → `PasswordRule` → prompt → `store`, and the field is cleared on save and on dismiss;
   - **Delete:** behind a confirmation dialog;
   - **`FLAG_SECURE`** while the sheet is open, cleared on close;
   - the dry-run banner repeated in the sheet (M2 rule).
-- [ ] 3.4 verify-self:
+- [x] 3.4 verify-self:
   - uiautomator: the sheet's states and the Delete dialog;
   - `dumpsys window` shows `FLAG_SECURE` while the sheet is open;
   - the `vault key …` line;
   - no password, length or character in logcat across a set done by the operator with a **dummy** password (the agent can't pass a biometric);
   - `check-ui-safe-area.sh` on the sheet.
-- [ ] 3.5 verify-human (operator; keep it short):
+- [x] 3.5 verify-human (operator; keep it short):
   - set a dummy password with fingerprint, replace it with face, use "Try face again" once, delete it;
   - **optional:** enrollment invalidation. Enroll a test finger, see "Enrollment changed: set again", remove it.
 

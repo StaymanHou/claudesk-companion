@@ -11,12 +11,11 @@
 - **Pickup shape:** the 2 MAJORs are one refactor of `ui/password/`: extract a tested controller (zero in `finally`, cancel on dispose). Do it **at the start of M3 WP4**, whose Unlock flow reuses the same begin → prompt → use choreography.
 
 ## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
-- **Pointer:** 8 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The arch-drift MINOR was resolved by WP2's finalize.
-  - 4 MAJOR: Keystore failures other than invalidation escape raw (incl. a nullable cast); no single vault owner (a second instance deletes an in-flight key); `check-vault-selftest.sh` has no committed self-test; failures are thrown, not sealed results.
-  - 4 MINOR: newer-blob-by-mtime; the self-test counts any exception as a refusal; the self-test runs on the main thread; a test idiom.
-- **Priority:** medium (MAJORs), low (MINORs)
+- **Pointer:** 2 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
+  - 2 MINOR: newer-blob-by-mtime; a test idiom.
+- **Priority:** low
 - **Status:** pending
-- **Pickup shape:** the 4 MAJORs are one small refactor of `secrets/` best done **at the start of M3 WP3**, before the first caller exists (the reviewer: "cheap now, expensive once WP3 wires biometric callbacks").
+- **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
 - **Source:** feature:verify-self (M3 WP3 Phase 2)
@@ -74,16 +73,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
-## SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT
-- **Source:** feature:verify-self (M2 WP3 Phase 3)
-- **Target level:** product:wbs
-- **Type:** gap
-- **Summary:** `scripts/check-ui-safe-area.sh` takes the first node's bounds as the screen. With a dialog open, `uiautomator dump` roots at the dialog window (960x1607), so the guard checks the safe area against the dialog rather than the 1080x2400 display, and a control in a dialog near the bottom could slip past it.
-- **Context:** M2 WP3 Phase 3, the "Forget this Mac?" dialog check, 2026-12-11. The dialog sat mid-screen, so that result holds.
-- **Suggested action:** take the screen size from `wm size` (live) or the `dumpsys window` display frame, not the dump's first node; add a dialog-rooted fixture to the self-test.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-
 ## SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B
 - **Source:** feature:verify-codify (M2 WP3 Phase 1)
 - **Target level:** product:wbs
@@ -106,11 +95,11 @@
 
 ## SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING
 - **Source:** feature:build (WP4b Phase 2)
-- **Target level:** product:wbs (M3 unlock key)
+- **Target level:** product:wbs (M3 WP4, the Unlock key)
 - **Type:** gap
 - **Summary:** On the Pixel 8a, face is a strong biometric that unlocks the per-use StrongBox key. But on the first try the face sensor had stopped while the crypto `BiometricPrompt` still waited on fingerprint, so the operator saw no face scan (one observation; likely the face sensor's short window when the prompt opens).
 - **Context:** WP4b's first face try: `dumpsys biometric` showed face `state: 4` (stopped) and fingerprint `state: 3` (authenticating), the prompt waited on fingerprint only, and the operator cancelled. The retry at eye level worked (`probes.md` §WP4 "Pixel 8a catch-up"). The unlock key flow fires at a cold-booted Mac's FileVault screen, often with the phone held low or on a desk.
-- **Suggested action:** M3 design: open the unlock prompt only on an explicit tap (the operator is then looking at the phone), and give a "try face again" path (re-open the prompt) rather than forcing fingerprint. Operator's answer (WP4b verify-human, 2026-12-09): the unlock key accepts **face and fingerprint** (recorded in arch.md → Security model, condition 2).
+- **Suggested action:** (WP3 did the Set prompt: tap-only opening, and "Try face again", with the system icon as the one-tap face retry on API 37.2.) **Remaining, WP4:** open the Unlock prompt only on the Unlock key's tap, through the same `BiometricGate`. The operator's answer (WP4b verify-human, 2026-12-09): the unlock key accepts **face and fingerprint** (arch.md → Security model, condition 2).
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
@@ -128,16 +117,6 @@
   - **Suggested key set:** `1`–`5`, `A`–`C`, `vh`, newline. Anything else is dictated or typed on the soft keyboard.
   **(7) [Operator 2026-12-08] Streaming:** show the recognized text in near-real time, as Mac dictation does, so a disastrously wrong key word can be corrected on the spot rather than after the whole prompt. Android: `RecognizerIntent.EXTRA_PARTIAL_RESULTS` → `onPartialResults`. Correcting a live draft is easiest on the phone (an editable draft, delivered on Send). Streaming partial text into the Mac's Prompt panel over HID would need backspace rewrites on every revision. WP4 P3.6: the default recognizer streams (216 partials in one prompt); the operator confirmed the shape. **UX lesson:** the live transcript needs a bounded, auto-scrolling area (the probe's growing line pushed everything else off-screen). **Operator verdict on accuracy (2026-12-08): 12–14 % WER is good enough, given streaming + a separate Send.**
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT
-- **Source:** feature:build (WP4 Phase 1)
-- **Target level:** product:wbs (Milestone 3: retargeted 2026-12-09, because M2 adds no `androidx.biometric`; arch → Milestone 2 design detail)
-- **Type:** gap
-- **Summary:** `androidx.biometric` 1.4.0 injects `android.permission.USE_FINGERPRINT` into the merged manifest. It isn't on the M1–M4 allowlist, so the product's permission guard will fail on M2's first build.
-- **Context:** the permission is only used by the pre-API 28 FingerprintManager path. The harness (minSdk 28) removes it with `<uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />`; WP4's guard caught it, as the merged-manifest check is meant to.
-- **Suggested action:** M2's manifest carries the same `tools:node="remove"` line, with a comment saying why; the guard stays strict.
-- **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)

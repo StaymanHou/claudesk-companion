@@ -22,6 +22,17 @@
 - **Feature shipped:** M3 WP2 PasswordVault core: the phone can store one Mac password under a StrongBox AES-GCM key that needs a fresh strong biometric on every use, is wiped by a new fingerprint or face enrollment and is unusable while the phone is locked, with printable-ASCII-only passwords (so no Enter can come from the password), never-backed-up two-slot storage, and an on-phone key check (`scripts/check-vault-selftest.sh`); no UI yet.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-ARCH-API-DRIFT — arch.md now records the as-built vault API (`beginStore`/`store`, `beginUnlock`/`withPassword`, `VaultState`) and the two `vault-a/-b.bin` slots.
 - **Milestone:** WP2: PasswordVault core (key, blob, rule, state)
+- **Feature shipped:** M3 WP3 Biometric prompt and Mac password sheet: from the Mac panel's new **Mac password** sheet the operator sets, replaces or deletes the stored Mac password, each save behind a fresh strong fingerprint or face check (androidx.biometric 1.4.0's launcher API, no PIN fallback, a "Try face again" option), with `FLAG_SECURE` on every window, Delete behind a dialog, and a vault that now returns sealed results, has one process-wide owner and classifies every Keystore failure.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-KEYSTORE-FAILURES-ESCAPE — every Keystore failure, including a missing key and `ProviderException`, now leaves `VaultKey` as `KeyInvalidated` or a classified `VaultKeystoreError`, and no public vault method throws.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-SINGLE-OWNER — `VaultHub` holds the process's one `PasswordVault`; `refresh()` is internal and the public methods are synchronized.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-SCRIPT-NO-SELFTEST — `scripts/test-check-vault-selftest.sh` pins the check's parser with 13 saved-log fixtures, run by `probes/test-check-probes.sh`.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-ERRORS-NOT-SEALED — `beginStore`/`store`/`beginUnlock`/`withPassword`/`clear` return sealed results instead of throwing or returning null.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-REFUSAL-TOO-BROAD — `check-vault-selftest.sh` now requires `refusedBy=IllegalBlockSizeException|UserNotAuthenticatedException`.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-SELFTEST-MAIN-THREAD — WP3's vault work (the sheet's Set and Delete) runs on `Dispatchers.Default`, not the main thread.
+- **Backlog resolved:** SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT — the manifest removes the injected `USE_FINGERPRINT` with `tools:node="remove"`, and the merged-manifest guard passes with `USE_BIOMETRIC` only.
+- **Backlog resolved:** SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT — `check-ui-safe-area.sh` takes the screen size from `dumpsys window`'s DisplayFrames, so a dialog- or sheet-rooted dump is checked against the display, with fixtures for both.
+- **Backlog resolved:** SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING (partial) — the Set prompt opens only on the operator's tap and offers "Try face again" (the system icon also retries face in one tap); the Unlock prompt's tap-only opening stays open for WP4.
+- **Milestone:** WP3: Biometric prompt and the Mac password sheet
 
 ## 2026-12-11
 
