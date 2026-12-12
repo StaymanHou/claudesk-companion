@@ -14,7 +14,9 @@
 #         - the safe-area guard (check-ui-safe-area.sh) passes with the sheet open;
 #       then STATE-CHANGING (the debug app's own Keystore: one key generated in the free vault slot):
 #         - types the dummy "aaa" with three taps on Gboard's "a" (dry_tap), and Set becomes enabled;
-#         - taps Set: the system biometric prompt takes focus (`mCurrentFocus`), and logcat has one
+#         - taps Set: the system biometric prompt takes focus (`mCurrentFocus`); its window (read, never
+#           tapped; saved as prompt.xml) shows the title "Save the Mac password", a Cancel, and "Verify another
+#           way", behind which API 37.2 lists our "Cancel" / "Try face again"; and logcat has one
 #           `vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true
 #           unlockedDeviceRequired=true` line;
 #         - relaunches the app (clear-task), which closes the sheet and its prompt: logcat has
@@ -85,6 +87,11 @@ PY
 secure_windows() { # how many windows of <pkg> carry FLAG_SECURE (fl=… SECURE …)
   win | python3 -I "$here/secure_windows.py" "$pkg"
 }
+tap_label() { # <label>: dry_tap the smallest node named <label>, or record a FAIL and stop (no empty taps)
+  local xy
+  xy="$(at "$1")" || { no "'$1' is not on screen"; echo "drive-sheet: stopped ($fails check(s) failed)"; exit 1; }
+  dry_tap "$pkg" $xy
+}
 wait_for() { # <label> <secs>: poll fresh dumps until <label> shows
   local _
   for _ in $(seq 1 $(( $2 * 2 ))); do ui; has "$1" && return 0; sleep 0.5; done
@@ -105,20 +112,52 @@ trap finish EXIT
 
 open_sheet() {
   wait_for "$DRY_RUN_BANNER" 8 || { no "no dry-run banner within 8 s"; return 1; }
-  dry_tap "$pkg" $(at Mac)
+  tap_label Mac
   wait_for "Mac password" 5 || { no "the Mac panel has no 'Mac password' button"; return 1; }
   # Evidence for the operator (where the sheet opens from): the panel's dump and a screenshot. Read-only;
   # the panel isn't FLAG_SECURE, the sheet is.
   cp "$out/ui.xml" "$out/mac-panel.xml"
   adb exec-out screencap -p </dev/null >"$out/mac-panel.png" 2>/dev/null
-  dry_tap "$pkg" $(at "Mac password")
+  tap_label "Mac password"
   wait_for Delete 5 || { no "the sheet did not open (no Delete button)"; return 1; }
+}
+
+# A dummy left stored by an earlier hand check (verify-human): delete it through the sheet's own dialog so
+# the run starts from "Not set". STATE-CHANGING on the debug app's own vault, and only ever in a .debug
+# package: the real password lives only in the release app (M3 rule) and this never touches it.
+clear_stored() {
+  has "Not set" && return 0
+  case "$pkg" in *.debug) ;; *) no "something is stored in $pkg and it isn't a debug package: not deleting"; exit 1 ;; esac
+  tap_label Delete
+  wait_for "Delete the Mac password?" 5 || { no "the Delete dialog didn't open"; exit 1; }
+  # The dialog's confirm button and the sheet's button share the label "Delete": tap the one inside the
+  # window that holds the dialog's title (`--windows` dumps keep each window as its own subtree).
+  local xy
+  xy="$(python3 -I - "$out/ui.xml" "$pkg" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+path, pkg = sys.argv[1:3]
+root = ET.parse(path).getroot()
+for win in list(root):
+    texts = [(n.get("text") or "") for n in win.iter("node") if n.get("package") == pkg]
+    if "Delete the Mac password?" not in texts:
+        continue
+    for n in win.iter("node"):
+        if n.get("package") == pkg and (n.get("text") or "") == "Delete":
+            b = list(map(int, re.findall(r"-?\d+", n.get("bounds") or "")))
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+)" || { no "no Delete confirm button in the dialog"; exit 1; }
+  dry_tap "$pkg" $xy
+  wait_for "Not set" 5 && ok "cleared a stored dummy first (debug app): the sheet reads 'Not set'" || { no "still stored after Delete"; exit 1; }
 }
 
 log_start
 relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
 open_sheet || exit 1
 ok "the Mac panel's 'Mac password' button opens the sheet"
+clear_stored
 missing=""
 for l in "$DRY_RUN_BANNER" "Mac password" "Not set" Set Delete; do has "$l" || missing="$missing '$l'"; done
 [[ -z "$missing" ]] && ok "sheet shows the banner, title, 'Not set', Set and Delete" || no "missing in the sheet:$missing"
@@ -138,7 +177,7 @@ for _ in 1 2 3 4 5 6; do sleep 0.5; ui; key="$(at a "$GBOARD")" && break; done
 for _ in 1 2 3; do dry_tap "$pkg" $key; done
 ui
 [[ "$(enabled_of Set)" == true ]] && ok "Set is enabled after typing a dummy" || no "Set still disabled after typing ($(enabled_of Set))"
-dry_tap "$pkg" $(at Set)
+tap_label Set
 prompt=""
 for _ in $(seq 1 12); do
   sleep 0.5
@@ -146,6 +185,16 @@ for _ in $(seq 1 12); do
   grep -qi 'biometric' <<<"$prompt" && break
 done
 grep -qi 'biometric' <<<"$prompt" && ok "the biometric prompt took focus: ${prompt##*mCurrentFocus=}" || no "no biometric prompt in focus (${prompt##*mCurrentFocus=})"
+# (M3 WP3 Phase 3) Read the prompt's own window, read-only, no tap: it offers both options (API 36.1+).
+sleep 1
+ui
+cp "$out/ui.xml" "$out/prompt.xml"
+# On API 37.2 the first screen shows the system's X (Cancel) and "Verify another way", behind which the
+# prompt lists our two options; the system's biometric icon is the one-tap face retry (operator, WP3 vh2).
+for opt in "Save the Mac password" "Verify another way"; do
+  grep -F "text=\"$opt\"" "$out/prompt.xml" >/dev/null && ok "the prompt shows '$opt'" || no "the prompt doesn't show '$opt'"
+done
+grep -E '(text|content-desc)="Cancel"' "$out/prompt.xml" >/dev/null && ok "the prompt offers Cancel" || no "the prompt offers no Cancel"
 grep -F 'vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true' "$out/logcat.txt" >/dev/null \
   && ok "logcat: the new key's line (StrongBox, per-use, strong biometric, invalidate-on-enroll, unlocked-device)" \
   || no "no 'vault key security=STRONGBOX …' line"

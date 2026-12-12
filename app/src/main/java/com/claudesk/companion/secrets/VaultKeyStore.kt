@@ -14,7 +14,7 @@ interface VaultKeyStore {
      */
     fun generate(alias: String): KeyFacts
 
-    /** Throws [VaultKeystoreError] when the Keystore can't say. */
+    /** Throws [VaultKeystoreError] (or [KeyInvalidated]) when the Keystore can't say. */
     fun exists(alias: String): Boolean
 
     /**
@@ -30,7 +30,7 @@ interface VaultKeyStore {
         iv: ByteArray,
     ): Cipher
 
-    /** No-op when absent. Throws [VaultKeystoreError] when the Keystore refuses. */
+    /** No-op when absent. Throws [VaultKeystoreError] (or [KeyInvalidated]) when the Keystore refuses. */
     fun delete(alias: String)
 
     /** Throws [KeyInvalidated] when the key is gone, [VaultKeystoreError] when the Keystore can't say. */
@@ -85,3 +85,27 @@ class VaultKeystoreError(
     val failure: VaultFailure,
     cause: Throwable? = null,
 ) : Exception("vault keystore error: $failure", cause)
+
+/**
+ * Sorts a Keystore failure into one of the vault's two types. Pure, so it is unit-tested. The cause chain is
+ * walked: keystore2 can wrap a permanently invalidated key in another exception (e.g. `getKey` throwing an
+ * `UnrecoverableKeyException` whose cause is `KeyPermanentlyInvalidatedException`), and that must read as
+ * [KeyInvalidated] ("set again"), not as a refusal that keeps a password nobody can decrypt.
+ */
+object KeystoreFailures {
+    private const val MAX_CAUSES = 8
+
+    fun classify(
+        e: Throwable,
+        locked: Boolean,
+        isInvalidation: (Throwable) -> Boolean,
+        isLockRefusal: (Throwable) -> Boolean,
+    ): Exception {
+        val chain = generateSequence(e) { it.cause }.take(MAX_CAUSES).toList()
+        return when {
+            chain.any(isInvalidation) -> KeyInvalidated(e)
+            locked || chain.any(isLockRefusal) -> VaultKeystoreError(VaultFailure.DEVICE_LOCKED, e)
+            else -> VaultKeystoreError(VaultFailure.KEYSTORE, e)
+        }
+    }
+}

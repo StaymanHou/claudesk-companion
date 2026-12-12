@@ -89,6 +89,15 @@ object PasswordSheetModel {
             is PromptOutcome.Error -> "The fingerprint or face check failed (error ${outcome.code}). Try again"
         }
 
+    /**
+     * The sheet's message line: the last action's message, or, when the vault was found invalidated (a new
+     * fingerprint or face since the password was stored), why the operator must set it again.
+     */
+    fun notice(
+        state: VaultState?,
+        message: String?,
+    ): String? = message ?: INVALIDATED_MESSAGE.takeIf { state == VaultState.Invalidated }
+
     fun failureMessage(reason: VaultFailure): String =
         when (reason) {
             VaultFailure.DEVICE_LOCKED -> DEVICE_LOCKED

@@ -94,4 +94,15 @@ class PasswordSheetModelTest {
         assertTrue(PasswordSheetModel.clearMessage(ClearResult.Failed(VaultFailure.STORAGE)).startsWith("Couldn't delete everything"))
         for (r in VaultFailure.entries) assertTrue(PasswordSheetModel.failureMessage(r).isNotBlank())
     }
+
+    @Test
+    fun `an invalidated vault explains itself until the next action says something else`() {
+        assertEquals(
+            "Fingerprint or face enrollment changed. Set the Mac password again.",
+            PasswordSheetModel.notice(VaultState.Invalidated, null),
+        )
+        assertEquals("Saved", PasswordSheetModel.notice(VaultState.Invalidated, "Saved"))
+        assertNull(PasswordSheetModel.notice(VaultState.Empty, null))
+        assertNull(PasswordSheetModel.notice(null, null))
+    }
 }

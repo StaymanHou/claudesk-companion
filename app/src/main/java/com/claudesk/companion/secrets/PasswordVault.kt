@@ -364,6 +364,8 @@ class PasswordVault(
             if (keys.exists(slot.alias)) keys.delete(slot.alias)
         } catch (e: VaultKeystoreError) {
             failure = failure ?: e.failure
+        } catch (e: KeyInvalidated) {
+            failure = failure ?: VaultFailure.KEYSTORE
         }
         return failure
     }

@@ -49,4 +49,22 @@ class PromptOutcomeTest {
             line,
         )
     }
+
+    @Test
+    fun `the prompt's options are Cancel first, then Try face again`() {
+        // Below API 36.1 the library keeps only the first option, so Cancel must come first.
+        assertEquals(
+            listOf(PromptOptions.CANCEL, PromptOptions.TRY_FACE),
+            PromptOptions.fallbacks().map {
+                (it as androidx.biometric.AuthenticationRequest.Biometric.Fallback.CustomOption).text
+            },
+        )
+    }
+
+    @Test
+    fun `Try face again retries, and Cancel or anything else cancels`() {
+        assertEquals(PromptOutcome.TryAgain, PromptOptions.outcome("Try face again"))
+        assertEquals(PromptOutcome.Cancelled, PromptOptions.outcome("Cancel"))
+        assertEquals(PromptOutcome.Cancelled, PromptOptions.outcome(null))
+    }
 }

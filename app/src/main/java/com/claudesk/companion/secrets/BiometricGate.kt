@@ -42,9 +42,10 @@ class BiometricGate internal constructor(
             copy: PromptCopy,
         ): AuthenticationRequest.Biometric =
             AuthenticationRequest.Biometric
-                // No fallback given: the library adds the system's own "Cancel" (android.R.string.cancel)
-                // as the only other button, so there's no device-PIN fallback (condition 2).
-                .Builder(copy.title)
+                // Two custom options, never a device credential (condition 2). From API 36.1 the prompt shows
+                // both. Below it the library keeps only the first, so Cancel comes first and is always there.
+                // (Its own DefaultCancel is internal, and it adds one only when no fallback is given.)
+                .Builder(copy.title, *PromptOptions.fallbacks())
                 .setMinStrength(AuthenticationRequest.Biometric.Strength.Class3(BiometricPrompt.CryptoObject(cipher)))
                 .apply { copy.subtitle?.let { setSubtitle(it) } }
                 .build()
@@ -57,10 +58,30 @@ class BiometricGate internal constructor(
                         ?.crypto
                         ?.cipher
                         ?.let { PromptOutcome.Authenticated(it) } ?: PromptOutcome.Error(NO_CRYPTO)
-                result.isCustomFallbackSelected() -> PromptOutcome.TryAgain
+                result.isCustomFallbackSelected() ->
+                    PromptOptions.outcome(result.customFallbackSelected()?.fallback?.text)
                 else -> PromptOutcome.fromError(result.error()?.errorCode ?: NO_CRYPTO)
             }
     }
+}
+
+/**
+ * The prompt's two options next to the sensors (arch → Biometric prompt; backlog
+ * SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING). "Try face again" re-opens the prompt with a fresh cipher, so
+ * the face sensor gets a new window when the phone was held low the first time.
+ */
+object PromptOptions {
+    const val CANCEL = "Cancel"
+    const val TRY_FACE = "Try face again"
+
+    fun fallbacks(): Array<AuthenticationRequest.Biometric.Fallback> =
+        arrayOf(
+            AuthenticationRequest.Biometric.Fallback.CustomOption(CANCEL),
+            AuthenticationRequest.Biometric.Fallback.CustomOption(TRY_FACE),
+        )
+
+    /** Which option was tapped, by its text: "Try face again" retries, anything else is a cancel. */
+    fun outcome(text: String?): PromptOutcome = if (text == TRY_FACE) PromptOutcome.TryAgain else PromptOutcome.Cancelled
 }
 
 /** The prompt's words (arch → Biometric prompt → copy). */

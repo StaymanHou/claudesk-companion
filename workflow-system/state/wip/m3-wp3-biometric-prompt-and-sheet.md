@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP3 — Biometric prompt and the Mac password sheet
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple). The design is already fixed in `arch.md` → "Milestone 3 design detail" (Biometric prompt, UI) and in WBS 3.1–3.5, so a spec would repeat them.
 **WBS:** Milestone 3, WP3. Depends on WP2 (shipped daab893). WP4 (Unlock key) consumes it.
@@ -207,7 +207,20 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
     — evidence: `bash probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug …/codify-sheet` (after the refactor) → exit 0, "drive-sheet: OK" (15/15)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "73 passed, 0 failed" incl. "ok - m3wp3: test-drive-sheet.sh passes" (112 s; runtimes.md updated)
 
-- [ ] Phase 3: "Try face again" and the enrollment-invalidation path  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [x] Phase 3: "Try face again" and the enrollment-invalidation path  <!-- status: done -->
+  **Relevance check (before Phase 3):**
+  - Requester still needs this: yes. The face-timing finding (SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING) is why "Try face again" exists, and the operator has approved Phase 2.
+  - Requirements unchanged: yes (WBS 3.2, arch → Biometric prompt).
+  - Solution still feasible: yes. `CustomOption` / `CustomFallbackSelected` are in 1.4.0, and the Pixel is API 37.
+  - No superior alternative discovered: yes.
+  **Verdict:** proceed
+  **Build-time adjustments (2026-12-12):**
+  - **The prompt's options are two `CustomOption`s, "Cancel" then "Try face again"** (`PromptOptions`). The library shows all fallbacks only from API 36.1 and with more than one; otherwise it keeps the first. Its own `DefaultCancel` is internal and is added only when no fallback is given. So Cancel comes first, is always present, and arrives as `CustomFallbackSelected("Cancel")` → `Cancelled`.
+  - **Retry:** on `TryAgain` the sheet calls `beginStore()` again, which gives a fresh key and cipher in the same free slot. The pending dummy stays (not zeroed) and the prompt relaunches. It's still one Set at a time: Save stays disabled throughout.
+  - **P3.2's invalidation** now reaches the vault through `KeystoreFailures.classify` (pure, unit-tested). The cause chain is walked, so a `KeyPermanentlyInvalidatedException` wrapped by keystore2's `getKey` becomes `KeyInvalidated`. `discard` also absorbs a `KeyInvalidated` from `exists`/`delete`.
+  - **The Invalidated notice** "Fingerprint or face enrollment changed. Set the Mac password again." shows in the sheet until the next action's message (`PasswordSheetModel.notice`).
+  - **The `prompt result=` line** went in with Phase 2; outcome names only: authenticated, cancelled, fallback, lockout…
+  - **`drive-sheet.sh`** also reads the open prompt's window (read-only, no tap): title, "Cancel", "Try face again" (prompt.xml).
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0.
   - CLI: `zsh -lc './gradlew testDebugUnitTest'` exits 0. The tests cover:
@@ -219,18 +232,55 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
   **Alignment questions:**
   - Use **"Try face again"** once during a Set (look away first, then tap it and look at the phone). Does face restart? If not, Plan B (decided here, per WBS 3.2): our own "Try again" button after the prompt closes.
   - **Optional** (WBS 3.5): enroll a test finger, see "Enrollment changed: set again", then remove the finger. The default evidence for condition 3 is the `KeyInfo` line plus WP4b; you decide whether that's enough.
-  - [ ] P3.1 The custom fallback option "Try face again" in `AuthenticationRequest.Biometric` (`Fallback`). On `CustomFallbackSelected` the caller makes a fresh session and relaunches. Plan B is built only if verify-human shows the relaunch doesn't restart face.  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 The `Invalidated` path end to end in the sheet (state line + strip message), and the `prompt result=` log line (outcome names only). **Also** (Phase 1 verify-self audit, low confidence): make `VaultKey.refusal` walk the cause chain, so a `KeyPermanentlyInvalidatedException` wrapped in `UnrecoverableKeyException` by keystore2's `getKey` becomes `KeyInvalidated`, not `Failed(KEYSTORE)`. Confirm on the Pixel with the optional enrollment demo, or by reading the `vault key` failure line.  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 The custom fallback option "Try face again" in `AuthenticationRequest.Biometric` (`Fallback`). On `CustomFallbackSelected` the caller makes a fresh session and relaunches. Plan B is built only if verify-human shows the relaunch doesn't restart face.  <!-- status: done -->
+  - [x] P3.2 The `Invalidated` path end to end in the sheet (state line + strip message), and the `prompt result=` log line (outcome names only). **Also** (Phase 1 verify-self audit, low confidence): make `VaultKey.refusal` walk the cause chain, so a `KeyPermanentlyInvalidatedException` wrapped in `UnrecoverableKeyException` by keystore2's `getKey` becomes `KeyInvalidated`, not `Failed(KEYSTORE)`. Confirm on the Pixel with the optional enrollment demo, or by reading the `vault key` failure line.  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (8 s). ktlint and lint clean; all unit tests 534, 0 failures. New: KeystoreFailuresTest 6 (incl. "an invalidation wrapped by keystore2 (getKey's UnrecoverableKeyException) is still KeyInvalidated"); PromptOutcomeTest 7 (options order Cancel → Try face again; option → outcome); PasswordSheetModelTest 8 (Invalidated notice)
+    — evidence: manifest guard "checked 7 requested permission(s) … OK" (unchanged); `check-adb-input-safety.sh` OK; `test-drive-sheet.sh` 8/8
+  - [x] verify-self  <!-- status: done (one outcome UNVERIFIED: undrivable → verify-human decision) -->
+    Integration boundary: the Phase 2 sheet's prompt (existing since Phase 2) gains the two options and the retry. Driven through `probes/m3wp3/drive-sheet.sh` on the Pixel (below).
+    - [x] P3.vs.1 verify-auto.sh exit 0 — evidence: "verify-auto: OK"; manifest guard 7 permissions OK; input-safety pins (6 scripts) OK
+    - [x] P3.vs.2 unit tests — evidence: `gradlew testDebugUnitTest` → exit 0. PromptOutcomeTest 7 (options order Cancel → Try face again; option text → TryAgain/Cancelled; log names), PasswordSheetModelTest 8 (both Invalidated strings via `notice` and `stateLine`), KeystoreFailuresTest 6. `grep -E "DeviceCredential|Credential|DEVICE_CREDENTIAL|setAllowedAuthenticators" app/src/main` → none: no device-credential fallback anywhere.  <!-- status: FAILED-cosmetic: no unit test drives the TryAgain relaunch (MacPasswordSheet's `begin(v, p.password)` → fresh `beginStore()` + one `gate.launch` per result, read in code); no Compose UI test harness in the project -->
+    - [ ] P3.vs.3 the prompt shows "Try face again" next to Cancel  <!-- status: UNVERIFIED: undrivable — on API 37.2 the system prompt's first screen (com.android.systemui) shows title "Save the Mac password", an X close_button (content-desc "Cancel"), the biometric icon (content-desc "Try again", not clickable while the dump ran), "Face not recognized. Use fingerprint instead.", and a clickable "Verify another way". There is no "Try face again" node; it most likely sits behind "Verify another way" (the platform's 36.1+ fallback list). The agent may not tap a system window (input guard), so whether it's reachable, and whether the system's own icon retries face, is the operator's to see. -->
+      — evidence: `drive-sheet.sh` twice → exit 1, the only FAILs "the prompt doesn't show 'Try face again'" / "…'Cancel'" (Cancel exists as the X's content-desc, not as text); dumps `/private/tmp/claude-501/s/233928181343/scratchpad/drive1/prompt.xml`, `…/drive2/prompt.xml` (identical)
+    - [x] P3.vs.4 `prompt result=` lines carry outcome names only — evidence: both runs "prompt result=dropped (sheet closed)" (no option tapped); `grep -ciE 'aaa|length|len='` → 0; `fallback`/`cancelled` names pinned by PromptOutcomeTest
+    - [x] align "Try face again" restarts face? — evidence: prompt.xml node list (above), top to bottom: title [190,1418][890,1556], X "Cancel" [912,1250][1017,1355], icon "Try again" [438,1619][642,1823], "Face not recognized. Use fingerprint instead." [63,1886][1017,1949], "Verify another way" [63,2190][452,2316]
+    - [x] align (optional) enrollment invalidation — evidence: logcat "vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true" (drive1 16:21:44, drive2 16:23:10)
+  - [x] verify-human  <!-- status: done -->
+    - [x] P3.verify-human.1 During a Set with a dummy, let face fail, then find and try the retry: the system's own icon, and "Verify another way" → "Try face again". Does face restart, and how many taps?  <!-- status: done — operator 2026-12-12: "icon retries" (the system's own biometric icon restarts face in one tap) -->
+    - [x] P3.verify-human.2 (decision) Keep "Try face again" (A) / our own "Try again" button after the prompt closes (B) / rely on the system's own face retry and drop our options (C)  <!-- status: done — operator 2026-12-12: "keep as is. good enough" (A: our options stay behind "Verify another way"; the icon is the one-tap retry). Plan B not built. -->
+    - [x] P3.verify-human.3 (decision) Accept that no automated test drives the TryAgain relaunch (no Compose UI harness)  <!-- status: done — operator 2026-12-12: accept -->
+    - [x] P3.verify-human.4 (optional) Enrollment invalidation demo, or accept the KeyInfo line + WP4b as condition 3's evidence  <!-- status: done — operator 2026-12-12: skip; condition 3's evidence = `invalidateOnEnroll=true` (KeyInfo) + WP4b -->
+    - Resolves P3.vs.3 (UNVERIFIED: undrivable): on API 37.2 the prompt shows the system's X (Cancel), its face-retry icon and "Verify another way", with our "Cancel" / "Try face again" behind the latter. The operator accepted this as is. **Finalize:** resync arch → Biometric prompt ("Try face again" sits behind "Verify another way" on API 37.2; the system icon is the one-tap face retry) and drop the "Plan B decided at verify-human" open point.
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — last phase
+    - **Coverage:**
+      - unit tests pin the options and their order, the option → outcome mapping and the log names (PromptOutcomeTest 7), the Invalidated wording (PasswordSheetModelTest 8), and the cause-chain classification (KeystoreFailuresTest 6);
+      - the relaunch on "Try face again" has no automated test (no Compose UI harness; the operator accepted this at vh3; their vh1 run is the evidence).
+    - **Consuming surface (the sheet's prompt):** `drive-sheet.sh` was updated per two triage entries (see `## Test Triage`):
+      - it asserts the prompt's real first screen on API 37.2: title, Cancel, "Verify another way";
+      - it clears a stored debug dummy through the sheet's own Delete dialog before its checks, so the Delete dialog is now agent-driven too;
+      - every label tap fails cleanly when the label is missing.
+    — evidence: `bash probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug …/codify3b` → exit 0, "drive-sheet: OK" (19/19, incl. "cleared a stored dummy first (debug app): the sheet reads 'Not set'", "the prompt shows 'Verify another way'", "the prompt offers Cancel"); debug HidService count 0 afterwards
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (534 unit tests, 0 failures); `bash probes/test-check-probes.sh` → exit 0, "73 passed, 0 failed" (114 s; runtimes.md updated)
+
+## Test Triage — drive-sheet.sh "the prompt shows 'Try face again'" / "the prompt shows 'Cancel'"
+Classification: Obsolete test. The operator's P3.verify-human.2 decision ("keep as is") supersedes the plan's expectation that the options show as text on the prompt's first screen.
+Confidence: high
+Evidence: both Phase 3 verify-self runs' prompt.xml (API 37.2) show the title, an X with content-desc "Cancel", and "Verify another way", with our options behind it. The operator saw this and accepted it on 2026-12-12.
+Action: the driver now asserts what the first screen actually offers: the title "Save the Mac password", a Cancel (as text or content-desc), and "Verify another way" (the way to our "Try face again"). It no longer expects "Try face again" as first-screen text.
+
+## Test Triage — drive-sheet.sh "missing in the sheet: 'Not set' 'Set'" (+3 dependent FAILs, exit 2)
+Classification: Obsolete test. The driver assumed an empty debug vault, and the operator's Phase 3 verify-human run legitimately left a dummy stored ("Stored, StrongBox, 12 Dec 2026", "Replace"). The driver then passed an empty coordinate to `dry_tap` (usage exit 2) instead of failing cleanly.
+Confidence: high
+Evidence: codify3/ui.xml shows "Stored, StrongBox, 12 Dec 2026" and "Replace", and the run ended with "dry_tap: usage: dry_tap <pkg> <x> <y>".
+Action: the driver now starts from a known state. In a `.debug` package only (never release), when the sheet reads "Stored", it deletes the dummy through the sheet's own Delete → confirm dialog (banner-gated `dry_tap`, declared state change on the debug app's own vault) and checks "Not set". Every tap on a looked-up label goes through `tap_label`, which records a FAIL and stops when the label is missing.
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 ("Try face again" custom fallback)
+- **Path:** Feature > ship
+- **Active scope:** ship (all three phases complete)
 - **Blocked:** none
-- **Unvisited:** none after Phase 3 (then ship)
+- **Unvisited:** none
 - **Open discoveries:** none
 
 ## Discoveries

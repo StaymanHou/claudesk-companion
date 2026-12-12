@@ -103,11 +103,13 @@ class VaultKey(
             throw refusal(e)
         }
 
-    /** A refusal other than invalidation: a locked phone, or something else. */
-    private fun refusal(e: Exception): VaultKeystoreError =
-        VaultKeystoreError(
-            if (e is UserNotAuthenticatedException || isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.KEYSTORE,
+    /** Any Keystore failure, sorted: invalidated (anywhere in the cause chain), a locked phone, or other. */
+    private fun refusal(e: Exception): Exception =
+        KeystoreFailures.classify(
             e,
+            locked = isDeviceLocked(),
+            isInvalidation = { it is KeyPermanentlyInvalidatedException },
+            isLockRefusal = { it is UserNotAuthenticatedException },
         )
 
     override fun delete(alias: String) {

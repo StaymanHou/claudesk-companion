@@ -40,6 +40,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.secrets.BeginStore
+import com.claudesk.companion.secrets.BiometricGate
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PasswordVault
 import com.claudesk.companion.secrets.PromptCopy
@@ -84,12 +85,42 @@ fun MacPasswordSheet(
     var message by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val pending = remember { PendingStore() }
+    val gateRef = remember { GateRef() }
+
+    // Step 1 of a Set/Replace, also re-run by "Try face again": a fresh key and cipher, then the prompt.
+    fun begin(
+        v: PasswordVault,
+        password: CharArray,
+    ) {
+        scope.launch {
+            val g = gateRef.gate
+            when (val begun = withContext(Dispatchers.Default) { v.beginStore() }) {
+                is BeginStore.Ready ->
+                    if (g != null) {
+                        pending.put(begun.session, password)
+                        g.launch(begun.session.cipher, PromptCopy.SET)
+                    } else {
+                        password.fill('\u0000')
+                        busy = false
+                    }
+                is BeginStore.Failed -> {
+                    password.fill('\u0000')
+                    message = PasswordSheetModel.failureMessage(begun.reason)
+                    busy = false
+                }
+            }
+        }
+    }
 
     val gate =
         rememberBiometricGate { outcome ->
             val p = pending.take() ?: return@rememberBiometricGate
             val v = vault
-            if (outcome is PromptOutcome.Authenticated && v != null) {
+            if (outcome is PromptOutcome.TryAgain && v != null) {
+                // The prompt closed; open it again with a fresh cipher so the face sensor gets a new window.
+                // The typed password stays pending (not zeroed) for the retry.
+                begin(v, p.password)
+            } else if (outcome is PromptOutcome.Authenticated && v != null) {
                 scope.launch {
                     val result =
                         try {
@@ -110,6 +141,7 @@ fun MacPasswordSheet(
                 busy = false
             }
         }
+    gateRef.gate = gate
 
     SecureWindow()
     DisposableEffect(Unit) {
@@ -172,22 +204,9 @@ fun MacPasswordSheet(
                     onClick = {
                         val v = vault ?: return@Button
                         val text = field.text
-                        val password = CharArray(text.length) { text[it] }
                         busy = true
                         message = null
-                        scope.launch {
-                            when (val begun = withContext(Dispatchers.Default) { v.beginStore() }) {
-                                is BeginStore.Ready -> {
-                                    pending.put(begun.session, password)
-                                    gate.launch(begun.session.cipher, PromptCopy.SET)
-                                }
-                                is BeginStore.Failed -> {
-                                    password.fill('\u0000')
-                                    message = PasswordSheetModel.failureMessage(begun.reason)
-                                    busy = false
-                                }
-                            }
-                        }
+                        begin(v, CharArray(text.length) { text[it] })
                     },
                     enabled = PasswordSheetModel.saveEnabled(verdict, busy, state),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -198,7 +217,9 @@ fun MacPasswordSheet(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(DELETE_KEY) }
             }
-            message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            PasswordSheetModel.notice(state, message)?.let {
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 "The Unlock key types it at the Mac's FileVault screen after a fingerprint or face check. It never presses Enter.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -239,6 +260,11 @@ private fun SecureWindow() {
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
+}
+
+/** The sheet's gate, for the "Try face again" retry started from inside the gate's own callback. */
+private class GateRef {
+    var gate: BiometricGate? = null
 }
 
 /** The Set waiting at the prompt: its session and the password copied from the field, zeroed when done. */
