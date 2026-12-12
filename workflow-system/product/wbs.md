@@ -48,22 +48,23 @@ updated: 2026-12-12
 
 **WP1 → WP2 rationale:** WP1 is the riskiest premise (our app at pre-boot) and costs nothing to start, so it starts first. Its result only gates WP4 (the Unlocker). WP2 and WP3 build the vault and its UI, which are needed whatever the delivery path, so they don't wait for a restart.
 
-### WP2: PasswordVault core (key, blob, rule, state)
+### WP2: PasswordVault core (key, blob, rule, state) ✅ SHIPPED 2026-12-12 (commit daab893)
 **Description:** the secret store with no UI. The Keystore key, the blob file, the allowed-character rule and the vault's state machine, all unit-tested apart from the Keystore calls. Covers conditions 1, 3 and 4.
 **Milestone:** 3
 **Dependencies:** none (parallel with WP1)
 **Size:** M
+**As built:** two key/file slots (`mac-password-a/-b`, `vault-a/-b.bin`) instead of one alias, so a cancelled Replace keeps the old password; 2.4's `CompanionSettings` fields dropped (the security level is read live from `KeyInfo`, "stored at" is the blob's file time); an unreadable blob reads as `Invalidated` (operator). 4 review MAJORs are backlogged to fix at the start of WP3.
 **Tasks:**
-- [ ] 2.1 `PasswordRule` (pure): printable ASCII U+0020–U+007E, length 1–128. Its results name the problem (`ControlCharacter(index)`, `NotAscii(index)`, `Empty`, `TooLong`) without echoing the character. Unit tests cover every control character (incl. `\n`, `\r`, `\t`, U+007F), a non-ASCII letter, an emoji (surrogate pair), and the bounds.
-- [ ] 2.2 `VaultBlob` (pure): encode/decode version `1` | IV length | IV | ciphertext+tag. Unit tests: round trip; truncated; wrong version; IV length ≠ 12.
-- [ ] 2.3 `VaultKey`: alias `mac-password-v1`, AES-256 GCM/NoPadding, with:
+- [x] 2.1 `PasswordRule` (pure): printable ASCII U+0020–U+007E, length 1–128. Its results name the problem (`ControlCharacter(index)`, `NotAscii(index)`, `Empty`, `TooLong`) without echoing the character. Unit tests cover every control character (incl. `\n`, `\r`, `\t`, U+007F), a non-ASCII letter, an emoji (surrogate pair), and the bounds.
+- [x] 2.2 `VaultBlob` (pure): encode/decode version `1` | IV length | IV | ciphertext+tag. Unit tests: round trip; truncated; wrong version; IV length ≠ 12.
+- [x] 2.3 `VaultKey`: alias `mac-password-v1`, AES-256 GCM/NoPadding, with:
   - StrongBox first, TEE on `StrongBoxUnavailableException`;
   - `setUserAuthenticationRequired(true)` + `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`;
   - `setInvalidatedByBiometricEnrollment(true)`;
   - `setUnlockedDeviceRequired(true)`.
 
   It reads `KeyInfo` after generation and logs one line: `vault key security=<STRONGBOX|TEE> perUse=<bool> invalidateOnEnroll=<bool> unlockedDeviceRequired=<bool>`.
-- [ ] 2.4 `PasswordVault`:
+- [x] 2.4 `PasswordVault`:
   - states `Empty` / `Stored(securityLevel, storedAt)` / `Invalidated`;
   - `cipherForEncrypt()` (a new key each set) and `cipherForDecrypt()` (`KeyPermanentlyInvalidatedException` → `clear()` → `Invalidated`);
   - `store(cipher, CharArray)`: atomic temp + rename in `noBackupFilesDir`, plaintext bytes zeroed;
@@ -71,8 +72,8 @@ updated: 2026-12-12
   - `clear()`: zero-overwrite, delete the file and the alias.
 
   The state machine is unit-tested over a fake cipher/key store. `securityLevel` and `passwordStoredAt` go in `CompanionSettings` (not secret).
-- [ ] 2.5 Backup check (condition 4): the manifest exclusions from M2 WP1 stay, and `noBackupFilesDir` is used. Agent-side, `adb shell bmgr` isn't needed: assert in a JVM test, or the gate, that `data_extraction_rules.xml` excludes every domain in both sections, so a later edit can't loosen it.
-- [ ] 2.6 A debug-only hook, `--ez vaultSelfTest true`, creates the key, logs the `KeyInfo` line, and deletes it again, so the agent can prove conditions 1 and 3's key properties on the Pixel without a biometric (key **creation** needs no auth). verify-self reads that line.
+- [x] 2.5 Backup check (condition 4): the manifest exclusions from M2 WP1 stay, and `noBackupFilesDir` is used. Agent-side, `adb shell bmgr` isn't needed: assert in a JVM test, or the gate, that `data_extraction_rules.xml` excludes every domain in both sections, so a later edit can't loosen it.
+- [x] 2.6 A debug-only hook, `--ez vaultSelfTest true`, creates the key, logs the `KeyInfo` line, and deletes it again, so the agent can prove conditions 1 and 3's key properties on the Pixel without a biometric (key **creation** needs no auth). verify-self reads that line.
 
 **WP2 → WP3 rationale:** the prompt and sheet need a working vault to drive. Building the vault headless first puts its maths and state machine under unit tests before any biometric UI exists to test through.
 

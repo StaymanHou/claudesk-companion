@@ -402,15 +402,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-12-QUALITY-VAULT-ARCH-API-DRIFT
-- **Source:** feature:review-quality (ship 7b897e8)
-- **Severity:** MINOR
-- **Location:** workflow-system/product/arch.md:95, :121, :194
-- **Summary:** arch still describes `set(password)`, `withPassword(activity)` and a single `vault.bin`; the code has `beginStore`/`store`, `beginUnlock`/`withPassword(session)` and two `vault-a/b.bin` slots.
-- **Suggested action:** an "As built (M3 WP2)" note in arch (feature-finalize's doc pass).
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM
 - **Source:** feature:review-quality (ship 7b897e8)
 - **Severity:** MINOR

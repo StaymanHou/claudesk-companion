@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP2 — PasswordVault core (key, blob, rule, state)
 
 **Workflow:** feature
-**State:** ship (complete; commit daab893, local main, no remote: nothing in this repo is pushed yet)
+**State:** Completed 2026-12-12 (ship daab893 / 7b897e8)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple. The design is fixed in `arch.md` → "Milestone 3 design detail" → PasswordVault, and the tasks come from WBS 2.1–2.6.)
 **WBS:** Milestone 3, WP2. No dependencies; runs alongside WP1, the FileVault probe, which waits on the operator's next natural restart.
@@ -135,10 +135,10 @@ The pure parts and the state machine are unit-tested over fakes, because the age
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (4 s warm); PasswordVaultTest 21/21
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review-quality done: 0 CRITICAL, 4 MAJOR + 5 MINOR auto-backlogged)
+- **Path:** Feature > finalize (done)
+- **Active scope:** none (archived)
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** none
 
 ## Ship
@@ -184,3 +184,11 @@ Mark a finding `[DISMISSED]` in this section before `feature-finalize` archives 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** the single-alias design in arch would have destroyed the stored password as soon as a Replace began, before the operator passed the biometric. Two key/file slots fix it. Also, `KeyInfo` reports unlocked-device-required from API 36.1, so the flag can be proven on the phone rather than asserted.
+- **Assumptions that held:** creating a per-use key needs no authentication, and an unauthenticated use is refused (keystore2 logs `KEY_USER_NOT_AUTHENTICATED`). That gave an agent-only on-device proof of conditions 1–3's key flags. StrongBox granted, as in WP4b. A JDK `CipherSpi` wrapper made the plaintext-zeroing claim testable on the JVM.
+- **Assumptions that were wrong:** the plan put "stored at" and the security level in `CompanionSettings`; reading them live (file time, `KeyInfo`) removed a second source of truth. The review found the vault's edges thinner than its core: Keystore failures other than invalidation, multiple instances, thrown versus sealed errors. All are backlogged for the start of WP3.
+- **Approach delta:** two slots instead of one alias; no settings fields; the vault split from Android behind `VaultKeyStore`/`BlobStore`; an extra on-device check script (`check-vault-selftest.sh`) as the codified consuming-surface test.
+
+**Closure (Requester = operator — closure notice for self-record):** **Feature complete:** M3 WP2, PasswordVault core, has shipped. The phone can now keep one password, encrypted under a StrongBox key that needs a fresh fingerprint or face on every use, is wiped by a new enrollment, and is unusable while the phone is locked. There is no UI yet. `scripts/check-vault-selftest.sh` shows the key's properties on the Pixel.

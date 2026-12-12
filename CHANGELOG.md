@@ -19,6 +19,9 @@
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SOAK-PIDFILE-TRUST — `soak.sh` kills only a pid that is still a `soak.sh start` stream, and the stream's waits are interruptible, so `stop` ends it at once.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-CLAUDE-MD-M2WP6-STRUCTURE — CLAUDE.md's project structure lists `probes/m2wp6/`.
 - **Product cycle complete:** Milestone 2 (keyboard & mouse mode): the phone now replaces the travel keyboard and mouse after login with its own signed app (Gboard typing with a real ⌘ and the Mac's whole Option layer, a laptop-style trackpad with Left/Right buttons, a Launch Claudesk key, and a link that blocks input until the Mac is ready), recorded as go, provisional until the operator's dogfood feedback confirms the full no-keyboard session and the soak.
+- **Feature shipped:** M3 WP2 PasswordVault core: the phone can store one Mac password under a StrongBox AES-GCM key that needs a fresh strong biometric on every use, is wiped by a new fingerprint or face enrollment and is unusable while the phone is locked, with printable-ASCII-only passwords (so no Enter can come from the password), never-backed-up two-slot storage, and an on-phone key check (`scripts/check-vault-selftest.sh`); no UI yet.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-ARCH-API-DRIFT — arch.md now records the as-built vault API (`beginStore`/`store`, `beginUnlock`/`withPassword`, `VaultState`) and the two `vault-a/-b.bin` slots.
+- **Milestone:** WP2: PasswordVault core (key, blob, rule, state)
 
 ## 2026-12-11
 

@@ -51,10 +51,10 @@ claudesk-companion/
 │       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
 │       ├── companion/  ClaudeskActions (interface), HidClaudeskActions
 │       ├── speech/     Dictation
-│       ├── secrets/    PasswordVault, VaultKey, VaultBlob / PasswordRule (pure)  (M3)
+│       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots), VaultKey (Keystore), FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2)
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure)  (M3)
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), companion/, settings/
-└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` / `dry_drag` touch only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard with `hid_tap` / `hid_move`, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
+└── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), check-vault-selftest.sh (on-device vault-key check, M3 WP2), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` / `dry_drag` touch only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard with `hid_tap` / `hid_move`, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
 ```
 
 (`app/` was scaffolded by M2 WBS WP1 (2026-12-09). M2 builds `hid/`, `pointer/` and `ui/` (keyboard + shell); `companion/`, `speech/`, `secrets/` and `unlock/` come in M3/M4. `scripts/` holds the gate and its guards (the release-signing and merged-manifest permission guards moved there from the probe harness at WP5.4). The throwaway WP3 harness was archived at WP5.4 (2026-12-09): it's gone from the tree, and `git checkout m1-probe-harness -- probes/harness` recovers it, e.g. to read `HidProbe.kt` or the keystore code in M2.)
@@ -82,6 +82,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 adb logcat -s 'Companion:*'               # the app's log tag
 ./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"   # app in front, phone unlocked: no control under a system bar
 ./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default: tap "Type here" + Gboard's "a" reach the HID layer as one key, in the debug dry run (`--ez hidDryRun true`: nothing reaches the Mac; the script turns it off again on exit)
+./scripts/check-vault-selftest.sh        # phone unlocked, debug build installed: the vault key's flags (StrongBox, per-use biometric, …) and an unauthenticated use refused; no password, no input, the debug HID service never starts
 MAC_GREENLIGHT=1 ./scripts/check-hid-hello.sh com.claudesk.companion.debug   # ONLY with the operator's greenlight: takes the Mac's focus and types "hello" into a scratch TextEdit
 bash probes/test-check-probes.sh          # all guard self-tests (the gate doesn't run them yet: backlog SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS)
 ./scripts/verify-auto.sh                  # the per-phase verify-auto gate (see below)
@@ -143,7 +144,10 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 **Milestone 3: Biometric login key** (product cycle opened 2026-12-12: research, arch, WBS done). The phone stores the Mac password under the five conditions (arch → Security model) and types it at the FileVault screen over the M2 HID link when the operator taps **Unlock** and passes a fresh fingerprint or face check. **Never Enter.** Plan: `workflow-system/product/wbs.md` (WP1–WP5); design: `arch.md` → "Milestone 3 design detail"; research: `research.md`.
 - **WP1: Probe, our own app at the FileVault screen.** It rides on the operator's **next natural restart**: unlock by typing in the release app's Keyboard & mouse mode, then report. It gates WP4 only.
-- **WP2: PasswordVault core.** `PasswordRule` (printable ASCII only), `VaultBlob`, `VaultKey`, the state machine, and a debug `--ez vaultSelfTest true` that logs the `KeyInfo` line. Starts at once, alongside WP1.
+- **WP2: ✅ shipped 2026-12-12** (commit daab893). PasswordVault core: `PasswordRule` (printable ASCII only), `VaultBlob`, `VaultKey`, and the state machine.
+  - **Two key/file slots**, so a cancelled Replace keeps the old password. An unreadable blob reads as `Invalidated` (operator).
+  - **Debug check:** `--ez vaultSelfTest true` (launch it with `--ez hidDisconnect true` in the same intent, so the debug HID service never starts), driven by `scripts/check-vault-selftest.sh`. On the Pixel it shows StrongBox, per-use strong biometric, invalidate-on-enroll and unlocked-device-required, and an unauthenticated use refused.
+  - **4 review MAJORs** (Keystore failures escaping raw, a single vault owner, the script's missing self-test, sealed results) are backlogged to fix **at the start of WP3**, before the first caller.
 - **WP3: Biometric prompt + Mac password sheet.** biometric 1.4.0, "Try face again", Set/Replace/Delete (dialog), `FLAG_SECURE`.
 - **WP4: Unlock key + HidUnlocker.** `HidItem.Secret`: one redacted queue item, 40 ms between keys, zeroed afterwards.
 - **WP5: Acceptance.** Release build; the next natural restart is unlocked with the Unlock key.
