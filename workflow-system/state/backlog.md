@@ -14,6 +14,16 @@
 - **Status:** pending
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
+## SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT
+- **Source:** session-reflect (after M2 WP5)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** `probes/m2wp4/drive-keyboard.sh` `macrun` (line ~141) and `launchrun` (~195) set their `tell application "TextEdit" to close …` EXIT trap before `mac_focus_scratch` checks MAC_GREENLIGHT, so a run without the greenlight exits 4 and the trap can start TextEdit on the shared Mac. This is the same bug M2 WP5 verify-self found and fixed in `probes/m2wp5/drive-pointer.sh`.
+- **Context:** found at WP5 reflect by grepping for the pattern. Not triggered so far, because every WP4 Mac run had the greenlight.
+- **Suggested action:** call `_mac_greenlit` first in both functions (as `drive-pointer.sh macrun` now does), and add a stub-binary self-test like `probes/m2wp5/test-drive-pointer.sh` to `probes/m2wp4/test-drive-keyboard.sh`. A one-file task.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
 - **Target level:** product:wbs
