@@ -114,7 +114,7 @@ Does it compose or auto-correct anyway?
 
 **WP5 → WP6 rationale:** the acceptance run needs every M2 capability in place.
 
-### WP6: Milestone 2 acceptance — soak, pointer feel, a full session ✅ SHIPPED 2026-12-12 (commit 71cd507; M2 go, provisional)
+### WP6: Milestone 2 acceptance — soak, pointer feel, a full session ✅ SHIPPED 2026-12-12 (commit 71cd507; refactor 696676c; M2 go, provisional)
 **Type:** probe
 **Milestone:** 2
 **Dependencies:** WP4, WP5
