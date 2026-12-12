@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP2 — PasswordVault core (key, blob, rule, state)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete; commit daab893, local main, no remote: nothing in this repo is pushed yet)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple. The design is fixed in `arch.md` → "Milestone 3 design detail" → PasswordVault, and the tasks come from WBS 2.1–2.6.)
 **WBS:** Milestone 3, WP2. No dependencies; runs alongside WP1, the FileVault probe, which waits on the operator's next natural restart.
@@ -135,11 +135,17 @@ The pure parts and the state machine are unit-tested over fakes, because the age
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (4 s warm); PasswordVaultTest 21/21
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (both phases `[x]`)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality against ship commit daab893 (feature range bd0b9a6^..daab893)
 - **Blocked:** none
-- **Unvisited:** ship, review-quality, finalize
+- **Unvisited:** review-quality, finalize
 - **Open discoveries:** none
+
+## Ship
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`, verify-auto OK, PasswordVaultTest 21/21); nothing changed since.
+- Linters and guards: `verify-auto.sh` re-run at ship → exit 0, "verify-auto: OK".
+- Cleanup: working tree clean; no TODO/FIXME in `secrets/`, its tests or `check-vault-selftest.sh`.
+- Release: commits bd0b9a6 (Phase 1) and daab893 (Phase 2) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
