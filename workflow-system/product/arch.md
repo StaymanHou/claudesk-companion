@@ -170,7 +170,7 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad
 
 ### UI shell
 - One `Activity`; a top-level Compose state picks the mode (`ModeSwitcher`, one mode in M2). Material 3, dark only.
-- **Edge-to-edge (enforced from target SDK 36):** `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` (it covers cutouts too), `Modifier.safeDrawingPadding()` outside `Scaffold`, and no double IME padding. Verified on the Pixel: no key or the nub sits under the status bar, cutout or gesture bar.
+- **Edge-to-edge (enforced from target SDK 36):** `enableEdgeToEdge()`, `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` (it covers cutouts too), `Modifier.safeDrawingPadding()` outside `Scaffold`, and no double IME padding. Verified on the Pixel: no key or the trackpad sits under the status bar, cutout or gesture bar.
 - Settings (DataStore): `pairedMac`, `autoAdopt` (off after Forget), connect timeout (5 s), idle stop (10 min), `pointerSpeed` (1.0).
 - A connection strip on every screen: `HidState` (Unregistered / Registered / Connecting / Connected / Error), plus the last failed-wake notice.
 

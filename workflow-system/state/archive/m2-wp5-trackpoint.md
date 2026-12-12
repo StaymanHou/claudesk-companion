@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP5 — Trackpoint (pointing, clicks, scroll)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-12 (ship 219ba33)
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** Milestone 2, WP5 (tasks 5.1–5.6). Depends on WP3 (HidService) and WP4 (the final layout); both shipped.
@@ -247,12 +247,64 @@ The phone types on the Mac (WP4) but can't point. To replace the travel mouse (r
   - [x] verify-codify — new: `probes/m2wp5/test-drive-pointer.sh` (stub adb/osascript/open). `mac` without MAC_GREENLIGHT exits 4 with **zero** Mac or phone calls (the P3 verify-self finding); an unknown mode or wrong arg count is usage (exit 2). It fails against the old code (which called adb before refusing). Wired into `probes/test-check-probes.sh`. Everything else was already pinned: PointerSettingsTest, the hid_move cases in test-check-adb-input-safety, and the speed/dry/disabled driver modes as device checks.
     Test scope: full — last phase. `gradlew clean` then `zsh -lc './scripts/verify-auto.sh'` → exit 0 (15 s): 451 tests, 0 failures, 0 errors across 30 suites; `bash probes/test-check-probes.sh` → 70 passed, 0 failed; `bash scripts/test-check-adb-input-safety.sh` → 79 passed; all `scripts/test-*.sh` pass.
 
+## Code-Quality Review — m2-wp5-trackpoint
+
+Ship 219ba33, 2026-12-12. Reviewer subagent: 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all six were auto-backlogged (`backlog-quality-findings.md` → `# m2-wp5-trackpoint — 2026-12-12`).
+
+### Strengths
+- The pure/impure split is followed. The trackpad maths is pure and unit-tested piece by piece, and the stop rules sit in `PointerController`, outside Compose, so the WP4 CRITICAL rule is tested directly.
+- `HubPointerSink` logs once per gesture with no coordinates, sends one report to be refused and counts the rest (block, don't buffer), and decides the dry run once per gesture.
+- The safety pins grew with the drivers (`dry_drag`, `hid_move`, HID_LABELS, mutation self-tests). `test-drive-pointer.sh` pins the verify-self TextEdit-on-refusal finding.
+- The drivers follow the shell conventions in CLAUDE.md (no `grep -q` at the end of a pipe, `</dev/null`, streamed logcat, a fresh dump each time).
+- The spec change mid-feature is well recorded across arch.md, the Key Decision and the revision log.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [workflow-system/product/vision.md:23, :63; roadmap.md:46; wbs.md:11, :17; CLAUDE.md:8; arch.md:173] The trackpoint-to-trackpad change only partly reached the product docs. vision.md still rules out "a full-screen touchpad", and the M2 exit criteria still say "trackpoint feel". — WP6 acceptance and later planning read these. The vision.md change needs the operator's OK.
+- [pointer/Trackpad.kt:172] `holdButton(bit) { waitForUpOrCancellation() }` ends when the thumb slides off the button's area, not only when it lifts, so a Left-hold drag can drop early. The KDoc ("returns when the finger lifts") claims more than the code does. — Fails safe (releases), but drag is a spec'd gesture.
+
+**MINOR**
+- [pointer/PointerController.kt:10, PointerSink.kt:6, test-check-adb-input-safety.sh:108, check-ui-safe-area.sh:5] Names from the rejected design remain: "trackpoint", `push`, "nub".
+- [probes/m2wp5/drive-pointer.sh:40, :262] The usage `sed -n '2,36p'` misses the last header line (exit codes 3 and 4).
+- [probes/m2wp5/drive-pointer.sh:22] The `speed` mode resets to 1.00× rather than restoring the previous value, and only on success; an early return leaves 0.25× or 4× saved.
+- [scripts/lib-adb-guard.sh:103, lib-mac-focus.sh:87] `dry_drag` and `hid_move` duplicate the touch-stream loop; drive-pointer.sh computes dp offsets in three places.
+
+### Assessment
+Well built, and it leaves the codebase better. The rules that are hard to get right are pinned mechanically: stop in a `finally`, block don't buffer, log once per gesture, no coordinates. The debt is mostly documents (vision.md and the M2 exit criteria still describe the trackpoint), plus one code item: the button hold ending when the thumb leaves the button's area.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:** the operator wants the phone to behave like the device they already know (a laptop trackpad), not like a TrackPoint. The M2 research had picked rate control on the strength of IBM's TrackPoint literature, but the plan's premise (offset → velocity, negative inertia) was a stand-in for force that a touchscreen can't feel, and a laptop trackpad's position control is what the hand expects. A quick-research pass confirmed it: desktop trackpads (libinput, Android's AccelerationCurve) use position control with a velocity-dependent gain.
+- **Assumptions that held:**
+  - The phase split: Phase 1's pure plumbing survived the model change untouched. That covers the queue, sink, remainder, pacer, scroll mapper and the cancel-in-a-finally controller, so the rework was about 300 lines of maths and UI.
+  - The dry-run banner gate.
+  - One log line per gesture.
+  - Block, don't buffer.
+- **Assumptions that were wrong:**
+  - The control model itself (trackpoint → trackpad, operator, at P2 verify-human).
+  - That adb could drive every gesture. It's one finger, so the two-finger scroll and a held button during a move are unit-tested (`TwoFingerScroll`, `PointerControllerTest`) and the operator checked them by hand.
+  - That a tap on an M3 Slider sets it: inside a ModalBottomSheet it needs a drag.
+  - That the dry-run banner is visible from a bottom sheet: the sheet is its own window, so the banner is repeated there.
+- **Approach delta:**
+  - Spec revision R1–R5 mid-feature: TransferCurve and NegativeInertia were deleted and replaced by TrackpadGain + OneEuroFilter + a position-control PointerMotion.
+  - The scroll strip became two-finger scroll, a tap on the pad does nothing, and dedicated buttons stayed (operator).
+  - Decision A: down to one finger ends a scroll.
+  - Settings shrank to one speed slider.
+  - The Mac check was narrowed to a move; clicks and scroll were left to the operator's hand on the shared Mac.
+  - Two fixes in verify-self: Mac mode now refuses before its trap; the scroll re-anchors on a finger swap.
+- **Communicate:** **Feature complete:** M2 WP5 Trackpad has shipped (commit 219ba33). The phone's Keyboard & mouse mode now has a laptop-style trackpad (one finger points, two scroll, a tap does nothing) with dedicated Left/Right click buttons and a pointer-speed slider, sharing the screen with the soft keyboard one tap apart. To see it, put the keyboard down in Keyboard & mouse mode. Requester = operator: closure notice for self-record.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** feature-review-quality against the ship commit. Ship (2026-12-12): full suite reused from the last-phase codify run ("Test scope: full — last phase", 451 tests / 0 failures; guard self-tests 70 + 79); hygiene, input-safety pins and manifest guard re-run OK.
+- **Path:** Feature > complete (archived)
+- **Active scope:** none. WP5 shipped (219ba33) and finalized 2026-12-12.
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
-- **Open discoveries:** none
+- **Unvisited:** none (next: M2 WP6 acceptance)
+- **Open discoveries:** none (review findings backlogged: `backlog-quality-findings.md` → `# m2-wp5-trackpoint — 2026-12-12`)
 
 ## Discoveries
 [SHORTCUT-2026-12-12] P1.verify-self — The runner FAILed two outcomes. (1) The pacer outcome's wording "≤1 report per 10 ms" contradicted the plan's own "120 Hz ~100/s"; the code meets spec AC 4, so only the wording was corrected (outcome, Assumed 6, P1.3). (2) "Notice once" wasn't pinned through HidHub: two HidHubPointerSinkTest cases were added (an extension of P1.6's test). A fresh runner subagent re-checked both: PASS.

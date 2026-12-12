@@ -5,7 +5,7 @@
 **Claudesk Companion** is a personal Android app (device: the operator's Pixel 8a, which is also the development phone; a retired OnePlus 3 can show layout but can't act as a Bluetooth keyboard) that lets the operator travel with **only a Mac mini, a portable monitor and a phone**: no Bluetooth keyboard, mouse or headset. It is a companion to **Claudesk** (the operator's macOS "cockpit for parallel Claude Code sessions", sibling repo `../claudesk`).
 
 **One app, one interface, three modes** (one tap apart):
-1. **Keyboard & mouse**: the phone presents itself to the Mac as a Bluetooth HID keyboard + a TrackPoint-style pointer. It works with no Mac software installed. It includes a **biometric unlock key** that enters the Mac password after a cold boot and a **launch Claudesk** macro.
+1. **Keyboard & mouse**: the phone presents itself to the Mac as a Bluetooth HID keyboard + a laptop-style trackpad (with Left/Right click buttons). It works with no Mac software installed. It includes a **biometric unlock key** that enters the Mac password after a cold boot and a **launch Claudesk** macro.
 2. **Companion** (the core): a control surface inspired by Work Louder's Codex Micro. Agent keys per workspace, plus Prompt, Send, **Dictate** (phone-side speech-to-text), arrows, Enter and Esc. Through Milestone 4 it drives Claudesk purely via its **existing hotkeys** over Bluetooth.
 3. **Session** (Milestone 6): one workspace's Claude Code session full-screen on the phone, readable and typeable.
 
@@ -147,7 +147,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **Device checks:**
     - phone-side, `probes/m2wp4/drive-keyboard.sh dry`, where every tap is a banner-gated `dry_tap`/`dry_hold`;
     - on the Mac, `MAC_GREENLIGHT=1 … mac` (~75 s) or `… launch`.
-- **WP5:** **Trackpad, not trackpoint** (operator, 2026-12-12, after trying the trackpoint: "not like a joystick… like the trackpad on a laptop"; arch → "Trackpad").
+- **WP5: ✅ shipped 2026-12-12** (commit 219ba33). **Trackpad, not trackpoint** (operator, 2026-12-12, after trying the trackpoint: "not like a joystick… like the trackpad on a laptop"; arch → "Trackpad").
   - One finger moves the pointer by its movement (1€ filter, a mild 1–2× speed gain, 3 dp slop), and it stops when the finger stops.
   - Two fingers scroll.
   - **A tap on the pad does nothing**; clicks come only from the **dedicated Left/Right buttons** (hold Left + move = drag).

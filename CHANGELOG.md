@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-12
+
+- **Feature shipped:** M2 WP5 Trackpad: the phone's Keyboard & mouse mode gains a laptop-style trackpad, where one finger moves the pointer (1€-filtered, a mild speed gain) and two fingers scroll while a tap does nothing, with dedicated Left/Right click buttons, a 0.25–4× pointer-speed slider, gestures that stop safely when cancelled, and phone-side and greenlight-gated Mac checks. It replaces the planned trackpoint after the operator tried it.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TRACKPAD-DOCS-STALE (partial) — the roadmap/WBS exit criteria, wbs.md, CLAUDE.md and arch.md now describe the trackpad; only vision.md's wording, which needs the operator's OK, stays open.
+- **Milestone:** WP5: Trackpad — pointing, clicks, scroll
+
 ## 2026-12-11
 
 - **Task closed:** Every script that injects input into the phone now uses one shared focus guard and a clear-task relaunch (`scripts/lib-adb-guard.sh`), and the verify gate pins that on all of them (`scripts/check-adb-input-safety.sh`), so `check-ime-bridge.sh` can no longer tap into whatever app has come to the front.

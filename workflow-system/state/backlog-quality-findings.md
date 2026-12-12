@@ -300,3 +300,65 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** A system property set in app/build.gradle.kts, or a comment stating the contract.
 - **Priority:** low
 - **Status:** pending
+
+# m2-wp5-trackpoint — 2026-12-12
+
+## SURFACE-2026-12-12-QUALITY-TRACKPAD-DOCS-STALE
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MAJOR
+- **Location:** workflow-system/product/vision.md:23, :63
+- **Summary:** vision.md still says pointing uses "an on-screen trackpoint (IBM TrackPoint "red dot" feel), not a full-screen touchpad" (:23) and "the trackpoint feel" (:63), which rules out the trackpad that shipped. (The roadmap/WBS exit criteria, wbs.md:17, CLAUDE.md:8 and arch.md:173 were fixed at WP5 finalize, 2026-12-12.)
+- **Why it matters:** vision.md is the identity doc the planning skills read; left stale it steers later planning back toward the rejected model.
+- **Suggested action:** propose a vision.md wording to the operator (their sign-off needed for an identity doc), e.g. "an on-screen laptop-style trackpad with dedicated click buttons", then edit.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-BUTTON-HOLD-ENDS-ON-SLIDE-OFF
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/pointer/Trackpad.kt:172 (and the PointerController.kt:34 KDoc)
+- **Summary:** `holdButton(bit) { waitForUpOrCancellation() }` returns when the thumb leaves the button's area (or the change is consumed), not only on lift, so a "hold Left + move a finger on the pad" drag drops partway if the thumb drifts.
+- **Why it matters:** Drag is a spec'd gesture and the buttons are the only way to click. adb can't drive two fingers, so only WP6's hand-on session would catch it. It fails safe (releases rather than sticks).
+- **Suggested action:** Wait for that pointer id to lift, ignoring bounds (a small helper that loops on awaitPointerEvent until the change is no longer pressed), and fix the KDoc. A small task before or during WP6.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-TRACKPOINT-NAMES-REMAIN
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MINOR
+- **Location:** pointer/PointerController.kt:10, hid/PointerSink.kt:6, scripts/test-check-adb-input-safety.sh:108, scripts/check-ui-safe-area.sh:5
+- **Summary:** Names and comments from the rejected trackpoint remain: "The trackpoint's gestures", the method `push`, "a nub push", the fixture `probes/x/nub.sh`, "trackpoint WPs".
+- **Why it matters:** Readers will look for a nub that no longer exists.
+- **Suggested action:** Rename (`push` → `track` or `move`) and fix the comments.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-DRIVE-POINTER-USAGE-RANGE
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MINOR
+- **Location:** probes/m2wp5/drive-pointer.sh:40, :262
+- **Summary:** `sed -n '2,36p' "$0"` stops one line short of the header, so the usage text never lists exit codes 3 (guard abort) and 4 (no MAC_GREENLIGHT).
+- **Why it matters:** The refusal codes are the useful part of a greenlight-gated driver's usage text.
+- **Suggested action:** Print through the last header line (or compute the range from the first non-comment line).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-SPEED-MODE-RESTORE
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MINOR
+- **Location:** probes/m2wp5/drive-pointer.sh:22 (speedrun)
+- **Summary:** The `speed` mode says the pointer speed is "restored at the end", but it resets to 1.00× rather than the previous value, and only on the success path; an early `return` leaves 0.25× or 4× saved (the EXIT trap only turns the dry run off).
+- **Why it matters:** A failed check quietly leaves the operator's trackpad at an extreme speed.
+- **Suggested action:** Read the panel's value first and restore it from the EXIT trap, or correct the comment.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-TOUCH-STREAM-DUPLICATION
+- **Source:** feature:review-quality (ship 219ba33)
+- **Severity:** MINOR
+- **Location:** scripts/lib-adb-guard.sh:103 (dry_drag), scripts/lib-mac-focus.sh:87 (hid_move); drive-pointer.sh dp offsets ×3
+- **Summary:** `dry_drag` and `hid_move` repeat the argument check, pause calculation and interpolated MOVE loop; drive-pointer.sh computes the density offset in three places.
+- **Why it matters:** A later fix to the touch stream (e.g. adb per-call latency) has to be made twice.
+- **Suggested action:** A shared post-guard helper, with the rule-5 pin taught about it; one `dp()` helper in the driver.
+- **Priority:** low
+- **Status:** pending

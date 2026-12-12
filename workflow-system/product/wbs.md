@@ -1,20 +1,20 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # WBS — Milestone 2: Keyboard & mouse mode
 
 **Scope:** Milestone 2 only. Milestones 3–7 are tracked in `roadmap.md` and are decomposed just-in-time when M2 closes.
 
-**Output of the whole milestone:** the operator's own app, release-signed and installed over `adb` on the Pixel 8a, replaces the travel keyboard and mouse after login. **Exit (roadmap M2):** a full working session on the Mac using only the phone for keyboard and pointer, including a soak of about an hour with no failed wakes and the operator's trackpoint-feel notes.
+**Output of the whole milestone:** the operator's own app, release-signed and installed over `adb` on the Pixel 8a, replaces the travel keyboard and mouse after login. **Exit (roadmap M2):** a full working session on the Mac using only the phone for keyboard and pointer, including a soak of about an hour with no failed wakes and the operator's trackpad-feel notes.
 
 **Inputs:** `research.md` (M2) and `arch.md` → "Milestone 2 design detail". Code provenance: our own code + Apache-2.0 WearMouse, no GPL (operator, 2026-12-09).
 
 **Design priors consulted:**
 - `[PRIOR: one-interface-no-app-switching]` agrees with building the **mode switcher shell in WP1**, even though M2 has only one mode, and with typing and pointing living in **one mode, one tap apart** (WP5), never as separate screens you navigate between.
-- `[PRIOR: input-device-first]` agrees with spending the phone's screen on controls: the modifier row above the IME, and the trackpoint filling the screen when the IME is down. No mirrored text preview beyond what the bridge needs.
+- `[PRIOR: input-device-first]` agrees with spending the phone's screen on controls: the modifier row above the IME, and the trackpad filling the screen when the IME is down. No mirrored text preview beyond what the bridge needs.
 - `never-trade-mac-security-for-convenience` doesn't govern M2's WP boundaries: M2 stores no secret and changes no Mac setting (over-infer guard). macOS's auto-capitalisation stays a Mac setting we don't touch.
 
 **Hygiene (all WPs):** no real hostnames, Bluetooth device names or account names in code, docs, logs or commits; the paired Mac's address lives only in DataStore on the phone and never in a log line (log `<mac>`).
@@ -99,18 +99,18 @@ Does it compose or auto-correct anyway?
 - 4.1's table is the Mac's whole U.S. Option layer (128 characters), read with `UCKeyTranslate` (`probes/m2wp4/option-table.swift`, read-only), not taken from Keyboard Viewer, which would take the shared Mac's focus.
 - 4.6 ran under the operator's greenlight (`probes/m2wp4/drive-keyboard.sh mac`): the corpus had no HID loss, the Option line was exact 128/128, and ⌘A/⌘C/⌘V gave identical text. The operator checked Launch Claudesk and the terminal (a CC session) by hand.
 
-### WP5: Trackpad — pointing, clicks, scroll (revised 2026-12-12: trackpad, not trackpoint)
+### WP5: Trackpad — pointing, clicks, scroll ✅ SHIPPED 2026-12-12 (commit 219ba33; revised from a trackpoint)
 **Description:** The pointer half of Keyboard & mouse mode. The first build was the planned trackpoint (TransferCurve plateau + optional negative inertia, a nub, a scroll strip). The operator rejected it at verify-human ("not like a joystick… like the trackpad on a laptop"), and it became a **trackpad**: one finger moves the pointer (position control, 1€ filter, a mild speed-based gain), two fingers scroll, a tap does nothing, and dedicated Left/Right click buttons sit below. The mode layout: IME up shows the modifier row; IME down shows the trackpad filling the screen; "Type here" and a Pointer key switch between them.
 **Milestone:** 2
 **Dependencies:** WP3 (WP4 for the final layout)
 **Size:** M
 **Tasks:**
-- [ ] 5.1 Pointer maths (pure): `PointerMotion` (filter → gain → sub-count remainder → ~100 reports/s), `TrackpadGain`, `OneEuroFilter`, `TwoFingerScroll`, `ScrollMapper`. Unit tests: stops when the finger stops, slop, no jump, slow 1× / fast boosted, rates, ±127.
-- [ ] 5.2 `Trackpad` composable + `PointerController` (every gesture stops in a `finally`; per-gesture logs via `PointerSink`).
-- [ ] 5.3 Left/Right buttons (tap = click, hold = drag); two-finger scroll → wheel + AC Pan; no tap action on the pad.
-- [ ] 5.4 The mode layout: the keyboard ↔ pointer switch within the one mode.
-- [ ] 5.5 Settings: pointer speed (0.25–4×), the Speed panel.
-- [ ] 5.6 Device checks: `probes/m2wp5/drive-pointer.sh` dry / disabled / speed (phone only), and `mac` (ioreg mouse usage + the pointer moves; greenlight only). Feel is WP6's operator session.
+- [x] 5.1 Pointer maths (pure): `PointerMotion` (filter → gain → sub-count remainder → ~100 reports/s), `TrackpadGain`, `OneEuroFilter`, `TwoFingerScroll`, `ScrollMapper`. Unit tests: stops when the finger stops, slop, no jump, slow 1× / fast boosted, rates, ±127.
+- [x] 5.2 `Trackpad` composable + `PointerController` (every gesture stops in a `finally`; per-gesture logs via `PointerSink`).
+- [x] 5.3 Left/Right buttons (tap = click, hold = drag); two-finger scroll → wheel + AC Pan; no tap action on the pad.
+- [x] 5.4 The mode layout: the keyboard ↔ pointer switch within the one mode.
+- [x] 5.5 Settings: pointer speed (0.25–4×), the Speed panel.
+- [x] 5.6 Device checks: `probes/m2wp5/drive-pointer.sh` dry / disabled / speed (phone only), and `mac` (ioreg mouse usage + the pointer moves; greenlight only). Feel is WP6's operator session.
 
 **WP5 → WP6 rationale:** the acceptance run needs every M2 capability in place.
 

@@ -1,5 +1,13 @@
 # Backlog
 
+## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
+- **Pointer:** 6 findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`:
+  - 2 MAJOR: vision.md still describes the trackpoint and rules out a touchpad (the other stale docs were fixed at finalize); a Left/Right hold ends when the thumb slides off the button (an early drag drop).
+  - 4 MINOR: leftover trackpoint/nub names; the driver's usage range; the speed mode's restore; the dry_drag/hid_move duplication.
+- **Priority:** medium (MAJOR), low (rest)
+- **Status:** pending
+- **Pickup shape:** the vision.md wording at WP6 planning (needs the operator's OK); the button-hold MAJOR is a small task before WP6's drag check; the MINORs fit any later pointer touch.
+
 ## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
 - **Pointer:** 6 MINOR findings from the WP4 code-quality review (KDoc accuracy ×2, a partial-batch notice, an API visibility, the enum-name ↔ shell-pin coupling, KeyMapperTest's relative paths). See [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode — 2026-12-11`. The CRITICAL and 2 MAJORs were fixed in WP4's refactor.
 - **Priority:** low (all)
@@ -96,7 +104,7 @@
 - **Source:** feature:build (WP1 probe, Phase 3)
 - **Target level:** product:wbs
 - **Type:** new-work
-- **Summary:** When M2 is decomposed, include a 1-hour soak of our own `HidService` and a pointer-feel baseline against our trackpoint; WP1 deferred both.
+- **Summary:** When M2 is decomposed, include a 1-hour soak of our own `HidService` and a pointer-feel baseline against our pointer (a trackpad since M2 WP5); WP1 deferred both.
 - **Context:** WP1 showed the phone's Bluetooth HID link is on demand (idles to not_connected, wakes in ~1 s on input), so a "disconnects per hour" count on the off-the-shelf app measured nothing useful. The real questions are "does it wake reliably every time?" (reconnect handling lives in `HidService`) and "what does the pointer feel like?" (the M2 trackpoint curve). Evidence: `workflow-system/product/probes.md` §WP1 Reconnect/Soak/Pointer baseline.
 - **Suggested action:** add a WP or verify-human step to M2: (1) 60 min connected-idle with occasional typing, counting failed wakes (input sent, nothing arrived) rather than idle disconnects; (2) a few minutes of operator pointer use with notes.
 - **Priority:** medium

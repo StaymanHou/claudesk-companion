@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # Roadmap — Claudesk Companion
@@ -43,7 +43,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - An on-screen **trackpad** (laptop-trackpad feel: the pointer follows the finger), dedicated left/right click, two-finger scroll. (Revised 2026-12-12 from a trackpoint, operator.)
 - A **launch Claudesk** key (a macro: ⌘Space, "Claudesk", ↵).
 - Screens drawn edge-to-edge (target SDK 35+) apply window insets, so no key or the trackpad sits under the status or gesture bar.
-**Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched. Includes the soak and pointer-feel checks deferred from M1: about an hour connected with occasional typing and no failed wakes, plus the operator's notes on trackpoint feel.
+**Exit Criteria:** a full working session on the Mac after login using only the phone for keyboard and pointer, with no physical keyboard or mouse touched. Includes the soak and pointer-feel checks deferred from M1: about an hour connected with occasional typing and no failed wakes, plus the operator's notes on trackpad feel.
 
 ### Milestone 3: Biometric login key
 **History:** deferred to last on 2026-12-08 while the Pixel 8a wasn't a dev phone; **restored to this slot the same day** (operator) once the 8a became the dev phone. Its Pixel probes ran in WP4b and D1 was decided at WP5 (2026-12-09): **Bluetooth HID**.
