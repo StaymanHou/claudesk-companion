@@ -153,14 +153,15 @@ fresh; sed -i '' '/^\*\*Operator (2026-12-09, WP2 verify-human)/d' "$scratch/wor
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing operator decision line caught" 1 $?
 # The driver pins are scripts/check-adb-input-safety.sh's (its own self-test has the full set); these
 # cases check that m2wp2-p2 still enforces them on the driver.
-fresh; sed -i '' 's/^tap() { local xy; xy="$(key "$1")" || return 1; guard "$pkg"; sh input tap/tap() { local xy; xy="$(key "$1")" || return 1; sh input tap/' "$scratch/probes/m2wp2/drive-gboard.sh"
-! grep -q 'return 1; guard "$pkg"; sh input tap' "$scratch/probes/m2wp2/drive-gboard.sh"; planted=$?
+# (Since M2 WP4 the driver is a stub at commit 646a112's path; the cases plant input lines into it.)
+fresh; printf '%s\n' 'tap() { sh input tap 1 2; }' >>"$scratch/probes/m2wp2/drive-gboard.sh"
+grep -q '^tap() { sh input tap 1 2; }$' "$scratch/probes/m2wp2/drive-gboard.sh"; planted=$?
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded tap in the driver caught" 1 $? $planted
 fresh; printf '%s\n' 'adb shell input tap 1 2 </dev/null' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded 'adb shell input tap' in the driver caught" 1 $?
 fresh; printf '%s\n' 'sh input text "x"' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 text injection in the driver caught" 1 $?
-fresh; printf '%s\n' 'sh am start -a android.settings.SETTINGS' >>"$scratch/probes/m2wp2/drive-gboard.sh"
+fresh; printf '%s\n' 'guard "$pkg"; sh input tap 1 2' 'sh am start -a android.settings.SETTINGS' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 another app launched by the driver caught" 1 $?
 fresh; rm "$scratch/scripts/check-adb-input-safety.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing input-safety check caught" 1 $?
@@ -204,6 +205,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 
 # 14c. The dictation scorer's own self-test (WP4.3).
 "$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?
+"$here/m2wp4/test-drive-keyboard.sh" >/dev/null; expect "m2wp4: test-drive-keyboard.sh passes" 0 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/../scripts/check-release-signing.sh"

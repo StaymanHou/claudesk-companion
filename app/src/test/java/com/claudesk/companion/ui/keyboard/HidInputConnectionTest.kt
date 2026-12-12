@@ -7,15 +7,15 @@ import kotlin.test.assertTrue
 
 /**
  * The bridge's stateless contract, without a device: every call reaches the sink, the getters
- * describe an empty editor (or one sentinel character), and the cursor is reported back at its fixed
- * place after each edit, once per outermost batch. Only paths that touch no Android class run here;
+ * describe an empty editor, and the cursor is reported back at 0 after each edit, once per outermost
+ * batch. Only paths that touch no Android class run here;
  * key events and extracted text are covered on the device (scripts/check-ime-bridge.sh, WP2 probe).
  */
 class HidInputConnectionTest {
     private val calls = mutableListOf<ImeCall>()
     private val reported = mutableListOf<Int>()
 
-    private fun connection(sentinel: Boolean = false) = HidInputConnection({ calls += it }, sentinel) { reported += it }
+    private fun connection() = HidInputConnection({ calls += it }) { reported += it }
 
     @Test
     fun `an edit outside a batch reaches the sink and reports the cursor at 0`() {
@@ -57,7 +57,7 @@ class HidInputConnectionTest {
     }
 
     @Test
-    fun `getters describe an empty editor without the sentinel`() {
+    fun `getters describe an empty editor`() {
         val ic = connection()
         assertEquals("", ic.getTextBeforeCursor(600, 1))
         assertEquals("", ic.getTextAfterCursor(600, 1))
@@ -65,18 +65,6 @@ class HidInputConnectionTest {
         assertEquals(0, ic.getCursorCapsMode(0x2000))
         assertEquals(0, ic.cursor)
         assertEquals(ImeCall.Other("getTextBeforeCursor", listOf(600, 1), ""), calls.first())
-    }
-
-    @Test
-    fun `with the sentinel the editor holds one character before the cursor`() {
-        val ic = connection(sentinel = true)
-        assertEquals(EditorFlags.SENTINEL, ic.getTextBeforeCursor(600, 1))
-        assertEquals("", ic.getTextBeforeCursor(0, 0))
-        assertEquals("", ic.getTextAfterCursor(600, 1))
-        assertEquals(1, ic.cursor)
-        ic.deleteSurroundingText(1, 0)
-        assertEquals(listOf(1), reported, "after a delete the sentinel is still there")
-        assertEquals(EditorFlags.SENTINEL, ic.getTextBeforeCursor(1, 0))
     }
 
     @Test

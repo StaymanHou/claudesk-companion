@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# On-device check of the soft-keyboard bridge (M2 WP2): tapping the Keyboard & mouse mode's
+# On-device check of the soft-keyboard bridge (M2 WP2, WP4): tapping the Keyboard & mouse mode's
 # "Type here" surface opens a text input session on OUR InputConnection with the pinned EditorInfo
-# flags, and a real Gboard key tap reaches it as `commitText("a", 1)`. Keys are found by their
-# accessibility labels (`uiautomator dump --windows` lists Gboard's keys by content-desc), never by
-# hard-coded coordinates.
+# flags, a real Gboard key tap reaches it as a one-character commit, and the bridge hands it to the
+# HID layer as one key. Since WP4 that key would be typed on the (shared) Mac, so the run uses the
+# debug app's dry run (`--ez hidDryRun true`): the HID layer logs a summary and sends nothing. The log
+# never carries the typed text (`commitText(len=1, 1)`), and the check fails if it does. Keys are
+# found by their accessibility labels (`uiautomator dump --windows` lists Gboard's keys by
+# content-desc), never by hard-coded coordinates.
 #
 #   scripts/check-ime-bridge.sh <package>
-#       live: one adb device, unlocked, Gboard as the keyboard. Relaunches <package> fresh
-#       (clear-task, never force-stop), taps "Type here", then Gboard's "a" key, and checks logcat
-#       (tag Companion). Every tap is preceded by `guard` (scripts/lib-adb-guard.sh): if anything
-#       but <package> has focus, the run aborts with exit 3 and sends no input.
+#       live: one adb device, unlocked, Gboard as the keyboard, a debug build. Relaunches <package>
+#       fresh in dry run (clear-task, never force-stop), taps "Type here", then Gboard's "a" key, and
+#       checks logcat (tag Companion). On exit it relaunches with the dry run off again. Every tap is a
+#       `dry_tap` (scripts/lib-adb-guard.sh): it taps only while the app shows its dry-run banner and
+#       holds focus; otherwise the run aborts with exit 3 and sends no input.
 #   scripts/check-ime-bridge.sh --find <ui.xml> <package> <label>
 #       prints "x y", the centre of the smallest node of <package> whose text or content-desc is
 #       exactly <label> (exit 1 if none). Reused by the WP2 probe driver.
@@ -59,20 +63,29 @@ check_log() { # <logcat.txt>
 import re, sys
 path, itype, iopts = sys.argv[1:4]
 try:
-    lines = [l for l in open(path, encoding="utf-8", errors="replace") if " Companion: IME " in l]
+    lines = [l for l in open(path, encoding="utf-8", errors="replace") if " Companion: " in l]
 except OSError as e:
     print(f"cannot read {path}: {e}", file=sys.stderr); sys.exit(2)
 fail = 0
 start = next((i for i, l in enumerate(lines)
-              if re.search(rf"IME session start inputType={itype} imeOptions={iopts} ", l)), None)
+              if re.search(rf"IME session start inputType={itype} imeOptions={iopts}\s*$", l)), None)
 if start is None:
     print(f"FAIL: no 'IME session start inputType={itype} imeOptions={iopts}' line"); fail = 1
     others = [l.strip() for l in lines if "IME session start" in l]
     if others:
         print(f"      saw instead: {others[0]}")
-elif not any('IME commitText("a", 1)' in l for l in lines[start + 1:]):
-    print('FAIL: no IME commitText("a", 1) after the session start'); fail = 1
-print(f"checked {len(lines)} IME line(s)")
+else:
+    after = lines[start + 1:]
+    commit = next((i for i, l in enumerate(after) if "IME commitText(len=1, 1)" in l), None)
+    if commit is None:
+        print("FAIL: no IME commitText(len=1, 1) after the session start"); fail = 1
+    elif not any("HID dry-run: 1 items (keys=1 " in l for l in after[commit + 1:]):
+        print("FAIL: the commit didn't reach the HID layer as one key (no 'HID dry-run: 1 items (keys=1')"); fail = 1
+# The typed text must never reach the log (SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT).
+leaks = [l.strip() for l in lines if re.search(r'IME \w+\("', l)]
+if leaks:
+    print(f"FAIL: typed text in the log: {leaks[0]}"); fail = 1
+print(f"checked {len(lines)} Companion line(s)")
 print("OK" if not fail else "check-ime-bridge: FAILED")
 sys.exit(fail)
 PY
@@ -86,7 +99,7 @@ esac
 [[ $# -eq 1 ]] || usage
 pkg="$1"
 # shellcheck source=lib-adb-guard.sh
-. "$(cd "$(dirname "$0")" && pwd)/lib-adb-guard.sh"  # guard, relaunch
+. "$(cd "$(dirname "$0")" && pwd)/lib-adb-guard.sh"  # guard, relaunch, dry_tap
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/check-ime-bridge.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -106,7 +119,9 @@ fi
 adb shell settings get secure default_input_method </dev/null 2>/dev/null | grep -q "^$GBOARD/" \
   || { echo "Gboard is not the default keyboard" >&2; exit 2; }
 
-relaunch "$pkg" || { echo "cannot start $pkg" >&2; exit 2; }
+relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
+# Leave the app typing for real again however the run ends (the dry run lives in the app's memory).
+trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1; rm -rf "$work"' EXIT
 adb logcat -c </dev/null
 
 target=""
@@ -115,8 +130,7 @@ for _ in 1 2 3 4 5; do
   sleep 1
 done
 [[ -n "$target" ]] || { echo "FAIL: 'Type here' not on screen"; exit 1; }
-guard "$pkg"
-adb shell input tap $target </dev/null
+dry_tap "$pkg" $target  # taps only while the dry-run banner shows: nothing reaches the Mac
 
 key=""
 for _ in 1 2 3 4 5; do
@@ -124,8 +138,7 @@ for _ in 1 2 3 4 5; do
   dump "$work/all.xml" --windows && key="$(find_node "$work/all.xml" "$GBOARD" "a")" && break
 done
 [[ -n "$key" ]] || { echo "FAIL: Gboard did not come up (no 'a' key on screen)"; exit 1; }
-guard "$pkg"
-adb shell input tap $key </dev/null
+dry_tap "$pkg" $key  # taps only while the dry-run banner shows: nothing reaches the Mac
 sleep 1
 adb logcat -d -s 'Companion:*' </dev/null >"$work/log.txt" 2>/dev/null
 check_log "$work/log.txt"

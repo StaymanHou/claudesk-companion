@@ -3,12 +3,13 @@ package com.claudesk.companion.ui.keyboard
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ImeCallTest {
     @Test
     fun `edit calls format with their arguments`() {
-        assertEquals("commitText(\"a\", 1)", ImeCall.CommitText("a", 1).logLine())
-        assertEquals("setComposingText(\"hel\", 1)", ImeCall.SetComposingText("hel", 1).logLine())
+        assertEquals("commitText(len=1, 1)", ImeCall.CommitText("a", 1).logLine())
+        assertEquals("setComposingText(len=3, 1)", ImeCall.SetComposingText("hel", 1).logLine())
         assertEquals("finishComposingText()", ImeCall.FinishComposingText.logLine())
         assertEquals("deleteSurroundingText(1, 0)", ImeCall.DeleteSurroundingText(1, 0).logLine())
         assertEquals(
@@ -37,8 +38,8 @@ class ImeCallTest {
     @Test
     fun `session boundaries and selection reports`() {
         assertEquals(
-            "session start inputType=0x91 imeOptions=0x3000001 sentinel=off",
-            ImeCall.SessionStart(0x91, 0x3000001, sentinel = false).logLine(),
+            "session start inputType=0x91 imeOptions=0x3000001",
+            ImeCall.SessionStart(0x91, 0x3000001).logLine(),
         )
         assertEquals("session end", ImeCall.SessionEnd.logLine())
         assertEquals("-> updateSelection(1, 1)", ImeCall.ReportedSelection(1).logLine())
@@ -48,7 +49,7 @@ class ImeCallTest {
     fun `other calls show args and an optional result`() {
         assertEquals("beginBatchEdit()", ImeCall.Other("beginBatchEdit").logLine())
         assertEquals(
-            "getTextBeforeCursor(5, 0) -> \"\"",
+            "getTextBeforeCursor(5, 0) -> len=0",
             ImeCall.Other("getTextBeforeCursor", listOf(5, 0), "").logLine(),
         )
         assertEquals(
@@ -58,18 +59,34 @@ class ImeCallTest {
     }
 
     @Test
-    fun `control characters are escaped so one call is one line`() {
-        val line = ImeCall.CommitText("a\nb\tc\r\u0007\"\\", 1).logLine()
-        assertEquals("commitText(\"a\\nb\\tc\\r\\u0007\\\"\\\\\", 1)", line)
-        assertFalse(line.contains('\n'))
+    fun `typed text never appears in a log line or toString, only its length in code points`() {
+        val secret = "hunter2 é😀"
+        val calls =
+            listOf(
+                ImeCall.CommitText(secret, 1),
+                ImeCall.SetComposingText(secret, 1),
+                ImeCall.Other("commitCompletion", listOf(secret)),
+                ImeCall.Other("getTextBeforeCursor", listOf(5, 0), secret),
+            )
+        for (c in calls) {
+            for (out in listOf(c.logLine(), c.toString())) {
+                assertFalse("hunter2" in out, out)
+                assertFalse("é" in out || "😀" in out, out)
+                assertTrue("len=10" in out, out)
+            }
+        }
     }
 
     @Test
-    fun `non-ASCII text carries its code points`() {
-        assertEquals("\"é\" [U+00E9]", ImeCall.quote("é"))
-        assertEquals("\"é\" [U+0065 U+0301]", ImeCall.quote("é"))
-        assertEquals("\"😀\" [U+1F600]", ImeCall.quote("😀"))
-        assertEquals("\"plain\"", ImeCall.quote("plain"))
-        assertEquals("null", ImeCall.quote(null))
+    fun `lengths count code points, and null stays null`() {
+        assertEquals("len=1", ImeCall.len("😀"))
+        assertEquals("len=2", ImeCall.len("e\u0301"), "an e + combining accent is two code points")
+        assertEquals("null", ImeCall.len(null))
+        assertEquals("commitText(null, 1)", ImeCall.CommitText(null, 1).logLine())
+    }
+
+    @Test
+    fun `a log line is one line whatever was committed`() {
+        assertFalse('\n' in ImeCall.CommitText("a\nb", 1).logLine())
     }
 }

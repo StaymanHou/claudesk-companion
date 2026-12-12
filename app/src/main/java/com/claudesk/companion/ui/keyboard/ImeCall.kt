@@ -2,11 +2,14 @@ package com.claudesk.companion.ui.keyboard
 
 /**
  * One call the soft keyboard made on our [HidInputConnection] (or a session boundary), as plain
- * data, so the formatting is pure and JVM-testable. WP2 logs these to read what Gboard does per
- * keystroke; WP4 translates the edit calls into HID reports.
+ * data, so the formatting is pure and JVM-testable. [ImeTranslator] turns the edit calls into keys.
  *
  * The edit calls a keyboard bridge must act on have their own types. Everything else (getters,
  * cursor and batch bookkeeping) is an [Other] carrying its method name and arguments.
+ *
+ * **Never the text** (SURFACE-2026-12-09-M2-WP4-TYPED-TEXT-IN-LOGCAT): what the operator types goes to the
+ * Mac, passwords included, so [logLine] and `toString` show only call kinds and lengths
+ * (`commitText(len=1, 1)`), in every build.
  */
 sealed interface ImeCall {
     /** One logcat line (without the `IME ` prefix). Never contains a raw newline. */
@@ -15,9 +18,8 @@ sealed interface ImeCall {
     data class SessionStart(
         val inputType: Int,
         val imeOptions: Int,
-        val sentinel: Boolean,
     ) : ImeCall {
-        override fun logLine() = "session start inputType=${hex(inputType)} imeOptions=${hex(imeOptions)} sentinel=${onOff(sentinel)}"
+        override fun logLine() = "session start inputType=${hex(inputType)} imeOptions=${hex(imeOptions)}"
     }
 
     data object SessionEnd : ImeCall {
@@ -28,14 +30,18 @@ sealed interface ImeCall {
         val text: CharSequence?,
         val newCursorPosition: Int,
     ) : ImeCall {
-        override fun logLine() = "commitText(${quote(text)}, $newCursorPosition)"
+        override fun logLine() = "commitText(${len(text)}, $newCursorPosition)"
+
+        override fun toString() = logLine()
     }
 
     data class SetComposingText(
         val text: CharSequence?,
         val newCursorPosition: Int,
     ) : ImeCall {
-        override fun logLine() = "setComposingText(${quote(text)}, $newCursorPosition)"
+        override fun logLine() = "setComposingText(${len(text)}, $newCursorPosition)"
+
+        override fun toString() = logLine()
     }
 
     data object FinishComposingText : ImeCall {
@@ -79,7 +85,7 @@ sealed interface ImeCall {
         override fun logLine() = "performEditorAction(${hex(editorAction)})"
     }
 
-    /** Any other call. [args] are formatted with [arg]; [result] is what we answered, if anything. */
+    /** Any other call. [args] are formatted with [arg] (text as its length); [result] is what we answered, if anything. */
     data class Other(
         val method: String,
         val args: List<Any?> = emptyList(),
@@ -89,6 +95,8 @@ sealed interface ImeCall {
             val call = "$method(${args.joinToString(", ") { arg(it) }})"
             return if (result === NO_RESULT) call else "$call -> ${arg(result)}"
         }
+
+        override fun toString() = logLine()
     }
 
     /** A selection report we sent back to the keyboard (`InputMethodManager.updateSelection`). */
@@ -108,42 +116,14 @@ sealed interface ImeCall {
 
         fun hex(v: Int): String = "0x" + Integer.toHexString(v)
 
-        private fun onOff(b: Boolean) = if (b) "on" else "off"
-
         fun arg(v: Any?): String =
             when (v) {
                 null -> "null"
-                is CharSequence -> quote(v)
+                is CharSequence -> len(v)
                 else -> v.toString()
             }
 
-        /**
-         * Quotes text for one log line: control characters, quotes and backslashes are escaped, so a
-         * committed newline shows as `\n`. Text with non-ASCII gets its code points appended
-         * (`"é" [U+00E9]`), so a precomposed é and an e + combining accent can be told apart.
-         */
-        fun quote(text: CharSequence?): String {
-            if (text == null) return "null"
-            val s = text.toString()
-            val out = StringBuilder("\"")
-            for (ch in s) {
-                when {
-                    ch == '"' -> out.append("\\\"")
-                    ch == '\\' -> out.append("\\\\")
-                    ch == '\n' -> out.append("\\n")
-                    ch == '\r' -> out.append("\\r")
-                    ch == '\t' -> out.append("\\t")
-                    ch.code < 0x20 || ch.code == 0x7f -> out.append("\\u%04x".format(ch.code))
-                    else -> out.append(ch)
-                }
-            }
-            out.append('"')
-            if (s.any { it.code > 0x7e }) {
-                out.append(" [")
-                out.append(s.codePoints().toArray().joinToString(" ") { "U+%04X".format(it) })
-                out.append(']')
-            }
-            return out.toString()
-        }
+        /** Text as its length in code points (`len=3`), never its content: an emoji is 1. */
+        fun len(text: CharSequence?): String = if (text == null) "null" else "len=${Character.codePointCount(text, 0, text.length)}"
     }
 }

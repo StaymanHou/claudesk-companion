@@ -85,6 +85,23 @@ fresh6; printf '%s\n' "need_line '⌘⇧O.*focus' 'a doc check'" >"$root/probes/
 grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a doc checker that only mentions a label (sends nothing) is not a driver" 0 $rc $?
 fresh6; printf '%s\n' '# Type "hello" in a comment only' >"$hid"; run; rc=$?; grep -q ' 0 HID-button script' "$scratch/out"
 expect "rule 6: a label only in a comment doesn't count" 0 $rc $?
+# rule 6 (WP4): dry_tap is the other allowed way to tap an HID-sending control
+drv="$root/probes/x/dry.sh"
+freshd() {
+  fresh
+  cat >"$drv" <<'S'
+#!/usr/bin/env bash
+. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"
+relaunch "$pkg" --ez hidDryRun true
+dry_tap "$pkg" 1 2  # Launch Claudesk
+S
+}
+freshd; run; rc=$?; grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Launch Claudesk driver tapping only through dry_tap passes (no lib-mac-focus needed)" 0 $rc $?
+freshd; printf '%s\n' 'guard "$pkg"; adb shell input tap 3 4  # Type here' >>"$drv"; run; expect "rule 6: a direct tap on Type here (Gboard types on the Mac) caught" 1 $?
+freshd; printf '%s\n' 'adb shell am force-stop "$pkg"' >>"$drv"; run; expect "rules 1-4 apply to a dry_tap-only script (force-stop caught)" 1 $?
+freshd; sed -i '' '/lib-adb-guard.sh/d' "$drv"; run; expect "a dry_tap caller that doesn't source the lib caught" 1 $?
+freshd; awk 'BEGIN{d=0} /^dry_tap\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"
+run; expect "lib: dry_tap's tap without a guard line before it caught" 1 $?
 "$check" a b >/dev/null 2>&1; expect "usage: two arguments exit 2" 2 $?
 "$check" "$scratch/nowhere" >/dev/null 2>&1; expect "usage: a root without scripts/ exits 2" 2 $?
 
@@ -96,6 +113,7 @@ echo "$*" >>"$STUB_LOG"
 case "$*" in
   "shell dumpsys window") cat "$STUB_WINDOW" ;;
 esac
+[[ "$1" == pull ]] && cp "${STUB_DUMP:-/dev/null}" "$3"
 exit 0
 S
 chmod +x "$bin/adb"
@@ -121,6 +139,20 @@ win $P false; lib "relaunch $P --es probeClip x"; rc=$?
 grep -q -- "shell am start -W -f 0x10008000 -n $P/com.claudesk.companion.MainActivity --es probeClip x" "$STUB_LOG"
 expect "relaunch: clear-task start with the extra args, then focus -> 0" 0 $rc $?
 grep -q 'force-stop' "$STUB_LOG"; r=$?; expect "relaunch never force-stops" 0 $((r == 0))
+# dry_tap: taps only while OUR window shows the dry-run banner
+banner='Dry run — nothing reaches the Mac'
+dump() { printf '<hierarchy><node text="%s" package="%s" bounds="[0,0][1,1]" /></hierarchy>\n' "$1" "$2" >"$scratch/dump.xml"; }
+export STUB_DUMP="$scratch/dump.xml"
+win $P false; dump "$banner" $P; lib "dry_tap $P 7 8"; rc=$?; grep -q 'shell input tap 7 8' "$STUB_LOG"
+expect "dry_tap: banner shown + focus -> the tap is sent" 0 $rc $?
+win $P false; dump "Type here" $P; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "dry_tap: no banner -> exit 3, no tap" 3 $rc $((r == 0))
+grep -q "dry-run banner" "$scratch/out"; expect "dry_tap: the abort says why" 0 $?
+win $P false; dump "$banner" com.example.other; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "dry_tap: the banner in another app doesn't count" 3 $rc $((r == 0))
+win com.example.chat false; dump "$banner" $P; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input tap' "$STUB_LOG"; r=$?
+expect "dry_tap: banner but another window focused -> exit 3, no tap" 3 $rc $((r == 0))
+lib "dry_tap $P 7"; expect "dry_tap: missing coordinates is a usage error (exit 2)" 2 $?
 win com.example.chat false; lib "relaunch $P || exit 9"; expect "relaunch: focus never arrives -> non-zero" 9 $?
 
 # ---------- the Mac-side focus library, against stub osascript + adb ----------

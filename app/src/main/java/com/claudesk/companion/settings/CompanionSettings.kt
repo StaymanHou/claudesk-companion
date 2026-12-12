@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.claudesk.companion.hid.LinkController
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -25,12 +26,22 @@ class CompanionSettings(
 ) {
     private val store = context.applicationContext.store
 
-    val pairedMac: Flow<String?> = store.data.map { it[PAIRED_MAC] }
-    val connectTimeoutMs: Flow<Long> = store.data.map { it[CONNECT_TIMEOUT_MS] ?: LinkController.DEFAULT_TIMEOUT_MS }
     val idleStopMinutes: Flow<Int> = store.data.map { it[IDLE_STOP_MINUTES] ?: DEFAULT_IDLE_STOP_MINUTES }
 
-    /** Adopt a bonded Mac automatically when none is remembered (HostPolicy). Forget this Mac turns it off. */
-    val autoAdopt: Flow<Boolean> = store.data.map { it[AUTO_ADOPT] ?: true }
+    /**
+     * The settings `HidService` mirrors on its HID thread, read once when it starts. The service is their
+     * only writer after that (adopt, Forget), so it never needs to watch them (WP3 review:
+     * SETTINGS-MIRROR-WRITERS). A future settings screen changes them through the service.
+     */
+    suspend fun linkSettings(): LinkSettings {
+        val p = store.data.first()
+        return LinkSettings(
+            pairedMac = p[PAIRED_MAC],
+            // Adopt a bonded Mac automatically when none is remembered (HostPolicy); Forget turns it off.
+            autoAdopt = p[AUTO_ADOPT] ?: true,
+            connectTimeoutMs = p[CONNECT_TIMEOUT_MS] ?: LinkController.DEFAULT_TIMEOUT_MS,
+        )
+    }
 
     suspend fun setPairedMac(address: String?) {
         store.edit { if (address == null) it.remove(PAIRED_MAC) else it[PAIRED_MAC] = address }
@@ -43,6 +54,12 @@ class CompanionSettings(
             it[AUTO_ADOPT] = false
         }
     }
+
+    data class LinkSettings(
+        val pairedMac: String?,
+        val autoAdopt: Boolean,
+        val connectTimeoutMs: Long,
+    )
 
     companion object {
         const val DEFAULT_IDLE_STOP_MINUTES = 10

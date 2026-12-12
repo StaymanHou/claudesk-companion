@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         HidHub.uiStarted()
         if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
-            HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+            HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
         } else if (!HidHub.userStopped.value) {
             HidService.start(this)
         }
@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
             if (!HidHub.userStopped.value) HidService.start(this)
             return
         }
-        HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+        HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
         // After "Don't allow" twice Android stops showing the dialog; the app's settings page is the way back.
         if (askedFromStrip && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))

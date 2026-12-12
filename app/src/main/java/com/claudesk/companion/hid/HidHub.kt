@@ -1,6 +1,8 @@
 package com.claudesk.companion.hid
 
 import android.content.Context
+import android.util.Log
+import com.claudesk.companion.AppInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +41,7 @@ object HidHub {
     val pairing: StateFlow<String?> = _pairing.asStateFlow()
 
     @Volatile
-    private var service: HidService? = null
+    private var service: HidLink? = null
 
     private val presence = UiPresence()
 
@@ -55,17 +57,61 @@ object HidHub {
     @Volatile
     var debugFakePairedMac: String? = null
 
-    /** Queue [items] for the Mac, in order. */
-    fun send(items: List<HidItem>) {
-        val s = service
-        if (s == null) {
-            _notice.value = NOT_RUNNING
-            return
+    /**
+     * Debug builds only (`--ez hidDryRun true`): nothing goes to the Mac. Each [send] logs one summary line
+     * instead (item kinds and counts, never usages or text), so a phone-side check can tap Gboard with the
+     * link up and type nothing on the shared Mac. Memory only.
+     */
+    var debugDryRun: Boolean
+        get() = _dryRun.value
+        set(on) {
+            _dryRun.value = on
         }
-        s.enqueue(items)
+
+    private val _dryRun = MutableStateFlow(false)
+
+    /** [debugDryRun] for the UI, which shows [DRY_RUN_BANNER] while it is on. */
+    val dryRun: StateFlow<Boolean> = _dryRun.asStateFlow()
+
+    /** Where the hub's log lines go (tag `Companion`); tests swap it. */
+    internal var log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) }
+
+    // The notice sendText last set for untypable characters, so the next fully typed text can clear it.
+    @Volatile
+    private var untypableNotice: String? = null
+
+    /** Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is sent, and the strip says so. */
+    fun send(items: List<HidItem>) {
+        if (debugDryRun) return log("HID dry-run: ${summary(items)}")
+        val s = service
+        if (s == null || !s.enqueue(items)) _notice.value = NOT_RUNNING
     }
 
     fun send(item: HidItem) = send(listOf(item))
+
+    /**
+     * Type [text] on the Mac (US layout, [KeyMapper]): every typable character is queued in order. Any
+     * character that can't be typed is named on the strip ("Not sent: 🙂"), never dropped silently; the
+     * next fully typed text clears that notice.
+     */
+    fun sendText(text: CharSequence): TypeResult {
+        val r = KeyMapper.type(text)
+        if (r.keys.isNotEmpty()) send(r.keys)
+        when (r) {
+            is TypeResult.Untypable -> {
+                log("HID text untypable=${r.chars.size}")
+                val n = notSent(r.chars)
+                untypableNotice = n
+                _notice.value = n
+            }
+            is TypeResult.Typed ->
+                if (untypableNotice != null && _notice.value == untypableNotice) {
+                    _notice.value = null
+                    untypableNotice = null
+                }
+        }
+        return r
+    }
 
     /** Unregister and stop now (strip, Mac panel or notification). */
     fun disconnect() {
@@ -111,19 +157,31 @@ object HidHub {
         synchronized(presence) { presence.onStop() }?.let { service?.onUiVisibility(it) }
     }
 
-    internal fun attach(s: HidService) {
+    internal fun attach(s: HidLink) {
         service = s
     }
 
-    /** Whether a service instance is attached (a newer one may have started while an old one tears down). */
-    internal val hasService: Boolean get() = service != null
+    /** Whether [s] is the attached service, the only one allowed to write [state]. */
+    internal fun isAttached(s: HidLink): Boolean = service === s
 
-    internal fun detach(s: HidService) {
+    internal fun detach(s: HidLink) {
         if (service === s) service = null
     }
 
-    internal fun setState(s: HidState) {
-        _state.value = s
+    /** The attached service's state write; ignored from any other instance (an old one still tearing down). */
+    internal fun setState(
+        owner: HidLink,
+        s: HidState,
+    ) {
+        if (service === owner) _state.value = s
+    }
+
+    /**
+     * A state for while no service runs: the activity's "Bluetooth permission missing", or a torn-down
+     * service's last word. Ignored while a service is attached, since that service owns the state.
+     */
+    fun setStateIfNoService(s: HidState) {
+        if (service == null) _state.value = s
     }
 
     internal fun setNotice(text: String?) {
@@ -138,7 +196,23 @@ object HidHub {
         _pairing.value = text
     }
 
+    /** The strip's notice for characters that couldn't be typed: each named once, in order. */
+    fun notSent(chars: List<String>): String = "Not sent: " + chars.distinct().joinToString(" ")
+
+    /** One dry-run line's body: item kinds and counts, never usages (they would spell the text). */
+    fun summary(items: List<HidItem>): String {
+        val keys = items.count { it is HidItem.Key }
+        val chords = items.count { it is HidItem.Chord }
+        val waits = items.count { it is HidItem.Wait }
+        val pointers = items.count { it is HidItem.Pointer }
+        return "${items.size} items (keys=$keys chords=$chords waits=$waits pointers=$pointers)"
+    }
+
     // Nothing is ever queued (prior visible-block-over-silent-buffer): every notice says "nothing sent".
+
+    /** Shown on screen for the whole dry run; `dry_tap` (scripts/lib-adb-guard.sh) refuses to tap without it. */
+    const val DRY_RUN_BANNER = "Dry run — nothing reaches the Mac"
+
     const val NOT_RUNNING = "Keyboard service not running — nothing sent"
     const val NOT_READY = "Not connected yet — nothing sent"
     const val CONNECT_FAILED = "Couldn't reach the Mac"
@@ -152,4 +226,23 @@ object HidHub {
     const val FORGET_STEPS =
         "Forgotten. To remove the pairing completely: on this phone, Settings → Connected devices → the Mac → Forget; " +
             "on the Mac, System Settings → Bluetooth → ⓘ next to this phone → Forget This Device."
+}
+
+/**
+ * What [HidHub] asks of the running service. [HidService] is the one implementation; the seam lets the
+ * hub's ownership and notice rules be tested without an Android service.
+ */
+interface HidLink {
+    /** Queue [items] in order (any thread); false when the link's thread has already quit and took nothing. */
+    fun enqueue(items: List<HidItem>): Boolean
+
+    fun stopByUser()
+
+    fun openPairingWindow(seconds: Int)
+
+    fun forgetMac()
+
+    fun reconnect()
+
+    fun onUiVisibility(visible: Boolean)
 }

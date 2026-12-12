@@ -55,7 +55,7 @@ class LinkControllerTest {
     }
 
     @Test
-    fun `ready comes settleMs after connected, with one wake-log line`() {
+    fun `ready comes settleMs after connected, with one connect-log line`() {
         link.requestConnect(true)
         t += 900
         assertEquals(listOf(Action.Schedule(300)), link.onConnected())
@@ -127,7 +127,7 @@ class LinkControllerTest {
     @Test
     fun `a failed send means down, and later input is refused rather than resent`() {
         ready()
-        link.onSendFailed()
+        link.onDisconnected()
         assertEquals(Phase.Down, link.phase)
         assertEquals(Action.Refused(2, Refusal.NotReady), link.onInput(a, true).first())
     }

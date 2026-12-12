@@ -393,3 +393,21 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 
 **Operator (2026-12-09, WP2 verify-human):** A, keeping the visible-password variation: no glide, and no auto-correct reaching prompts or shell commands.
 
+
+## M2 WP4: The Mac's U.S. Option layer (2026-12-11)
+
+**Method:** `probes/m2wp4/option-table.swift` reads the Mac's own layout data (`com.apple.keylayout.US`, the layout this Mac uses) and types key sequences with `UCKeyTranslate`, carrying dead-key state. It is read-only: no focus, no window, no keys sent. This replaces the plan's Keyboard Viewer check, which would have taken the shared Mac's focus. `--dump` lists the whole Option layer, and check mode types every row of `KeyMapper`'s exported map (`app/build/keymap/keymap.tsv`, written by `KeyMapperTest`). `probes/m2wp4/check-option-table.sh` wraps it.
+
+**What the layer holds:**
+- **Single keys:** 91 ⌥ / ⌥⇧ keys type a character. Among them: `–` ⌥-, `—` ⌥⇧-, `“ ”` ⌥[ / ⌥⇧[, `‘ ’` ⌥] / ⌥⇧], `…` ⌥;, `ç` ⌥C, `€` ⌥⇧2, `•` ⌥8, `°` ⌥⇧8, and the no-break space ⌥Space.
+- **Dead keys:** five, matching arch's list:
+  - ⌥E: acute on a e i o u;
+  - ⌥\`: grave on a e i o u;
+  - ⌥I: circumflex on a e i o u;
+  - ⌥U: diaeresis on a e i o u y;
+  - ⌥N: tilde on a n o.
+
+  Each takes its upper-case base with ⇧. With J, ⌥E gives `j` + a combining accent (two code points), so it isn't in the table. Dead key + Space gives the spacing accent, which a single ⌥⇧ key also types.
+- **Where both exist, the single key wins** (`Î` = ⌥⇧D, not ⌥I then ⇧I).
+
+**Result:** `KeyMapper`'s table has 223 rows (95 printable ASCII + 128 Option-layer characters). Every row matched the layout data (`rows=223 mismatches=0`). A deliberately broken row (`é` → ⌥E A) was reported as a mismatch (`got U+00E1`, exit 1).

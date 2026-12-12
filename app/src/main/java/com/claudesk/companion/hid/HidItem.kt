@@ -69,7 +69,7 @@ fun HidItem.steps(): List<HidStep> {
     }
 }
 
-/** Number of reports an item sends (the wake log's "dropped k reports"). */
+/** Number of reports an item sends (the refusal log's "N reports"). */
 fun HidItem.reportCount(): Int = steps().count { it is HidStep.Report }
 
 private fun kb(
@@ -77,21 +77,9 @@ private fun kb(
     usage: Int?,
 ) = HidStep.Report(HidDescriptor.KEYBOARD_ID, HidDescriptor.keyboardReport(mods, listOfNotNull(usage)))
 
-/** HID keyboard usages the debug buttons need (WP4's `KeyMapper` owns the full US ANSI table). */
-object Usage {
-    const val A = 0x04
-    const val ENTER = 0x28
-
-    /** Usage of lower-case letter [c] (a–z). */
-    fun letter(c: Char): Int {
-        require(c in 'a'..'z') { "not a lower-case letter: $c" }
-        return A + (c - 'a')
-    }
-}
-
 /** Fixed sequences for the debug buttons (WP3.7 device check), not a text mapper. */
 object DebugSequences {
-    val HELLO: List<HidItem> = "hello".map { HidItem.Key(Usage.letter(it)) }
+    val HELLO: List<HidItem> = KeyMapper.type("hello").keys
     val CMD_SHIFT_O: HidItem = HidItem.Chord(HidDescriptor.MOD_GUI or HidDescriptor.MOD_SHIFT, Usage.letter('o'))
     val CMD_ENTER: HidItem = HidItem.Chord(HidDescriptor.MOD_GUI, Usage.ENTER)
 }

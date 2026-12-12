@@ -1,7 +1,6 @@
 package com.claudesk.companion.ui.keyboard
 
 import android.content.pm.ApplicationInfo
-import android.util.Log
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -11,12 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,44 +29,49 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.DebugSequences
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
 
 /**
- * Keyboard & mouse mode, WP2 probe form: a "Type here" target that brings up the soft keyboard on
- * our own [HidInputConnection], with every call logged to logcat (`IME …` under tag `Companion`).
- * Typed text is not echoed (no local text; `input-device-first`): only the last call is shown, for
- * the probe. WP3/WP4 replace the logging sink with `HidService`, WP4/WP5 add the modifier row and
- * the trackpoint.
+ * Keyboard & mouse mode: a "Type here" target that brings up the soft keyboard on our own
+ * [HidInputConnection]; what the keyboard sends is typed on the Mac ([HidImeSink]). Typed text is not
+ * echoed (no local text; `input-device-first`). The label says where typing goes: to the Mac only
+ * while the link is ready, otherwise nothing is sent (prior `visible-block-over-silent-buffer`). Above
+ * it, Launch Claudesk; below it, the [ModifierRow], whose armed modifiers also apply to the next
+ * Gboard key. Both are disabled until the link is ready. WP5 adds the trackpoint.
  */
 @Composable
 fun KeyboardMode(modifier: Modifier = Modifier) {
     val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val dryRun by HidHub.dryRun.collectAsState()
+    val ready = HidHub.state.collectAsState().value == HidState.Connected
+    val enabled = controlsEnabled(ready, dryRun)
     var lastCall by remember { mutableStateOf("—") }
-    var sentinel by remember { mutableStateOf(false) }
-    var visiblePassword by remember { mutableStateOf(true) }
     var focused by remember { mutableStateOf(false) }
     var restartKey by remember { mutableIntStateOf(0) }
     val focusRequester = remember { FocusRequester() }
+    val mods = remember { mutableStateOf(ModifierRowState()) }
     val sink =
         remember {
-            ImeCallSink { call ->
-                val line = call.logLine()
-                Log.d(AppInfo.LOG_TAG, "IME $line")
-                if (call !is ImeCall.Other && call !is ImeCall.ReportedSelection) lastCall = line
-            }
+            HidImeSink(onLogged = { line -> lastCall = line }, mods = { mods.value }, setMods = { mods.value = it })
         }
 
     Column(
         modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (dryRun) {
+            Text(HidHub.DRY_RUN_BANNER, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+        }
+        OutlinedButton(
+            onClick = { KeyboardActions.launchClaudesk() },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(LaunchClaudesk.LABEL) }
         Box(
             Modifier
                 .fillMaxWidth()
@@ -79,33 +82,63 @@ fun KeyboardMode(modifier: Modifier = Modifier) {
                     shape = RoundedCornerShape(12.dp),
                 ).clickable {
                     if (focused) restartKey++ else focusRequester.requestFocus()
-                }.hidTextInput(sink, sentinel, restartKey, visiblePassword)
+                }.hidTextInput(sink, restartKey)
                 .onFocusChanged { focused = it.isFocused }
                 .focusRequester(focusRequester)
                 .focusable(),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                if (focused) "Typing goes to the Mac" else "Type here",
+                typeAreaLabel(focused, ready, dryRun),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        Text(
-            "Last IME call: $lastCall",
-            Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
         if (debuggable) {
+            // Kinds and lengths only, never the text (ImeCall.logLine).
+            Text(
+                "Last IME call: $lastCall",
+                Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             HidDebugButtons()
-            ProbeSwitch("Empty-editor sentinel", sentinel) { sentinel = it }
-            ProbeSwitch("Visible-password variation", visiblePassword) { visiblePassword = it }
         }
+        ModifierRow(
+            mods = mods.value,
+            onMods = { mods.value = it },
+            onKey = { key -> mods.value = KeyboardActions.pressRowKey(key, mods.value) },
+            enabled = enabled,
+        )
     }
 }
+
+/** What the type area says (pure; `TypeAreaLabelTest`). "Type here" is also what device checks tap. */
+fun typeAreaLabel(
+    focused: Boolean,
+    ready: Boolean,
+    dryRun: Boolean,
+): String =
+    when {
+        !focused -> TYPE_HERE
+        dryRun -> "Dry run — nothing is sent"
+        ready -> "Typing goes to the Mac"
+        else -> "Not connected — nothing is sent"
+    }
+
+const val TYPE_HERE = "Type here"
+
+/**
+ * Whether Launch Claudesk and the modifier row take input: only while the link is ready (prior
+ * `visible-block-over-silent-buffer`), or in a dry run, where nothing reaches the Mac and phone-side
+ * checks need them. Pure (`TypeAreaLabelTest`).
+ */
+fun controlsEnabled(
+    ready: Boolean,
+    dryRun: Boolean,
+): Boolean = ready || dryRun
 
 /**
  * WP3.7 device check, debug builds only: fixed sequences straight to `HidService` (not companion UI,
@@ -125,23 +158,3 @@ private fun HidDebugButtons() {
 }
 
 private const val HELLO_LABEL = "Type \"hello\""
-
-/** A labelled, whole-row switch (debug-only probe controls; the row is the click target). */
-@Composable
-private fun ProbeSwitch(
-    label: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}

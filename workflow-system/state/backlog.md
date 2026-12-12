@@ -1,5 +1,15 @@
 # Backlog
 
+## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
+- **Source:** feature:verify-self (M2 WP4 Phase 2)
+- **Target level:** product:wbs
+- **Type:** gap
+- **Summary:** The debug extra `--es fakePairedMac 00:00:00:00:00:01` only changes which Mac a *new* connect targets. When the link to the real Mac is already up, the app stays "Connected to the Mac", so a check that relies on the fake Mac to make input refusable would still type on the shared Mac.
+- **Context:** M2 WP4 Phase 2 verify-self, 2026-12-11. The runner noticed the strip still read Connected after the relaunch and didn't tap. It got a refusing state with Disconnect → Connect (the new service tries the fake Mac and fails after 5 s). From WP4 on, a Gboard tap with a live link types on the Mac.
+- **Suggested action:** Make `fakePairedMac=set` drop a live link to any other host (`dropLink` + disconnect), or have it refuse while connected. Note the caveat next to the extras in CLAUDE.md. Meanwhile, device checks that tap keys use `--ez hidDryRun true`.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT
 - **Source:** feature:verify-self (M2 WP3 Phase 3)
 - **Target level:** product:wbs

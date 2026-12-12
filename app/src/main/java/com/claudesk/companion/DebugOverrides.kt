@@ -14,11 +14,13 @@ import com.claudesk.companion.hid.HidHub
  *   am start … --es fakePairedMac 00:00:00:00:00:01 a stand-in remembered Mac that never connects
  *   am start … --es fakePairedMac "''"           clears it (over adb a bare "" is dropped and am start fails)
  *   am start … --ez hidConnect true               connect to the remembered Mac now, sending nothing
+ *   am start … --ez hidDryRun true|false          dry run: nothing reaches the Mac; each send logs a summary
  */
 object DebugOverrides {
     const val IDLE_STOP_SEC = "idleStopSec"
     const val FAKE_PAIRED_MAC = "fakePairedMac"
     const val HID_CONNECT = "hidConnect"
+    const val HID_DRY_RUN = "hidDryRun"
 
     fun handle(
         context: Context,
@@ -35,6 +37,11 @@ object DebugOverrides {
             val fake = intent.getStringExtra(FAKE_PAIRED_MAC)?.takeIf { it.isNotBlank() }
             HidHub.debugFakePairedMac = fake
             Log.i(AppInfo.LOG_TAG, "debug override fakePairedMac=${if (fake != null) "set" else "cleared"}")
+        }
+        if (intent.hasExtra(HID_DRY_RUN)) {
+            val on = intent.getBooleanExtra(HID_DRY_RUN, false)
+            HidHub.debugDryRun = on
+            Log.i(AppInfo.LOG_TAG, "debug override hidDryRun=${if (on) "on" else "off"}")
         }
         if (intent.getBooleanExtra(HID_CONNECT, false)) {
             Log.i(AppInfo.LOG_TAG, "debug hidConnect")

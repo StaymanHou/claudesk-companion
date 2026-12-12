@@ -95,6 +95,7 @@ class LinkController(
         return listOf(Action.Schedule(settleMs))
     }
 
+    /** The link is gone (the Mac dropped it, or a report failed to send). Nothing is re-queued. */
     fun onDisconnected() {
         phase = Phase.Down
         connectStartedAt = null
@@ -130,11 +131,6 @@ class LinkController(
             }
             else -> return emptyList()
         }
-    }
-
-    /** A report failed to send: the link is gone under us. Nothing is re-queued. */
-    fun onSendFailed() {
-        onDisconnected()
     }
 
     companion object {

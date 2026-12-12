@@ -10,7 +10,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 
-/** Receives every call the soft keyboard makes on the bridge. WP2: logcat; WP4: `HidService`. */
+/** Receives every call the soft keyboard makes on the bridge ([HidImeSink] types them on the Mac). */
 fun interface ImeCallSink {
     fun onCall(call: ImeCall)
 }
@@ -18,28 +18,25 @@ fun interface ImeCallSink {
 /**
  * The soft keyboard's editor, with **no local text**: the Mac's focused field is the document
  * (arch → "KeyboardMode: the soft-keyboard bridge"). Every call goes to [sink]. The getters answer
- * as an empty editor, or, with [sentinel] on, as an editor holding one [EditorFlags.SENTINEL]
- * character before the cursor, so an empty-editor Backspace always has something to delete.
+ * as an empty editor: Gboard sends `KEYCODE_DEL` for Backspace even then (WP2), so no placeholder text
+ * is needed.
  *
  * After each edit (outside a batch, or when the outermost batch ends) the cursor is reported back
- * through [reportSelection] at its fixed place (0, or 1 with the sentinel) with no composing region,
- * so the keyboard never builds up a model of text that isn't here.
+ * through [reportSelection] at 0 with no composing region, so the keyboard never builds up a model
+ * of text that isn't here.
  *
  * Key events and editor actions are consumed (logged, answered `true`) and never dispatched to the
  * view. The connection is not thread-safe: Android calls it on the main thread (`getHandler` = null).
  */
 class HidInputConnection(
     private val sink: ImeCallSink,
-    private val sentinel: Boolean,
     private val reportSelection: (Int) -> Unit,
 ) : InputConnection {
     private var batchDepth = 0
     private var editedInBatch = false
 
-    /** The cursor position the getters and selection reports describe. */
-    val cursor: Int get() = if (sentinel) EditorFlags.SENTINEL.length else 0
-
-    private val before: String get() = if (sentinel) EditorFlags.SENTINEL else ""
+    /** The cursor position the getters and selection reports describe: always 0, the editor is empty. */
+    val cursor: Int = 0
 
     private fun edit(call: ImeCall): Boolean {
         sink.onCall(call)
@@ -69,7 +66,7 @@ class HidInputConnection(
         return true
     }
 
-    // ---- edits: what WP4 turns into HID reports ----
+    // ---- edits [HidImeSink] turns into keys on the Mac: commit, composing, delete, key events, editor action ----
 
     override fun commitText(
         text: CharSequence?,
@@ -106,15 +103,19 @@ class HidInputConnection(
 
     override fun performEditorAction(editorAction: Int) = edit(ImeCall.PerformEditorAction(editorAction))
 
+    // ---- edits consumed and logged, never typed: corrections are informational (the corrected text
+    // arrives through commitText), and completions, content, selection, composing regions and context-menu
+    // actions have nothing to act on in an editor with no text ----
+
     override fun commitCompletion(text: CompletionInfo?) = edit(ImeCall.Other("commitCompletion", listOf(text?.text)))
 
-    override fun commitCorrection(correctionInfo: CorrectionInfo?) = edit(ImeCall.Other("commitCorrection", listOf(correctionInfo)))
+    override fun commitCorrection(correctionInfo: CorrectionInfo?) = edit(ImeCall.Other("commitCorrection", listOf(correctionInfo?.offset)))
 
     override fun commitContent(
         inputContentInfo: InputContentInfo,
         flags: Int,
         opts: Bundle?,
-    ) = edit(ImeCall.Other("commitContent", listOf(inputContentInfo.description, flags)))
+    ) = edit(ImeCall.Other("commitContent", listOf(flags)))
 
     override fun setComposingRegion(
         start: Int,
@@ -128,12 +129,12 @@ class HidInputConnection(
 
     override fun performContextMenuAction(id: Int) = edit(ImeCall.Other("performContextMenuAction", listOf(id)))
 
-    // ---- getters: an empty editor, or one sentinel character before the cursor ----
+    // ---- getters: an empty editor ----
 
     override fun getTextBeforeCursor(
         n: Int,
         flags: Int,
-    ): CharSequence = answer("getTextBeforeCursor", listOf(n, flags), before.takeLast(n.coerceAtLeast(0)))
+    ): CharSequence = answer("getTextBeforeCursor", listOf(n, flags), "")
 
     override fun getTextAfterCursor(
         n: Int,
@@ -150,14 +151,14 @@ class HidInputConnection(
     ): ExtractedText {
         val et =
             ExtractedText().apply {
-                text = before
+                text = ""
                 startOffset = 0
                 selectionStart = cursor
                 selectionEnd = cursor
                 partialStartOffset = -1
                 partialEndOffset = -1
             }
-        sink.onCall(ImeCall.Other("getExtractedText", listOf(flags), "text=${ImeCall.quote(before)} sel=$cursor"))
+        sink.onCall(ImeCall.Other("getExtractedText", listOf(flags), "empty sel=$cursor"))
         return et
     }
 

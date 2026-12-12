@@ -34,9 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executor
 
 /**
@@ -45,8 +43,15 @@ import java.util.concurrent.Executor
  *
  * **Thread confinement:** one HID thread ([thread]) owns the profile proxy, `registerApp`,
  * `connect`, `disconnect`, `unregisterApp` and every `sendReport`; the stack's callbacks run on it
- * too (its [executor]). Everything below marked "HID thread" is touched nowhere else. Other threads
- * only [enqueue] and read [HidHub.state].
+ * too (its [executor]). Everything below marked "HID thread" is touched nowhere else, including the
+ * settings it mirrors ([pairedMac], [autoAdopt], [connectTimeoutMs]): they are read once at start and
+ * the HID thread is their only writer after that. Other threads only [enqueue] and read [HidHub.state].
+ *
+ * **Queue:** every [HidItem] is its own message on the HID thread. An item's steps run without a break
+ * (atomic key items), and Bluetooth callbacks, timeouts and Forget run between items, never inside one.
+ *
+ * **State:** only the instance attached to [HidHub] writes the shared state ([setState]); an old
+ * instance still tearing down can't overwrite a newer one's.
  *
  * **Link:** [LinkController] decides (proactive connect, settle until the Mac is ready, block input
  * until then: prior `visible-block-over-silent-buffer`); this class carries its actions out.
@@ -57,7 +62,9 @@ import java.util.concurrent.Executor
  * Starts only after `BLUETOOTH_CONNECT` is granted (MainActivity asks first); [onCreate] checks again.
  */
 @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is checked in onCreate before any Bluetooth call.
-class HidService : Service() {
+class HidService :
+    Service(),
+    HidLink {
     private val thread = HandlerThread("hid")
     private lateinit var handler: Handler
     private lateinit var executor: Executor
@@ -65,14 +72,14 @@ class HidService : Service() {
     private lateinit var settings: CompanionSettings
     private var adapter: BluetoothAdapter? = null
 
-    @Volatile private var pairedMac: String? = null
-
-    @Volatile private var autoAdopt: Boolean = true
+    // HID thread only: the mirrored settings, valid once [settingsLoaded].
+    private var pairedMac: String? = null
+    private var autoAdopt: Boolean = true
+    private var connectTimeoutMs: Long = LinkController.DEFAULT_TIMEOUT_MS
+    private var settingsLoaded = false
 
     // HID thread only: the end of the Pair a Mac window (System.currentTimeMillis), or 0.
     private var pairingUntil = 0L
-
-    @Volatile private var connectTimeoutMs: Long = LinkController.DEFAULT_TIMEOUT_MS
 
     @Volatile private var idleStopMinutes: Int = CompanionSettings.DEFAULT_IDLE_STOP_MINUTES
 
@@ -110,14 +117,19 @@ class HidService : Service() {
         handler = Handler(thread.looper)
         executor = Executor { handler.post(it) }
         link = LinkController(timeoutMs = { connectTimeoutMs }, now = { System.currentTimeMillis() })
+        // Attached once the HID thread can take items: from here on this instance owns HidHub's state.
+        HidHub.attach(this)
         scope.launch {
-            settings.pairedMac.collect {
-                pairedMac = it
-                HidHub.setPaired(it != null)
+            val loaded = settings.linkSettings()
+            handler.post {
+                pairedMac = loaded.pairedMac
+                autoAdopt = loaded.autoAdopt
+                connectTimeoutMs = loaded.connectTimeoutMs
+                settingsLoaded = true
+                HidHub.setPaired(loaded.pairedMac != null)
+                register()
             }
         }
-        scope.launch { settings.autoAdopt.collect { autoAdopt = it } }
-        scope.launch { settings.connectTimeoutMs.collect { connectTimeoutMs = it } }
         scope.launch { settings.idleStopMinutes.collect { idleStopMinutes = it } }
         ContextCompat.registerReceiver(
             this,
@@ -126,8 +138,6 @@ class HidService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         receiverRegistered = true
-        HidHub.attach(this)
-        handler.post { register() }
         if (!HidHub.uiVisible) onUiVisibility(false)
         log("HID service started")
     }
@@ -154,21 +164,25 @@ class HidService : Service() {
         super.onDestroy()
     }
 
-    /** Send [items] to the Mac if the link is ready; otherwise they are refused, never queued (any thread). */
-    fun enqueue(items: List<HidItem>) {
-        handler.post { items.forEach { exec(link.onInput(it, effectiveMac != null)) } }
-    }
+    /**
+     * Send [items] to the Mac, in order, each as its own HID-thread message; any that arrive while the link
+     * isn't ready are refused, never queued (any thread). False when the HID thread has already quit: nothing
+     * was taken, and the caller shows that.
+     */
+    override fun enqueue(items: List<HidItem>): Boolean =
+        items.all { item -> handler.post { exec(link.onInput(item, effectiveMac != null)) } }
 
     /** Disconnect (strip, Mac panel, notification): unregister and stop now. */
-    fun stopByUser() {
+    override fun stopByUser() {
         main.post { stopFor("user disconnect") }
     }
 
     /** Pair a Mac: for [seconds] the first computer that connects is adopted (any thread). */
-    fun openPairingWindow(seconds: Int) {
+    override fun openPairingWindow(seconds: Int) {
         handler.post {
             pairingUntil = System.currentTimeMillis() + seconds * 1_000L
             log("HID pairing window open ${seconds}s")
+            handler.removeCallbacks(pairingTimeout)
             handler.postDelayed(pairingTimeout, seconds * 1_000L)
         }
     }
@@ -183,22 +197,21 @@ class HidService : Service() {
         }
 
     /** Forget this Mac (any thread): nothing remembered, no automatic adoption, the link dropped. */
-    fun forgetMac() {
+    override fun forgetMac() {
         handler.post {
             pairedMac = null
             autoAdopt = false
             HidHub.setPaired(false)
             scope.launch { settings.forgetMac() }
             host?.let { hid?.disconnect(it) }
-            host = null
-            link.onDisconnected()
+            dropLink()
             syncState()
             log("HID pairedMac cleared (forget; auto-adopt off)")
         }
     }
 
     /** Connect now if the link is down, sending nothing (Reconnect, debug `hidConnect`; any thread). */
-    fun reconnect() {
+    override fun reconnect() {
         handler.post { connectIfWanted(force = true) }
     }
 
@@ -210,7 +223,7 @@ class HidService : Service() {
     }
 
     /** The app's UI came to the front or left it (any thread). */
-    fun onUiVisibility(visible: Boolean) {
+    override fun onUiVisibility(visible: Boolean) {
         main.post {
             if (visible) {
                 idle.onUiBack()
@@ -244,16 +257,14 @@ class HidService : Service() {
                     BluetoothAdapter.STATE_ON ->
                         handler.post {
                             if (hid == null) register()
+                            handler.removeCallbacks(rebind)
                             // Normally the stack reconnects our existing proxy; if it hasn't within the bind
                             // timeout, ask for a fresh one.
                             handler.postDelayed(rebind, BIND_TIMEOUT_MS)
                         }
                     BluetoothAdapter.STATE_TURNING_OFF, BluetoothAdapter.STATE_OFF ->
                         handler.post {
-                            hid = null
-                            host = null
-                            registered = false
-                            link.onDisconnected()
+                            dropLink(proxyGone = true)
                             setState(HidState.Error(HidState.Reason.BluetoothOff))
                         }
                 }
@@ -262,7 +273,7 @@ class HidService : Service() {
 
     private fun goForeground(): Boolean {
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+            HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
             // startForeground is still required after startForegroundService, or the system kills the app.
         }
         val nm = getSystemService(NotificationManager::class.java)
@@ -295,19 +306,18 @@ class HidService : Service() {
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
         } catch (e: SecurityException) {
             log("HID service can't go foreground: ${e.javaClass.simpleName}")
-            HidHub.setState(HidState.Error(HidState.Reason.PermissionMissing))
+            HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
             false
         }
     }
 
     // ---- HID thread ----
 
+    /** Get the profile proxy, once the settings are loaded (they decide which host is adopted). */
     private fun register() {
+        if (!settingsLoaded) return
         val a = adapter
         if (a == null || !a.isEnabled) return setState(HidState.Error(HidState.Reason.BluetoothOff))
-        pairedMac = runBlocking { settings.pairedMac.first() }
-        autoAdopt = runBlocking { settings.autoAdopt.first() }
-        connectTimeoutMs = runBlocking { settings.connectTimeoutMs.first() }
         val listener =
             object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(
@@ -319,10 +329,7 @@ class HidService : Service() {
 
                 override fun onServiceDisconnected(profile: Int) {
                     handler.post {
-                        hid = null
-                        host = null
-                        registered = false
-                        link.onDisconnected()
+                        dropLink(proxyGone = true)
                         val on = adapter?.isEnabled == true
                         setState(if (on) HidState.Unregistered else HidState.Error(HidState.Reason.BluetoothOff))
                         log("HID proxy disconnected")
@@ -384,8 +391,7 @@ class HidService : Service() {
                 this@HidService.registered = registered
                 log("HID app ${if (registered) "registered" else "unregistered"} plugged=${pluggedDevice?.let(::hostClass) ?: "none"}")
                 if (!registered) {
-                    host = null
-                    link.onDisconnected()
+                    dropLink()
                     return setState(HidState.Unregistered)
                 }
                 if (host == null) setState(HidState.Registered)
@@ -498,8 +504,7 @@ class HidService : Service() {
 
     private fun onDisconnected(device: BluetoothDevice) {
         if (host?.address != device.address) return
-        host = null
-        link.onDisconnected()
+        dropLink()
         syncState()
         // The link dropped (Mac asleep, out of range): one attempt to bring it back while the UI is in front.
         connectIfWanted()
@@ -556,7 +561,8 @@ class HidService : Service() {
         val h = hid
         val d = host
         if (h == null || d == null || link.phase != LinkController.Phase.Ready) {
-            // The link went down earlier in this batch: refuse the rest, never queue it.
+            // Defensive: every reset goes through dropLink(), which leaves the link Down, so onInput refuses
+            // here and never answers Send (no recursion). Nothing is queued.
             return exec(link.onInput(item, effectiveMac != null))
         }
         for (step in item.steps()) {
@@ -564,8 +570,7 @@ class HidService : Service() {
                 is HidStep.Report -> {
                     if (!h.sendReport(d, step.id, step.bytes)) {
                         log("HID send failed (link down)")
-                        host = null
-                        link.onSendFailed()
+                        dropLink()
                         HidHub.setNotice(HidHub.NOT_READY)
                         syncState()
                         return
@@ -581,13 +586,24 @@ class HidService : Service() {
             h.unregisterApp()
             adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, h)
         }
-        hid = null
-        host = null
-        registered = false
-        // A Connect right after a Disconnect can start a new service before this one's teardown runs:
-        // only report Unregistered when no newer service owns the state.
-        if (!HidHub.hasService) setState(HidState.Unregistered)
+        dropLink(proxyGone = true)
+        // Detached by now (onDestroy). A Connect right after a Disconnect can start a new service before this
+        // teardown runs: Unregistered is reported only when no service owns the state.
+        HidHub.setStateIfNoService(HidState.Unregistered)
         log("HID unregistered and proxy closed")
+    }
+
+    /**
+     * The one "link gone" reset (WP3 review: DROPLINK-HELPER): no host, the link Down (so input is refused,
+     * never sent), and with [proxyGone] no proxy or registration either. Every reset path calls it.
+     */
+    private fun dropLink(proxyGone: Boolean = false) {
+        host = null
+        link.onDisconnected()
+        if (proxyGone) {
+            hid = null
+            registered = false
+        }
     }
 
     private fun isPaired(device: BluetoothDevice) = device.address.equals(effectiveMac, ignoreCase = true)
@@ -610,9 +626,11 @@ class HidService : Service() {
             else -> "state$s"
         }
 
+    /** Write the shared state, only while this instance owns it (WP3 review: HIDHUB-STATE-OWNER-CHECK). */
     private fun setState(s: HidState) {
+        if (!HidHub.isAttached(this)) return
         if (HidHub.state.value != s) log("HID state $s")
-        HidHub.setState(s)
+        HidHub.setState(this, s)
     }
 
     private fun log(line: String) {

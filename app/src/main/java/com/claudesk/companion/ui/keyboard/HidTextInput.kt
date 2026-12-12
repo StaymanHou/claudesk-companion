@@ -14,41 +14,31 @@ import kotlinx.coroutines.launch
  * Makes the element a soft-keyboard target backed by [HidInputConnection] (design A of
  * arch → "KeyboardMode: the soft-keyboard bridge"). Put it **before** the element's `focusable()`:
  * while that focus target is focused, a text input session runs and the keyboard is shown; losing
- * focus ends it. Changing [sentinel], [visiblePassword] or [restartKey] while focused restarts the
- * session (a fresh `EditorInfo`; bump [restartKey] to bring the keyboard back after the user hid it).
- * [visiblePassword] = false is the WP2 probe variant ([EditorFlags.INPUT_TYPE_NO_PASSWORD_VARIATION]).
+ * focus ends it. Changing [restartKey] while focused restarts the session (a fresh `EditorInfo`; bump
+ * it to bring the keyboard back after the user hid it).
  */
 fun Modifier.hidTextInput(
     sink: ImeCallSink,
-    sentinel: Boolean,
     restartKey: Int,
-    visiblePassword: Boolean = true,
-): Modifier = this.then(HidTextInputElement(sink, sentinel, restartKey, visiblePassword))
+): Modifier = this.then(HidTextInputElement(sink, restartKey))
 
 private data class HidTextInputElement(
     val sink: ImeCallSink,
-    val sentinel: Boolean,
     val restartKey: Int,
-    val visiblePassword: Boolean,
 ) : ModifierNodeElement<HidTextInputNode>() {
-    override fun create() = HidTextInputNode(sink, sentinel, restartKey, visiblePassword)
+    override fun create() = HidTextInputNode(sink, restartKey)
 
     override fun update(node: HidTextInputNode) {
-        val restart =
-            node.sentinel != sentinel || node.restartKey != restartKey || node.visiblePassword != visiblePassword
+        val restart = node.restartKey != restartKey
         node.sink = sink
-        node.sentinel = sentinel
         node.restartKey = restartKey
-        node.visiblePassword = visiblePassword
         if (restart) node.restart()
     }
 }
 
 private class HidTextInputNode(
     var sink: ImeCallSink,
-    var sentinel: Boolean,
     var restartKey: Int,
-    var visiblePassword: Boolean,
 ) : Modifier.Node(),
     PlatformTextInputModifierNode,
     FocusEventModifierNode {
@@ -69,8 +59,6 @@ private class HidTextInputNode(
 
     private fun start() {
         val sink = sink
-        val sentinel = sentinel
-        val inputType = EditorFlags.inputType(visiblePassword)
         session =
             coroutineScope.launch {
                 try {
@@ -82,14 +70,14 @@ private class HidTextInputNode(
                             // The framework may ask more than once per session (seen on the Pixel: twice,
                             // closing the first), so each call gets its own connection.
                             val connection =
-                                HidInputConnection(sink, sentinel) { sel -> imm.updateSelection(view, sel, sel, -1, -1) }
-                            outAttrs.inputType = inputType
+                                HidInputConnection(sink) { sel -> imm.updateSelection(view, sel, sel, -1, -1) }
+                            outAttrs.inputType = EditorFlags.INPUT_TYPE
                             outAttrs.imeOptions = EditorFlags.IME_OPTIONS
                             outAttrs.initialSelStart = connection.cursor
                             outAttrs.initialSelEnd = connection.cursor
                             outAttrs.initialCapsMode = 0
-                            outAttrs.setInitialSurroundingText(if (sentinel) EditorFlags.SENTINEL else "")
-                            sink.onCall(ImeCall.SessionStart(outAttrs.inputType, outAttrs.imeOptions, sentinel))
+                            outAttrs.setInitialSurroundingText("")
+                            sink.onCall(ImeCall.SessionStart(outAttrs.inputType, outAttrs.imeOptions))
                             connection
                         }
                     }
