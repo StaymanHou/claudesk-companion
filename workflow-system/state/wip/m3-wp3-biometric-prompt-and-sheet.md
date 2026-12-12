@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP3 — Biometric prompt and the Mac password sheet
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete; commits 6c37d41, fdb9272, e90ee31 on local main, no remote: nothing is pushed yet)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple). The design is already fixed in `arch.md` → "Milestone 3 design detail" (Biometric prompt, UI) and in WBS 3.1–3.5, so a spec would repeat them.
 **WBS:** Milestone 3, WP3. Depends on WP2 (shipped daab893). WP4 (Unlock key) consumes it.
@@ -264,6 +264,13 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
     — evidence: `bash probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug …/codify3b` → exit 0, "drive-sheet: OK" (19/19, incl. "cleared a stored dummy first (debug app): the sheet reads 'Not set'", "the prompt shows 'Verify another way'", "the prompt offers Cancel"); debug HidService count 0 afterwards
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (534 unit tests, 0 failures); `bash probes/test-check-probes.sh` → exit 0, "73 passed, 0 failed" (114 s; runtimes.md updated)
 
+## Ship
+- **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`: verify-auto OK with 534 unit tests, 0 failures; guard self-tests 73/73; drive-sheet.sh 19/19). Nothing changed since.
+- **Linters and guards:** `verify-auto.sh` re-run at ship → exit 0, "verify-auto: OK". `probes/check-probes.sh` (hygiene) → exit 0, "checked 9 runtime names … OK".
+- **Cleanup:** working tree clean; no TODO/FIXME/debug prints in the feature's diff (the only `XXX` hits are `mktemp` templates).
+- **Release:** commits 6c37d41 (Phase 1), fdb9272 (Phase 2), e90ee31 (Phase 3) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
+- **Phone:** the debug app is in front, with its HID service off and its vault empty. The release app has no process: the operator taps it to get the keyboard link back.
+
 ## Test Triage — drive-sheet.sh "the prompt shows 'Try face again'" / "the prompt shows 'Cancel'"
 Classification: Obsolete test. The operator's P3.verify-human.2 decision ("keep as is") supersedes the plan's expectation that the options show as text on the prompt's first screen.
 Confidence: high
@@ -277,10 +284,10 @@ Evidence: codify3/ui.xml shows "Stored, StrongBox, 12 Dec 2026" and "Replace", a
 Action: the driver now starts from a known state. In a `.debug` package only (never release), when the sheet reads "Stored", it deletes the dummy through the sheet's own Delete → confirm dialog (banner-gated `dry_tap`, declared state change on the debug app's own vault) and checks "Not set". Every tap on a looked-up label goes through `tap_label`, which records a FAIL and stops when the label is missing.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (all three phases complete)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality against ship commit e90ee31 (feature range 6c37d41^..e90ee31)
 - **Blocked:** none
-- **Unvisited:** none
+- **Unvisited:** review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
