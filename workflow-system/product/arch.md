@@ -6,14 +6,14 @@ updated: 2026-12-12
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09, from `research.md`; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close) and **Milestone 3 (biometric login key) detailed** in "Milestone 3 design detail" (2026-12-12, from `research.md`). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
 - **Language: Kotlin** (current stable, K2 compiler). The app is built on Android-only system APIs (HID device, biometric + Keystore, speech, foreground services), and Kotlin is their first-class language. (research.md)
 - **UI: Jetpack Compose (Material 3), dark theme only**, matching Claudesk's always-dark rule. Compose's pointer-input APIs give the trackpad low-latency, multi-touch finger positions without a custom `View`.
 - **Bluetooth HID: platform `android.bluetooth.BluetoothHidDevice`** (Classic Bluetooth HID device role), with one combined keyboard + mouse report descriptor. No third-party Bluetooth library.
-- **Biometrics + secrets: `androidx.biometric` (`BiometricPrompt`, `BIOMETRIC_STRONG`) + an Android Keystore AES-GCM key.** See "Security model".
+- **Biometrics + secrets: `androidx.biometric` 1.4.0 (+ `biometric-compose`), its new launcher API (`rememberAuthenticationLauncher`, `AuthenticationRequest.Biometric` with `Strength.Class3(CryptoObject)`, the former `BIOMETRIC_STRONG`), + an Android Keystore AES-GCM key.** No `androidx.security:security-crypto` (deprecated). See "Security model" and "Milestone 3 design detail".
 - **Speech: platform `android.speech.SpeechRecognizer`**: on-device when available, else the default recognizer.
 - **SSH: none.** D1 picked Bluetooth HID (2026-12-09), so no SSH client library is added.
 - **Build:** Gradle (Kotlin DSL) with the wrapper checked in, **Android Gradle Plugin 9.5.x** with its **built-in Kotlin** (no `org.jetbrains.kotlin.android` plugin; `org.jetbrains.kotlin.plugin.compose` for the Compose compiler; the Kotlin version is the one AGP bundles unless something forces newer), **Compose BOM 2026.08.00 or newer** (needs compileSdk 37, AGP ≥ 9.1.1), version catalog (`gradle/libs.versions.toml`) with exact patch versions pinned at scaffold time. **minSdk 31** (`createOnDeviceSpeechRecognizer`, the Android 12 Bluetooth permission model), targetSdk/compileSdk = current stable. _[Confirmed by the operator at WP5, 2026-12-09: the Pixel 8a (API 37) installs it. The `<oneplus>` (Android 9) is out of product testing: it can't be a Bluetooth keyboard, hold the unlock key or dictate offline (`probes.md` §WP4 capability table), so lowering minSdk for it would buy layout checks only.]_
@@ -104,9 +104,9 @@ app/src/main/java/com/claudesk/companion/
   pointer/    Trackpad (UI), PointerSpeedSheet, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll / ScrollMapper / ReportPacer (pure), PointerController
   companion/  ClaudeskActions, HidClaudeskActions
   speech/     Dictation
-  secrets/    PasswordVault
-  unlock/     Unlocker, HidUnlocker (D1)
-  ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), companion/
+  secrets/    PasswordVault, VaultKey (Keystore), VaultBlob (pure: file format), PasswordRule (pure: allowed characters)  (M3)
+  unlock/     Unlocker, HidUnlocker (D1), UnlockKeys (pure: password → key items, never Enter)  (M3)
+  ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), unlock/ (UnlockKey, MacPasswordSheet) (M3), companion/
 app/src/test/  pure JVM tests (KeyMapper, PointerMotion and the trackpad maths, HidClaudeskActions sequences, descriptor bytes)
 scripts/verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-adb-input-safety.sh, check-ui-safe-area.sh, check-ime-bridge.sh, check-hid-hello.sh, lib-adb-guard.sh + lib-mac-focus.sh (the phone-side and Mac-side input guards), test-*.sh
 probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp6/; the throwaway M1 harness is archived at tag m1-probe-harness)
@@ -118,7 +118,7 @@ probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp
 - **Pointing:** finger position → 1€ filter → movement × `TrackpadGain` → `(dx, dy)` about 100 Hz → `HidItem.Pointer` → Mac cursor.
 - **Agent key N:** `CompanionMode` → `HidClaudeskActions.focusWorkspace(N)` → `sendChord(⌘⇧N)` → Claudesk promotes tile N.
 - **Dictation:** hold Dictate → `SpeechRecognizer` (on the phone) → final text → `deliverText` → ⌘⇧O → `sendText(text)`. The operator presses **Send** (⌘↵) separately: dictation never sends a prompt by itself, so a misrecognition can be fixed first.
-- **Cold-boot unlock (M3):** Unlock key → `BiometricPrompt` → Keystore decrypts → `Unlocker.unlock(pw)` → typed over HID, no Enter → the plaintext is zeroed.
+- **Cold-boot unlock (M3):** Unlock key (link ready to the paired Mac) → cipher initialised for decrypt → biometric prompt with that `CryptoObject` → Keystore decrypts `vault.bin` into a `CharArray` → `HidUnlocker` maps it to one redacted `HidItem.Secret` (no Enter, ever) → HID queue → the FileVault field → the plaintext and key arrays are zeroed. The operator presses ⏎ themselves.
 
 ## Milestone 2 design detail
 
@@ -180,15 +180,54 @@ Scope: the app skeleton, `HidService`, `KeyMapper`, `KeyboardMode`, the trackpad
 - **verify-self (agent):** install over adb; logcat wake lines; `ioreg -r -c IOHIDDevice` captured while the phone sends input; phone-typed text read back from a scratch TextEdit file: the ASCII corpus, the Option-sequence table, and chords like ⌘A / ⌘C / ⌘V in that file.
 - **verify-human (operator):** pairing from scratch; a ⌘⇧O / ⌘↵ check in `../claudesk-scratch` (the first phone-side Claudesk chords, carried over from M1); the **soak** (re-scoped at WP6, since our link doesn't idle: wakes after forced drops, such as Disconnect/Connect, Mac sleep or out of range, counted from the app's log by `probes/m2wp6/soak.sh`; a pass is no failed wakes, no unresolved connects, no send failures; the hour itself was deferred to dogfooding); **pointer feel** notes on the trackpad, and the speed default.
 
+## Milestone 3 design detail
+
+Scope: `PasswordVault`, `Unlocker`/`HidUnlocker`, the Unlock key and the Mac password sheet, from `research.md` (2026-12-12). Everything goes over the M2 HID link; nothing new reaches the network or the Mac's settings. **No new permission:** `USE_BIOMETRIC` is on the allowlist, and the `USE_FINGERPRINT` that `androidx.biometric` injects is removed with `tools:node="remove"` (the merged-manifest guard catches it if not; backlog SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT).
+
+### First: our own app at the FileVault screen (probe before building)
+WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours connects to the Mac itself and counts the link ready 300 ms after CONNECTED, and the unlocker sends the whole password as one burst (12 ms per report, as all typing). Before the vault UI is built, a cold-boot probe (operator-run: it reboots the agent's host) checks, with a **non-secret look-alike string** that has the real password's character classes:
+- the release app's link comes up at the FileVault screen and Gboard typing in Keyboard & mouse mode lands in the password field;
+- a **burst** of the same string, sent as one queue run the way the unlocker will (a debug-only trigger in the debug build, which then holds the HID role), arrives with no dropped or doubled character (count the dots, then ⏎ for one harmless wrong attempt).
+If the burst drops characters, the unlocker gets a per-key wait (a tunable `Wait` between keys); if the link doesn't come up, M3 goes back to research (the roadmap's fallbacks: SSH pre-boot was rejected under prior `never-trade-mac-security-for-convenience`, so it would be the operator's call).
+
+### PasswordVault (`secrets/`)
+- **Key (`VaultKey`):** alias `mac-password-v1`, AES-256, `GCM/NoPadding`, `setIsStrongBoxBacked(true)` (retry without it on `StrongBoxUnavailableException`), `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setUnlockedDeviceRequired(true)`. After generation the vault reads `KeyInfo.securityLevel` and stores it (`STRONGBOX` / `TRUSTED_ENVIRONMENT`) in `CompanionSettings` next to `passwordStoredAt`. Neither is secret.
+- **Blob (`VaultBlob`, pure):** one file `noBackupFilesDir/vault.bin` = version byte `1`, IV length byte (12), IV, ciphertext + GCM tag. Written to a temp file and renamed (never half-written). `clear()` overwrites the file with zeros, deletes it and deletes the key alias. No DataStore and no `EncryptedSharedPreferences` (deprecated) for the secret.
+- **States:** `Empty` / `Stored(securityLevel, storedAt)` / `Invalidated`. `KeyPermanentlyInvalidatedException` at cipher init (new fingerprint or face enrolled, or all removed) → `clear()` → `Invalidated`, shown as "Fingerprint or face enrollment changed. Set the Mac password again." until it is set again.
+- **Plaintext handling:** the plaintext exists as a `CharArray` (decrypt) and as the `TextFieldState` of the set screen. `withPassword` zeroes its array in a `finally`; the set screen clears its state on save and on leave. Never a `String`, never logged, never in an exception message. (A garbage-collected runtime can still keep copies; accepted, since the key needs a fresh biometric on an unlocked phone in hand.)
+
+### Biometric prompt
+- `androidx.biometric` **1.4.0** + `biometric-compose`: `rememberAuthenticationLauncher` with `AuthenticationRequest.Biometric(Strength.Class3(CryptoObject(cipher)))`. `MainActivity` stays a `ComponentActivity`. **No device-credential fallback** (condition 2: biometric only). Fallback if the new API misbehaves: the legacy `BiometricPrompt` class, which needs `MainActivity : FragmentActivity` (the M1 harness's setup).
+- **The prompt opens only on an explicit tap** (face-timing finding, backlog SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING): the operator is then looking at the phone.
+- **"Try face again"** is a custom fallback option in the prompt (1.4.0, Android 36.1+; the Pixel is API 37), next to Cancel. `CustomFallbackSelected` → re-initialise the cipher → launch again. Plan B, if the probe shows a relaunch doesn't restart the face sensor: a "Try again" button on our own screen after the prompt closes.
+- Prompt copy, Unlock: title "Unlock the Mac", subtitle "Types your Mac password. No Enter." Set: "Save the Mac password".
+- Errors map to the strip: cancelled → nothing; lockout → "Too many tries. Use the PIN to unlock the phone's biometrics, then try again"; invalidated → the `Invalidated` state above.
+
+### Unlocker (`unlock/`)
+- **`PasswordRule` (pure):** printable ASCII only (U+0020–U+007E), length 1–128. Anything else is refused **at set time** with a message naming the problem (control character, or a character outside ASCII), and checked again before typing. Why printable ASCII: M1 proved ASCII faithful at the FileVault screen; Return and Tab can't come from the password (condition 5); the FileVault screen falls back to the U.S. layout, so Option sequences there are unproven and not needed.
+- **`UnlockKeys` (pure):** password → `KeyMapper` key items. Unit test: for every allowed character, no item is Return, Tab or any key outside letters, digits, space and punctuation.
+- **`HidItem.Secret(keys)`:** one queue item for the whole password, so no other input interleaves and the dry-run summary is `secret: N keys` only (its `toString` is redacted; it never lists usages). The HID thread checks the link before each key and stops the run if it drops; the strip then says "Link dropped after N of M characters. Clear the field on the Mac." The key array is zeroed after the run, sent or not.
+- **After a run:** the strip shows "Password typed (N characters). Press ⏎ to log in." The Return key on the modifier row is right there. Nothing is ever pressed for the operator.
+
+### UI
+- **Unlock key** in Keyboard & mouse mode, next to Launch Claudesk. Enabled only when the vault is `Stored` **and** the link is ready (block, don't buffer: prior `visible-block-over-silent-buffer`). With no password stored, tapping it opens the Mac password sheet.
+- **Mac password sheet** (a bottom sheet, like the Speed panel): state (`Not set` / `Stored, StrongBox, <date>` / `Enrollment changed: set again`), **Set** or **Replace** (an `OutlinedSecureTextField` with a reveal toggle, then the biometric prompt that encrypts), and **Delete** behind a confirmation dialog (prior `confirm-destructive-actions`). Replace needs no dialog: it is a deliberate entry plus a biometric. One field with a reveal toggle, no "type it twice": the operator is storing an existing password, not inventing one, and a typo shows itself at the first unlock.
+- **`FLAG_SECURE`** on the window while the sheet is open, cleared when it closes: no screenshot and no Recents thumbnail of a revealed password. (A sheet is its own window, so the flag is set on the sheet's window and on the activity's.) In the debug dry run the sheet repeats `HidHub.DRY_RUN_BANNER` (M2 rule for sheets).
+
+### M3 verification additions
+- **verify-auto:** `PasswordRule`, `UnlockKeys`, `VaultBlob` (round trip, truncated, wrong version), the vault state machine over a fake cipher, `HidItem.Secret` redaction; the merged-manifest guard (no `USE_FINGERPRINT`).
+- **verify-self (agent, no real password ever):** install over adb; logcat key-creation line `vault key security=STRONGBOX perUse=true invalidateOnEnroll=true unlockedDeviceRequired=true` (from `KeyInfo`); the Unlock key disabled with no password / no link (uiautomator); `dumpsys window` shows `FLAG_SECURE` while the sheet is open; no password or key usage in logcat across a dry-run unlock (operator sets a **dummy** password for that run, since the agent can't pass a biometric).
+- **verify-human (operator):** set / replace / delete with fingerprint and with face, incl. "Try face again"; enrollment invalidation (enroll a test finger, see "set again", remove it); the **cold boot**: FileVault unlocked from the phone, ⏎ pressed separately, desktop reached. The agent writes the steps first, since the cold boot restarts its host.
+
 ## Security model
 
 Prior `never-trade-mac-security-for-convenience` and the five grill conditions (vision principle 5):
 
-1. **Hardware-backed key:** AES-256-GCM Keystore key, `setIsStrongBoxBacked(true)`, falling back to TEE only if StrongBox is unavailable. The app records which one it got and shows it in settings.
+1. **Hardware-backed key:** AES-256-GCM Keystore key, `setIsStrongBoxBacked(true)`, falling back to TEE only if StrongBox is unavailable. The app records which one it got and shows it in settings. Also `setUnlockedDeviceRequired(true)` (M3 research): Keystore refuses the key while the phone is locked.
 2. **A fresh strong biometric on every use:** `setUserAuthenticationRequired(true)` + `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` (timeout 0 means per-operation, bound to a `CryptoObject`). **Both fingerprint and face are accepted** (operator, 2026-12-09, WP4b: both are `BIOMETRIC_STRONG` on the Pixel 8a and both unlocked the per-use StrongBox key). Because the face sensor may stop before it sees a face, the Unlock key opens the prompt only on an explicit tap and offers "try face again" (backlog SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING).
 3. **New biometric enrollment invalidates the key:** `setInvalidatedByBiometricEnrollment(true)`. On `KeyPermanentlyInvalidatedException` the vault clears itself and asks for the password to be set again.
 4. **Never backed up:** `android:allowBackup="false"` plus `dataExtractionRules` excluding everything. The ciphertext lives in app-private storage only.
-5. **Only to the paired Mac, never with an automatic Enter (HID path):** the Unlock key is enabled only while `HidState == Connected(pairedMac)`.
+5. **Only to the paired Mac, never with an automatic Enter (HID path):** the Unlock key is enabled only while the link is ready to the paired Mac (as built in M2, `HostPolicy` drops any other host, so a ready link *is* the paired Mac). **No Enter can come from the password itself either:** `PasswordRule` accepts printable ASCII only (U+0020–U+007E), because `KeyMapper` turns `\n`/`\r` into Return and `\t` into Tab (M3 research). A mis-aimed press types into whatever the Mac has focused but never submits it (vision: the reason for this condition).
 
 **Permission minimalism, enforced mechanically:** in M2–M4 the manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (for discoverability), `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` is forbidden through M4** (D1 = Bluetooth HID, 2026-12-09). `scripts/check-manifest-permissions.sh` checks the **merged** manifest of the built APK (`aapt2 dump permissions` on `app/build/outputs/apk/…`, because libraries can inject permissions) against this allow-list and is part of `verify-auto.sh`. `scripts/check-release-signing.sh` fails any release APK not signed by the key pinned in `scripts/release-cert.sha256`.
 
@@ -229,6 +268,11 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **Soft-keyboard bridge through our own `InputConnection`, not key events** (2026-12-09, research): Gboard writes text via `commitText`/composing, not key events, so the keyboard mode owns the `InputConnection` and keeps no local text. Spiked first in M2; the diffed text field is the fallback.
 - ~~**Wake on demand buffers input, with a timeout** (2026-12-09)~~ **Superseded 2026-12-11 (M2 WP3, operator):** **block, don't buffer.** Buffered keys flushed at Bluetooth CONNECTED reached the Mac only partly (it drops the first reports right after a connection). Now the link counts as ready only when the Mac can take keys; the app connects by itself while its UI is in front; input controls are disabled until ready, and nothing is queued (prior `visible-block-over-silent-buffer`). Also measured: our link doesn't idle off by itself (it stayed up 11+ min), and the operator chose to keep it up.
 - **Trackpad, not trackpoint** (operator, 2026-12-12, M2 WP5 verify-human): position control with a mild speed-based gain and a 1€ filter; two-finger scroll; **a tap on the pad does nothing**; **dedicated Left/Right click buttons** (operator). Why: the operator expects the phone to feel like the laptop trackpad they know, where the pointer follows the finger and stops when it stops, not like a game joystick. Rejected: the TrackPoint-style rate control with optional negative inertia that M2 research had proposed.
+- **M3 biometric API: `androidx.biometric` 1.4.0's launcher API, not the legacy `BiometricPrompt`** (2026-12-12, research): it takes a `ComponentActivity` (ours), is Compose-native, and offers a custom "Try face again" fallback in the prompt on Android 36.1+. The legacy class plus `FragmentActivity` is the fallback.
+- **The stored password is printable ASCII only** (2026-12-12, research): `KeyMapper` maps newline to Return and tab to Tab, so allowing control characters could break condition 5. Refused at set time, with a message.
+- **The password is one redacted queue item (`HidItem.Secret`)**: no interleaving, no usages in logs or the dry-run summary, zeroed after the run.
+- **The ciphertext is a file in `noBackupFilesDir`, not DataStore or `EncryptedSharedPreferences`** (2026-12-12, research): `security-crypto` is deprecated and points to Keystore + `File`; one blob needs no serializer, and `clear()` deletes it exactly.
+- **A mis-aimed Unlock is guarded by copy, not detection** (2026-12-12): HID can't tell the FileVault screen from a logged-in desktop. The vision's condition 5 (no Enter) already accepts that a mis-aimed press types into the focused field without submitting it; the prompt subtitle and the post-run strip say what happened. Common-sense default; no prior governs it.
 - **US ANSI layout assumption** for HID text: the operator's Mac layout, confirmed live in M1. Untypable characters are reported, never dropped.
 
 ## Open decisions
@@ -257,3 +301,7 @@ The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a
 ## Revision 2026-12-12 (M2 cycle close: resync to the code)
 
 `product-finalize` checked this doc against the built app. No design changed. The edits record what the code shows: `HidHub`/`HidItem` and the pure link classes (`LinkController`, `HostPolicy`, `IdleStopPolicy`, `UiPresence`) in the package layout; the `settings/` package; `HidState.Connected` carries no device; the gate's input-safety pins; the 10-minute idle stop; the click hold lasting until lift (WP6); the soak re-scoped to wakes after forced drops; and that our link stays up rather than idling off.
+
+## Revision 2026-12-12 (Milestone 3 detail)
+
+Added "Milestone 3 design detail" from the M3 research pass (`research.md`): a cold-boot probe of our own app (per-key and burst) before the vault UI; `PasswordVault` with a StrongBox per-use key plus `setUnlockedDeviceRequired`, a versioned blob file in `noBackupFilesDir`, and an `Invalidated` state; `androidx.biometric` 1.4.0's launcher API with a "Try face again" fallback; `PasswordRule` (printable ASCII only, so no Return or Tab can come from the password); `HidItem.Secret` (one redacted, zeroed queue item); the Unlock key and the Mac password sheet (`FLAG_SECURE`, Delete behind a dialog); M3's verify additions. Security model: condition 1 gains `setUnlockedDeviceRequired`, condition 5 the character rule. No change to the milestone boundaries, the permission allowlist or the forward-compatibility seams.
