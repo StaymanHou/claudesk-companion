@@ -271,6 +271,44 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
 - **Release:** commits 6c37d41 (Phase 1), fdb9272 (Phase 2), e90ee31 (Phase 3) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
 - **Phone:** the debug app is in front, with its HID service off and its vault empty. The release app has no process: the operator taps it to get the keyboard link back.
 
+## Code-Quality Review
+*m3-wp3-biometric-prompt-and-sheet — ship e90ee31, range 6c37d41^..e90ee31, 2026-12-12. 0 CRITICAL / 2 MAJOR / 7 MINOR; all auto-backlogged (drive_mode=autopilot).*
+
+
+### Strengths
+- `PasswordVault` no longer throws for expected failures. It returns sealed results (`BeginStore` / `StoreResult` / `BeginUnlock` / `UnlockResult` / `ClearResult`), and `FakeVaultKeyStore`'s `refuse*`/`vanish`/`invalidate` knobs drive about 30 new tests through every failure path. This fully settles the WP2 review MAJORs and follows CLAUDE.md's "errors as sealed results" rule.
+- Stale-session guards: `StoreSession.base`, the `used` flag, and "refuse rather than invalidate" when the session's slot isn't the current one. Each race (Unlock before Replace, Unlock before Delete, Set before Set) has its own test.
+- `KeystoreFailures.classify` is a pure classifier that walks the cause chain, is capped against cause cycles, and is tested for keystore2's wrapped invalidation. A key nobody can decrypt is never kept by mistake.
+- The plaintext is never a `String`. `PasswordRule.check(CharSequence)` checks the live field with no copy, logs carry only `logName`, and the `LoggingKeyStore` wrapper keeps logcat-facing code out of `VaultKey`. `VaultHub` is the single vault owner, with the reason written down.
+- Disciplined device and script tooling:
+  - `drive-sheet.sh` makes every tap through `dry_tap`, deletes a stored dummy only in a `.debug` package, and has an offline self-test (`test-drive-sheet.sh`, `secure_windows.py`) wired into `test-check-probes.sh`;
+  - the safe-area guard now handles dumps rooted at a dialog or sheet, with regression cases.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:91-112] `begin()` has no `try/finally` around `withContext(Dispatchers.Default) { v.beginStore() }`. If the sheet is closed during `beginStore` (StrongBox keygen, or the "Try face again" re-begin), the coroutine resumes with `CancellationException`: the `password` CharArray copied at Save is never zeroed, and the new key in the free slot is never abandoned. `onDispose` can't catch it because `pending.put` hasn't run yet. — *Why it matters: the security rule is that the plaintext copy is "zeroed when done". This is a realistic window (tap Save, then swipe the sheet down) on the one path the unit tests can't reach, and the fix is cheap: zero in `finally` unless the array was handed to `pending`.*
+- [app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:85-160] The Set flow's controller is untested procedural code inside the composable: `busy`, `PendingStore` take/put, the `GateRef` re-entry, retry vs. zero vs. store, and the dispose cleanup. `PasswordSheetModel` holds only strings and predicates, and the WIP records "no unit test drives the TryAgain relaunch" (P3.vs.2). — *Why it matters: CLAUDE.md says "pure logic stays pure and unit-tested", and this is the logic that guards zeroization (see above). WP4's Unlock flow (begin → prompt → `withPassword`) needs the same choreography. Pulling it into a plain controller class now, with the gate and the vault as interfaces, avoids copying an untested pattern into the higher-stakes Unlock path.*
+
+**MINOR**
+- [app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:207,210,278,282] A reused or stale session returns `Failed(VaultFailure.KEYSTORE)`, so the UI shows "The phone's key store refused. Try again" for what is really a race or misuse in the caller. — *Why it matters: a dedicated `STALE` reason would keep the message accurate and make WP4 caller bugs easy to see in logs.*
+- [app/src/main/java/com/claudesk/companion/secrets/VaultKey.kt:44-48] `generate` maps every `InvalidAlgorithmParameterException` and `IllegalStateException` to `NO_BIOMETRIC` (or `DEVICE_LOCKED`), bypassing `KeystoreFailures.classify`. — *Why it matters: any other parameter or state failure tells the operator to "Set up a fingerprint or face first", and the classification is split between two places.*
+- [app/src/main/java/com/claudesk/companion/ui/password/PasswordSheetModel.kt:21,31] The `Invalidated` copy says "Enrollment changed", but `VaultState.Invalidated` also covers a key that is gone (screen lock removed), an unreadable blob, and a partly failed Delete (`clear()` → `refresh()` → `invalidate()`, PasswordVault.kt:320). — *Why it matters: in those cases the state line misleads the operator.*
+- [app/src/main/java/com/claudesk/companion/secrets/BiometricGate.kt:38,60,63] `NO_CRYPTO = -1` stands for two things: a success with no cipher, and an error with no code. Both show as "error -1". — *Why it matters: the two causes can't be told apart in logcat when it happens.*
+- [app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt (abandon)] There is no public way to abandon a `StoreSession` after the prompt is cancelled. Its new key stays in the Keystore until the next process start, because `refresh()` now runs only at construction. — *Why it matters: harmless today (the next `beginStore` regenerates that alias), but it contradicts the class doc ("a key with no blob … is deleted"); a `cancel(session)` would also simplify the sheet's cleanup.*
+- [app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:144] `gateRef.gate = gate` writes a field during composition. — *Why it matters: a side effect in the composition body. `SideEffect { … }` is the idiom, and the indirection disappears with the controller extraction above.*
+- [probes/m3wp3/drive-sheet.sh:208-209] The no-blob check reports `ok` whenever the `run-as … ls` output lacks `vault-`, including when `run-as` itself fails. — *Why it matters: an environment failure reads as a pass. Check the exit code or that the directory is present.*
+
+### Assessment
+A well-built feature that leaves `secrets/` better than it found it. The vault's failure surface is now explicit, exhaustive and tested, the Keystore classification is pure and reasoned, and the stale-session guards close real concurrency holes before WP4 adds a second caller. The security discipline (no `String`, counts and states only in logs, `FLAG_SECURE` on every window, deletion only in the debug package) is consistent across the app and the device driver.
+
+The debt is in the UI layer. `MacPasswordSheet` holds a small but security-relevant state machine inline in the composable, with no tests. Its one concrete gap is the unzeroed copy when the sheet closes during `beginStore`, and WP4 is likely to copy the pattern. Extracting that controller before WP4 is the main refactor worth doing; the rest are small accuracy fixes to messages and error codes.
+
+### If you disagree
+Operator: dismiss any finding by editing this section in the WIP file and marking the line `[DISMISSED]` before `feature-finalize` archives the WIP.
+
 ## Test Triage — drive-sheet.sh "the prompt shows 'Try face again'" / "the prompt shows 'Cancel'"
 Classification: Obsolete test. The operator's P3.verify-human.2 decision ("keep as is") supersedes the plan's expectation that the options show as text on the prompt's first screen.
 Confidence: high
@@ -284,10 +322,10 @@ Evidence: codify3/ui.xml shows "Stored, StrongBox, 12 Dec 2026" and "Replace", a
 Action: the driver now starts from a known state. In a `.debug` package only (never release), when the sheet reads "Stored", it deletes the dummy through the sheet's own Delete → confirm dialog (banner-gated `dry_tap`, declared state change on the debug app's own vault) and checks "Not set". Every tap on a looked-up label goes through `tap_label`, which records a FAIL and stops when the label is missing.
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality against ship commit e90ee31 (feature range 6c37d41^..e90ee31)
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 0 CRITICAL / 2 MAJOR / 7 MINOR, auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality, finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none
 
 ## Discoveries

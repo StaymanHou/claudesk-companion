@@ -1,5 +1,15 @@
 # Backlog
 
+## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
+- **Pointer:** 9 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`.
+  - 2 MAJOR:
+    - the sheet's `begin()` leaves the Save copy unzeroed (and the new key un-abandoned) if the sheet closes during `beginStore`;
+    - the Set flow's controller is untested code inside the composable.
+  - 7 MINOR: a `STALE` failure reason; `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning; no public `cancel(session)`; a write during composition; a `run-as` failure that reads as a pass in drive-sheet.sh.
+- **Priority:** medium (MAJORs), low (MINORs)
+- **Status:** pending
+- **Pickup shape:** the 2 MAJORs are one refactor of `ui/password/`: extract a tested controller (zero in `finally`, cancel on dispose). Do it **at the start of M3 WP4**, whose Unlock flow reuses the same begin → prompt → use choreography.
+
 ## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
 - **Pointer:** 8 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The arch-drift MINOR was resolved by WP2's finalize.
   - 4 MAJOR: Keystore failures other than invalidation escape raw (incl. a nullable cast); no single vault owner (a second instance deletes an in-flight key); `check-vault-selftest.sh` has no committed self-test; failures are thrown, not sealed results.
