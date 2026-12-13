@@ -6,7 +6,7 @@ updated: 2026-12-13
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close) and **Milestone 3 (biometric login key) detailed** in "Milestone 3 design detail" (2026-12-12, from `research.md`; **built** 2026-12-13, go, provisional until a cold boot is reported, and resynced at the M3 cycle close). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close) and **Milestone 3 (biometric login key) detailed** in "Milestone 3 design detail" (2026-12-12, from `research.md`; **built** 2026-12-13, go, provisional until a cold boot is reported, and resynced at the M3 cycle close) and **Milestone 4 (companion mode over Bluetooth) detailed** in "Milestone 4 design detail" (2026-12-13, from `research.md`). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -81,17 +81,17 @@ flowchart LR
   | Action | Hotkey |
   |---|---|
   | `focusWorkspace(n)` | ⌘⇧1–⌘⇧9 (promote the Nth filmstrip tile) |
-  | `focusPrompt()` | ⌘⇧O (Prompt panel) |
+  | `focusPrompt()` | ⌘⇧O-based sequence chosen by M4 probe 1 (a bare ⌘⇧O doesn't refocus a Prompt panel already in front; see "Milestone 4 design detail") |
   | `sendPrompt()` | ⌘↵ |
-  | `deliverText(text)` | `focusPrompt()` then `sendText` |
+  | `deliverText(text)` | `focusPrompt()` then one `HidItem.TextRun` |
 
   This interface is the **stable seam** for M5, where a `LinkClaudeskActions` can replace or augment it. It plays the role Claudesk's own `CcSession` trait plays.
 - **`CompanionMode`** (`ui/companion/`): the control surface:
   - nine agent keys labelled by slot (no status until M5);
-  - Prompt, Send, Dictate;
+  - Prompt, Send, Dictate, and a draft panel with token keys and Deliver;
   - arrows, Enter, Esc;
-  - a "used / missed" note for tuning the button set (the M4 deliverable).
-- **`Dictation`** (`speech/`): wraps `SpeechRecognizer`. It chooses the on-device recognizer when `isOnDeviceRecognitionAvailable` and `checkRecognitionSupport` allow it, otherwise the default one, and records which ran. Push-to-talk (hold) and tap-to-toggle. The final text goes to `ClaudeskActions.deliverText`. Nothing is sent before the operator releases or stops.
+  - a usage record (per-key counts) for tuning the button set (the M4 deliverable).
+- **`Dictation`** (`speech/`): a pure `DictationSession` over a `RecognizerPort` (adapter: `SpeechRecognizer`, on-device first, else the default one, recording which ran). Tap to start, tap to stop; continuous capture into a streaming, editable phone-side draft, with `VocabularyFixups`. The draft goes to `ClaudeskActions.deliverText` only on **Deliver**, and Send stays its own press. Revised 2026-12-13 (M4); see "Milestone 4 design detail".
 - **`PasswordVault`** (`secrets/`): stores one secret (the Mac login password) under the security model below. **As built (M3 WP2):** the biometric prompt sits outside the vault. `beginStore()` → prompt with its cipher → `store(session, CharArray)`; `beginUnlock()` → prompt → `withPassword(session) { pw -> … }` (the plaintext exists only inside the callback, as a `CharArray` zeroed after); `clear()`; `state: StateFlow<VaultState>` (`Empty` / `Stored` / `Invalidated`). It has no Android imports: `VaultKey` (the Keystore) and `FileBlobStore` sit behind interfaces.
 - **`Unlocker`** (`unlock/`, **interface**): `unlock(password: CharArray)`. D1 (2026-12-09) picked Bluetooth HID, so the one implementation is `HidUnlocker`: it types the password over HID through `HidService`'s report queue, with **no Enter**. No SSH or dongle implementation is built.
 
@@ -99,14 +99,14 @@ flowchart LR
 
 ```
 app/src/main/java/com/claudesk/companion/
-  hid/        HidService, HidHub, HidItem, HidState, LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), KeyMapper, HidDescriptor, PointerSink
+  hid/        HidService, HidHub, HidItem, HidState, SecretRun → KeyRun (shared by Secret and TextRun, M4), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), KeyMapper, HidDescriptor, PointerSink
   settings/   CompanionSettings (DataStore)
   pointer/    Trackpad (UI), PointerSpeedSheet, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll / ScrollMapper / ReportPacer (pure), PointerController
-  companion/  ClaudeskActions, HidClaudeskActions
-  speech/     Dictation
+  companion/  ClaudeskActions, HidClaudeskActions, KeyUsage (M4)
+  speech/     DictationSession (pure), RecognizerPort, AndroidRecognizer, VocabularyFixups (pure)  (M4)
   secrets/    PasswordVault, VaultKey (Keystore), VaultBlob (pure: file format), PasswordRule (pure: allowed characters)  (M3)
   unlock/     Unlocker, HidUnlocker (D1), UnlockKeys (pure: password → key items, never Enter)  (M3)
-  ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), unlock/ (UnlockKey, MacPasswordSheet) (M3), companion/
+  ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), unlock/ (UnlockKey, MacPasswordSheet) (M3), companion/ (CompanionMode, AgentKeys, NavCluster, DraftPanel, TokenRow, UsageView) (M4)
 app/src/test/  pure JVM tests (KeyMapper, PointerMotion and the trackpad maths, HidClaudeskActions sequences, descriptor bytes)
 scripts/verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-adb-input-safety.sh, check-ui-safe-area.sh, check-ime-bridge.sh, check-hid-hello.sh, lib-adb-guard.sh + lib-mac-focus.sh (the phone-side and Mac-side input guards), test-*.sh
 probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp6/; the throwaway M1 harness is archived at tag m1-probe-harness)
@@ -117,7 +117,8 @@ probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp
 - **Typing:** IME commit → `KeyboardMode` → `HidService.sendText` → `KeyMapper` → report queue → Bluetooth HID → the Mac's focused app.
 - **Pointing:** finger position → 1€ filter → movement × `TrackpadGain` → `(dx, dy)` about 100 Hz → `HidItem.Pointer` → Mac cursor.
 - **Agent key N:** `CompanionMode` → `HidClaudeskActions.focusWorkspace(N)` → `sendChord(⌘⇧N)` → Claudesk promotes tile N.
-- **Dictation:** hold Dictate → `SpeechRecognizer` (on the phone) → final text → `deliverText` → ⌘⇧O → `sendText(text)`. The operator presses **Send** (⌘↵) separately: dictation never sends a prompt by itself, so a misrecognition can be fixed first.
+- **Dictation (M4):** tap Dictate → `SpeechRecognizer` (on the phone) → partials and committed segments → `VocabularyFixups` → the editable draft (+ token keys) → tap Dictate to stop → **Deliver** → `deliverText` → `focusPrompt()` (probe 1's sequence) → one `HidItem.TextRun` with progress and Stop → the Deliver key offers **Send ⌘↵** for 60 s. Dictation never sends a prompt by itself, so a misrecognition can be fixed first.
+- **Agent key N → menu answer (M4):** ⌘⇧N promotes tile N, and Claudesk focuses its CC terminal → ↑/↓ and Enter pick an `AskUserQuestion` option directly.
 - **Cold-boot unlock (M3):** Unlock key (link ready to the paired Mac) → cipher initialised for decrypt → biometric prompt with that `CryptoObject` → Keystore decrypts the stored blob (`vault-a.bin` or `vault-b.bin`) into a `CharArray` → `HidUnlocker` maps it to one redacted `HidItem.Secret` (no Enter, ever) → HID queue → the FileVault field → the plaintext and key arrays are zeroed. The operator presses ⏎ themselves.
 
 ## Milestone 2 design detail
@@ -244,6 +245,97 @@ WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours con
 - **verify-human (operator):** set / replace / delete with fingerprint and with face, incl. "Try face again"; enrollment invalidation (enroll a test finger, see "set again", remove it); the **cold boot**: FileVault unlocked from the phone, ⏎ pressed separately, desktop reached. The agent writes the steps first, since the cold boot restarts its host.
 - **As run (WP5, 2026-12-13):** the release build and the real password, set by the operator; the five conditions recorded in `probes.md` §M3 acceptance. Enrollment invalidation rests on WP4b + `KeyInfo` (the operator skipped a re-demo), and the cold boot was accepted on trust (above). **For the real password, a `secret:`/`sent N/M` count is its length:** record only full or short, never the number (WP5 review).
 
+## Milestone 4 design detail
+
+Scope: **Companion mode.** It has agent keys 1–9, Prompt, Send, arrows, Enter, Esc and a **Dictate** key, plus the "used / missed" record that tunes the button set. Source: `research.md` (2026-12-13) and backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS.
+- **Everything goes over the M2 HID link through Claudesk's existing hotkeys.** No Claudesk change, and nothing goes to Claudesk's inbox in M4 (roadmap).
+- **No new permission:** `RECORD_AUDIO` is already on the allow-list, and `INTERNET` stays forbidden.
+- **No new library:** platform `SpeechRecognizer`, Compose's built-in haptics.
+
+### First: two probes before building on them
+1. **The Prompt-focus sequence** (Mac side, `../claudesk-scratch`, needs the **operator's greenlight**: chords and a few typed characters on the shared Mac, about 3 min).
+   - Why: `PromptPanel` focuses its editor only when it *becomes* the front panel (`autoFocus={visible && panelFront}` → `@uiw/react-codemirror` focuses on the change). An agent key's promotion focuses the **CC terminal** (`Workspace.tsx` QoL-WP3). So right after an agent key, with Prompt already in front, a bare ⌘⇧O leaves focus in CC and the text would land in CC's own input line (`research.md` → Claudesk facts).
+   - The probe tries chord sequences from four starting states: CC terminal focused with Prompt in front; another panel in front; the Prompt editor already focused; a workspace whose only panel is Prompt (remote, M17 WP6). It records which sequence leaves the caret in the Prompt editor in each.
+   - Candidates: ⌘⇧O alone; ⌘⇧D or ⌘⇧T then ⌘⇧O (leave and come back, so the focus change fires); the same with a short `Wait` between.
+   - It also checks that a plain Return in the Prompt editor is a newline, not Send (the draft's newline token relies on it).
+   - **Outcome rule:** a sequence that works from every state becomes `focusPrompt()`. If some state has none (likely the remote workspace), Deliver is still allowed but its copy names the assumption ("Typing into the Prompt panel — click it first if the caret is elsewhere"). The Claudesk-side fix ("⌘⇧O always focuses the editor") is noted for M5's `feature-request` (see "Forward compatibility").
+2. **Long HID text runs and the recognizer on the Pixel** (phone side; the burst half needs the Mac as well, so it rides with probe 1's greenlight):
+   - **Burst fidelity:** a ~1,500-character ASCII + Option-layer text typed into a scratch TextEdit at the M2 key timing (press, 12 ms, release, 12 ms), diffed with `probes/wp1/diff-corpus.sh`. If characters are lost, add a pace between keys like `SecretRun`'s and re-run. The pace is a constant.
+   - **Recognizer:** on the Pixel's **on-device** recognizer, check `EXTRA_SEGMENTED_SESSION` (one session across pauses?), `EXTRA_PARTIAL_RESULTS` (how often?), `EXTRA_BIASING_STRINGS` (does "Claudesk" come out right?), `EXTRA_AUDIO_SOURCE` (can a debug build feed it a recorded file? See "M4 verification additions"), and the default recognizer as fallback.
+   - **WER:** re-measured on the WP4 prompt set with `probes/wp4/score-dictation.sh`, on-device and default, in airplane mode and online. The bar is the operator's 2026-12-08 verdict: 12–14 % with streaming and a separate Send is good enough.
+
+### Companion mode (`ui/companion/`)
+- **`Mode.Companion("Companion")`** joins the enum after Keyboard & mouse. The selected mode is remembered across launches (`CompanionSettings.lastMode`), which gives `Mode.fromName` its production caller (closes a WP1 MINOR).
+- **Layout (portrait, one thumb; exact sizes and spacing go to the feature spec, with a mockup if the options are spatial):**
+  - **Agent keys:** a 3×3 grid labelled 1–9 (slot labels; no status until M5).
+  - **Nav cluster:** ↑ ↓ ← →, Enter, Esc. Arrows repeat while held (the M2 `KeyRepeat.during`, cancelled in a `finally`).
+  - **Prompt row:** Prompt (`focusPrompt()`), **Dictate** (the largest key), Send (⌘↵).
+  - Big, separated keys, because Enter and the agent keys are live input to yolo-mode CC sessions (common sense; `confirm-destructive-actions` does not govern a key that is undone by the next keystroke, so no dialog).
+- **Block, don't buffer** (prior `visible-block-over-silent-buffer`): every key is disabled until the link is ready, exactly as in Keyboard & mouse mode, and refused while a text or secret run types.
+- **Haptics:** `LocalHapticFeedback` with `VirtualKey` per press and `Reject` on a refused press. No `VIBRATE` permission; the merged-manifest guard confirms that.
+- **The usage record (the M4 deliverable "used / missed"):** each press is counted per key (`agent1`…`agent9`, `prompt`, `send`, `dictate`, `deliver`, `up`…, `enter`, `esc`, each token key) in DataStore, and logged as `companion key=<name>`: key names only, never text. A small **Usage** view in Companion mode lists the counts and offers "Copy". The "missed" half is the operator's dogfood feedback. This follows the memory "lead with agent evidence": passive capture plus feedback, no logging sessions.
+
+### `ClaudeskActions` / `HidClaudeskActions` (M4 as built from the M2 seam)
+| Action | Sequence |
+|---|---|
+| `focusWorkspace(n)` | ⌘⇧n (1–9). Claudesk then focuses that workspace's CC terminal, so the nav keys answer CC menus directly. |
+| `focusPrompt()` | **the sequence chosen by probe 1** |
+| `sendPrompt()` | ⌘↵ (only works while the Prompt panel is in front; Claudesk ignores it elsewhere) |
+| `deliverText(text)` | `focusPrompt()`, then one `HidItem.TextRun` (below). Never followed by ⌘↵. |
+| `arrow(dir)`, `enter()`, `escape()` | the bare keys |
+
+All sequences are pure and unit-tested (arch → "Pure logic stays pure"). Companion UI calls only `ClaudeskActions`.
+
+### `HidItem.TextRun` (`hid/`): long text as one stoppable item
+- **Why:** `HidHub.sendText` queues one `Key` item per character, which is right for Gboard's per-keystroke commits. A dictated prompt can run to thousands of characters: about 24 ms each at the M2 timing, so roughly 15 s for a median prompt and up to 3 min for the longest seen. It needs progress, a Stop, and nothing else interleaving.
+- **Shape:** like `HidItem.Secret`, one queue item typed by a shared run loop (`SecretRun`'s loop generalized to `KeyRun`).
+  - Pacing is a per-kind constant: the secret keeps 40 ms, and text uses probe 2's value.
+  - It stops at the first failed `sendReport`.
+  - It checks a **cancel flag** between keys.
+  - It reports progress (`typed / total`) on a `StateFlow` and finishes exactly once (`Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`).
+- **While it runs:** `HidHub` refuses other input with "Typing the prompt — nothing else sent" (the M3 rule, generalized), and the strip shows progress with a **Stop**.
+- **Logs:** counts only (`text: N keys`, `HID text: sent N/M`), never characters. The dry run logs `HID dry-run: text: N keys`.
+- **Untypable characters** (emoji, anything outside `KeyMapper`'s ASCII + U.S. Option layer) are flagged **in the phone draft before Deliver**, so the operator can fix them. Anything still left at Deliver is named on the strip, never dropped silently (the M2 `TypeResult` rule).
+- **If the UI leaves mid-run**, the run continues; stopping halfway would leave half a prompt. Stop is in the strip and on the Companion screen. Prior `visible-block-over-silent-buffer` governs only *queuing for later*, not finishing a run already in progress, so the over-infer guard applies.
+
+### Dictation (`speech/`)
+- **Shape: a streaming, editable draft on the phone, typed into the Prompt panel only on Deliver.** Partials never stream to the Mac: each revision would cost backspaces over HID, and a drop would leave half a prompt. Send stays a separate press (Key Decision "Dictation never auto-sends").
+- **`DictationSession` (pure state machine)** over a `RecognizerPort` interface. States: `Idle` / `Listening(committed, partial)` / `Stopped` / `Failed(reason)`. Its tests drive fake recognizer events.
+- **`AndroidRecognizer` (the port's adapter):**
+  - Main thread only, and `destroy()` on every exit.
+  - On-device recognizer when `isOnDeviceRecognitionAvailable` allows it, else the default one. Which ran is shown and logged.
+  - Accept the first `ok` from `checkRecognitionSupport` and ignore the rest (WP4b: the default recognizer calls back three times).
+  - Long-form capture: `EXTRA_SEGMENTED_SESSION` if probe 2 confirms it, otherwise restart-per-segment (proven on the `<oneplus>`). Both sit behind the same port, so the choice is one switch.
+  - `EXTRA_PARTIAL_RESULTS` on, and the view works with sparse partials.
+  - `EXTRA_BIASING_STRINGS` with the product terms where supported.
+- **`VocabularyFixups` (pure):** a phone-side map applied to each committed segment ("cloud desk" → "Claudesk", "profile vault" → "FileVault", "tile scale" → "Tailscale", "a tv" → "adb", …). Matching is whole-word and case-aware, and the map is a constant list in v1. Unit-tested.
+- **Controls:**
+  - **Tap Dictate to start, tap to stop.** Hold-to-talk isn't in the first cut: the operator's prompts are long (median ~104 words), and the used/missed record will show whether it's missed.
+  - **The draft panel** replaces the agent-key grid while a draft exists and stays reachable from it. It holds the live draft in a **bounded, auto-scrolling** area (the WP4 lesson). Committed text is editable with the phone's own keyboard: a **local** field with suggestions on, unlike Keyboard mode's HID bridge, because nothing in it reaches the Mac until Deliver. The current partial shows as a pending tail at the end of the draft.
+  - **Token keys** insert at the caret: `1`–`5`, `A`–`C`, `vh`, and **newline**, a literal line break that is never Send. The set comes from the backlog measurement.
+- **Deliver, then Send under the thumb** (`[PRIOR: next-step-under-the-thumb]`, it agrees with the common-sense default):
+  - **Deliver** runs `deliverText(draft)`.
+  - When the run finishes fully, the Deliver key reads **"Send ⌘↵"** for 60 s. The offer ends on that tap, after 60 s, on other input (`HidHub.inputSeq`) or on a link drop, the same rules as M3's "⏎ Log in".
+  - The standing Send key still works at any time.
+- **Draft lifetime:**
+  - A draft survives a stopped or dropped delivery (retry) and process death (saved state).
+  - **Discard asks first** (`[PRIOR: confirm-destructive-actions]`): a long dictation can't be undone with one tap.
+  - After a full Deliver the draft is marked delivered, and the next Dictate starts a fresh draft without asking: the text is already on the Mac.
+- **The mic runs only while Companion mode is in front.** Leaving the app or the mode stops listening and keeps the draft. That means no microphone foreground service, which would need `FOREGROUND_SERVICE_MICROPHONE`, not on the allow-list.
+- **Status shown: which recognizer is running, and recognizer errors by name** (`NETWORK`, `LANGUAGE_UNAVAILABLE`, `NO_MATCH`, …). The backlog asked for an "offline: unavailable" state, but the app can't see connectivity without `ACCESS_NETWORK_STATE`, which isn't on the allow-list. The recognizer's own error says the same thing. *(Override of the backlog wording, disclosed.)*
+- **`RECORD_AUDIO`** is requested at the first Dictate tap, never at launch.
+
+### M4 verification additions
+- **verify-auto:** `HidClaudeskActions` sequences, `KeyRun`/`TextRun` (progress, cancel, stop at first failed send, other input refused, finish exactly once, redacted `toString`), `DictationSession` over fake events (segments, partials, restart loop, errors, stop while listening), `VocabularyFixups`, draft token insertion at the caret, usage counting, and the merged-manifest guard (no `INTERNET`, no `VIBRATE`, no microphone service type).
+- **verify-self (agent, phone only, debug dry run):**
+  - **Keys:** `probes/m4wpN/drive-companion.sh dry` (WP number set by the WBS) taps every key through `dry_tap` (banner-gated) and checks the dry-run summaries (`chord ⌘⇧3`, `text: N keys`, …), the disabled state with the link down, the usage counts, and `check-ui-safe-area.sh` for Companion mode and the draft panel.
+  - **Dictation without speaking:** a **debug-only** `--es dictationAudio <file>` feeds a recorded file to the recognizer through `EXTRA_AUDIO_SOURCE` (API 33), if probe 2 shows the recognizer accepts it. That lets the agent check segmentation, partials, fixups and the draft silently.
+  - **Fallback:** the Mac's `say` playing the WP4 prompts near the phone, **only with the operator's OK** (sound in a shared room).
+- **verify-human (operator):**
+  - In `../claudesk-scratch`, with the agent keys 1–9 on real tiles: answer an `AskUserQuestion` with the nav keys; dictate a long prompt, correct it on the phone, Deliver, then Send from the thumb offer; Stop a delivery mid-run; check haptics feel.
+  - **Exit criterion:** one real working (or conference) day driving Claudesk from the phone. The usage record and the operator's missed list close it, as dogfood feedback, like M2.
+- **Any check that types on the Mac** (probe 1, the burst half of probe 2, real deliveries) needs the operator's greenlight (CLAUDE.md → the Mac is shared), or goes to verify-human.
+
 ## Security model
 
 Prior `never-trade-mac-security-for-convenience` and the five grill conditions (vision principle 5):
@@ -276,6 +368,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **M5 Claudesk link:** a `LinkClaudeskActions : ClaudeskActions` plus a status source feeding the agent keys. Transport is undecided: BLE GATT next to HID, LAN/hotspot, or Tailscale even locally (**D2**, M5 research). Whatever it is: explicit pairing plus authentication, never on an open network, and the request goes to `../claudesk/workflow-system/inbox/` as a `feature-request`. Status comes from Claudesk's hook-driven status broadcaster (four states plus the attention overlay), **never from parsing PTY output** (a Claudesk rule).
 - **M6 session mode:** a renderer for one workspace's CC pane (**D3**: xterm.js in a WebView vs. a native terminal view; decided at M6). Requires a Claudesk-side pane stream.
 - **M7 remote:** the same link over Tailscale only.
+- **For M5's Claudesk `feature-request`** (noted 2026-12-13, M4 arch): ask that ⌘⇧O (or the link's focus-prompt call) always focus the Prompt editor, even when the panel is already in front. M4 works around it with probe 1's sequence. Text delivered over the link also removes M4's HID typing time.
 - None of this constrains M2–M4 beyond keeping `ClaudeskActions` the only path from companion UI to the Mac.
 
 ## Key Decisions
@@ -298,12 +391,30 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **The password is one redacted queue item (`HidItem.Secret`)**: no interleaving, no usages in logs or the dry-run summary, zeroed after the run.
 - **The ciphertext is a file in `noBackupFilesDir`, not DataStore or `EncryptedSharedPreferences`** (2026-12-12, research): `security-crypto` is deprecated and points to Keystore + `File`; one blob needs no serializer, and `clear()` deletes it exactly.
 - **A mis-aimed Unlock is guarded by copy, not detection** (2026-12-12): HID can't tell the FileVault screen from a logged-in desktop. The vision's condition 5 (no Enter) already accepts that a mis-aimed press types into the focused field without submitting it; the prompt subtitle and the post-run strip say what happened. Common-sense default; no prior governs it.
+- **M4 dictation drafts on the phone and delivers once** (2026-12-13, research): streaming partials to the Mac would need backspace rewrites on every revision and could leave half a prompt on a drop. The phone shows the stream (the operator's 2026-12-08 ask), the operator corrects it in place, and Deliver types it once.
+- **M4 long text is one stoppable queue item (`HidItem.TextRun`)**, sharing `SecretRun`'s loop (`KeyRun`): it shows progress, has a Stop, stops at the first failed send, and refuses other input while it types. Per-character `Key` items stay for Gboard's commits.
+- **M4 Prompt focus is probed, not assumed** (2026-12-13): Claudesk focuses the Prompt editor only when the panel becomes the front one, and an agent key focuses the CC terminal. The probed `focusPrompt()` sequence is the workaround; the Claudesk-side fix waits for M5's request.
+- **M4 stays on the platform recognizer** (2026-12-13, research): ML Kit GenAI speech is alpha, its Basic mode matches the platform API, its Advanced mode is Pixel 10 only, and its merged-manifest permissions are unknown under the `INTERNET` ban. Embedded models (whisper.cpp, sherpa-onnx) add native code and model size for no measured gain. Revisit only if the Pixel's WER is clearly worse than the 12–14 % the operator accepted.
 - **US ANSI layout assumption** for HID text: the operator's Mac layout, confirmed live in M1. Untypable characters are reported, never dropped.
 
 ## Open decisions
 
 - **D2 — M5 transport** (M5 research).
 - **D3 — M6 renderer** (M6).
+
+## Revision 2026-12-13 (Milestone 4 detail)
+
+Added "Milestone 4 design detail" from the M4 research pass (`research.md`):
+- two probes first: the Prompt-focus sequence on the Mac (a bare ⌘⇧O doesn't refocus a Prompt panel already in front, and an agent key focuses the CC terminal), and long HID text runs plus the Pixel's recognizer (segmented session, partials, biasing, file input, WER);
+- `Mode.Companion` with a remembered last mode;
+- the agent-key grid, nav cluster and Prompt/Dictate/Send row, with link-ready gating, haptics and a usage record;
+- `HidItem.TextRun` on a shared `KeyRun` loop (progress, Stop, other input refused);
+- dictation as a phone-side streaming, editable draft with `VocabularyFixups`, token keys and Deliver → "Send ⌘↵" under the thumb;
+- the M4 verification additions.
+
+Revised in place: `ClaudeskActions`' `focusPrompt`/`deliverText`, the `Dictation` component (tap to toggle; deliver on demand, not "final text → deliver"), the package layout and the data flow. No change to the security model, the permission allow-list (`INTERNET` stays forbidden; no `VIBRATE`, no microphone service), M1–M3, or the forward-compatibility seams, except a note for M5's request.
+
+Design priors: `[PRIOR: visible-block-over-silent-buffer]` (keys disabled until ready, input refused while a run types), `[PRIOR: next-step-under-the-thumb]` (Deliver becomes "Send ⌘↵" for 60 s), `[PRIOR: confirm-destructive-actions]` (discarding a draft asks), `[PRIOR: one-interface-no-app-switching]` (Dictate lives in Companion mode, not in Gboard's voice typing). Each agrees with the common-sense default; flag if wrong. One backlog wording overridden, disclosed: "offline: unavailable" becomes "which recognizer + its named errors", since connectivity isn't visible without `ACCESS_NETWORK_STATE`.
 
 ## Revision 2026-12-09 (Milestone 2 detail)
 
