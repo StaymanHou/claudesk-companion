@@ -1,5 +1,12 @@
 # Backlog
 
+## Code-quality findings — m3-wp5-acceptance (2026-12-13)
+- **Pointer:** 4 open findings from the WP5 (+ SecretRun task) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance — 2026-12-13`. (Its MAJOR, the real password's length in the committed record, was fixed before finalize.)
+  - 4 MINOR: "`sendReport` false = drop" overstates delivery; `secretLink.send`'s null branch is silent; two overlapping SecretRun drop tests; the notification title ignores the debug label.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** fold into the next `hid/` touch; the notification title is a one-liner.
+
 ## Code-quality findings — m3-wp4-unlock-key (2026-12-12)
 - **Pointer:** 7 open findings from the WP4 (Unlock key + HidUnlocker) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key — 2026-12-12`. (Its MAJOR, the per-key link check, was fixed 2026-12-13.)
   - 7 MINOR: a dead `completing` field; `GatePort` silent on a null gate; the deadline message if the thread is only late; `packedPrintable` allocates a Key per character; `UnlockKeyModel` file/test placement; duplicated PromptFlow wiring; HidHubTest reset leaves a secret in flight.

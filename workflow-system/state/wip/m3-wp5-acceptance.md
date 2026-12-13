@@ -81,11 +81,40 @@ M3's exit criterion is a cold boot unlocked from the phone: the operator taps Un
     Test scope: full — last phase → `./scripts/verify-auto.sh` exit 0 "verify-auto: OK" (Gradle up to date since Phase 1's full run; no source changed); `bash probes/test-check-probes.sh` 74/0 earlier this phase
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** all phases complete (P2.1, P2.3 done; P2.2 waits on the restart)
+- **Path:** Feature > finalize
+- **Active scope:** review-quality done (1 MAJOR fixed in place, 4 MINOR backlogged) (P2.1, P2.3 done; P2.2 waits on the restart)
 - **Blocked:** none
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none
+
+## Code-Quality Review — m3-wp5-acceptance
+
+Window 790a76a^..ba843e7 (the task fix the release build ships, plus WP5). Reviewer: code-quality-reviewer subagent, 2026-12-13.
+
+### Strengths
+- SecretRun's KDoc claim holds against every `HidService` state writer (callbacks via `handler.post`, Pair/Forget/reconnect posted, teardown posted behind the run), so the removed per-key `ready()` was dead code. Its removal loses no guard (`dispatch` refuses a not-ready link; `dropLink()` clears `host` and the phase in one HID-thread step).
+- The rejected alternative (callback-written flag) and its reason are in arch.md.
+- The new drop test asserts the exact event sequence after a failure.
+- The probes.md five-condition table matches code and tests, and is candid that the StrongBox→TEE fallback needs device evidence.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes.md:484, backlog.md:14, this WIP, ship commit message] The real password's length (the `HID secret: sent N/N` count) was committed. **[FIXED 2026-12-13]** Scrubbed to "full count (sent equal to total)" everywhere, the backlog item's instructions now say record full/short and never the number, CLAUDE.md's M3 rules gained that line, and the unpushed ship commit was amended (ba843e7 → 478632e) so no tracked file or message carries it. The old object stays only in the local reflog until it expires.
+
+**MINOR**
+- [SecretRun.kt:31, arch.md Unlocker] "A drop shows up as `sendReport` returning false" overstates it: reports sent before the stack notices the drop return true and are lost; `Typed` means handed to the stack, not received. → backlogged
+- [HidService.kt:583] `secretLink.send`'s null `hid`/`host` branch fails silently (no log/drop/notice), unlike the `sendReport` failure path; unreachable under the dispatch invariant but unmarked. → backlogged
+- [SecretRunTest.kt:94] The new drop test overlaps `a failed press stops before counting that key`. → backlogged
+- [HidService.kt:291] The foreground notification title is hardcoded "Claudesk Companion", so debug and release still look alike in the notification shade. → backlogged
+
+### Assessment
+The code change is small and correct and reduces debt; the WP5 record is thorough and checks out. The one real problem was security hygiene (the real password's length in the committed record), fixed before finalize.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

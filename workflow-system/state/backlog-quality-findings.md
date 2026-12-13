@@ -466,3 +466,45 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** An internal reset hook for tests (or advance the clock past the deadline in `reset()`).
 - **Priority:** low
 - **Status:** pending
+
+# m3-wp5-acceptance — 2026-12-13
+
+## SURFACE-2026-12-13-QUALITY-SENDREPORT-FALSE-OVERSTATES-DROP
+- **Source:** feature:review-quality (ship 478632e)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/SecretRun.kt:31; workflow-system/product/arch.md (Unlocker → "What stops a dropped run")
+- **Summary:** "A drop shows up as `sendReport` returning false" overstates it: `sendReport` returns false only once the stack has marked the device disconnected, so reports sent during the supervision window return true and are lost. `Typed(N)` means handed to the stack, not received by the Mac.
+- **Why it matters:** The real backstop for a silent mid-run loss is the operator's dot count; a reader may treat `Typed` as delivery proof.
+- **Suggested action:** Add "once the stack has noticed the drop" and a note that `Typed` isn't delivery proof.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-SECRETLINK-NULL-BRANCH-SILENT
+- **Source:** feature:review-quality (ship 478632e)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidService.kt:583
+- **Summary:** `secretLink.send` returns false on a null `hid`/`host` with no log, `dropLink()` or notice, unlike the `sendReport`-failure path below it and `sendItem`'s commented defensive branch.
+- **Why it matters:** Unreachable under the dispatch invariant, but nothing says so; a broken invariant would be invisible.
+- **Suggested action:** A "Defensive: unreachable" comment, or route it through the same drop handling.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-SECRETRUN-DROP-TESTS-OVERLAP
+- **Source:** feature:review-quality (ship 478632e)
+- **Severity:** MINOR
+- **Location:** app/src/test/java/com/claudesk/companion/hid/SecretRunTest.kt:94
+- **Summary:** The new drop test and `a failed press stops before counting that key` cover the same branch; only the event-sequence assertion differs.
+- **Why it matters:** Two tests for one branch.
+- **Suggested action:** Fold the event-sequence assertion into one test, or rename to show the distinction.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME
+- **Source:** feature:review-quality (ship 478632e)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidService.kt:291
+- **Summary:** The foreground notification title is hardcoded "Claudesk Companion", so the "Companion DEBUG" label stops at the launcher and both apps look alike in the notification shade (where Disconnect lives).
+- **Why it matters:** The label exists so the operator can tell the apps apart and run one HID service at a time.
+- **Suggested action:** Use `getString(R.string.app_name)` for the title.
+- **Priority:** low
+- **Status:** pending
