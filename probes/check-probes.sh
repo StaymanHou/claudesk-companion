@@ -33,7 +33,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2]..." >&2; exit 2 ;;
   esac
 done
 
@@ -274,6 +274,29 @@ else
           sout="$("$safety" "$root")" || err "the input-safety pins fail: $(printf '%s' "$sout" | grep -v '^check-adb-input-safety' | tr '\n' ' ')"
         else
           err "scripts/check-adb-input-safety.sh is missing or not executable"
+        fi
+        ;;
+      m4wp2-p2)
+        # M4 WP2: the Pixel's recognizer. The section, the three WP5 choices and the silent verify-self
+        # verdict; and every matrix row quoted in probes.md must equal the row score-all.sh recomputes
+        # from the committed raw logs, so a figure can't drift from its evidence.
+        need_heading "M4 WP2: the Pixel's recognizer \(2026-12-13\)"
+        for k in recognizer capture biasing; do
+          need_line "^\*\*Choice for WP5 — $k:\*\* " "the M4 WP2 'Choice for WP5 — $k' line"
+        done
+        need_line '^\*\*Silent verify-self for WP5:\*\* \*\*(yes|no)' "the M4 WP2 silent verify-self verdict"
+        msect="$(sed -n "/^## M4 WP2: the Pixel's recognizer/,/^## /p" "$notes")"
+        scorer="$root/probes/m4wp2/score-all.sh"
+        if [[ -f "$scorer" && -d "$root/probes/m4wp2/results" ]]; then
+          fresh="$(bash "$scorer" "$root/probes/m4wp2/results" 2>/dev/null)" || err "probes/m4wp2/score-all.sh failed"
+          rows="$(printf '%s\n' "$msect" | grep -E '^\| [a-z]+-[a-z-]+ \| ' || true)"
+          [[ -n "$rows" ]] || err "the M4 WP2 section has no matrix rows"
+          while IFS= read -r row; do
+            [[ -z "$row" ]] && continue
+            grep -qxF -- "$row" <<<"$fresh" || err "M4 WP2 matrix row doesn't match the raw logs: ${row%% |*} |"
+          done <<<"$rows"
+        else
+          err "missing probes/m4wp2/score-all.sh or probes/m4wp2/results/"
         fi
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;

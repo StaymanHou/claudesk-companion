@@ -1,7 +1,7 @@
 ---
 stage: probes
 state: complete
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Probes: evidence and verdicts (Milestones 1–2)
@@ -486,3 +486,59 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 - **WP5 (cold-boot unlock with the Unlock key):** **not yet observed**. The operator accepted it without the restart: "I have faith in it. it will work. I'll just let you know later if it doesn't."
 
 **M3 verdict: go, provisional.** The cold boot is carried by backlog SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT and closes on the operator's word, or reopens if a restart fails, as M2's verdict did with dogfooding.
+
+## M4 WP2: the Pixel's recognizer (2026-12-13)
+
+**Question (WBS M4 WP2):** for WP5's Dictate key, does a segmented session hold one session across pauses, how often do partials arrive, do biasing strings fix the product terms, and how do the on-device and default recognizers compare on the operator's long-prompt style?
+
+**Method (silent, agent-only):**
+- **Audio:** macOS `say -o` renders the 10 WP4 prompts (`probes/wp4/assets/dictation-prompts.txt`, 908 words) to files, with a 1.2 s pause after each sentence. That's `probes/m4wp2/make-audio.sh`: no sound, no Mac focus. Two voices: **Samantha** (the main set) and **Reed** (the spot check).
+- **The probe:** a debug-only activity (`app/src/debug/…/debugprobe/`) plays each file **in real time** into a pipe given as `EXTRA_AUDIO_SOURCE`, so nobody speaks. It never starts the debug app's HID service.
+- **Driver and scorer:** `probes/m4wp2/run-probe.sh` / `run-matrix.sh`, with raw lines in `probes/m4wp2/results/<config>.log`, scored by the unchanged WP4 scorer through `probes/m4wp2/score-all.sh`.
+- **Limit:** WER here is **relative**. TTS voices aren't the operator, and the voice alone moves the on-device WER from 1.8 % to 7.4 %. The operator's own accuracy comes from WP6's dogfooding. The bar stays their 2026-12-08 verdict: 12–14 % is good enough with streaming and a separate Send.
+
+**Capture modes (prompt 1, `results/p1-*.log`, `p1t-*.log`):**
+- **File input works on both recognizers**, but only with the `<queries>` entry for `android.speech.RecognitionService` in the manifest. Without it `isOnDeviceRecognitionAvailable` reads false.
+- **Segmented, ended by the audio source** (`EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`): **one session across every pause**, on both recognizers. Segments arrive in `onSegmentResults` (4.7 per prompt), and the session ends at `onEndOfSegmentedSession` once the pipe closes. No audio lost (`lostMs=0` on all 70 prompt runs).
+- **Segmented, ended by silence** (`EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS`): the on-device recognizer ends with `CLIENT` and no segments, and the default one ignores the mode (a normal session that ends at the first pause). **Not usable.**
+- **Restart (no segmented session) with file input:** the session runs past the pauses to the end of the file, then returns an empty final despite the partials. File input can't measure this mode. (On the `<oneplus>` mic in WP4 it ended at pauses with real finals.)
+
+**Matrix (all segmented, audio-ended; 10 prompts each):**
+
+| config | WER raw | WER lenient | product terms | segments/prompt | partials/s | first partial (median) | errors |
+|---|---|---|---|---|---|---|---|
+| default-seg-bias | 7.4 % | 6.0 % | 4/15 | 4.7 | 5.2 | 1.3 s | 0 |
+| default-seg-nobias-offline | 1.8 % | 0.6 % | 8/15 | 4.7 | 6.3 | 0.6 s | 0 |
+| default-seg-nobias | 6.4 % | 5.0 % | 4/15 | 4.7 | 5.2 | 1.4 s | 0 |
+| ondevice-seg-bias | 1.8 % | 0.6 % | 8/15 | 4.7 | 6.3 | 0.6 s | 0 |
+| ondevice-seg-nobias | 1.8 % | 0.6 % | 8/15 | 4.7 | 6.3 | 0.6 s | 0 |
+| reed-default-seg-nobias | 17.5 % | 16.2 % | 2/15 | 4.7 | 4.4 | 1.5 s | 0 |
+| reed-ondevice-seg-nobias | 7.4 % | 6.4 % | 5/15 | 4.7 | 5.5 | 0.8 s | 0 |
+
+- **The default recognizer with `EXTRA_PREFER_OFFLINE` scores exactly like the on-device one** (same WER, partial rate and first-partial time), so it apparently runs the same on-device model.
+- **Biasing (`EXTRA_BIASING_STRINGS`) does nothing useful:** the same WER on-device (the text differs slightly), and slightly worse on the default recognizer (7.4 % vs 6.4 %).
+- **Every product term the on-device recognizer misses is a spacing or near-sound error** that a phone-side map can fix. The default recognizer drops words and invents phrases ("will never call the school", "that blood cat").
+
+**Product-term misses (reference → output):**
+- **On-device, Samantha:** logcat → "log cut" / "logcut"; tailscale → "tail scale" (×2); trackpoint → "track point"; filevault → "file vault" (×2). Claudesk, adb, OnePlus, Pixel, keystore and handoff came out right.
+- **On-device, Reed:** keystore → "keystone"; handoff → "end of"; claudesk → "closes" / "clone disk"; trackpoint → "track point" (×2); filevault → "file world" / "file vault"; tailscale → "tail scale"; adb → "ad".
+
+### Choices for WP5
+
+**Choice for WP5 — recognizer:** the **on-device** recognizer (`createOnDeviceSpeechRecognizer`), with the default recognizer as the fallback only when the on-device one is unavailable. It's the most accurate with both voices (1.8 % vs 6.4 %, and 7.4 % vs 17.5 %), streams sooner (first partial 0.6–0.8 s vs 1.4–1.5 s) and more often (5.5–6.3 vs 4.4–5.2 partials/s), and works with no network.
+
+**Choice for WP5 — capture:** **our own `AudioRecord` capture (16 kHz mono PCM) piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session.** The operator's Stop closes the pipe and ends the session. It's the only mode that holds one session across pauses, and the silence-ended mode isn't usable. Restart-per-segment stays a fallback only. (Backlog SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE carries the arch revision.)
+
+**Choice for WP5 — biasing:** **off.** It has no measurable effect on-device. Product terms go through the phone-side `VocabularyFixups` instead.
+
+**Starting `VocabularyFixups` list** (multi-word or unambiguous forms only; single real words such as "closes", "keystone", "ad" and "end of" are left alone, because rewriting them would corrupt ordinary speech):
+- "log cut", "logcut", "log code", "log cart" → logcat
+- "tail scale" → Tailscale
+- "track point" → trackpoint
+- "file vault", "file world", "profile vault", "profile world" → FileVault
+- "key store" → keystore
+- "cloud desk", "claude desk", "clone disk" → Claudesk
+- "hand off" → handoff
+- "a tv" → adb (WP4, `<oneplus>`)
+
+**Silent verify-self for WP5:** **yes.** Because WP5 feeds the recognizer through the same pipe, a debug `dictationAudio` extra can replace the mic with one of these files and check segments, partials, fixups and the draft with no sound.
