@@ -36,3 +36,6 @@ captures/
 
 # M4 WP2: TTS audio rendered by probes/m4wp2/make-audio.sh (regenerable)
 probes/m4wp2/audio/
+
+# M4 WP2: the driver's record of the last installed debug APK (machine-local)
+probes/m4wp2/.installed-apk.sha256

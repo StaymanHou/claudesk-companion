@@ -145,6 +145,8 @@ class SpeechProbe(
                 fail(config, "ondevice-unavailable")
             else -> {
                 stopped = false
+                // Logged at once, so the driver knows the run's intent landed (it aborts fast otherwise).
+                ProbeLog.result("dictate", "network" to config.label, "start" to "${config.from}-${config.to}")
                 begin(config, config.from)
             }
         }

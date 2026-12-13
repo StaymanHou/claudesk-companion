@@ -11,7 +11,8 @@
 # Audio comes from probes/m4wp2/make-audio.sh (raw PCM), copied into the debug app's files/speech/.
 # Results: the probe's own files/probe.log (it outlives logcat's ring buffer), filtered to this run,
 # saved to probes/m4wp2/results/<label>.log. Those lines carry the recognizers' transcript of our own
-# TTS fixture only. Exit: 0 done, 1 timed out, 2 usage/setup.
+# TTS fixture only. Exit: 0 done, 1 timed out, 2 usage/setup, 3 install blocked or failed (Play Protect
+# dialog named), 4 the probe never started the run. INSTALL_TIMEOUT (s, default 45) bounds the install.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -20,12 +21,45 @@ pkg=com.claudesk.companion.debug
 act="$pkg/com.claudesk.companion.debugprobe.SpeechProbeActivity"
 apk="$root/app/build/outputs/apk/debug/app-debug.apk"
 results="$here/results"
+INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 
 ash() { adb shell "$@" </dev/null; }
 
+# What's in front on the phone (component only), for the abort messages.
+front() { ash dumpsys window | grep -m1 mCurrentFocus | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' || echo unknown; }
+
+# Installs the debug APK only when it changed since this driver last installed it. An adb install of
+# a new APK can wait on Play Protect's "Send app for a security check?" dialog (2026-12-13: a run hung
+# 30 min on it), so the install gets a timeout and names the dialog instead of hanging silently.
+install_if_changed() {
+  local stamp="$here/.installed-apk.sha256" sum
+  sum="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
+  if [[ -f "$stamp" && "$(cat "$stamp")" == "$sum" ]] && ash pm path "$pkg" | grep -q package:; then
+    return 0
+  fi
+  adb install -r "$apk" >/dev/null 2>&1 &
+  local pid=$! t=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((t >= INSTALL_TIMEOUT)); then
+      local f; f="$(front)"
+      kill "$pid" 2>/dev/null
+      if [[ "$f" == *PlayProtect* || "$f" == com.android.vending/* ]]; then
+        echo "ABORT: Play Protect is asking on the phone ('Send app for a security check?'). Ask the operator to tap 'Don't send', then re-run." >&2
+      else
+        echo "ABORT: adb install still running after ${INSTALL_TIMEOUT}s (front: $f)" >&2
+      fi
+      exit 3
+    fi
+    sleep 2
+    t=$((t + 2))
+  done
+  wait "$pid" || { echo "ABORT: adb install failed" >&2; exit 3; }
+  echo "$sum" >"$stamp"
+}
+
 setup() {
   [[ -f "$apk" ]] || { echo "build the debug APK first" >&2; exit 2; }
-  adb install -r "$apk" >/dev/null
+  install_if_changed
   ash pm grant "$pkg" android.permission.RECORD_AUDIO
   ash rm -rf /data/local/tmp/m4wp2
   ash mkdir -p /data/local/tmp/m4wp2
@@ -77,6 +111,12 @@ case "$1" in
     ash am start -W -f 0x10008000 -n "$act" --es probe dictate --es label "$label" --es recognizer "$3" \
       --ez segmented "$4" --ez biasing "$5" --ez preferOffline "$6" --es audio "$7" --ei from "$8" --ei to "$9" \
       --es segMode "${SEGMODE:-audio}" --ei silenceMs "${SILENCE_MS:-4000}" --ez trace "${TRACE:-false}" >/dev/null
+    # The probe logs a start line at once; without it the intent never landed (e.g. the activity was
+    # recreated without extras behind another app), so abort now instead of waiting out the whole run.
+    if ! wait_for "PROBE dictate network=$label start=" 20; then
+      echo "ABORT: the probe never started '$label' (front: $(front))" >&2
+      exit 4
+    fi
     if wait_for "PROBE dictate network=$label done=" "$secs"; then rc=0; else rc=1; echo "timed out after ${secs}s" >&2; fi
     save "$label" "$since"
     ash am start -n "$act" --es probe stop >/dev/null || true
