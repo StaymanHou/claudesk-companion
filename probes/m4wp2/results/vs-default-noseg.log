@@ -1,0 +1,2 @@
+PROBE dictate network=vs-default-noseg recognizer=default seg=restart bias=false offline=false voice=p idx=1 ms=9558 audioMs=7934 segments=0 empties=1 lostMs=0 partials=40 firstPartialMs=1212 heard=true lastPartialWords=17 err=none text=
+PROBE dictate network=vs-default-noseg done=1/1

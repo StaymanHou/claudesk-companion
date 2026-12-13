@@ -60,7 +60,12 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: the re-run, `zsh -lc './scripts/verify-auto.sh'` → rc=0, `verify-auto: OK`. The merged-manifest guard reports "checked 8 requested permission(s)… OK" (`RECORD_AUDIO` allowed, no `INTERNET`). The input-safety pins report "7 input-sending script(s) checked… OK" (the m4wp2 scripts send no input).
     — evidence: `zsh -lc './gradlew assembleRelease'` + `aapt2 dump xmltree AndroidManifest.xml`: the release APK has 0 `SpeechProbe` matches and has the `RecognitionService` `<queries>`; the debug APK has 1 `SpeechProbe` match.
     — evidence: `bash probes/m4wp2/run-probe.sh caps` on the fixed build → `speech-caps sdk=37 … onDevice=true`, `speech-support` ok/installed for both recognizers. `dumpsys activity services com.claudesk.companion.debug | grep -c HidService` → 0, and `logcat -b crash` has 0 debug-app lines.
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- done 2026-12-13: 5/5 PASS (feature-verify-self-runner subagent); no integration boundary: debug-only probe activity + scripts, plus a manifest permission and queries entry that nothing in M2/M3 consumes -->
+    - [x] make-audio — evidence: `bash probes/m4wp2/make-audio.sh` → exit 0, 10 non-empty files (7.9–66.5 s), "voice=Samantha files=10"; only `say -o` + `afconvert`; `git check-ignore probes/m4wp2/audio/p01.pcm` → 0
+    - [x] gate + release manifest — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, "checked 8 requested permission(s) … OK"; fresh `assembleRelease`, `aapt2 dump xmltree … app-release.apk | grep -c SpeechProbe` → 0, no INTERNET, RECORD_AUDIO present
+    - [x] caps — evidence: `bash probes/m4wp2/run-probe.sh caps` → "speech-caps sdk=37 available=true onDevice=true mic=true"; default cb=1 CANNOT_CHECK_SUPPORT, cb=2 ok first=true enUS=installed, cb=3 first=false; ondevice cb=1 ok enUS=installed
+    - [x] dictate p01 ×4 — evidence: `run-probe.sh dictate vs-{ondevice,default}-{seg,noseg} … p 1 1` → one idx=1 line each, heard=true err=none; segmented: full transcript, segments=2; restart: text empty, empties=1 (as in P1.4); crash buffer 0 lines; 0 HID lines from the debug pids
+    - [x] no debug HidService — evidence: `dumpsys activity services com.claudesk.companion.debug` → "(nothing)"; release `HidService` still isForeground=true, pid unchanged
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -87,8 +92,8 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self
-- **Active scope:** Phase 1 verify-self
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** Phase 1 verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 2
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)

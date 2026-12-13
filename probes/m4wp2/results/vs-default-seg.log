@@ -1,0 +1,2 @@
+PROBE dictate network=vs-default-seg recognizer=default seg=audio bias=false offline=false voice=p idx=1 ms=9565 audioMs=7934 segments=2 empties=0 lostMs=0 partials=38 firstPartialMs=1210 heard=true lastPartialWords=16 err=none text=yes_go_with_your_recommendation_add_it_to_the_backlog_as_a_low_priority_item_and_keep_going_with_the_next_phase
+PROBE dictate network=vs-default-seg done=1/1

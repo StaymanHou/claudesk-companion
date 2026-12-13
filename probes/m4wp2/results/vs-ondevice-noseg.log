@@ -1,0 +1,2 @@
+PROBE dictate network=vs-ondevice-noseg recognizer=ondevice seg=restart bias=false offline=false voice=p idx=1 ms=9586 audioMs=7934 segments=0 empties=1 lostMs=0 partials=55 firstPartialMs=625 heard=true lastPartialWords=17 err=none text=
+PROBE dictate network=vs-ondevice-noseg done=1/1
