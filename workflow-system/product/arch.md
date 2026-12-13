@@ -1,12 +1,12 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Architecture — Claudesk Companion
 
-**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close) and **Milestone 3 (biometric login key) detailed** in "Milestone 3 design detail" (2026-12-12, from `research.md`). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
+**Milestone:** Milestones 1–4, with **Milestone 2 (keyboard & mouse mode) detailed** in "Milestone 2 design detail" (2026-12-09; **built** 2026-12-12, go, provisional, and resynced to the code at the M2 cycle close) and **Milestone 3 (biometric login key) detailed** in "Milestone 3 design detail" (2026-12-12, from `research.md`; **built** 2026-12-13, go, provisional until a cold boot is reported, and resynced at the M3 cycle close). M1 is probes only. M2–M4 are a phone app that talks to the Mac **only over Bluetooth HID**, M3's unlock key included (D1, decided 2026-12-09). Milestones 5–7 (the Claudesk link, session mode, remote) are **out of scope** (YAGNI). Only the seams they need are reserved here (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -187,6 +187,8 @@ Scope: `PasswordVault`, `Unlocker`/`HidUnlocker`, the Unlock key and the Mac pas
 ### First: our own app at the FileVault screen (probe before building)
 WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours connects to the Mac itself and counts the link ready 300 ms after CONNECTED; that is unproven at the pre-boot screen. The probe costs the operator nothing extra (memory: lead with agent evidence): at their **next natural restart**, they unlock the Mac by typing the password in the release app's Keyboard & mouse mode (what they'd do with no keyboard anyway), and afterwards tell the agent whether it worked. Getting in is the evidence: the password can only have arrived over our link. (The app's connect line, `HID connect requested → ready in N ms` or `Mac-initiated`, is read only if it is still in the phone's log buffer; logcat wraps in minutes and no capture survives the Mac's restart.) If the link doesn't come up there, M3 goes back to research (the roadmap's fallbacks; SSH pre-boot was rejected under prior `never-trade-mac-security-for-convenience`, so it would be the operator's call).
 
+**As closed (2026-12-13):** not observed. The operator accepted the cold boot on trust at WP5 and reports only a failure (backlog SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT). A real-password Unlock typed in full at a non-cold-boot.
+
 **The unlocker's burst is paced by default** instead of probed: Gboard typing at the probe sends one key every few hundred ms, while the unlocker sends the whole password at once. Rather than a second cold boot to test burst speed, `HidItem.Secret` waits **40 ms between keys** (on top of the 12 ms report gaps): a 20-character password takes about 1.5 s, and 128 characters about 8 s. The value is a constant, tunable if the acceptance unlock ever shows a short count.
 
 ### PasswordVault (`secrets/`)
@@ -238,8 +240,9 @@ WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours con
 
 ### M3 verification additions
 - **verify-auto:** `PasswordRule`, `UnlockKeys`, `VaultBlob` (round trip, truncated, wrong version), the vault state machine over a fake cipher, `HidItem.Secret` redaction; the merged-manifest guard (no `USE_FINGERPRINT`).
-- **verify-self (agent, no real password ever):** install over adb; logcat key-creation line `vault key security=STRONGBOX perUse=true invalidateOnEnroll=true unlockedDeviceRequired=true` (from `KeyInfo`); the Unlock key disabled with no password / no link (uiautomator); `dumpsys window` shows `FLAG_SECURE` while the sheet is open; no password or key usage in logcat across a dry-run unlock (operator sets a **dummy** password for that run, since the agent can't pass a biometric).
+- **verify-self (agent, no real password ever):** install over adb; logcat key-creation line `vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true` (from `KeyInfo`); the Unlock key disabled with no password / no link (uiautomator); `dumpsys window` shows `FLAG_SECURE` while the sheet is open; no password or key usage in logcat across a dry-run unlock (operator sets a **dummy** password for that run, since the agent can't pass a biometric).
 - **verify-human (operator):** set / replace / delete with fingerprint and with face, incl. "Try face again"; enrollment invalidation (enroll a test finger, see "set again", remove it); the **cold boot**: FileVault unlocked from the phone, ⏎ pressed separately, desktop reached. The agent writes the steps first, since the cold boot restarts its host.
+- **As run (WP5, 2026-12-13):** the release build and the real password, set by the operator; the five conditions recorded in `probes.md` §M3 acceptance. Enrollment invalidation rests on WP4b + `KeyInfo` (the operator skipped a re-demo), and the cold boot was accepted on trust (above). **For the real password, a `secret:`/`sent N/M` count is its length:** record only full or short, never the number (WP5 review).
 
 ## Security model
 
@@ -319,6 +322,10 @@ Decision: HID code provenance is our own code + Apache-2.0 WearMouse, no GPL (op
 ## Revision 2026-12-12 (M2 WP5: trackpad)
 
 The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a scroll strip) is replaced by a **trackpad**: position control with a mild speed-based gain and a 1€ filter, two-finger scroll, no tap action, and dedicated Left/Right buttons. This was the operator's call at WP5 verify-human, after they tried the trackpoint on the Pixel. Pointer reports are unchanged (same descriptor, same queue item), and so are the stop rules and the per-gesture logging. Settings: `pointerSpeed` replaces the trackpoint parameters and the negative-inertia switch. See "Trackpad" in Milestone 2 design detail and the Key Decision.
+
+## Revision 2026-12-13 (M3 cycle close: resync to the code)
+
+`product-finalize` checked this doc against the M3 build. No design changed. Recorded: the per-key link check was removed and a password run stops at the first failed `sendReport` (the WP4 MAJOR, fixed before the release build); WP1's FileVault probe and WP5's cold boot closed **not observed**, accepted on trust by the operator (go, provisional); the verify-self key line includes `authType=BIOMETRIC_STRONG`; and the real password's sent count is its length, so it is never recorded. No change to the five conditions, the permission allowlist or the milestone boundaries.
 
 ## Revision 2026-12-12 (M2 cycle close: resync to the code)
 

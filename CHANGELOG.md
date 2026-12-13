@@ -7,6 +7,7 @@
 - **Feature shipped:** M3 WP5 acceptance: the release build on the phone holds the operator's real Mac password and types it on Unlock after a fresh fingerprint or face check (a real run typed it in full, never pressing Enter), the five stored-password conditions are recorded as go with their evidence, and debug builds now show as "Companion DEBUG" on the launcher. The FileVault cold boot wasn't observed: the operator accepted it on trust, so M3 is go, provisional.
 - **Milestone:** WP1: Probe — our own app at the FileVault screen (closed provisional)
 - **Milestone:** WP5: Acceptance — cold-boot unlock (release build)
+- **Product cycle complete:** Milestone 3 (biometric login key): the phone stores the Mac password under five conditions (a StrongBox key, a fresh fingerprint or face on every use, invalidated by new enrollment, never backed up, typed only to the paired Mac with no automatic Enter) and types it from an Unlock key over Bluetooth HID; go, provisional until the operator reports a cold-boot unlock (accepted on trust).
 
 ## 2026-12-12
 

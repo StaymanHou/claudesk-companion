@@ -4,14 +4,14 @@
 - **Pointer:** 4 open findings from the WP5 (+ SecretRun task) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance — 2026-12-13`. (Its MAJOR, the real password's length in the committed record, was fixed before finalize.)
   - 4 MINOR: "`sendReport` false = drop" overstates delivery; `secretLink.send`'s null branch is silent; two overlapping SecretRun drop tests; the notification title ignores the debug label.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** fold into the next `hid/` touch; the notification title is a one-liner.
 
 ## Code-quality findings — m3-wp4-unlock-key (2026-12-12)
 - **Pointer:** 7 open findings from the WP4 (Unlock key + HidUnlocker) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key — 2026-12-12`. (Its MAJOR, the per-key link check, was fixed 2026-12-13.)
   - 7 MINOR: a dead `completing` field; `GatePort` silent on a null gate; the deadline message if the thread is only late; `packedPrintable` allocates a Key per character; `UnlockKeyModel` file/test placement; duplicated PromptFlow wiring; HidHubTest reset leaves a secret in flight.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
 ## SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT
@@ -22,7 +22,7 @@
 - **Context:** M3's exit criterion is that restart. Everything else (release build, five conditions) is go with evidence.
 - **Suggested action:** When the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent (`prompt result=`, and whether `HID secret: sent` equals its total: record "full" or "short", **never the number**, which is the real password's length), unless the operator waives it, and record the WP1 and WP5 verdicts in `probes.md` §M3 acceptance. A short dot count → raise `SecretRun.KEY_PACE_MS`. Didn't connect → M3 goes back to research for the pre-boot link.
 - **Priority:** low (passive: the operator reports only a failure)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (open on purpose: it closes on the operator's word or reopens M3 if a cold boot fails)
 
 ## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
 - **Source:** feature:verify-human (M3 WP4 Phase 3)
@@ -36,20 +36,20 @@
   - `probes/m3wp3/drive-sheet.sh` (its end-of-run greps run after `log_stop`, so they are probably safe) and `probes/m2wp4/drive-keyboard.sh` (its `wait_for` / `since` read the streamed file mid-run) use the same pattern.
 - **Suggested action:** move every mid-run read to `adb logcat -d` (keep the streamed file as the record), or stop the stream before each assertion; then audit the other drivers' absence checks (m2wp5 drive-pointer, m2wp6 soak).
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 
 ## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
 - **Pointer:** 4 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`. The 2 MAJORs and 3 MINORs (STALE, public cancel, the composition write) were resolved by M3 WP4 Phase 1.
   - 4 MINOR: `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning; a `run-as` failure that reads as a pass in drive-sheet.sh.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
 - **Pointer:** 2 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
   - 2 MINOR: newer-blob-by-mtime; a test idiom.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
@@ -60,7 +60,7 @@
 - **Context:** M3 WP3 Phase 2 verify-self, run 1, logcat in the session scratchpad (`sheet-run1/logcat.txt` lines 2–3). Nothing was sent: no taps had happened yet, and the service stopped within ~0.6 s. But for that moment two apps' HID services were up, which "one HID service at a time" (CLAUDE.md, M2 WP6) says was never tested, and the release app's link may have dropped. The connect began ~1.5 s before the overrides were handled, so something starts the service before `MainActivity.onCreate` processes the intent's extras (`relaunch` is a single `am start -W`). Pre-existing M2 code, not WP3. **Reproduced** on the Phase 2 re-run (16:02:12, ~0.8 s, again right after `installDebug`), while the release app had no process at all.
 - **Suggested action:** find what starts `HidService` on a cold launch before `DebugOverrides.handle` runs (check `onCreate`'s order, any process-start path in `HidHub`, and whether `UiPresence`/`onStart` races `onNewIntent`). Make the debug override apply before any connect (e.g. read the `hidDisconnect` extra in `onCreate` before anything can start the service), then pin it with a cold-launch check: install, launch with `hidDisconnect`, and assert no `HID connect requested` line.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 
 ## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
 - **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
