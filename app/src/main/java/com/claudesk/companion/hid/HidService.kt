@@ -170,7 +170,11 @@ class HidService :
      * was taken, and the caller shows that.
      */
     override fun enqueue(items: List<HidItem>): Boolean =
-        items.all { item -> handler.post { exec(link.onInput(item, effectiveMac != null)) } }
+        items.all { item ->
+            handler.post {
+                if (item is HidItem.Secret) execSecret(item) else exec(link.onInput(item, effectiveMac != null))
+            }
+        }
 
     /** Disconnect (strip, Mac panel, notification): unregister and stop now. */
     override fun stopByUser() {
@@ -556,8 +560,46 @@ class HidService :
         syncState()
     }
 
+    /**
+     * The stored password (M3 WP4): refused like any input when the link isn't ready (finished as refused,
+     * keys zeroed), otherwise typed by [SecretRun] one key at a time, the link checked before each. Logs
+     * counts only.
+     */
+    private fun execSecret(secret: HidItem.Secret) {
+        val r = SecretRun.dispatch(secret, link.onInput(secret, effectiveMac != null), ::exec) { SecretRun.run(it, secretLink) }
+        if (r !is SecretResult.Refused) log("HID secret: sent ${r.sent}/${r.total}")
+    }
+
+    /** [SecretRun]'s view of the link (HID thread only). A failed send drops the link as [sendItem] does. */
+    private val secretLink =
+        object : SecretLink {
+            override fun ready() = hid != null && host != null && link.phase == LinkController.Phase.Ready
+
+            override fun send(
+                id: Int,
+                report: ByteArray,
+            ): Boolean {
+                val h = hid
+                val d = host
+                if (h == null || d == null) return false
+                if (h.sendReport(d, id, report)) return true
+                log("HID send failed (link down)")
+                dropLink()
+                HidHub.setNotice(HidHub.NOT_READY)
+                syncState()
+                return false
+            }
+
+            override fun sleep(ms: Long) = Thread.sleep(ms)
+        }
+
     /** Runs every step of [item] without yielding (atomic items). */
     private fun sendItem(item: HidItem) {
+        if (item is HidItem.Secret) {
+            // Defensive: secrets come through execSecret only. Never expand one into steps.
+            log("HID secret refused (wrong path)")
+            return item.finish(SecretResult.Refused(item.size))
+        }
         val h = hid
         val d = host
         if (h == null || d == null || link.phase != LinkController.Phase.Ready) {

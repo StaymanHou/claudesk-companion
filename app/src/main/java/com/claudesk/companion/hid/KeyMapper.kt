@@ -43,6 +43,17 @@ object KeyMapper {
         return if (untypable.isEmpty()) TypeResult.Typed(keys) else TypeResult.Untypable(keys, untypable)
     }
 
+    /**
+     * One **printable ASCII** character (U+0020–U+007E) as a packed key, `usage | mods << 8`, or null for
+     * anything else (control characters such as `\n` and `\t` included, so no Return or Tab can come out).
+     * The unlock path's lookup (`unlock.UnlockKeys`): it builds no `List<HidItem.Key>` of the password.
+     */
+    fun packedPrintable(c: Char): Int? {
+        if (c !in ' '..'~') return null
+        val k = ascii(c) ?: return null
+        return k.usage or (k.mods shl 8)
+    }
+
     /** Every printable character [keys] can type (no control characters): what the layout check verifies. */
     fun table(): Map<Char, List<HidItem.Key>> =
         buildMap {

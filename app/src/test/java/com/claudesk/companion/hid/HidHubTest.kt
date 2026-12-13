@@ -4,7 +4,9 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** HidHub's ownership and "nothing sent" rules (WP3 review: HIDHUB-STATE-OWNER-CHECK, SEND-AFTER-QUIT-SILENT). */
 class HidHubTest {
@@ -44,7 +46,14 @@ class HidHubTest {
         HidHub.detach(quit)
         HidHub.setStateIfNoService(HidState.Unregistered)
         HidHub.setNotice(null)
+        clock = 0L
+        HidHub.nowMs = { clock }
     }
+
+    private var clock = 0L
+    private val results = mutableListOf<SecretResult>()
+
+    private fun secret(n: Int = 3) = HidItem.Secret(IntArray(n) { Usage.letter('a') }) { results += it }
 
     @AfterEach
     fun cleanUp() = reset()
@@ -158,5 +167,108 @@ class HidHubTest {
         HidHub.debugDryRun = true
         HidHub.send(HidItem.Key(Usage.A))
         assertNull(HidHub.notice.value)
+    }
+
+    @Test
+    fun `a dry-run secret sends nothing, logs one count-only line, and is reported typed and zeroed`() {
+        HidHub.attach(current)
+        HidHub.debugDryRun = true
+        val s = secret(3)
+        HidHub.sendSecret(s)
+        assertTrue(current.sent.isEmpty())
+        assertEquals(listOf("HID dry-run: secret: 3 keys"), logged)
+        assertEquals(listOf<SecretResult>(SecretResult.Typed(3)), results)
+        assertTrue(s.isZeroed)
+        assertFalse(HidHub.typingSecret())
+    }
+
+    @Test
+    fun `a secret with no service running, or after its thread quit, is not sent, zeroed, and the strip says so`() {
+        val s = secret()
+        HidHub.sendSecret(s)
+        assertEquals(SecretResult.NotRunning(3), results.single())
+        assertTrue(s.isZeroed)
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        HidHub.attach(quit)
+        val t = secret()
+        HidHub.sendSecret(t)
+        assertEquals(SecretResult.NotRunning(3), results.last())
+        assertTrue(t.isZeroed)
+        assertFalse(HidHub.typingSecret())
+    }
+
+    @Test
+    fun `while a secret is typing, keys, text and the trackpad are refused with a notice, not queued`() {
+        HidHub.attach(current)
+        HidHub.setState(current, HidState.Connected)
+        val s = secret()
+        HidHub.sendSecret(s)
+        assertEquals(listOf<HidItem>(s), current.sent)
+        assertTrue(HidHub.typingSecret())
+
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        HidHub.sendText("x")
+        val sink = HidHub.openPointerSink()
+        assertFalse(sink.ready)
+        sink.send(HidItem.Pointer(dx = 3))
+        sink.close()
+        assertEquals(listOf<HidItem>(s), current.sent, "nothing else reached the service")
+        assertEquals(HidHub.TYPING_PASSWORD, HidHub.notice.value)
+        assertTrue(logged.any { it == "HID input refused (typing the password, 1 items)" })
+
+        s.finish(SecretResult.Typed(3)) // the HID thread's result
+        assertFalse(HidHub.typingSecret())
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        assertEquals(2, current.sent.size, "input flows again once the secret reported")
+    }
+
+    @Test
+    fun `a second secret while one is typing is refused and zeroed, and the first is untouched`() {
+        HidHub.attach(current)
+        val first = secret()
+        HidHub.sendSecret(first)
+        val second = secret(2)
+        HidHub.sendSecret(second)
+        assertEquals(listOf<SecretResult>(SecretResult.Refused(2)), results)
+        assertTrue(second.isZeroed)
+        assertFalse(first.isZeroed)
+        assertEquals(listOf<HidItem>(first), current.sent)
+        first.finish(SecretResult.Typed(3))
+    }
+
+    @Test
+    fun `a result that never comes stops blocking input and zeroes the keys at the safety deadline`() {
+        HidHub.attach(current)
+        val s = secret(3)
+        HidHub.sendSecret(s)
+        clock += 3 * 200L + 10_000L
+        assertTrue(HidHub.typingSecret())
+        assertFalse(s.isZeroed)
+        clock += 1
+        assertFalse(HidHub.typingSecret())
+        assertTrue(logged.contains("HID secret: no result in time, input unblocked"))
+        assertTrue(s.isZeroed, "a secret its HID thread never ran is zeroed at the deadline")
+        assertEquals(listOf<SecretResult>(SecretResult.NotRunning(3)), results)
+    }
+
+    /** True when another thread can take the hub's lock now (it calls typingSecret, which takes it). */
+    private fun hubLockFree(): Boolean {
+        val t = Thread { HidHub.typingSecret() }
+        t.start()
+        t.join(2_000)
+        return !t.isAlive
+    }
+
+    @Test
+    fun `results are reported outside the hub's lock, at the deadline and for a refused second secret`() {
+        HidHub.attach(current)
+        val free = mutableListOf<Boolean>()
+        val stuck = HidItem.Secret(IntArray(1) { Usage.letter('a') }) { free += hubLockFree() }
+        HidHub.sendSecret(stuck)
+        val second = HidItem.Secret(IntArray(1) { Usage.letter('a') }) { free += hubLockFree() }
+        HidHub.sendSecret(second) // refused: the first is still typing
+        clock += 200L + 10_000L + 1
+        HidHub.typingSecret() // the deadline finishes the first
+        assertEquals(listOf(true, true), free)
     }
 }

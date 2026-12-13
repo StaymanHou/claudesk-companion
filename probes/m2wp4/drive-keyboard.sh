@@ -5,7 +5,7 @@
 #       PHONE ONLY. Relaunches the debug app in its dry run (`--ez hidDryRun true`: nothing reaches the
 #       Mac; every tap is a `dry_tap` / `dry_hold`, which refuse unless the app shows its dry-run banner)
 #       and checks, from logcat and UI dumps:
-#         - the 12 row keys and Launch Claudesk are on screen, clickable, at least 48 dp tall;
+#         - with Gboard up, the 12 row keys and Launch Claudesk are on screen, clickable, at least 48 dp tall;
 #         - Launch Claudesk queues 12 items (⌘Space, 2 waits, "Claudesk", Return);
 #         - ⌘ tap → armed; ⌘ + Gboard s → one chord; ⌘ → off again;
 #         - ⌘ long press → locked; two Gboard s → two chords, still locked; a tap → off;
@@ -85,12 +85,13 @@ dry() {
   local dpi px m n xy
   dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
   px=$(( 48 * dpi / 160 ))
-  if nodes "$out/ui.xml" "$pkg" check-row "$px" >"$out/row.txt"; then ok "12 row keys + Launch Claudesk: clickable, ≥ 48 dp ($px px at ${dpi} dpi)"; else no "row: $(grep -v '^ok' "$out/row.txt" | tr '\n' ';')"; fi
 
   m=$(mark); dry_tap "$pkg" $(at "$pkg" "Launch Claudesk")
   if wait_for "$m" "HID dry-run: 12 items (keys=9 chords=1 waits=2 pointers=0)" 5; then ok "Launch Claudesk: 12 items (⌘Space, 2 waits, 8 letters + Return)"; else no "Launch Claudesk: no 12-item dry-run line"; fi
 
   keyboard_up dry_tap || return
+  # The row is drawn only while Gboard is up (since M2 WP5), so it is checked on keyboard_up's last dump.
+  if nodes "$out/ui.xml" "$pkg" check-row "$px" >"$out/row.txt"; then ok "12 row keys + Launch Claudesk: clickable, ≥ 48 dp ($px px at ${dpi} dpi)"; else no "row: $(grep -v '^ok' "$out/row.txt" | tr '\n' ';')"; fi
   ui; dry_tap "$pkg" $(at "$pkg" "⌘ off"); ui
   has "$pkg" "⌘ armed" && ok "⌘ tap → armed" || no "⌘ tap didn't arm (no '⌘ armed')"
   m=$(mark); dry_tap "$pkg" $(at "$G" s)

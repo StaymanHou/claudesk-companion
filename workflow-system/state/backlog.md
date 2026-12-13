@@ -1,5 +1,15 @@
 # Backlog
 
+## SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD
+- **Source:** feature:verify-self (M3 WP4 Phase 2)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** `probes/m2wp4/drive-keyboard.sh dry` fails its first check, "row: missing: ⌘ off;…;Return", because the check runs right after the relaunch, before Gboard is up. Since M2 WP5 (commit 219ba33, `KeyboardMode.kt` `if (keyboardUp)`), the modifier row is drawn only while Gboard is visible.
+- **Context:** found when the driver was used as WP4 Phase 2's consuming-surface check. The same `ui_nodes.py check-row 126` on the driver's last dump, taken with Gboard up, passes all 12 keys + Launch Claudesk. Every input-path check (Launch Claudesk 12 items, ⌘ chord, ⌘ lock, hold-to-repeat) passed. So the driver is stale, not the product, but it reads as a failure every run.
+- **Suggested action:** move the row check after `keyboard_up` (or bring Gboard up first), then rerun `drive-keyboard.sh dry` to confirm exit 0.
+- **Priority:** low
+- **Status:** pending
+
 ## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
 - **Pointer:** 9 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`.
   - 2 MAJOR:

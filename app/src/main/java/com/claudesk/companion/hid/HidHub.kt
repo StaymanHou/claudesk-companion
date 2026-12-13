@@ -83,12 +83,100 @@ object HidHub {
     /** Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is sent, and the strip says so. */
     fun send(items: List<HidItem>) {
         if (debugDryRun) return log("HID dry-run: ${summary(items)}")
+        if (typingSecret()) {
+            // Refused, not queued behind the password (prior visible-block-over-silent-buffer).
+            log("HID input refused (typing the password, ${items.size} items)")
+            _notice.value = TYPING_PASSWORD
+            return
+        }
         deliver(items)
     }
 
     private fun deliver(items: List<HidItem>) {
+        if (typingSecret()) {
+            _notice.value = TYPING_PASSWORD
+            return
+        }
         val s = service
         if (s == null || !s.enqueue(items)) _notice.value = NOT_RUNNING
+    }
+
+    private val secretLock = Any()
+
+    @Volatile
+    private var secretInFlight: HidItem.Secret? = null
+    private var secretSince = 0L
+
+    /** The clock for the secret's safety deadline (monotonic ms); tests swap it. */
+    internal var nowMs: () -> Long = { System.nanoTime() / 1_000_000 }
+
+    /**
+     * Type the stored password's keys on the Mac as one item (M3 WP4; arch → Unlocker). [secret] reports
+     * its result once, from whichever thread ends it (the HID thread for a real run), and its keys are
+     * zeroed on every path:
+     * - **dry run:** nothing is sent; one `HID dry-run: secret: N keys` line, reported as typed;
+     * - another secret still typing: refused;
+     * - no running service: refused as not running, with the strip's notice;
+     * - otherwise queued, and until it reports, every other input is refused with [TYPING_PASSWORD].
+     */
+    fun sendSecret(secret: HidItem.Secret) {
+        if (debugDryRun) {
+            log("HID dry-run: secret: ${secret.size} keys")
+            secret.finish(SecretResult.Typed(secret.size))
+            return
+        }
+        // Results (callbacks) are reported only after the lock is released, so a caller's callback can never
+        // run under the hub's lock.
+        var expired: HidItem.Secret? = null
+        val accepted =
+            synchronized(secretLock) {
+                expired = expireLocked()
+                if (secretInFlight != null) return@synchronized false
+                secretInFlight = secret
+                secretSince = nowMs()
+                secret.afterFinish = {
+                    synchronized(secretLock) { if (secretInFlight === secret) secretInFlight = null }
+                }
+                true
+            }
+        expired?.finish(SecretResult.NotRunning(expired.size))
+        if (!accepted) {
+            log("HID secret refused (another is still typing)")
+            secret.finish(SecretResult.Refused(secret.size))
+            return
+        }
+        val s = service
+        if (s == null || !s.enqueue(listOf(secret))) {
+            _notice.value = NOT_RUNNING
+            secret.finish(SecretResult.NotRunning(secret.size))
+        }
+    }
+
+    /** Whether a secret is being typed now, so other input is refused. */
+    fun typingSecret(): Boolean {
+        var expired: HidItem.Secret? = null
+        val typing =
+            synchronized(secretLock) {
+                expired = expireLocked()
+                secretInFlight != null
+            }
+        // Zero its keys too: a HID thread that quit without running it never will. If it is somehow still
+        // typing, the rest of the keys go out as nothing. Outside the lock (see sendSecret).
+        expired?.finish(SecretResult.NotRunning(expired.size))
+        return typing
+    }
+
+    /**
+     * Safety net: a result that never comes (the HID thread gone without running it) must not block the
+     * keyboard for good. A full run takes about size × 64 ms. Returns the expired secret, for the caller to
+     * finish once the lock is released.
+     */
+    private fun expireLocked(): HidItem.Secret? {
+        val s = secretInFlight ?: return null
+        if (nowMs() - secretSince <= s.size * SECRET_MS_PER_KEY + SECRET_GRACE_MS) return null
+        log("HID secret: no result in time, input unblocked")
+        secretInFlight = null
+        return s
     }
 
     /**
@@ -99,7 +187,7 @@ object HidHub {
     fun openPointerSink(): PointerSink =
         HubPointerSink(
             dryRun = debugDryRun,
-            linkReady = { _state.value == HidState.Connected },
+            linkReady = { _state.value == HidState.Connected && !typingSecret() },
             deliver = { deliver(listOf(it)) },
             log = { log(it) },
         )
@@ -231,6 +319,10 @@ object HidHub {
     const val DRY_RUN_BANNER = "Dry run — nothing reaches the Mac"
 
     const val NOT_RUNNING = "Keyboard service not running — nothing sent"
+    const val TYPING_PASSWORD = "Typing the password — nothing else sent"
+
+    private const val SECRET_MS_PER_KEY = 200L
+    private const val SECRET_GRACE_MS = 10_000L
     const val NOT_READY = "Not connected yet — nothing sent"
     const val CONNECT_FAILED = "Couldn't reach the Mac"
     const val NO_PAIRED_MAC = "No Mac paired — nothing sent"

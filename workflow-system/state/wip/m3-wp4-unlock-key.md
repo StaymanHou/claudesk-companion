@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP4 — Unlock key and HidUnlocker
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 3 design detail" → Unlocker, UI; "Security model" condition 5.
@@ -175,7 +175,19 @@ Two things come first, because the Unlock flow reuses them:
     - Consuming surface (the sheet): `probes/m3wp3/drive-sheet.sh` stays the device-level check (updated for `prompt result=dropped (closed)`); the composable has no JVM test harness.
     - evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK"; unit tests total=552 failures=0; PasswordSheetModelTest tests=10 failures=0
 
-- [ ] Phase 2: UnlockKeys and HidItem.Secret  <!-- status: in-progress -->
+- [x] Phase 2: UnlockKeys and HidItem.Secret
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes (the operator chose to build all of WP4 now, 2026-12-12)
+  - Requirements unchanged: yes
+  - Solution still feasible: yes (Phase 1's flow is in place; the HID queue's shape is as the spec assumed)
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
+  **As built (P2.1–P2.5):**
+  - `KeyMapper.packedPrintable` (printable ASCII only, so no \n/\t → Return/Tab), `unlock/UnlockKeys`;
+  - `HidItem.Secret` (plain class; `finish()` zeroes and reports once; `steps()` refuses it, `reportCount` = 2×size) + `SecretResult` (Typed / Dropped / Refused / NotRunning);
+  - `hid/SecretRun` over `SecretLink`;
+  - `HidService.execSecret` (refused → finished as Refused; a failed send drops the link as `sendItem` does; log `HID secret: sent N/M`);
+  - `HidHub.sendSecret` (dry run → `HID dry-run: secret: N keys`, reported as Typed). While a secret is in flight, `send` / `sendText` / the pointer sink refuse with "Typing the password — nothing else sent"; a second secret is refused; a safety deadline (size × 200 ms + 10 s) unblocks input if a result never comes.
   **Observable outcomes:**
   - (No user-facing surface: the HID-layer pieces. The device-level checks of the run are in Phase 3.)
   - CLI: `./scripts/verify-auto.sh` exits 0, including the new tests:
@@ -183,19 +195,39 @@ Two things come first, because the Unlock flow reuses them:
     - Secret tests: the step order and pacing (press, 12 ms, release, 12 ms, 40 ms); `toString` and the dry-run summary contain no usage; stop-on-drop at key k reports `Dropped(k, total)`; the key array is zeroed after a full run, a drop, a dequeue refusal, an `enqueue` = false, and the dry run;
     - `HidHub`: input sent while a Secret run is in progress is refused with the notice and not delivered.
   - CLI: `grep -n "data class Secret" app/src/main/java/com/claudesk/companion/hid/HidItem.kt` prints nothing.
+  - CLI (device, state-changing: `installDebug`; debug app only, dry run; added at verify-self for the integration boundary: `HidHub.send` and `HidService.enqueue` are on the existing keyboard input path): `bash probes/m2wp4/drive-keyboard.sh dry com.claudesk.companion.debug <out>` passes. The keyboard mode's keys, chords, repeat and Launch Claudesk still reach `HidHub.send` as before.
   **Alignment questions:**
   - none
-  - [ ] P2.1 `KeyMapper`: a per-character lookup that returns one packed key (`usage | mods << 8`) or none, with no `List<HidItem.Key>` built for the secret path. `UnlockKeys.from(CharArray): UnlockKeysResult` (`Keys(IntArray)` / `Refused(index, reason)`), checked against `PasswordRule` first  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `HidItem.Secret(keys: IntArray, onResult: (SecretResult) -> Unit)`: a plain class, redacted `toString`, `zero()`, `size`. `SecretResult` = `Typed(total)` / `Dropped(sent, total)` / `Refused(total)` / `NotRunning(total)`. A pure `SecretRun` stepper (per key: link check → press → 12 ms → release → 12 ms → 40 ms) over a small `SecretLink` interface (isReady, send(report), sleep), so pacing and stop-on-drop are unit-tested  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `HidService`: route `Secret` to the stepper on the HID thread (not via the eager `steps()` list). Refusal at dequeue → `Refused`; zero in a `finally`; log `HID secret: sent N/M`. `LinkController.onInput` / `reportCount()` count a Secret's reports without materialising usages  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `HidHub.sendSecret(secret)`: dry run → log `HID dry-run: secret: N keys`, zero, report `Typed(N)`; no service or `enqueue` false → zero, report `NotRunning`. A `secretInFlight` flag is set on enqueue and cleared on result; while it is set, `send(...)`, `sendText` and the pointer sink refuse with the notice "Typing the password — nothing else sent"  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 Unit tests (UnlockKeys, SecretRun, HidHub secret paths, the summary)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `KeyMapper`: a per-character lookup that returns one packed key (`usage | mods << 8`) or none, with no `List<HidItem.Key>` built for the secret path. `UnlockKeys.from(CharArray): UnlockKeysResult` (`Keys(IntArray)` / `Refused(index, reason)`), checked against `PasswordRule` first
+  - [x] P2.2 `HidItem.Secret(keys: IntArray, onResult: (SecretResult) -> Unit)`: a plain class, redacted `toString`, `zero()`, `size`. `SecretResult` = `Typed(total)` / `Dropped(sent, total)` / `Refused(total)` / `NotRunning(total)`. A pure `SecretRun` stepper (per key: link check → press → 12 ms → release → 12 ms → 40 ms) over a small `SecretLink` interface (isReady, send(report), sleep), so pacing and stop-on-drop are unit-tested
+  - [x] P2.3 `HidService`: route `Secret` to the stepper on the HID thread (not via the eager `steps()` list). Refusal at dequeue → `Refused`; zero in a `finally`; log `HID secret: sent N/M`. `LinkController.onInput` / `reportCount()` count a Secret's reports without materialising usages
+  - [x] P2.4 `HidHub.sendSecret(secret)`: dry run → log `HID dry-run: secret: N keys`, zero, report `Typed(N)`; no service or `enqueue` false → zero, report `NotRunning`. A `secretInFlight` flag is set on enqueue and cleared on result; while it is set, `send(...)`, `sendText` and the pointer sink refuse with the notice "Typing the password — nothing else sent"
+  - [x] P2.5 Unit tests (UnlockKeys, SecretRun, HidHub secret paths, the summary)
+  - [x] verify-auto — evidence (2026-12-12):
+    - `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" (after `ktlintFormat` fixed one import order in HidHubTest). The one compiler warning, in KeyMapperTest:171, predates this phase.
+    - UnlockKeysTest tests=5, SecretRunTest tests=9, HidHubTest tests=18 (5 new), HidItemTest 9, PromptFlowTest 13: all failures=0
+    - `grep -n "data class Secret" app/src/main/java/com/claudesk/companion/hid/HidItem.kt` → exit 1 (none)
+  - [x] verify-self — runner subagent, then a fresh runner re-check of the in-place fix (2026-12-12)
+    - [x] scope: no user-facing surface — evidence: `git diff --quiet HEAD -- app/src/main/java/com/claudesk/companion/ui/` → ui/ unchanged
+    - [x] verify-auto.sh + the new tests — evidence: the gate → exit 0 "verify-auto: OK"; forced `testDebugUnitTest --rerun-tasks` → 571 tests in 40 suites, 0 failures (UnlockKeysTest 5, SecretRunTest 9, HidHubTest 18). Each listed sub-point has an asserting test. The dequeue-refusal zeroing is covered by `finish` always zeroing (SecretRunTest) plus `execSecret`'s refusal branch calling `finish(Refused)`, which is checked by reading the code only.
+    - [x] in-place fix: the runner found a secret queued to a HID thread that never runs it was never zeroed. The safety deadline now finishes it as NotRunning (zeroed), asserted by HidHubTest's deadline test, and a fresh runner re-checked it (PASS: zeroed exactly once at deadline+1 ms, no deadlock). Following that runner's note, results at the deadline and on a refused second secret are now reported after the hub's lock is released (`expireLocked`); gate re-run → exit 0, HidHubTest 18/0 (fresh). See [SHORTCUT-2026-12-12].
+    - [x] `data class Secret` absent — evidence: grep → exit 1, no output
+    - [x] device, the integration boundary (the keyboard path through `HidHub.send`): `drive-keyboard.sh dry` → first run exit 1 on its stale row check only (FAILED-cosmetic). Fixed per P2.verify-human.1; the rerun → exit 0, "drive-keyboard dry: 0 failure(s)", 11 ok lines incl. "12 row keys + Launch Claudesk: clickable, ≥ 48 dp (126 px at 420 dpi)"
+      - The row check runs before Gboard is up, but since M2 WP5 the row is drawn only while Gboard is visible (driver stale; ui/ untouched by this phase). The same `ui_nodes.py check-row 126` on the driver's Gboard-up dump passes all 13.
+      - Every input-path check passed: "Launch Claudesk: 12 items", "⌘ + Gboard s → one chord", "locked ⌘: two Gboard s → two chords", "hold ← 1 s → 15 keys (≈ 13 expected)".
+      - No "secret" or "typing the password" line in logcat.
+      - Output: /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p2/drive-keyboard.out. Backlog: SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD.
+  - [x] verify-human (operator, 2026-12-12)
+    - [x] P2.verify-human.1 (decision): the stale row check in `drive-keyboard.sh dry`: fix now or backlog? Operator: **fix now**. Done: the row check moved after `keyboard_up` (the row exists only while Gboard is up, since M2 WP5); the header was updated; rerun → exit 0, 0 failures.
+  - [x] verify-codify
+    Test scope: full — suite not long (runtimes.md: `./scripts/verify-auto.sh` Last 53s cold)
+    - Added:
+      - `SecretRun.dispatch` (the HID thread's refused-vs-typed decision, moved out of `HidService.execSecret` so it is testable) + 2 SecretRunTest cases: a link not ready → refused, zeroed, never typed, with the refusal's log/notice/connect actions still run; a link ready → typed, only the non-send actions run.
+      - HidHubTest: results are reported outside the hub's lock (another thread can take it from inside the callback), at the deadline and for a refused second secret.
+    - Consuming surface (keyboard input path): `probes/m2wp4/drive-keyboard.sh dry` (row check fixed; exit 0).
+    - evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK"; unit tests total=574 failures=0 (SecretRunTest 11, HidHubTest 19)
 
-- [ ] Phase 3: HidUnlocker and the Unlock key  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [ ] Phase 3: HidUnlocker and the Unlock key  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, including:
     - `HidUnlockerTest`: no Return/Enter usage in anything enqueued, for every allowed character; a refused password enqueues nothing and reports why;
@@ -226,11 +258,15 @@ Two things come first, because the Unlock flow reuses them:
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (Phase 1 complete 2026-12-12: verify-codify done)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (Phase 2 complete 2026-12-12: verify-codify done)
 - **Blocked:** none
-- **Unvisited:** Phase 3 (HidUnlocker + Unlock key), then ship → review-quality → finalize
-- **Open discoveries:** none
+- **Unvisited:** ship → review-quality → finalize (after Phase 3)
+- **Open discoveries:** SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete)
 
 ## Discoveries
 - [SURFACED-2026-12-12] feature-spec — arch.md exceeds size guard (323 lines), truncated to first 100 (plus the targeted "Milestone 3 design detail" and "Security model" sections). Consider summarizing.
+- [PLAN-AMEND-2026-12-12] Phase 2 verify-self — added the consuming-surface outcome (drive-keyboard.sh dry) the plan lacked for the integration boundary (HidHub.send / HidService.enqueue on the keyboard path), instead of an F9b back-loop that would only have added the same line.
+- [SHORTCUT-2026-12-12] P2.4 — at HidHub's safety deadline the in-flight secret is now finished as NotRunning (keys zeroed), closing verify-self's finding that a secret queued to a HID thread that quits without running it was never zeroed. The fix extends P2.4's `typingSecretLocked`; HidHubTest's deadline test asserts the zeroing; re-verified by a fresh verify-self runner.
+- [SURFACED-2026-12-12] Phase 2 verify-self — `drive-keyboard.sh dry`'s row check runs before Gboard is up and fails since M2 WP5 (driver stale, product fine) → backlog SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD.
+- [RESOLVED-2026-12-12] SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD fixed in Phase 2 (operator: fix now). feature-finalize emits its `**Backlog resolved:**` line and deletes the backlog entry.
