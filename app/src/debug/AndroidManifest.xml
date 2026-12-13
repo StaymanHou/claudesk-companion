@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only. M4 WP2's speech probe: its own activity, so a probe run never starts the debug app's
      HID service (MainActivity does), and the release app keeps the Mac link. Exported so `adb shell am start`
-     can reach it; the release APK doesn't contain it. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     can reach it; the release APK doesn't contain it. API 33+ only (tools:targetApi): it only runs on the Pixel. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
         <activity
             android:name=".debugprobe.SpeechProbeActivity"
-            android:exported="true" />
+            android:exported="true"
+            tools:targetApi="tiramisu" />
     </application>
 </manifest>

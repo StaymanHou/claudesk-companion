@@ -41,6 +41,7 @@ import java.io.File
  * configuration label): `PROBE dictate network=<label> recognizer=… seg=… bias=… offline=… idx=N
  * ms=… audioMs=… segments=… empties=… lostMs=… partials=… firstPartialMs=… heard=… err=… text=…`.
  */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU) // segmented sessions, audio-source input, biasing, support checks
 class SpeechProbe(
     private val activity: Activity,
 ) {
@@ -94,10 +95,9 @@ class SpeechProbe(
             "onDevice" to SpeechRecognizer.isOnDeviceRecognitionAvailable(activity),
             "mic" to micGranted(),
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) support()
+        support()
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun support() {
         val recognizers =
             buildList {
@@ -140,7 +140,6 @@ class SpeechProbe(
     /** `probe=dictate`. Indices are 1-based and inclusive. */
     fun dictate(config: Config) {
         when {
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> fail(config, "sdk${Build.VERSION.SDK_INT}")
             !micGranted() -> fail(config, "no-mic-permission")
             config.recognizer == "ondevice" && !SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) ->
                 fail(config, "ondevice-unavailable")
@@ -366,7 +365,6 @@ class SpeechProbe(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, EN_US)
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun intentFor(
         c: Config,
         audio: ParcelFileDescriptor,

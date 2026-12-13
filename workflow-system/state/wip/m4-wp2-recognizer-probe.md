@@ -55,7 +55,11 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
       - **restart (no segmented session) with file audio:** the session runs past the pauses to the end of the file, then `onResults` has **0 words** despite 17 words of partials, on both. File input can't measure restart mode. The WP4 mic runs on the `<oneplus>` did end at pauses with real finals.
       - **segmented (silence-ended, `EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS`):** on-device ends with `CLIENT` and no segments. Default ignores the mode: a normal session that ends at the first pause.
       - **So for WP5's mic** the robust path is **our own `AudioRecord` capture piped in as `EXTRA_AUDIO_SOURCE` in a segmented session**: the mode proven here, ended by closing the pipe at the operator's Stop. That also makes verify-self a file swap. A SURFACE was logged for arch.
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- done 2026-12-13 after one F9 back-loop -->
+    — evidence: the first run, `zsh -lc './scripts/verify-auto.sh'` → rc=1, lintDebug `NewApi` ×5 (API 33 calls in `SpeechProbe.kt`). The fix: `@RequiresApi(TIRAMISU)` on `SpeechProbe` and `SpeechProbeActivity`, and `tools:targetApi="tiramisu"` on the debug-manifest activity (it only runs on the Pixel, API 37).
+    — evidence: the re-run, `zsh -lc './scripts/verify-auto.sh'` → rc=0, `verify-auto: OK`. The merged-manifest guard reports "checked 8 requested permission(s)… OK" (`RECORD_AUDIO` allowed, no `INTERNET`). The input-safety pins report "7 input-sending script(s) checked… OK" (the m4wp2 scripts send no input).
+    — evidence: `zsh -lc './gradlew assembleRelease'` + `aapt2 dump xmltree AndroidManifest.xml`: the release APK has 0 `SpeechProbe` matches and has the `RecognitionService` `<queries>`; the debug APK has 1 `SpeechProbe` match.
+    — evidence: `bash probes/m4wp2/run-probe.sh caps` on the fixed build → `speech-caps sdk=37 … onDevice=true`, `speech-support` ok/installed for both recognizers. `dumpsys activity services com.claudesk.companion.debug | grep -c HidService` → 0, and `logcat -b crash` has 0 debug-app lines.
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -83,8 +87,8 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto
+- **Path:** Feature > Phase 1 > verify-self
+- **Active scope:** Phase 1 verify-self
 - **Blocked:** none
 - **Unvisited:** Phase 2
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)

@@ -1,10 +1,12 @@
 package com.claudesk.companion.debugprobe
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import com.claudesk.companion.ui.theme.CompanionTheme
  *
  * `audio` is the file prefix under `files/speech/` (`p01.pcm` …). Results: `files/probe.log` and logcat.
  */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU) // the probe's APIs; only ever started on the Pixel (API 37)
 class SpeechProbeActivity : ComponentActivity() {
     private lateinit var probe: SpeechProbe
 
