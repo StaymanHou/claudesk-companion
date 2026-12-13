@@ -444,3 +444,85 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Check `run-as`'s exit code, or that `no_backup/` is listed.
 - **Priority:** low
 - **Status:** pending
+
+# m3-wp4-unlock-key — 2026-12-12
+
+## SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/SecretRun.kt:76; HidService.kt:576
+- **Summary:** `SecretRun`'s per-key `link.ready()` check can't see a link that drops mid-run: the service's Bluetooth callbacks are posted to the same HID thread that `SecretRun.run` blocks for the whole password, so `link.phase` only changes when `secretLink.send` itself fails (which already returns false).
+- **Why it matters:** The KDocs (`HidItem.Secret`, `SecretRun`, `execSecret`, `SecretResult.Dropped`: "checked before each key") and the fake link that flips `ready()` mid-run describe a guard the device can't exercise. A maintainer may rely on it for something security-relevant (e.g. a host change mid-run).
+- **Suggested action:** Either reword the docs so the guarantee rests on `sendReport` failing, or make the check real (a volatile connection flag written straight from the profile callback, not posted to the HID thread), with a test.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-PROMPTFLOW-DEAD-COMPLETING-FIELD
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/PromptFlow.kt:106
+- **Summary:** `Run.completing` is set in `complete()` and never read; `dispose()` relies on `run !== r`.
+- **Why it matters:** A reader looks for the branch that uses it.
+- **Suggested action:** Delete the field (keep the comment's reasoning).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/BiometricGate.kt:94
+- **Summary:** `GatePort.launch` does nothing when `gate` is null, so the run stays busy holding its session (and a Set's password copy) until dispose; WP3's code zeroed and cleared busy in that case.
+- **Why it matters:** Unreachable today (the `SideEffect` sets the gate before any tap), but if it happens it is a silent stuck state.
+- **Suggested action:** Log it and end the run (e.g. return false from `launch` and let `PromptFlow` finish the run).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidHub.kt:175
+- **Summary:** A deadline expiry on a secret whose HID thread is merely late reports "Keyboard service not running" and unblocks input while the run may still send the rest as zeroed (usage 0) reports.
+- **Why it matters:** Rare (deadline size × 200 ms + 10 s vs ~size × 64 ms real), but the strip message would be wrong.
+- **Suggested action:** A distinct result/message for the deadline (e.g. `TimedOut`), or have the HID thread skip a secret already finished.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-PACKEDPRINTABLE-ALLOCATES-KEY
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/KeyMapper.kt:51
+- **Summary:** `packedPrintable` goes through `ascii(c)`, allocating an un-zeroable `HidItem.Key` per password character.
+- **Why it matters:** Small next to the JVM's own copies, but inconsistent with the zeroing care elsewhere.
+- **Suggested action:** A non-allocating lookup straight to the packed Int.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-UNLOCKKEYMODEL-FILE-AND-TEST-PLACEMENT
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/keyboard/UnlockKey.kt:49
+- **Summary:** The pure `UnlockKeyModel` lives in the composable's file and is tested from `unlock/UnlockFlowTest.kt`, unlike WP3's `PasswordSheetModel.kt` + its own test.
+- **Why it matters:** Harder to find; the test layout no longer mirrors the source.
+- **Suggested action:** Move it to `ui/keyboard/UnlockKeyModel.kt` with `UnlockKeyModelTest` beside it.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-PROMPTFLOW-WIRING-DUPLICATED
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** UnlockKey.kt:161; MacPasswordSheet.kt:89
+- **Summary:** `GatePort` + `PromptFlow` + `rememberBiometricGate` + `SideEffect { port.gate = gate }` + dispose on leave is copied in both composables.
+- **Why it matters:** The ordering and the dispose are easy to get wrong on a third screen.
+- **Suggested action:** A `rememberPromptFlow(...)` helper.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-12-QUALITY-HIDHUBTEST-RESET-LEAVES-SECRET-IN-FLIGHT
+- **Source:** feature:review-quality (ship 694c032)
+- **Severity:** MINOR
+- **Location:** app/src/test/java/com/claudesk/companion/hid/HidHubTest.kt:41
+- **Summary:** `reset()` doesn't clear `secretInFlight`; each secret test finishes its own secret.
+- **Why it matters:** If one fails before that, later tests see refused input and fail confusingly (the clock never expires it).
+- **Suggested action:** An internal reset hook for tests (or advance the clock past the deadline in `reset()`).
+- **Priority:** low
+- **Status:** pending

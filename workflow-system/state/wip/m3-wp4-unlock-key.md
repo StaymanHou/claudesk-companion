@@ -339,11 +339,63 @@ Two things come first, because the Unlock flow reuses them:
 - **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`, unit total=593 failures=0; `test-check-probes.sh` 74/0). Nothing changed since. Gate re-run at ship → "verify-auto: OK".
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** per-feature code-quality review against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** review-quality done (0 CRITICAL, 1 MAJOR + 6 MINOR auto-backlogged, autopilot)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
-- **Open discoveries:** SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (backlog); SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete); design prior `next-step-under-the-thumb` recorded
+- **Unvisited:** finalize
+- **Open discoveries:**
+  - SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (backlog);
+  - SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete);
+  - WP3's findings resolved by Phase 1 (SHEET-BEGIN-NOT-ZEROED-ON-CANCEL, SHEET-CONTROLLER-INLINE-UNTESTED, VAULT-STALE-REUSE-REPORTED-AS-KEYSTORE, VAULT-NO-PUBLIC-ABANDON, SHEET-COMPOSITION-SIDE-EFFECT): finalize to record and delete;
+  - SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING resolved (the Unlock prompt opens only on the tap);
+  - design prior `next-step-under-the-thumb` recorded.
+
+## Code-Quality Review
+
+_Reviewer subagent, ship 694c032 (window d13c624^..694c032), 2026-12-12. drive_mode=autopilot → the MAJOR and the MINORs are auto-backlogged to `backlog-quality-findings.md` → `# m3-wp4-unlock-key — 2026-12-12` (pointer in `backlog.md`)._
+
+### Strengths
+- `PromptFlow` + `PromptSteps` + `FlowThreads` take the begin → prompt → use sequence out of Compose, on threads that don't belong to a screen. This fixes both WP3 MAJORs. Disposal is tested at every stage, and `SetSteps.release()` is the single place the password copy is zeroed.
+- `HidItem.Secret`:
+  - is deliberately not a data class, with a redacted `toString`;
+  - `finish()` zeroes every time and reports once;
+  - `steps()` refuses it, and `reportCount()` counts without expanding.
+- `HidHub.sendSecret` / `typingSecret` report outside the lock (pinned by `hubLockFree()`), have a deadline safety net, and refuse other input visibly instead of buffering it.
+- `UnlockKeys` checks `PasswordRule` and then a printable-only mapper, so no Return, Tab or Esc can come from the password. A test pins it for every allowed character.
+- The shell side follows the conventions:
+  - the pins are extended for `Unlock` / `⏎ Log in`;
+  - the driver refuses the release package before any adb call, proven with a stub `adb`;
+  - here-string greps throughout.
+- `VaultFailure.STALE` tells a caller race apart from a Keystore refusal.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [SecretRun.kt:76, HidService.kt:576] The per-key `link.ready()` check can't see a drop during a run: the Bluetooth callbacks are posted to the same HID thread that `SecretRun.run` blocks. In practice the guard is `sendReport` failing. The KDocs and a fake-link test overstate the check. Fix: reword the docs, or make the check real with a volatile flag written straight from the callback. → SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP
+
+**MINOR**
+- [PromptFlow.kt:106] Dead `Run.completing` field. → …-PROMPTFLOW-DEAD-COMPLETING-FIELD
+- [BiometricGate.kt:94] `GatePort.launch` is silent on a null gate, which leaves the run stuck busy (WP3 handled this case). → …-GATEPORT-NULL-GATE-SILENT
+- [HidHub.kt:175] If the HID thread is only late, a deadline expiry shows "Keyboard service not running", and input is unblocked while the rest of the run may still send zeroed reports. → …-DEADLINE-MESSAGE-WRONG-IF-LATE
+- [KeyMapper.kt:51] `packedPrintable` allocates an un-zeroable `HidItem.Key` per character. → …-PACKEDPRINTABLE-ALLOCATES-KEY
+- [UnlockKey.kt:49] `UnlockKeyModel` lives in the composable's file and is tested from `unlock/`. → …-UNLOCKKEYMODEL-FILE-AND-TEST-PLACEMENT
+- [UnlockKey.kt:161, MacPasswordSheet.kt:89] The GatePort/PromptFlow/gate/SideEffect/dispose wiring is copied into both screens; a `rememberPromptFlow` helper would hold it in one place. → …-PROMPTFLOW-WIRING-DUPLICATED
+- [HidHubTest.kt:41] `reset()` leaves `secretInFlight` set if a test fails early. → …-HIDHUBTEST-RESET-LEAVES-SECRET-IN-FLIGHT
+
+### Assessment
+A solid feature that leaves the codebase better. The `PromptFlow` extraction fixes WP3's two MAJORs properly, and the password path is defensive as the M3 rules require:
+- one atomic secret item;
+- logs and messages carry counts only;
+- Return is impossible by construction;
+- the release package is refused by the driver;
+- the pins are extended.
+
+The one real weak point is a claim, not a bug: the per-key link check can't see a drop during a run, and the actual protection is `sendReport` failing. The rest is polish.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives this WIP.
 
 ## Discoveries
 - [SURFACED-2026-12-12] feature-spec — arch.md exceeds size guard (323 lines), truncated to first 100 (plus the targeted "Milestone 3 design detail" and "Security model" sections). Consider summarizing.
