@@ -49,5 +49,12 @@ done
 ! grep -Eq 'storePassword *= *"' "$b"; ok "release: no literal password in the build file" $?
 ! grep -Eq '^[^#]*CLAUDESK_RELEASE' gradle.properties; ok "release: no CLAUDESK_RELEASE_* setting in the repo's gradle.properties" $?
 
+# M4 WP2: the debug speech probe stays isolated, and the recognizer stays visible.
+dbg=app/src/debug/java
+! grep -rhvE '^\s*(//|/?\*)' "$dbg" | grep -Eq 'companion\.hid|HidHub|HidService'; ok "debug probe: no HID code (a probe run never touches the Mac link)" $?
+! grep -rq 'debugprobe' app/src/main; ok "debug probe: nothing in src/main references it (release never ships it)" $?
+grep -q 'SpeechProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'SpeechProbe' "$m"; ok "debug probe: declared in the debug manifest only" $?
+awk '/<queries>/,/<\/queries>/' "$m" | grep -q 'android.speech.RecognitionService'; ok "manifest: <queries> RecognitionService (else the on-device recognizer reads unavailable)" $?
+
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

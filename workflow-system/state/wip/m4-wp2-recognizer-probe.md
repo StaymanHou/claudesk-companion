@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-13
 **WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
 
@@ -29,7 +29,7 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
 
 ## Work Tree
 
-- [ ] Phase 1: Audio set + debug speech probe (does file input work?)  <!-- status: in-progress; impl done 2026-12-13: file input works on both recognizers; segmented(audio) works; restart and segmented(silence) don't work with file audio -->
+- [x] Phase 1: Audio set + debug speech probe (does file input work?)  <!-- done 2026-12-13; impl done 2026-12-13: file input works on both recognizers; segmented(audio) works; restart and segmented(silence) don't work with file audio -->
   **Observable outcomes:**
   - CLI: `bash probes/m4wp2/make-audio.sh` exits 0 and writes 10 files `probes/m4wp2/audio/p01.pcm` … `p10.pcm` (16 kHz mono s16le, each > 0 bytes, with durations printed), using `say -o` only: no audio device and no app activation (the script uses no `open`/`osascript`). `git check-ignore probes/m4wp2/audio/p01.pcm` exits 0.
   - CLI: `./scripts/verify-auto.sh` exits 0. The merged-manifest guard passes with `RECORD_AUDIO` (allowed) and no `INTERNET`. The release APK's merged manifest has **no** `SpeechProbeActivity` (`aapt2 dump xmltree` on the release APK has no match).
@@ -66,8 +66,12 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     - [x] caps — evidence: `bash probes/m4wp2/run-probe.sh caps` → "speech-caps sdk=37 available=true onDevice=true mic=true"; default cb=1 CANNOT_CHECK_SUPPORT, cb=2 ok first=true enUS=installed, cb=3 first=false; ondevice cb=1 ok enUS=installed
     - [x] dictate p01 ×4 — evidence: `run-probe.sh dictate vs-{ondevice,default}-{seg,noseg} … p 1 1` → one idx=1 line each, heard=true err=none; segmented: full transcript, segments=2; restart: text empty, empties=1 (as in P1.4); crash buffer 0 lines; 0 HID lines from the debug pids
     - [x] no debug HidService — evidence: `dumpsys activity services com.claudesk.companion.debug` → "(nothing)"; release `HidService` still isForeground=true, pid unchanged
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- done 2026-12-13 --> — zero admissible leaves (F11)
+  - [x] verify-codify  <!-- done 2026-12-13 -->
+    Test scope: full — suite not long (runtimes.md: verify-auto.sh 53s cold; test-check-probes.sh 114s; total 137s this run)
+    — new pins in `scripts/test-verify-auto.sh` (structural, file-only): the debug probe has no HID code (KDoc/comments ignored); nothing in `src/main` references `debugprobe`; `SpeechProbeActivity` is declared in the debug manifest only; the main manifest's `<queries>` holds `android.speech.RecognitionService`. Negative checks: an injected `import …hid.HidHub` and a manifest with the queries block removed each fail their pin.
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0 (test-verify-auto 30/30); `bash probes/test-check-probes.sh` → 0, 74/74 (117s); `bash probes/check-probes.sh` → 0.
+    — not codified (on purpose): the device behaviour (recognizer outputs) is the probe's evidence, not a regression target; `run-probe.sh`'s log filter is exercised by every run and gets its guard with Phase 2's probes.md section.
 
 - [ ] Phase 2: The matrix, scoring, and the choices for WP5  <!-- status: NOT-STARTED; depends on Phase 1 -->
   **Observable outcomes:**
@@ -92,10 +96,10 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** Phase 1 verify-human
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (run the matrix)
 - **Blocked:** none
-- **Unvisited:** Phase 2
+- **Unvisited:** none after Phase 2 (ship, then finalize)
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
