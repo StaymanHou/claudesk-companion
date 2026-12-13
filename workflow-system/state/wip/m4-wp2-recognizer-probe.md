@@ -100,14 +100,16 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
       - The default recognizer with `preferOffline` is identical to on-device. Biasing has no effect on-device and is slightly worse on the default recognizer.
       - Choices: on-device primary; `AudioRecord` → pipe → audio-ended segmented session; biasing off; the fixups list in probes.md.
       - The guard is `check-probes.sh` case `m4wp2-p2`: the three choice lines, the verdict, and every matrix row equal to `score-all.sh`'s output from the raw logs. A drifted figure (1.8 → 1.7) fails it.
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- done 2026-12-13 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (the probe's `start=` line and the driver changes build and lint clean).
+    — evidence: `bash -n` on all 4 `probes/m4wp2/*.sh` → ok; `bash probes/check-probes.sh --complete m4wp2-p2` → OK; `bash probes/wp4/test-score-dictation.sh` → 17 passed (the WP4 scorer unchanged); `scripts/check-adb-input-safety.sh` → OK.
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self
 - **Blocked:** none
 - **Unvisited:** none after Phase 2 (ship, then finalize)
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
