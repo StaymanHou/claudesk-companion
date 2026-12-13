@@ -14,6 +14,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
+- **Source:** feature:build (M4 WP2 Phase 2), operator request
+- **Target level:** product:finalize (the **final** roadmap milestone's cycle close, currently M7)
+- **Type:** gap
+- **Summary:** For development, the operator turned **off** Developer options → *Verify apps over USB* on the Pixel 8a (2026-12-13), after Play Protect's "Send app for a security check?" dialog silently blocked a driver's `adb install` for ~30 min. USB debugging is on as well. Both are loosened only while development lasts.
+- **Context:** the Pixel is the operator's main phone too. Operator: "when we reach the final milestone, remind me to turn it back on and disable the usb debugging". Memory `restore-pixel-security-at-final-milestone`.
+- **Suggested action:** at the final milestone's `/product-finalize`, remind the operator to (1) turn *Verify apps over USB* back on and (2) turn USB debugging off (and Wireless debugging, if on). The operator changes both settings; the agent never does.
+- **Priority:** medium
+- **Status:** deferred — open on purpose until the final milestone closes
+
 ## SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE
 - **Source:** feature:build (M4 WP2 Phase 1)
 - **Target level:** product:arch (M4 Dictation, `AndroidRecognizer`)

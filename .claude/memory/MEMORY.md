@@ -4,3 +4,4 @@
 - [No Mac focus or typing without a greenlight](no-mac-focus-or-hid-without-go.md) — avoid taking Mac focus / typing onto it; if needed, pause, ask, say how long
 - [Bounded slices for scripted WIP edits](scripted-wip-edits-bounded-slices.md) — slice a section from its heading to the next "## " and assert non-empty; replace("", x) corrupts the file
 - [git grep -E has no \b](git-grep-e-no-word-boundary.md) — `git grep -E '\b…'` matches nothing on this Mac; scrub with /usr/bin/grep -rn or git grep -P/-w
+- [Restore Pixel security at the final milestone](restore-pixel-security-at-final-milestone.md) — "Verify apps over USB" is off since 2026-12-13; at the last milestone's close remind the operator to turn it on + disable USB debugging
