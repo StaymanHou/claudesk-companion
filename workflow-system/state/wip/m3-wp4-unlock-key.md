@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP4 — Unlock key and HidUnlocker
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 3 design detail" → Unlocker, UI; "Security model" condition 5.
@@ -333,11 +333,16 @@ Two things come first, because the Unlock flow reuses them:
       - `bash probes/test-check-probes.sh` → exit 0, 74 passed, 0 failed;
       - `bash probes/m3wp4/drive-unlock.sh empty …` → "drive-unlock empty: OK" (/private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3b/empty).
 
+## Ship
+- **Shipped:** 2026-12-12, local `main` (no remote). Phase commits d13c624 (Phase 1), 5485207 (Phase 2), e9a21b5 (Phase 3).
+- **Cleanup:** the tree was clean; no TODO/FIXME or debug output in the changed files (only `mktemp` name templates).
+- **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`, unit total=593 failures=0; `test-check-probes.sh` 74/0). Nothing changed since. Gate re-run at ship → "verify-auto: OK".
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** all 3 phases complete (2026-12-12); next `/feature-ship`
+- **Path:** Feature > review-quality
+- **Active scope:** per-feature code-quality review against the ship commit
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (backlog); SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete); design prior `next-step-under-the-thumb` recorded
 
 ## Discoveries
