@@ -1,0 +1,212 @@
+---
+stage: wbs
+state: complete
+updated: 2026-12-13
+---
+
+# WBS — Milestone 4: Companion mode over Bluetooth
+
+**Scope:** Milestone 4 only. Milestones 5–7 are tracked in `roadmap.md` and are decomposed just-in-time when M4 closes.
+
+**Output of the whole milestone:** a **Companion** mode in the app that drives Claudesk through its existing hotkeys over the M2 HID link, with no Claudesk change:
+- agent keys 1–9 (⌘⇧1–9);
+- Prompt, Send (⌘↵), arrows, Enter, Esc;
+- a **Dictate** key: a phone-side streaming, editable draft, typed into the Prompt panel only on **Deliver**, with Send a separate press;
+- a usage record that says which buttons were used, missed or never touched.
+
+**Exit (roadmap M4):** one real working day (or a conference day) driving Claudesk from the phone, prompts entered by dictation, without a headset or physical keyboard.
+
+**Inputs:** `research.md` (M4, 2026-12-13) and `arch.md` → "Milestone 4 design detail". Backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (token keys, streaming, fix-up map, never auto-send) is folded into WP2 and WP5 and resolved when WP5 ships.
+
+**Design priors consulted:**
+- `[PRIOR: one-interface-no-app-switching]` agrees with Companion as a mode of the one app (WP3) and Dictate inside it rather than Gboard's voice typing (WP5).
+- `[PRIOR: visible-block-over-silent-buffer]` agrees with:
+  - every companion key disabled until the link is ready (WP3);
+  - other input refused while a text run types (WP4);
+  - nothing queued for later.
+- `[PRIOR: next-step-under-the-thumb]` agrees with Deliver becoming "Send ⌘↵" for 60 s after a full delivery (WP5).
+- `[PRIOR: confirm-destructive-actions]` agrees with "Discard draft" behind a dialog (WP5). It doesn't govern Enter or an agent key (undone by the next keystroke), so those get no dialog (over-infer guard).
+- `[PRIOR: input-device-first]` agrees with the phone showing only controls and the draft being composed. Claude Code's output stays on the Mac.
+- **Operator time** (memory `operator-time-lead-with-agent-evidence`):
+  - The recognizer probe (WP2) uses macOS `say -o` **files** fed to the recognizer, with no sound, no Mac focus and no operator.
+  - The one Mac-side probe (WP1) is a single greenlit sitting of about 5 min.
+  - Acceptance (WP6) is dogfood feedback plus the passive usage record, as for M2.
+
+**Hygiene (all WPs):**
+- **No typed or dictated text in logcat**, only counts and key names (`companion key=agent3`, `text: N keys`).
+- **Debug-only hooks go in `src/debug`**, not `src/main` (backlog MINOR from M2 WP2).
+- **Any script that types on the Mac** calls `_mac_greenlit` first, before any trap (CLAUDE.md, M2 WP5 rule). It needs `MAC_GREENLIGHT=1` for that run and an operator greenlight with a time estimate.
+- New device drivers read mid-run assertions from `adb logcat -d`, not from the streamed file (CLAUDE.md, M3 WP4 rule).
+- No real hostnames, device names or account names.
+
+---
+
+### WP1: Probe — Prompt focus and long HID text runs on the Mac
+**Type:** probe
+**Milestone:** 4
+**Dependencies:** none (M2's HID link and the debug app's dry run and clipboard hooks exist)
+**Size:** S
+**Learning objective:**
+1. Which chord sequence leaves the caret in Claudesk's **Prompt editor** from every starting state? A bare ⌘⇧O focuses it only when the panel *becomes* the front one, and an agent key focuses the CC terminal (`research.md` → Claudesk facts).
+2. Is a plain Return in the Prompt editor a newline, not Send?
+3. Does a long burst (~1,500 characters, ASCII + Option layer) arrive intact at the M2 key timing (press, 12 ms, release, 12 ms), or does it need a pace between keys?
+
+**Timebox:** half a day of agent time, plus **one greenlit Mac sitting of about 5 min** in `../claudesk-scratch` and a scratch TextEdit.
+**Success criterion:** `probes.md` §M4 WP1 records:
+- the chosen `focusPrompt()` sequence and the starting states it covers (CC terminal focused with Prompt in front; another panel in front; the Prompt editor already focused; a workspace whose only panel is Prompt);
+- any state with no working sequence, which Deliver's copy will then name (arch → outcome rule);
+- the newline verdict;
+- the burst diff (`probes/wp1/diff-corpus.sh`) and the text-run pace constant.
+
+**Tasks:**
+- [ ] 1.1 A greenlit driver `probes/m4wp1/drive-focus.sh`:
+  - It calls `_mac_greenlit` first.
+  - For each starting state, it sends the candidate sequence from the debug app (debug extras in `src/debug`: `--es probeChords …`, no taps on Gboard), then types a short marker.
+  - Candidates: ⌘⇧O; ⌘⇧D then ⌘⇧O; ⌘⇧T then ⌘⇧O; each also with a `Wait` of 150 ms.
+  - It reads back where the marker landed with a silent `screencapture -x` after each state (no focus change), which the agent reads; otherwise the operator says where it landed. If the marker lands in CC's input line, the operator clears it. **Never in a real project's session.**
+- [ ] 1.2 The newline check: the marker includes a Return; confirm it's a line break in the Prompt editor and that nothing was sent to CC.
+- [ ] 1.3 The burst: the debug clipboard hook seeds a ~1,500-character corpus (ASCII + Option layer, several lines), sent as one `sendText` into a scratch TextEdit file, then diffed. If it isn't intact, retry with a 10–20 ms pace and record the smallest clean value.
+- [ ] 1.4 Record in `probes.md` §M4 WP1. The arch's `focusPrompt()` row and the text-run pace get their values at WP3 and WP4 build time.
+
+**WP1 → WP2 rationale:** both are probes and they run in parallel. WP1 is listed first because its answer changes the delivery design (a sequence, or copy that names the assumption) and because it needs a greenlight that should be asked for early. WP2 needs no operator.
+
+### WP2: Probe — the Pixel's recognizer for long dictation
+**Type:** probe
+**Milestone:** 4
+**Dependencies:** none (parallel with WP1)
+**Size:** M
+**Learning objective:**
+- On the Pixel's **on-device** recognizer and on the **default** one, does `EXTRA_SEGMENTED_SESSION` hold one session across pauses?
+- How often do `EXTRA_PARTIAL_RESULTS` arrive?
+- Do `EXTRA_BIASING_STRINGS` fix the product terms?
+- Does `EXTRA_AUDIO_SOURCE` accept a file? If it does, debug builds can test dictation silently.
+- How do the two recognizers compare on the WP4 prompt set, online and in airplane mode?
+
+**Timebox:** one day.
+**Success criterion:** `probes.md` §M4 WP2 records:
+- per recognizer: segmented (yes/no), partial rate, biasing effect, file input (yes/no), and WER on the TTS prompt set, online and offline;
+- the choice for WP5: which recognizer is primary, and segmented session or restart-per-segment;
+- the starting `VocabularyFixups` list (the product terms the recognizers still get wrong).
+
+The WER here is **relative** (a TTS voice, not the operator's); the operator's real accuracy comes from dogfooding.
+
+**Tasks:**
+- [ ] 2.1 Audio set, made silently: `say -o` renders each line of `probes/wp4/assets/dictation-prompts.txt` to a file (no sound played, no Mac focus), converted to 16 kHz mono WAV (`afconvert`). Add natural pauses between sentences (`[[slnc 1200]]`) so segmentation is tested. Generated audio stays gitignored, and the generator script is committed.
+- [ ] 2.2 A debug-only speech probe in `src/debug` (`--ez speechProbe true --es audio <file> --es recognizer ondevice|default --ez segmented true|false --ez biasing true|false`):
+  - It logs `PROBE` lines: support check, segments, partial count, final text.
+  - It creates the recognizer once per run and destroys it on every exit (the WP4b MINOR: the old probe destroyed it on its first callback).
+  - It accepts the first `ok` from `checkRecognitionSupport`.
+  - Results come off the phone with `adb logcat -d`. Probe output may contain the TTS prompt text, which is ours, not the operator's.
+- [ ] 2.3 Run the matrix: recognizer × segmented × biasing, online and in airplane mode (switched by the agent and restored). Score it with `probes/wp4/score-dictation.sh`.
+  - **If `EXTRA_AUDIO_SOURCE` is refused** by a recognizer, ask the operator for an OK to play the files aloud with `say` near the phone (sound only, no focus), or fall back to measuring that recognizer in WP5's verify-human.
+- [ ] 2.4 Record in `probes.md` §M4 WP2: the choices, the fixups list, and whether `dictationAudio` can be WP5's silent verify-self path.
+
+**WP2 → WP3 rationale:** WP3 doesn't depend on WP2. It's listed after the probes so both probes start first, then WP3 can run alongside them. WP2 gates only WP5.
+
+### WP3: Companion mode — keys and `HidClaudeskActions`
+**Description:** the control surface with no dictation yet:
+- `Mode.Companion` with a remembered last mode (`CompanionSettings.lastMode`, giving `Mode.fromName` its production caller);
+- the 3×3 agent-key grid, the nav cluster (arrows with repeat, Enter, Esc), and the Prompt / Send row (Dictate a disabled placeholder until WP5);
+- `HidClaudeskActions` with WP1's `focusPrompt()`;
+- link-ready gating, haptics, and the usage record (counts, `companion key=<name>` log lines, Usage view with Copy).
+
+**Milestone:** 4
+**Dependencies:** WP1 for `focusPrompt()` only (built last in this WP; everything else can start at once).
+**Size:** M
+**Tasks:**
+- [ ] 3.1 The layout: decide the arrangement of the grid, nav cluster and Prompt row with the operator. If the options are spatial, use `/util-option-mockup` at feature-spec (a decision tool, not a WP). Then `Mode.Companion`, the mode memory and the frame. `check-ui-safe-area.sh` passes for Companion.
+- [ ] 3.2 `ClaudeskActions` (the M2 seam) + `HidClaudeskActions`: pure key sequences, unit-tested (⌘⇧1–9, ⌘↵, arrows, Enter, Esc, `focusPrompt()`). Companion UI calls only `ClaudeskActions`.
+- [ ] 3.3 Gating and feedback:
+  - keys disabled until ready and refused while a secret runs (and, after WP4, while a text run types);
+  - `LocalHapticFeedback` (`VirtualKey` / `Reject`);
+  - arrows repeat via `KeyRepeat.during`, cancelled in a `finally`;
+  - the merged-manifest guard shows no `VIBRATE`.
+- [ ] 3.4 The usage record: per-key counts in DataStore, `companion key=<name>` log lines, and a Usage view with Copy. Unit-tested counting.
+- [ ] 3.5 Device checks:
+  - `probes/m4wp3/drive-companion.sh dry` (banner-gated `dry_tap`): every key's dry-run summary, the disabled state with the link down, the counts;
+  - safe-area check;
+  - **verify-human** in `../claudesk-scratch`: agent keys promote the right tiles, and the nav keys answer an `AskUserQuestion` right after an agent key.
+
+**WP3 → WP4 rationale:** WP4 changes the HID layer under a surface that already exists, so its refusal and progress UI has a screen to show on. WP4 is independent of WP3's UI and can run in parallel if convenient.
+
+### WP4: `HidItem.TextRun` — long text as one stoppable item
+**Description:** generalize `SecretRun`'s loop into `KeyRun` and add `HidItem.TextRun`:
+- one queue item, paced by WP1's constant;
+- progress on a `StateFlow`, a cancel flag checked between keys, and a stop at the first failed `sendReport`;
+- finishes exactly once (`Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`);
+- other input refused while it types ("Typing the prompt — nothing else sent");
+- counts-only logs, and a dry-run summary of `text: N keys`.
+
+The strip shows progress and **Stop**. Untypable characters are found before the run and reported (the `TypeResult` rule).
+**Milestone:** 4
+**Dependencies:** WP1 (the pace constant). The secret path must behave exactly as before.
+**Size:** S
+**Tasks:**
+- [ ] 4.1 `KeyRun` (shared loop) + `HidItem.TextRun`, with `HidItem.Secret` moved onto it. M3's `SecretRun` tests stay green unchanged, and new tests cover progress, cancel, drop, refusal, finish-once and the redacted `toString`.
+- [ ] 4.2 `HidHub`: `sendTextRun(text)`, the generalized refusal, and the progress + Stop in the strip. The secret's safety deadline is unchanged; a text run gets its own (size × pace + grace).
+- [ ] 4.3 Device check (dry run): a debug extra seeds a long text and the strip shows progress → `HID dry-run: text: N keys`. Stop mid-run is covered by unit tests, because the dry run doesn't type. A greenlit real run is optional, and it rides with WP5's verify-human.
+
+**WP4 → WP5 rationale:** Deliver is `focusPrompt()` + one `TextRun`, so both must exist before the draft can be delivered. WP2's choices decide the recognizer half.
+
+### WP5: Dictation — streaming draft, token keys, Deliver → Send
+**Description:** everything in arch → "Dictation":
+- `DictationSession` (pure) over `RecognizerPort`, and `AndroidRecognizer` (WP2's recognizer and capture strategy, biasing, sparse partials, destroy on every exit);
+- `VocabularyFixups` (WP2's list);
+- the draft panel: bounded, auto-scrolling, a local editable field, the partial as a pending tail;
+- token keys `1`–`5` `A`–`C` `vh` newline at the caret;
+- Deliver → `deliverText`, then "Send ⌘↵" under the thumb for 60 s;
+- draft lifetime: it survives a stopped or dropped delivery and process death; Discard asks first; a delivered draft is replaced freely;
+- the mic only while Companion mode is in front;
+- the recognizer shown by name, and errors by name;
+- `RECORD_AUDIO` asked at the first Dictate tap.
+
+**Milestone:** 4
+**Dependencies:** WP2, WP3, WP4
+**Size:** L (the feature plan splits it into phases: engine, draft UI, Deliver)
+**Tasks:**
+- [ ] 5.1 Engine: `DictationSession`, `RecognizerPort`, `AndroidRecognizer`, `VocabularyFixups`. Unit tests over fake events: segments, partials, restart loop, errors, stop while listening, fixups.
+- [ ] 5.2 The draft panel and token keys: caret insertion, the newline token (never Send), the bounded auto-scroll, the pending partial, Discard behind a dialog, saved state, and the mic tied to the mode's lifecycle. `check-ui-safe-area.sh` passes for the panel.
+- [ ] 5.3 Deliver: `deliverText` (WP1's focus sequence, then a WP4 `TextRun`), untypable characters flagged in the draft before Deliver, the "Send ⌘↵" offer (60 s; it ends on a tap, other input or a link drop), and the delivered-draft marking.
+- [ ] 5.4 Device checks:
+  - **verify-self:** silent dictation through the debug `dictationAudio` extra if WP2 showed file input works (segments, partials, fixups in the draft; the dry-run Deliver logs `text: N keys`), else WP2's fallback; `probes/m4wp5/drive-dictation.sh`.
+  - **verify-human** in `../claudesk-scratch`: dictate a long prompt, correct it on the phone, Deliver, Send from the thumb offer, Stop a delivery mid-run, check haptics.
+- [ ] 5.5 Resolve backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: its seven inputs are built or overridden with reasons (the "offline: unavailable" wording → which recognizer + named errors; arch disclosure).
+
+**WP5 → WP6 rationale:** acceptance needs the whole surface in a release build and a real day of use. Everything before it is checked on the phone or in the scratch workspace.
+
+### WP6: Acceptance — a working day from the phone (release build)
+**Description:** the M4 exit criterion in normal use: the release build on the phone, then one real working (or conference) day driving Claudesk with prompts by dictation, no headset or physical keyboard. Like M2, the verdict comes from **dogfood feedback** plus passive evidence (the usage record and logs), not a scheduled session.
+**Milestone:** 4
+**Dependencies:** WP5
+**Size:** S
+**Tasks:**
+- [ ] 6.1 Release build: `check-release-signing.sh`, the merged-manifest guard (still the M2–M4 allow-list, no `INTERNET`), install over adb. The release app keeps the bonded Mac and the stored password (same key, so no uninstall).
+- [ ] 6.2 Tell the operator what to do and what to report: use it for a day; afterwards, Copy the Usage view (or let the agent read the `companion key=` counts) and say what was missed or awkward.
+- [ ] 6.3 Record in `probes.md` §M4 acceptance:
+  - the day (yes/no, with any moments a keyboard or headset was needed);
+  - the usage counts: used, never touched;
+  - the missed list;
+  - dictation notes (recognizer, notable mishearings for the fixups list);
+  - the verdict: go, or go provisional with a backlog item if the day hasn't happened by close.
+- [ ] 6.4 The button-set findings feed M5's planning: which keys earn a place, which candidates (Stage ⇧⌘↵, New workspace ⌘⇧N, hold-to-talk, an Approve key) were missed. Record them as a backlog item targeting M5's WBS.
+
+---
+
+## Dependency map
+
+```
+WP1 (probe: focus + burst, one greenlit Mac sitting) ──┬──→ WP3 (Companion keys; focusPrompt last) ──┐
+                                                        └──→ WP4 (TextRun, pace constant) ───────────┤
+WP2 (probe: Pixel recognizer, silent TTS files) ───────────────────────────────────────────────────┴→ WP5 (Dictation) → WP6 (acceptance, dogfood day)
+```
+
+- **Critical path:** WP2 → WP5 → WP6. WP2 is the longest probe, and WP5 is the largest build.
+- **Parallel:** WP1 and WP2 start together. WP3 starts at once (only its `focusPrompt()` waits on WP1). WP4 starts once WP1 sets the pace.
+- **Operator touch points:**
+  - a greenlight for WP1's Mac sitting (~5 min);
+  - WP3.1's layout choice;
+  - WP3's short scratch check;
+  - WP5's dictation check in the scratch workspace;
+  - WP6's working day (dogfood) and feedback.
+  - Optionally, an OK for `say` aloud if file input fails in WP2.
+- **Nothing in M4 goes to Claudesk.** The Prompt-focus fix is held for M5's `feature-request` (arch → Forward compatibility).
