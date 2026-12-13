@@ -169,7 +169,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
     - `empty`: deletes the debug dummy, then Unlock opens the sheet;
     - `capture`: the operator taps Unlock and passes the biometric; it checks one `secret: N keys` line, the strip, and ⏎ Log in.
   - **Live check done:** the operator locked the Mac (⌃⌘Q), and Unlock typed the dummy's dots at the lock screen; ⏎ was pressed separately.
-  - 1 review MAJOR (the per-key link check can't see a drop during a run; the real guard is a failed send) is backlogged to fix **before WP5's release build**.
+  - Its review MAJOR was fixed 2026-12-13: no per-key link check (it couldn't see a mid-run drop); a run stops at the first failed `sendReport`.
 - **WP5: Acceptance.** Release build; the next natural restart is unlocked with the Unlock key.
 - **M3 rules:**
   - **The real password never reaches the agent**, a probe, a test, a log or a commit. Device checks use a dummy password the operator types, and the operator sets the real one themselves at WP5.

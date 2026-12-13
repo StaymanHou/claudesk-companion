@@ -1,11 +1,15 @@
 package com.claudesk.companion.hid
 
-/** What [SecretRun] needs from the HID link: the service's on the HID thread, a fake in tests. */
+/**
+ * What [SecretRun] needs from the HID link: the service's on the HID thread, a fake in tests. There is no
+ * "is the link ready?" call: a run blocks the HID thread, so nothing that would change the answer can land
+ * until it ends (see [SecretRun]). [send] failing is the only drop a run can see.
+ */
 interface SecretLink {
-    /** Whether the link to the paired Mac is ready now. */
-    fun ready(): Boolean
-
-    /** Send one report; false when the link failed (the service has already dropped it). */
+    /**
+     * Send one report; false when the link failed (the service has already dropped it). On the device this
+     * is `BluetoothHidDevice.sendReport`, which the Bluetooth stack answers from its own connection state.
+     */
     fun send(
         id: Int,
         report: ByteArray,
@@ -15,11 +19,17 @@ interface SecretLink {
 }
 
 /**
- * Types a [HidItem.Secret] (arch → Unlocker): for each key, check the link, press (with Shift if the
- * character needs it), wait [KEY_GAP_MS], release, wait [KEY_GAP_MS], then [KEY_PACE_MS] before the next
- * key. It stops at the first check or send that fails, and reports how far it got. Each press report is
- * zeroed once sent. The secret is finished (keys zeroed, result reported) on every path, even if the link
- * throws. Runs on the HID thread, blocking it for the whole password (about 1.5 s for 20 characters).
+ * Types a [HidItem.Secret] (arch → Unlocker): for each key, press (with Shift if the character needs it),
+ * wait [KEY_GAP_MS], release, wait [KEY_GAP_MS], then [KEY_PACE_MS] before the next key. Each press report
+ * is zeroed once sent. The secret is finished (keys zeroed, result reported) on every path, even if the
+ * link throws. Runs on the HID thread, blocking it for the whole password (about 1.5 s for 20 characters).
+ *
+ * **What stops a dropped run: the first failed send**, and nothing else. It ends the run as
+ * [SecretResult.Dropped] with how far it got, and sends nothing after it. The link's readiness is checked
+ * once, before the run ([dispatch]). It isn't re-checked per key, because it can't change mid-run: the
+ * profile callbacks and every host or link change (Pair, Forget, Disconnect) are posted to the HID thread
+ * this run is blocking. The Bluetooth stack tracks the connection on its own threads, so a drop shows up
+ * as `sendReport` returning false.
  */
 object SecretRun {
     /**
@@ -73,7 +83,6 @@ object SecretRun {
     ): SecretResult {
         val total = secret.size
         for (i in 0 until total) {
-            if (!link.ready()) return SecretResult.Dropped(i, total)
             val press = HidDescriptor.keyboardReport(secret.mods(i), listOf(secret.usage(i)))
             val pressed =
                 try {

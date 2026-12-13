@@ -1,12 +1,11 @@
 # Backlog
 
 ## Code-quality findings — m3-wp4-unlock-key (2026-12-12)
-- **Pointer:** 7 open findings from the WP4 (Unlock key + HidUnlocker) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key — 2026-12-12`.
-  - 1 MAJOR: `SecretRun`'s per-key link check can't see a mid-run drop (the callbacks share the blocked HID thread). The real guard is `sendReport` failing, and the docs and a test overstate the check.
-  - 6 MINOR: a dead `completing` field; `GatePort` silent on a null gate; the deadline message if the thread is only late; `packedPrintable` allocates a Key per character; `UnlockKeyModel` file/test placement; duplicated PromptFlow wiring; HidHubTest reset leaves a secret in flight.
-- **Priority:** medium (MAJOR), low (rest)
+- **Pointer:** 7 open findings from the WP4 (Unlock key + HidUnlocker) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key — 2026-12-12`. (Its MAJOR, the per-key link check, was fixed 2026-12-13.)
+  - 7 MINOR: a dead `completing` field; `GatePort` silent on a null gate; the deadline message if the thread is only late; `packedPrintable` allocates a Key per character; `UnlockKeyModel` file/test placement; duplicated PromptFlow wiring; HidHubTest reset leaves a secret in flight.
+- **Priority:** low
 - **Status:** pending
-- **Pickup shape:** the MAJOR is small (reword the docs, or a volatile connection flag + a test). Do it before WP5's release build, since the acceptance unlock relies on the drop behaviour. The MINORs fold into any later `secrets/` / `hid/` touch.
+- **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
 ## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
 - **Source:** feature:verify-human (M3 WP4 Phase 3)

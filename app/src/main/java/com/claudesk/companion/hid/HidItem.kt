@@ -41,7 +41,7 @@ sealed interface HidItem {
      *
      * Deliberately **not** a data class: no structural `equals`/`hashCode` over the keys, and a redacted
      * [toString] (`Secret(N keys)`). It never runs as [steps]: the HID thread types it with [SecretRun],
-     * one key at a time, checking the link before each. [finish] zeroes the keys and reports the result,
+     * one key at a time, stopping at the first failed send. [finish] zeroes the keys and reports the result,
      * exactly once, on every path (typed, dropped, refused, not running, the dry run).
      */
     class Secret(
@@ -90,7 +90,7 @@ sealed interface SecretResult {
         override val sent get() = total
     }
 
-    /** The link dropped after [sent] keys (it was checked before each key, and a send failed or it went down). */
+    /** The link dropped after [sent] keys: a send failed (or threw), and nothing was sent after it. */
     data class Dropped(
         override val sent: Int,
         override val total: Int,

@@ -21,16 +21,9 @@ class SecretRunTest {
     /** Records every report (copied, since the run zeroes press reports after sending) and sleep. */
     private class FakeLink : SecretLink {
         val events = mutableListOf<Ev>()
-        var readyChecks = 0
-        var downBeforeKey: Int? = null
         var failSendNo: Int? = null
         var throwOnSendNo: Int? = null
         private var sends = 0
-
-        override fun ready(): Boolean {
-            val key = readyChecks++
-            return downBeforeKey?.let { key < it } ?: true
-        }
 
         override fun send(
             id: Int,
@@ -83,7 +76,6 @@ class SecretRunTest {
             link.events,
         )
         assertEquals(40L, SecretRun.KEY_PACE_MS)
-        assertEquals(2, link.readyChecks, "the link is checked before every key")
         assertEquals(listOf<SecretResult>(SecretResult.Typed(2)), results)
         assertTrue(s.isZeroed)
         assertTrue(s.isFinished)
@@ -99,11 +91,14 @@ class SecretRunTest {
     }
 
     @Test
-    fun `a link down before key k stops there and reports k of N, zeroed`() {
-        val link = FakeLink().apply { downBeforeKey = 2 }
+    fun `a drop at key k (its press fails) stops there, reports k of N zeroed, and nothing follows the failure`() {
+        // The only drop a run can see: the HID thread is blocked, so no callback can mark the link down
+        // mid-run, and the stack's sendReport failing is what ends it (SecretRun KDoc).
+        val link = FakeLink().apply { failSendNo = 5 } // key 3's press, after two full keys
         val s = secret(a, a, a, a)
         assertEquals(SecretResult.Dropped(2, 4), SecretRun.run(s, link))
-        assertEquals(4, link.events.count { it is Ev.Sent }, "two keys, two reports each")
+        val two = listOf(press(0, a), Ev.Slept(KEY_GAP_MS), release, Ev.Slept(KEY_GAP_MS), Ev.Slept(SecretRun.KEY_PACE_MS))
+        assertEquals(two + two, link.events, "two full keys, then nothing: no sleep, no release, no retry")
         assertEquals(listOf<SecretResult>(SecretResult.Dropped(2, 4)), results)
         assertTrue(s.isZeroed)
     }

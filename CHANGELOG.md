@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13
+
+- **Task closed:** The password run's drop guard now matches what the device can do: `SecretRun` no longer checks the link before each key (a check that could never see a mid-run drop, since the Bluetooth callbacks wait behind the run on the HID thread), and its docs, arch.md and tests state that the first failed `sendReport` is what stops a dropped run, with nothing sent after it.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP — the per-key check was removed and the docs and test now rest the guarantee on a failed send, ahead of WP5's release build.
+
 ## 2026-12-12
 
 - **Feature shipped:** M2 WP5 Trackpad: the phone's Keyboard & mouse mode gains a laptop-style trackpad, where one finger moves the pointer (1€-filtered, a mild speed gain) and two fingers scroll while a tap does nothing, with dedicated Left/Right click buttons, a 0.25–4× pointer-speed slider, gestures that stop safely when cancelled, and phone-side and greenlight-gated Mac checks. It replaces the planned trackpoint after the operator tried it.

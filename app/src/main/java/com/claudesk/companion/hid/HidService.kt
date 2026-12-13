@@ -562,7 +562,8 @@ class HidService :
 
     /**
      * The stored password (M3 WP4): refused like any input when the link isn't ready (finished as refused,
-     * keys zeroed), otherwise typed by [SecretRun] one key at a time, the link checked before each. Logs
+     * keys zeroed), otherwise typed by [SecretRun] one key at a time until done or the first failed
+     * `sendReport` (the only drop visible mid-run: our callbacks wait behind it on this thread). Logs
      * counts only.
      */
     private fun execSecret(secret: HidItem.Secret) {
@@ -573,8 +574,6 @@ class HidService :
     /** [SecretRun]'s view of the link (HID thread only). A failed send drops the link as [sendItem] does. */
     private val secretLink =
         object : SecretLink {
-            override fun ready() = hid != null && host != null && link.phase == LinkController.Phase.Ready
-
             override fun send(
                 id: Int,
                 report: ByteArray,

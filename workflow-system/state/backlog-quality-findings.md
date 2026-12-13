@@ -397,16 +397,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m3-wp4-unlock-key — 2026-12-12
 
-## SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MAJOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/SecretRun.kt:76; HidService.kt:576
-- **Summary:** `SecretRun`'s per-key `link.ready()` check can't see a link that drops mid-run: the service's Bluetooth callbacks are posted to the same HID thread that `SecretRun.run` blocks for the whole password, so `link.phase` only changes when `secretLink.send` itself fails (which already returns false).
-- **Why it matters:** The KDocs (`HidItem.Secret`, `SecretRun`, `execSecret`, `SecretResult.Dropped`: "checked before each key") and the fake link that flips `ready()` mid-run describe a guard the device can't exercise. A maintainer may rely on it for something security-relevant (e.g. a host change mid-run).
-- **Suggested action:** Either reword the docs so the guarantee rests on `sendReport` failing, or make the check real (a volatile connection flag written straight from the profile callback, not posted to the HID thread), with a test.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-12-QUALITY-PROMPTFLOW-DEAD-COMPLETING-FIELD
 - **Source:** feature:review-quality (ship 694c032)
 - **Severity:** MINOR
