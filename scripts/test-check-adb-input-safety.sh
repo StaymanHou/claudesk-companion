@@ -109,6 +109,10 @@ fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relau
 grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Trackpad driver dragging only through dry_drag passes" 0 $rc $?
 fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="Left click"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/click.sh"; run
 expect "rule 6: a direct tap on Left click caught" 1 $?
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="Unlock"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/unlock.sh"; run
+expect "rule 6 (M3 WP4): a direct tap on the Unlock key caught" 1 $?
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="⏎ Log in"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/login.sh"; run
+expect "rule 6 (M3 WP4): a direct tap on '⏎ Log in' caught" 1 $?
 fresh; printf '%s\n' 'dry_drag "$pkg" 1 2 3 4 500  # Trackpad' >"$root/probes/x/scroll.sh"; run
 expect "a dry_drag caller that doesn't source the lib caught" 1 $?
 fresh; awk 'BEGIN{d=0} /^dry_drag\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"

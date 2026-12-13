@@ -6,6 +6,7 @@ import com.claudesk.companion.AppInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * The process-wide handle on the HID link: the UI reads [state], [notice] and [userStopped] and calls
@@ -80,8 +81,17 @@ object HidHub {
     @Volatile
     private var untypableNotice: String? = null
 
+    private val _inputSeq = MutableStateFlow(0)
+
+    /**
+     * Counts the operator's input reaching the hub ([send], each pointer gesture), dry run included, never
+     * the stored password ([sendSecret]). The Unlock key's "⏎ Log in" offer ends when it moves (M3 WP4).
+     */
+    val inputSeq: StateFlow<Int> = _inputSeq.asStateFlow()
+
     /** Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is sent, and the strip says so. */
     fun send(items: List<HidItem>) {
+        _inputSeq.update { it + 1 }
         if (debugDryRun) return log("HID dry-run: ${summary(items)}")
         if (typingSecret()) {
             // Refused, not queued behind the password (prior visible-block-over-silent-buffer).
@@ -184,13 +194,15 @@ object HidHub {
      * gesture, not once per report ([PointerSink]). "Ready" is the strip's state: the link is up and the Mac
      * takes input.
      */
-    fun openPointerSink(): PointerSink =
-        HubPointerSink(
+    fun openPointerSink(): PointerSink {
+        _inputSeq.update { it + 1 }
+        return HubPointerSink(
             dryRun = debugDryRun,
             linkReady = { _state.value == HidState.Connected && !typingSecret() },
             deliver = { deliver(listOf(it)) },
             log = { log(it) },
         )
+    }
 
     fun send(item: HidItem) = send(listOf(item))
 

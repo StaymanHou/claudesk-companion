@@ -37,7 +37,8 @@ SENDS='(^|[^[:alnum:]_.-])input[[:space:]]+(tap|text|keyevent|keycombination|swi
 # Phone buttons that send HID input to the Mac: the WP3.7 debug buttons, and (WP4) Launch Claudesk and
 # the modifier row's key descriptions. Gboard's own keys also type on the Mac since WP4: a driver that
 # taps them names "Type here" (the bridge), so that counts too. WP5: the pointer pad (Trackpad.kt's labels).
-HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Trackpad' 'Left click' 'Right click')
+# M3 WP4: the Unlock key (UnlockKey.kt), which types the stored password on the Mac, and its "⏎ Log in" (Return).
+HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Trackpad' 'Left click' 'Right click' 'Unlock' '⏎ Log in')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 

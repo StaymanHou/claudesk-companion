@@ -84,6 +84,25 @@ object PromptOptions {
     fun outcome(text: String?): PromptOutcome = if (text == TRY_FACE) PromptOutcome.TryAgain else PromptOutcome.Cancelled
 }
 
+/**
+ * A [PromptPort] for a screen whose [PromptFlow] is made before its gate (the gate's callback calls the
+ * flow): the screen sets [gate] in a `SideEffect`, never during composition.
+ */
+class GatePort : PromptPort {
+    var gate: BiometricGate? = null
+
+    override fun launch(
+        cipher: Cipher,
+        copy: PromptCopy,
+    ) {
+        gate?.launch(cipher, copy)
+    }
+
+    override fun cancel() {
+        gate?.cancel()
+    }
+}
+
 /** The prompt's words (arch → Biometric prompt → copy). */
 enum class PromptCopy(
     val title: String,

@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Design Priors — Claudesk Companion
@@ -42,3 +42,10 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** the app is used one-handed and on the move, so a stray tap is likely, and undoing a destructive action can mean re-pairing from scratch or re-entering a secret.
 - **source:** operator, M2 WP3 Phase 3 verify-human (2026-12-11): "forgetting a pairing need a confirmation modal gate. same rule for anything destructive". The operator confirmed the inferred why as written ("good").
 - **date:** 2026-12-11
+
+## next-step-under-the-thumb
+- **axis:** where the next step of a multi-step action sits: under the finger that just acted vs. wherever its control already lives
+- **lean:** after a multi-step action on the phone (e.g. Unlock → biometric → password typed), the next step goes where the finger already is, one tap away: the control the operator just used turns into the next step for a short window. It is **never automatic**: the next step is always a separate, deliberate tap (the Mac's security posture and "no auto-Enter" are unchanged).
+- **inferred-why:** the operator uses the phone one-handed while looking at the Mac, so every extra tap or reach (bringing up a keyboard, moving to another row) is friction at exactly the moment they want to be done.
+- **source:** operator, M3 WP4 Phase 3 verify-human (2026-12-12): "UX wise, ⏎ is 2 taps away after the password is entered: tap type, then tap ⏎. can it be improved?" → chose "Unlock becomes ⏎ Log in for 60 s" over a strip button or an always-on ⏎ key. The operator confirmed recording it ("record the prior") with the inferred why as written.
+- **date:** 2026-12-12

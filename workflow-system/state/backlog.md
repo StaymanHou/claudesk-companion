@@ -1,5 +1,19 @@
 # Backlog
 
+## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
+- **Source:** feature:verify-human (M3 WP4 Phase 3)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** Device drivers stream `adb logcat -s 'Companion:*' >"$out/logcat.txt" &` and then grep that file mid-run. `adb logcat` can hold a few quiet lines unflushed until the stream is stopped.
+- **Context:**
+  - `drive-unlock.sh capture` missed its one `HID dry-run: secret: 6 keys` line this way: it was in the phone's buffer, and in the file only after the stream was killed.
+  - A positive check then fails noisily, but an **absence** check ("no prompt line", "no secret line") can pass **vacuously**.
+  - drive-unlock.sh is fixed: its waits and `since` read `adb logcat -d`.
+  - `probes/m3wp3/drive-sheet.sh` (its end-of-run greps run after `log_stop`, so they are probably safe) and `probes/m2wp4/drive-keyboard.sh` (its `wait_for` / `since` read the streamed file mid-run) use the same pattern.
+- **Suggested action:** move every mid-run read to `adb logcat -d` (keep the streamed file as the record), or stop the stream before each assertion; then audit the other drivers' absence checks (m2wp5 drive-pointer, m2wp6 soak).
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD
 - **Source:** feature:verify-self (M3 WP4 Phase 2)
 - **Target level:** product:wbs

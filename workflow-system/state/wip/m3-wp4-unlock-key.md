@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP4 — Unlock key and HidUnlocker
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 3 design detail" → Unlocker, UI; "Security model" condition 5.
@@ -17,6 +17,8 @@ The phone can store the Mac password (WP2 + WP3) but can't use it yet. At a cold
 Two things come first, because the Unlock flow reuses them:
 - **WP3's 2 review MAJORs.** `MacPasswordSheet`'s Set flow (begin → prompt → use, the "Try face again" retry, dispose cleanup) is untested procedural code inside the composable. If the sheet closes during `beginStore`, the Save copy of the password is never zeroed and the new key is never abandoned.
 - **A tested controller.** Unlock needs the same begin → prompt → use sequence, so it should reuse a tested one rather than copy the untested one into the higher-stakes path.
+
+- [Updated 2026-12-12: P3.verify-human.3] The root problem is unchanged (one tap + a fresh biometric types the password; the phone never presses Enter by itself). Verify-human showed the step after it costs too much: ⏎ sits two taps away (Type here → the modifier row). The operator chose that the Unlock key turns into "⏎ Log in" for 60 s after a fully typed password, so the separate, deliberate press is one tap where the thumb already is.
 
 ## User Stories
 
@@ -227,7 +229,21 @@ Two things come first, because the Unlock flow reuses them:
     - Consuming surface (keyboard input path): `probes/m2wp4/drive-keyboard.sh dry` (row check fixed; exit 0).
     - evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK"; unit tests total=574 failures=0 (SecretRunTest 11, HidHubTest 19)
 
-- [ ] Phase 3: HidUnlocker and the Unlock key  <!-- status: in-progress -->
+- [x] Phase 3: HidUnlocker and the Unlock key
+  **Relevance check (before Phase 3):**
+  - Requester still needs this: yes
+  - Requirements unchanged: yes
+  - Solution still feasible: yes (Phases 1–2 in place)
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
+  **As built (P3.1–P3.6):**
+  - `unlock/Unlocker` + `HidUnlocker` (send/notice injectable) + `UnlockMessages` (counts only, "1 character" singular);
+  - `unlock/UnlockSteps` + `UnlockEnd` over Phase 1's `PromptFlow`;
+  - `ui/keyboard/UnlockKey.kt`: `UnlockKeyModel` (pure) + the `UnlockKey` composable next to Launch Claudesk. The dry run does not enable it: a dry-run unlock needs the link up, like a real one.
+  - `GatePort` moved to `secrets/BiometricGate.kt` (shared by the sheet and the key).
+  - `probes/m3wp4/drive-unlock.sh keys|capture` + its offline self-test (wired into `probes/test-check-probes.sh`).
+  - `Unlock` added to the input-safety pins' HID labels (+ a pin self-test case).
+  - UnlockFlowTest (14).
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, including:
     - `HidUnlockerTest`: no Return/Enter usage in anything enqueued, for every allowed character; a refused password enqueues nothing and reports why;
@@ -241,28 +257,88 @@ Two things come first, because the Unlock flow reuses them:
   **Alignment questions:**
   - The Unlock key next to Launch Claudesk, and an empty or "set again" vault opening the sheet, in action: still what you want?
   - No progress display during the run (up to ~8 s for 128 characters), and in the dry run the strip still says "Password typed…": fine as is?
-  - [ ] P3.1 `unlock/Unlocker` interface + `HidUnlocker`: `UnlockKeys.from(password)` → `HidHub.sendSecret` → map `SecretResult` to the strip text (typed / dropped after N of M / not ready / not running). It never adds Return  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 The controller gains the Unlock flow (`beginUnlock` → prompt `PromptCopy.UNLOCK` → `withPassword { unlocker.unlock(it) }`), with TryAgain, Cancelled, lockout, Invalidated / NothingStored → "open the sheet", and dispose  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 `UnlockKeyModel` (pure enable/route rule) + the Unlock button in `KeyboardMode` next to Launch Claudesk; it opens `MacPasswordSheet` when it routes to the sheet; the prompt only from `onClick`  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 Strip messages (typed, dropped, lockout, invalidated) via `HidHub.setNotice` or the strip's own notice path; counts only  <!-- status: NOT-STARTED -->
-  - [ ] P3.5 Device driver `probes/m3wp4/drive-unlock.sh` (sources `lib-adb-guard.sh`, `dry_tap` only, no Mac focus): the empty-vault → sheet check, the disabled-when-down check, and a capture window for the operator's biometric dry-run unlock with a count-only log assertion. Pinned by `check-adb-input-safety.sh`  <!-- status: NOT-STARTED -->
-  - [ ] P3.6 Unit tests (HidUnlocker, controller Unlock, UnlockKeyModel)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-    - [ ] Dry-run Unlock on the phone: the operator sets a dummy password, taps Unlock, passes fingerprint or face, and sees "Password typed (N characters)…"  <!-- status: NOT-STARTED -->
-    - [ ] **AC-3.8 lock-screen check** (~1 min):
-      1. Dry run off, link ready, dummy stored. The operator locks the Mac themselves (⌃⌘Q).
-      2. Unlock → biometric → N dots in the password field, nothing submitted.
-      3. ⏎ on the modifier row → the field shakes.  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `unlock/Unlocker` interface + `HidUnlocker`: `UnlockKeys.from(password)` → `HidHub.sendSecret` → map `SecretResult` to the strip text (typed / dropped after N of M / not ready / not running). It never adds Return
+  - [x] P3.2 The controller gains the Unlock flow (`beginUnlock` → prompt `PromptCopy.UNLOCK` → `withPassword { unlocker.unlock(it) }`), with TryAgain, Cancelled, lockout, Invalidated / NothingStored → "open the sheet", and dispose
+  - [x] P3.3 `UnlockKeyModel` (pure enable/route rule) + the Unlock button in `KeyboardMode` next to Launch Claudesk; it opens `MacPasswordSheet` when it routes to the sheet; the prompt only from `onClick`
+  - [x] P3.4 Strip messages (typed, dropped, lockout, invalidated) via `HidHub.setNotice` or the strip's own notice path; counts only
+  - [x] P3.5 Device driver `probes/m3wp4/drive-unlock.sh` (sources `lib-adb-guard.sh`, `dry_tap` only, no Mac focus): the empty-vault → sheet check, the disabled-when-down check, and a capture window for the operator's biometric dry-run unlock with a count-only log assertion. Pinned by `check-adb-input-safety.sh`
+  - [x] P3.6 Unit tests (HidUnlocker, controller Unlock, UnlockKeyModel)
+  - [x] verify-auto — evidence (2026-12-12; run after the last edit):
+    - `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" (ktlint, lint, unit tests incl. UnlockFlowTest 14/0, build, manifest guard, input-safety pins: "7 input-sending script(s) checked, 5 HID-button script(s)")
+    - `bash probes/m3wp4/test-drive-unlock.sh` → 5 passed, 0 failed (usage exits; the release app is refused before any adb call)
+    - `bash scripts/test-check-adb-input-safety.sh` → 80 passed (new: a direct tap on the Unlock key is caught)
+    - `bash probes/test-check-probes.sh` → exit 0, 74 passed, 0 failed (114 s)
+    - Re-run after the P3.verify-human.3 back-loop ("⏎ Log in", 2026-12-12): `verify-auto.sh` → exit 0 "verify-auto: OK" (UnlockFlowTest 18/0, HidHubTest 20/0); `test-drive-unlock.sh` → 6 passed; `test-check-adb-input-safety.sh` → 81 passed (a direct tap on '⏎ Log in' is caught); `test-check-probes.sh` → exit 0, 74 passed
+  - [x] verify-self — runner subagent (run 1 interrupted when the operator used the phone) + a drive-unlock keys re-run (2026-12-12). The operator-biometric capture is surfaced to verify-human.
+    - [x] gate + UnlockFlowTest coverage — evidence: `verify-auto.sh` → exit 0; UnlockFlowTest 14/0, each sub-point asserted (L72 success, L97 TryAgain, L111 Cancelled/Lockout/Error, L124/L134 NothingStored/Invalidated → sheet, L157 dispose, L168 no Return for all 95, L177 refusal, L214 the key's view table). Gap: `UnlockKeyModel.endMessage(PromptClosed(Lockout))` is untested (the pieces are tested) → add at codify.
+    - [x] Unlock disabled with a dummy stored and the link down — evidence: drive-unlock keys "ok - a password stored, the link down: Unlock is disabled"; ui.xml Unlock [508,425][768,551] enabled="false"
+    - [x] Unlock next to Launch Claudesk — evidence: "ok - Unlock sits next to Launch Claudesk (same row)"
+    - [x] safe area — evidence: `check-ui-safe-area.sh com.claudesk.companion.debug "Unlock"` → exit 0, 17 nodes inside y 121–2337
+    - [x] no self-opening prompt — evidence: relaunch with the dummy stored and the link up ("Connected to the Mac"), ~8 s: logcat 0 "prompt" lines; /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3/keyboard-mode.png shows no prompt
+    - [x] Keyboard & mouse regression — evidence: `drive-keyboard.sh dry` → exit 0, 0 failures (row + Launch Claudesk ≥ 48 dp, chords, lock, repeat)
+    - [x] align (CAPTURED): Unlock next to Launch Claudesk — evidence: /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3/keyboard-mode.png (top row [Launch Claudesk] [Unlock] [Speed]; strip "Connected to the Mac")
+    - [x] drive-unlock keys (re-run with the phone idle, operator's "go") — evidence: `bash probes/m3wp4/drive-unlock.sh keys com.claudesk.companion.debug /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3/unlock-run2` → exit 0 "drive-unlock keys: OK", 14 ok lines incl.:
+      - "the link up: Unlock becomes enabled";
+      - "no prompt opened by itself in the 5 s after the link was ready";
+      - "a tap on Unlock opens the biometric prompt: Window{… BiometricPrompt}";
+      - "the prompt shows 'Unlock the Mac'" / "'Types your Mac password. No Enter.'";
+      - "logcat: prompt result=dropped (closed)";
+      - "no secret sent without a biometric";
+      - "deleted the dummy (debug app)";
+      - "nothing stored: a tap on Unlock opens the Mac password sheet ('Not set')";
+      - "no prompt with nothing stored";
+      - "logcat carries no length".
+    - [x] align (CAPTURED): an empty vault → Unlock opens the sheet — evidence: the ok line above; /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3/unlock-run2/ui.xml (the sheet opened from Unlock, "Not set")
+    - [x] dry-run unlock with the operator's biometric — evidence: P3.verify-human.1 and .3 captures (one `secret: 6 keys` line each, `prompt result=authenticated`, strip "Password typed (6 characters). Press ⏎ to log in.", no length in logcat)
+    - [x] Re-run after the "⏎ Log in" back-loop, with the fixed buffer-reading driver (runner subagent, 2026-12-12):
+      - `drive-unlock.sh keys` → exit 0, incl.:
+        - "a password stored, the link down: Unlock is disabled";
+        - safe area 18 nodes;
+        - "no prompt opened by itself in the 5 s after the link was ready" (buffer-read; the run's only prompt line is the `dropped (closed)` after the tap);
+        - "no '⏎ Log in' offer with nothing typed";
+        - the prompt shows "Unlock the Mac" / "Types your Mac password. No Enter.";
+        - `dropped (closed)`;
+        - "no secret sent without a biometric".
+      - `drive-keyboard.sh dry` → exit 0.
+      - The dummy is kept (vault-a.bin).
+      - Logs: /private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3b/
+    - [x] "⏎ Log in" after a dry-run Unlock: one Return, then "Unlock" again — evidence: the operator's capture run (P3.verify-human.3)
+  - [x] verify-human (operator, 2026-12-12; one back-loop for "⏎ Log in")
+    - [x] P3.verify-human.1 (happy path, needs you: biometric): set a dummy again in the debug app, then a dry-run Unlock with fingerprint or face while `drive-unlock.sh capture` watches. Expect one `secret: N keys` line, and the strip "Password typed (N characters). Press ⏎ to log in." Alignment: the key's place next to Launch Claudesk (keyboard-mode.png), an empty vault opening the sheet (driver run 2), no progress display during the run, and the dry run still saying "Password typed…": still what you want? — operator: pass ("all good"); logcat 19:51:29 `prompt result=authenticated` → `HID dry-run: secret: 6 keys`, nothing else about the password (capture driver FAIL was its own unflushed-file bug, see Discoveries). UX follow-up: ⏎ is two taps away after the password is typed (Type here → ⏎).
+    - [x] P3.verify-human.2 (AC-3.8, needs you: the Mac's lock screen): dry run off, link ready, dummy stored. You lock the Mac (⌃⌘Q) → Unlock → biometric → N dots, nothing submitted → ⏎ on the modifier row → the field shakes. — operator: pass ("all good", 2026-12-12)
+    - [x] P3.verify-human.3 (operator UX change, 2026-12-12): ⏎ is two taps away after the password is typed (Type here → ⏎ on the modifier row). — re-verified: operator "yes, it's good" (they tapped ⏎ Log in themselves). Capture logcat:
+      - 20:09:33.992 `prompt result=authenticated`;
+      - 20:09:34.043 `HID dry-run: secret: 6 keys`;
+      - 20:09:36.667 `HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)` (the operator's ⏎ Log in tap: one Return);
+      - then the key read "Unlock" again.
+      - The capture driver's own "⏎ Log in" check raced the operator's tap and reported FAIL (the key had already reverted): fixed at codify.
+      - **Built (back-loop):**
+        - `UnlockKeyModel.loginOffered` (60 s window, no other input since: `HidHub.inputSeq`, which counts send + pointer gestures but never secrets; link ready) + the `LogIn` action / "⏎ Log in" label. `HidUnlocker.onTyped` arms it on `Typed` only.
+        - The key's tap sends `HidItem.Key(ENTER)` and ends the offer. The strip copy stays "Press ⏎ to log in.".
+        - "⏎ Log in" is added to the input-safety HID labels.
+        - `drive-unlock.sh`: `keys` keeps the dummy and checks there is no offer with nothing typed; a new `empty` mode does the delete → sheet check; `capture` taps ⏎ Log in (dry run) and checks one Return, then "Unlock" again.
+        - Tests: UnlockFlowTest 18 (+4), HidHubTest 20 (+1), driver self-test 6, pins self-test 81.
+      - **Decision (operator):** "Unlock becomes ⏎". After a `Typed` result the Unlock key turns into "⏎ Log in" for 60 s. One tap sends Return, still a separate, deliberate press (condition 5 forbids an automatic Enter only).
+      - It reverts to Unlock after that tap, after 60 s, on any other input, or on a link drop.
+      - Rejected options: a ⏎ button in the strip; an always-on ⏎ key; keep as is.
+      - Design prior recorded (operator: "record the prior"): `next-step-under-the-thumb` in design-priors.md.
+  - [x] verify-codify
+    Test scope: full — last phase
+    - Already codified during the phase: UnlockFlowTest 18 (the Unlock flow, HidUnlocker never Return, the key's rules incl. "⏎ Log in"'s window, input and link-drop ends, lockout message), HidHubTest 20 (the input count), the pins (a direct tap on Unlock / '⏎ Log in' is caught), the drive-unlock self-test 6.
+    - Consuming surface (Keyboard & mouse mode): `probes/m3wp4/drive-unlock.sh keys|empty|capture` + `drive-keyboard.sh dry`. This codify:
+      - fixed `capture`'s race with an operator's own ⏎ Log in tap (one Return after the secret, key back to "Unlock" → ok);
+      - ran `empty` → exit 0: the dummy was deleted; with nothing stored Unlock opens the sheet; no prompt. The debug vault is now empty.
+    - evidence:
+      - `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK"; unit total=593 failures=0;
+      - `bash probes/test-check-probes.sh` → exit 0, 74 passed, 0 failed;
+      - `bash probes/m3wp4/drive-unlock.sh empty …` → "drive-unlock empty: OK" (/private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3b/empty).
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (Phase 2 complete 2026-12-12: verify-codify done)
+- **Path:** Feature > ship
+- **Active scope:** all 3 phases complete (2026-12-12); next `/feature-ship`
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize (after Phase 3)
-- **Open discoveries:** SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete)
+- **Unvisited:** ship → review-quality → finalize
+- **Open discoveries:** SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (backlog); SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete); design prior `next-step-under-the-thumb` recorded
 
 ## Discoveries
 - [SURFACED-2026-12-12] feature-spec — arch.md exceeds size guard (323 lines), truncated to first 100 (plus the targeted "Milestone 3 design detail" and "Security model" sections). Consider summarizing.
@@ -270,3 +346,4 @@ Two things come first, because the Unlock flow reuses them:
 - [SHORTCUT-2026-12-12] P2.4 — at HidHub's safety deadline the in-flight secret is now finished as NotRunning (keys zeroed), closing verify-self's finding that a secret queued to a HID thread that quits without running it was never zeroed. The fix extends P2.4's `typingSecretLocked`; HidHubTest's deadline test asserts the zeroing; re-verified by a fresh verify-self runner.
 - [SURFACED-2026-12-12] Phase 2 verify-self — `drive-keyboard.sh dry`'s row check runs before Gboard is up and fails since M2 WP5 (driver stale, product fine) → backlog SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD.
 - [RESOLVED-2026-12-12] SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD fixed in Phase 2 (operator: fix now). feature-finalize emits its `**Backlog resolved:**` line and deletes the backlog entry.
+- [SURFACED-2026-12-12] Phase 3 verify-human — `drive-unlock.sh capture` missed its one `HID dry-run: secret: 6 keys` line: `adb logcat -s … >file &` left the few quiet lines unflushed until the stream was stopped. The line was in the phone's buffer, followed `prompt result=authenticated` at 19:51:29, and the product was fine. Fixed in the driver: waits and `since` read `adb logcat -d` (the buffer) instead of the streamed file. Consequence: drive-unlock keys run 2's absence checks ("no prompt by itself", "no secret without a biometric", "no prompt with nothing stored") may have read an unflushed file → re-run keys with the fixed driver after the lock-screen check (it deletes the dummy). drive-sheet.sh and drive-keyboard.sh use the same streamed-file pattern: same risk for their absence checks → backlog.

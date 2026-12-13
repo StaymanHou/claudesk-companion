@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
  *   armed modifiers also apply to the next Gboard key. The Pointer key hides the keyboard.
  * - **Keyboard down:** "Type here" shrinks to a bar (tapping it brings the keyboard back) and the
  *   [PointerPad] fills the rest: the trackpad (two fingers scroll) and Left/Right click.
- * Launch Claudesk stays on top in both. Every control is disabled until the link is ready (prior
+ * Launch Claudesk and the Unlock key (M3 WP4, [UnlockKey]) stay on top in both. Every control is disabled until the link is ready (prior
  * `visible-block-over-silent-buffer`). The type area stays in the composition in both layouts, so its
  * focus and input session survive the switch.
  */
@@ -102,6 +102,7 @@ fun KeyboardMode(modifier: Modifier = Modifier) {
                 enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) { Text(LaunchClaudesk.LABEL) }
+            UnlockKey(ready = ready, dryRun = dryRun, modifier = Modifier.heightIn(min = 48.dp))
             if (!keyboardUp) {
                 OutlinedButton(onClick = { speedPanel = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(SPEED_KEY) }
             } else {

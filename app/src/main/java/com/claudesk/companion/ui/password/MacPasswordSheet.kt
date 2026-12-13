@@ -40,12 +40,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.HidHub
-import com.claudesk.companion.secrets.BiometricGate
+import com.claudesk.companion.secrets.GatePort
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PasswordVault
-import com.claudesk.companion.secrets.PromptCopy
 import com.claudesk.companion.secrets.PromptFlow
-import com.claudesk.companion.secrets.PromptPort
 import com.claudesk.companion.secrets.SetSteps
 import com.claudesk.companion.secrets.StoreResult
 import com.claudesk.companion.secrets.VaultHub
@@ -55,7 +53,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
-import javax.crypto.Cipher
 
 /**
  * The Mac password sheet (M3 WBS 3.3; arch → Milestone 3 design detail → UI): the state line, Set or
@@ -219,22 +216,6 @@ private fun SecureWindow() {
         val window = activity?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
-}
-
-/** The sheet's [PromptPort]: the gate is made after the flow (its callback calls the flow), so it is set here. */
-private class GatePort : PromptPort {
-    var gate: BiometricGate? = null
-
-    override fun launch(
-        cipher: Cipher,
-        copy: PromptCopy,
-    ) {
-        gate?.launch(cipher, copy)
-    }
-
-    override fun cancel() {
-        gate?.cancel()
     }
 }
 

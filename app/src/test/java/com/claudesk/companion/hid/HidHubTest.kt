@@ -271,4 +271,21 @@ class HidHubTest {
         HidHub.typingSecret() // the deadline finishes the first
         assertEquals(listOf(true, true), free)
     }
+
+    @Test
+    fun `the input count moves on every send and pointer gesture, dry run included, never on a secret`() {
+        HidHub.attach(current)
+        val start = HidHub.inputSeq.value
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        HidHub.sendText("a")
+        HidHub.openPointerSink().close()
+        HidHub.debugDryRun = true
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        assertEquals(start + 4, HidHub.inputSeq.value)
+        HidHub.sendSecret(secret(2))
+        HidHub.debugDryRun = false
+        HidHub.sendSecret(secret(2))
+        assertEquals(start + 4, HidHub.inputSeq.value, "the password is not the operator's input")
+        (current.sent.last() as HidItem.Secret).finish(SecretResult.Typed(2))
+    }
 }
