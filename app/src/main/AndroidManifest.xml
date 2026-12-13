@@ -12,10 +12,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- M4 WP2: the speech recognizers (WP5's Dictate key; WP2's debug probe feeds files, and the recognizer
+         service checks the caller's mic permission even then). Asked at the first Dictate tap, never at launch. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- M3 WP3: androidx.biometric brings USE_BIOMETRIC (on the allowlist) and also USE_FINGERPRINT, for its
          pre-API 28 FingerprintManager path. minSdk is 31, so that path never runs: remove it, and the
          merged-manifest guard stays strict (backlog SURFACE-2026-12-08-M2-BIOMETRIC-INJECTS-USE-FINGERPRINT). -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
+
+    <!-- M4 WP2: package visibility (Android 11+). Without it SpeechRecognizer.isOnDeviceRecognitionAvailable
+         reads false on the Pixel and the on-device recognizer can't be bound (the M1 harness had the same entry). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <!-- Never backed up (arch: Security model, condition 4): no cloud backup, no device transfer. -->
     <application

@@ -1,0 +1,5 @@
+PROBE speech-caps sdk=37 available=true onDevice=true mic=true
+PROBE speech-support recognizer=default cb=1 result=error err=CANNOT_CHECK_SUPPORT
+PROBE speech-support recognizer=default cb=2 result=ok first=true enUS=installed installed=3 online=0
+PROBE speech-support recognizer=default cb=3 result=ok first=false enUS=installed installed=3 online=0
+PROBE speech-support recognizer=ondevice cb=1 result=ok first=true enUS=installed installed=1 online=0

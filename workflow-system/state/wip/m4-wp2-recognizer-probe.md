@@ -1,0 +1,95 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-13
+**WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
+
+## Problem Statement
+WP5's Dictate key needs four facts about the Pixel 8a's recognizers that the docs don't give and that WP4/WP4b didn't measure:
+- whether `EXTRA_SEGMENTED_SESSION` keeps one session across pauses;
+- how often `EXTRA_PARTIAL_RESULTS` arrive;
+- whether `EXTRA_BIASING_STRINGS` fix the product terms;
+- how the on-device and default recognizers compare on the operator's long-prompt style.
+
+WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accepts a file, which would make WP5's dictation testable silently. There's no 3rd-party dependency: these are platform APIs, and checking them is the point. The output is evidence and two choices for WP5 (the primary recognizer; segmented session or restart-per-segment), plus the starting `VocabularyFixups` list. The WER is **relative**: macOS TTS voices, not the operator's. The operator's real accuracy comes from WP6's dogfooding.
+
+**Plan-level decisions** (each can be overridden at verify-human):
+- **Silent audio, no operator.** `say -o` renders the WP4 prompt set (`probes/wp4/assets/dictation-prompts.txt`, 10 prompts, 908 words) to files: no sound, no Mac focus (memory: lead with agent evidence). `[[slnc 1200]]` between sentences gives the recognizer real pauses, so segmentation is exercised. Files are converted to 16 kHz mono 16-bit PCM. The generated audio is gitignored (`probes/m4wp2/audio/`), and the generator script is committed.
+- **A debug-only probe activity, not MainActivity.** `SpeechProbeActivity` lives in `app/src/debug/` (its own manifest entry), so launching it **never starts the debug app's HID service**: the release app keeps the Mac link (CLAUDE.md: one HID service at a time). It follows the WBS hygiene "debug hooks go in `src/debug`". It reuses the M1 harness's `SpeechProbe.kt` (tag `m1-probe-harness`) where it fits. It creates the recognizer once per run and destroys it on every exit (the WP4b MINOR), and accepts the first `ok` from `checkRecognitionSupport` (WP4b: error 14 first).
+- **`RECORD_AUDIO` joins the main manifest now.** It's on the M2–M4 allow-list and WP5 needs it. The recognizer service checks the caller's mic permission even for file input. The agent grants it to the debug app with `pm grant`, and the release app only asks at WP5's first Dictate tap.
+- **Offline without airplane mode** (*override of the WBS wording "airplane, switched by the agent"*): the Pixel is the operator's main phone too, and WP4b deliberately avoided toggling airplane mode on it. "Offline" is measured as (a) the **on-device** recognizer, which never uses the network, and (b) the default recognizer with `EXTRA_PREFER_OFFLINE`. If the operator wants a true airplane run, it's one command pair at verify-human.
+- **Results come off the phone with `adb logcat -d`** read during the run (CLAUDE.md, M3 WP4 rule), one dump per configuration. Probe lines carry the TTS prompt text, which is our own fixture, not the operator's (the WP4 precedent).
+- **Fallback if file input is refused:** with the operator's OK only, play the files aloud with `say` near the phone (sound in a shared room, no focus). Otherwise that recognizer's accuracy moves to WP5's verify-human.
+- **Hygiene:** no adb serial or device names in the repo (`ANDROID_SERIAL` from `adb devices` if needed). `probes/check-probes.sh` covers the new probe note.
+
+## Work Tree
+
+- [ ] Phase 1: Audio set + debug speech probe (does file input work?)  <!-- status: in-progress; impl done 2026-12-13: file input works on both recognizers; segmented(audio) works; restart and segmented(silence) don't work with file audio -->
+  **Observable outcomes:**
+  - CLI: `bash probes/m4wp2/make-audio.sh` exits 0 and writes 10 files `probes/m4wp2/audio/p01.pcm` … `p10.pcm` (16 kHz mono s16le, each > 0 bytes, with durations printed), using `say -o` only: no audio device and no app activation (the script uses no `open`/`osascript`). `git check-ignore probes/m4wp2/audio/p01.pcm` exits 0.
+  - CLI: `./scripts/verify-auto.sh` exits 0. The merged-manifest guard passes with `RECORD_AUDIO` (allowed) and no `INTERNET`. The release APK's merged manifest has **no** `SpeechProbeActivity` (`aapt2 dump xmltree` on the release APK has no match).
+  - CLI (state-changing, Pixel: installs the debug app, `pm grant … RECORD_AUDIO`, `run-as` copies the PCM files into the debug app's files dir): `bash probes/m4wp2/run-probe.sh caps` (`am start -n com.claudesk.companion.debug/com.claudesk.companion.debugprobe.SpeechProbeActivity --es probe caps`) → `adb logcat -d -s 'Companion:*'` has `PROBE speech-caps sdk=37 … onDevice=true` and one `PROBE speech-support recognizer=<on-device|default> … result=ok enUS=…` per recognizer (later callbacks counted, not acted on).
+  - CLI (state-changing, Pixel as above): `--es probe dictate --es recognizer ondevice|default --ez segmented true|false --es audio p01.pcm` → one `PROBE dictate recognizer=… seg=… bias=… idx=1 ms=… segments=… partials=… err=<none|NAME> fileInput=<ok|refused> text=…` line per run, for both recognizers. `adb logcat -d -b crash` has no probe crash. `pidof com.claudesk.companion.debug` after the run shows no `HidService` start: there's no `HID connect` line in the debug app's log.
+  - CLI: `dumpsys activity services com.claudesk.companion.debug` shows no running `HidService` after a probe run.
+  **Alignment questions:**
+  - none (mechanics only; the choices come in Phase 2)
+  - [x] P1.1 `probes/m4wp2/make-audio.sh`: `say -o` (AIFF) per prompt line, with `[[slnc 1200]]` after each sentence, then `afconvert` to 16 kHz mono LEI16 WAV, then strip the header to raw PCM (python `wave`). `.gitignore` gets `probes/m4wp2/audio/`. Pick one built-in voice and record its name, plus a second voice for one spot check.  <!-- done: Samantha (prefix p; 10 files, 7.9–66.5 s); Reed (prefix r) for Phase 2's spot check -->
+  - [x] P1.2 `RECORD_AUDIO` in `app/src/main/AndroidManifest.xml`. `app/src/debug/AndroidManifest.xml` + `app/src/debug/java/com/claudesk/companion/SpeechProbeActivity.kt` (+ `SpeechProbe` and a small `ProbeLog`), ported from the M1 harness's `SpeechProbe.kt`:
+    - `caps` (support check per recognizer);
+    - `dictate` with `recognizer`, `segmented` (`EXTRA_SEGMENTED_SESSION` = `EXTRA_AUDIO_SOURCE`), `biasing` (`EXTRA_BIASING_STRINGS`: Claudesk, FileVault, Tailscale, adb, OnePlus, Pixel, logcat, keystore, trackpoint, handoff), `preferOffline`, `audio` (a `ParcelFileDescriptor` with `EXTRA_AUDIO_SOURCE` + encoding/rate/channels), and `from`/`to` for a prompt range;
+    - restart-per-segment when `segmented=false`, as in the harness;
+    - `EXTRA_PARTIAL_RESULTS` counted (count and first-partial ms);
+    - destroy on every exit.
+    - No HID, no `HidHub`.
+    - **As built:** package `debugprobe` (`SpeechProbeActivity`, `SpeechProbe`, `AudioFeeder`, `ProbeLog`). `AudioFeeder` plays the PCM **in real time** into a pipe (`ParcelFileDescriptor.createPipe`), dropping and counting audio while no session listens. It adds `segMode audio|silence`, `silenceMs` and a `trace` flag (callback lines). **The main manifest also needed `<queries>` for `android.speech.RecognitionService`**: without it `isOnDeviceRecognitionAvailable` reads false on the Pixel (the M1 harness had it). WP5 inherits this.
+  - [x] P1.3 `probes/m4wp2/run-probe.sh <config…>`: installs the debug app (or skips if current), grants, pushes the PCM via `/data/local/tmp` + `run-as … cp`, starts the activity with `relaunch`-style clear-task flags, waits for the `PROBE dictate … done` line by polling `adb logcat -d`, and saves the dump to `probes/m4wp2/results/<config>.log` (committed: TTS text only). No `input` commands, so the input-safety pins don't apply, and the pin check is run anyway.  <!-- done: results read from the probe's files/probe.log (outlives logcat); env SEGMODE/SILENCE_MS/TRACE -->
+  - [x] P1.4 Run `caps` and prompt 1 on both recognizers × `segmented` true/false with file input. Note `fileInput=ok|refused` per recognizer. **If both refuse file input, stop and ask the operator** about the `say`-aloud fallback before Phase 2.  <!-- done 2026-12-13 -->
+    - **Result (prompt 1, 7.9 s, `results/p1-*.log`, `p1t-*.log`):**
+      - **File input works on both recognizers.**
+      - **segmented (`EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`):** an exact transcript on both. On-device: 2 segments, 52 partials, first partial at 1.0 s. Default: 2 segments, 39 partials, 1.2 s.
+      - **restart (no segmented session) with file audio:** the session runs past the pauses to the end of the file, then `onResults` has **0 words** despite 17 words of partials, on both. File input can't measure restart mode. The WP4 mic runs on the `<oneplus>` did end at pauses with real finals.
+      - **segmented (silence-ended, `EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS`):** on-device ends with `CLIENT` and no segments. Default ignores the mode: a normal session that ends at the first pause.
+      - **So for WP5's mic** the robust path is **our own `AudioRecord` capture piped in as `EXTRA_AUDIO_SOURCE` in a segmented session**: the mode proven here, ended by closing the pipe at the operator's Stop. That also makes verify-self a file swap. A SURFACE was logged for arch.
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: The matrix, scoring, and the choices for WP5  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI (state-changing, Pixel as in Phase 1): `probes/m4wp2/run-probe.sh` over all 10 prompts for every configuration that Phase 1 showed works. The configurations are recognizer {ondevice, default} × segmented(audio) × biasing {off, on}, plus the default recognizer with `preferOffline`, and a second-voice (Reed) spot check on the best configuration. *[Revised after Phase 1: restart and silence-segmented modes can't be measured with file audio, see P1.4.]* Each saves `probes/m4wp2/results/<config>.log` with 10 `PROBE dictate … idx=1..10` lines.
+  - CLI: `probes/wp4/score-dictation.sh probes/wp4/assets/dictation-prompts.txt probes/m4wp2/results/<config>.log` (raw and `--lenient`) prints a WER line per configuration. `bash probes/wp4/test-score-dictation.sh` still passes. A `probes/m4wp2/score-all.sh` writes the table that goes into `probes.md`.
+  - CLI: `probes.md` has a `## M4 WP2: the Pixel's recognizer (2026-12-…)` section with:
+    - per recognizer: file input, segmented (yes/no plus segments per prompt), the partial rate (partials per prompt and first-partial ms), the biasing effect (WER and product-term hits, off vs on), and WER raw/lenient;
+    - **the choices for WP5** (the primary recognizer, the capture strategy);
+    - **the starting `VocabularyFixups` list** (each product term the best configuration still gets wrong, with its observed mishearing);
+    - whether `dictationAudio` can be WP5's silent verify-self path.
+
+    `bash probes/check-probes.sh` exits 0 (hygiene), and `bash probes/test-check-probes.sh` passes.
+  **Alignment questions:**
+  - The recognizer and capture choices for WP5, with the WER and partial-rate evidence (TTS voice, relative only): agree with the pick?
+  - (decision) If the on-device recognizer is close (within ~2 points WER) but has fewer partials than the default one, which matters more to you: streaming smoothness or working with no network? The plan leans **on-device primary** (works at conferences with bad Wi-Fi) unless its partials are too sparse to correct on the spot.
+  - [ ] P2.1 Run the matrix (logcat dumps per configuration; the phone's screen stays on, plugged in).  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 `score-all.sh`: scores each configuration (raw + lenient), counts product-term hits (Claudesk, FileVault, Tailscale, adb) and segments/partials per prompt, and prints the table.  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `probes.md` §M4 WP2: the table, the choices, the fixups list, and the silent verify-self verdict. Add a `wp4`-style guard to `check-probes.sh` if a quoted figure could drift from the logs (the WP4 pattern: guard the doc against the raw dumps).  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto
+- **Blocked:** none
+- **Unvisited:** Phase 2
+- **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
+[SURFACED-2026-12-13] product:arch (M4 Dictation, `AndroidRecognizer`) — the probe shows a segmented session works when it's ended by its audio source (file → pipe), on both recognizers. The silence-ended segmented mode fails (on-device `CLIENT`) or is ignored (default). WP5 should capture the mic itself (`AudioRecord`) and pipe it in as `EXTRA_AUDIO_SOURCE`, rather than rely on restart-per-segment. Also: the `<queries>` entry is needed for the on-device recognizer.

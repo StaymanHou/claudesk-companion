@@ -1,0 +1,451 @@
+package com.claudesk.companion.debugprobe
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.ContextCompat
+import java.io.File
+
+/**
+ * M4 WP2 (debug builds only): what the Pixel's recognizers do with long, paused dictation. Questions
+ * (`wbs.md` WP2): does `EXTRA_SEGMENTED_SESSION` hold one session across pauses, how often do partials
+ * arrive, do biasing strings fix the product terms, and how do the on-device and default recognizers
+ * compare? Audio is our own TTS of the WP4 prompts (`probes/m4wp2/make-audio.sh`), played in real time
+ * through a pipe given as `EXTRA_AUDIO_SOURCE`, so nobody speaks and nothing plays aloud.
+ *
+ * One [Config] runs prompts `from..to`. Each prompt gets a **fresh recognizer, destroyed when the prompt
+ * ends** on every path (the M1 probe destroyed it on its first callback: WP4b MINOR). Two capture
+ * strategies:
+ * - **segmented:** one session, `EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`; segments arrive in
+ *   `onSegmentResults` and the session ends at `onEndOfSegmentedSession` after the audio ends;
+ * - **restart:** a session ends at the first pause, so another starts on the same recognizer with a new
+ *   pipe after each result, as the M1 probe did with the mic; audio played between sessions is lost and
+ *   counted (`lostMs`).
+ *
+ * Result line (the scorer `probes/wp4/score-dictation.sh` groups by `network=`, so it carries the
+ * configuration label): `PROBE dictate network=<label> recognizer=… seg=… bias=… offline=… idx=N
+ * ms=… audioMs=… segments=… empties=… lostMs=… partials=… firstPartialMs=… heard=… err=… text=…`.
+ */
+class SpeechProbe(
+    private val activity: Activity,
+) {
+    data class Config(
+        val recognizer: String,
+        val segmented: Boolean,
+        /** What ends a segmented session: `audio` (the source ends) or `silence` ([silenceMs] of quiet, as a mic would). */
+        val segMode: String,
+        val silenceMs: Int,
+        val trace: Boolean,
+        val biasing: Boolean,
+        val preferOffline: Boolean,
+        val audioPrefix: String,
+        val from: Int,
+        val to: Int,
+        val label: String,
+    )
+
+    /** The live transcript of the prompt being played, for the screen. */
+    val live = mutableStateOf<String?>(null)
+
+    private val main = Handler(Looper.getMainLooper())
+    private var run: Run? = null
+    private var stopped = false
+
+    private class Run(
+        val config: Config,
+        val idx: Int,
+        val recognizer: SpeechRecognizer,
+        val feeder: AudioFeeder,
+    ) {
+        val started = SystemClock.elapsedRealtime()
+        val segments = mutableListOf<String>()
+        var empties = 0
+        var partials = 0
+        var firstPartialMs = -1L
+        var feedStarted = 0L
+        var eof = false
+        var sessionOpen = false
+        var readEnd: ParcelFileDescriptor? = null
+        var lastPartial = ""
+        var done = false
+    }
+
+    /** `probe=caps`: availability, and en-US support per recognizer (every callback logged and numbered). */
+    fun caps() {
+        ProbeLog.result(
+            "speech-caps",
+            "sdk" to Build.VERSION.SDK_INT,
+            "available" to SpeechRecognizer.isRecognitionAvailable(activity),
+            "onDevice" to SpeechRecognizer.isOnDeviceRecognitionAvailable(activity),
+            "mic" to micGranted(),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) support()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun support() {
+        val recognizers =
+            buildList {
+                if (SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
+                    add("ondevice" to SpeechRecognizer.createOnDeviceSpeechRecognizer(activity))
+                }
+                add("default" to SpeechRecognizer.createSpeechRecognizer(activity))
+            }
+        for ((name, rec) in recognizers) {
+            var cb = 0
+            var firstOk = true
+            val callback =
+                object : RecognitionSupportCallback {
+                    override fun onSupportResult(s: RecognitionSupport) {
+                        cb++
+                        ProbeLog.result(
+                            "speech-support",
+                            "recognizer" to name,
+                            "cb" to cb,
+                            "result" to "ok",
+                            "first" to firstOk,
+                            "enUS" to enUs(s),
+                            "installed" to s.installedOnDeviceLanguages.size,
+                            "online" to s.onlineLanguages.size,
+                        )
+                        firstOk = false
+                    }
+
+                    override fun onError(error: Int) {
+                        cb++
+                        ProbeLog.result("speech-support", "recognizer" to name, "cb" to cb, "result" to "error", "err" to errorName(error))
+                    }
+                }
+            rec.checkRecognitionSupport(baseIntent(), ContextCompat.getMainExecutor(activity), callback)
+            // Later callbacks are counted, never acted on (WP4b: error 14, then `ok` twice); destroy once they've had time.
+            main.postDelayed({ rec.destroy() }, SUPPORT_WAIT_MS)
+        }
+    }
+
+    /** `probe=dictate`. Indices are 1-based and inclusive. */
+    fun dictate(config: Config) {
+        when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> fail(config, "sdk${Build.VERSION.SDK_INT}")
+            !micGranted() -> fail(config, "no-mic-permission")
+            config.recognizer == "ondevice" && !SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) ->
+                fail(config, "ondevice-unavailable")
+            else -> {
+                stopped = false
+                begin(config, config.from)
+            }
+        }
+    }
+
+    fun stop() {
+        stopped = true
+        main.removeCallbacksAndMessages(null)
+        run?.let { end(it) }
+        run = null
+        live.value = null
+    }
+
+    private fun fail(
+        config: Config,
+        err: String,
+    ) = ProbeLog.result("dictate", "network" to config.label, "err" to err, "done" to "0/0")
+
+    private fun begin(
+        config: Config,
+        idx: Int,
+    ) {
+        val file = File(activity.filesDir, "speech/${config.audioPrefix}${"%02d".format(idx)}.pcm")
+        if (!file.isFile) {
+            ProbeLog.result("dictate", "network" to config.label, "idx" to idx, "err" to "no-audio-file", "text" to "")
+            next(config, idx)
+            return
+        }
+        val rec =
+            if (config.recognizer == "ondevice") {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(activity)
+            }
+        lateinit var r: Run
+        val feeder = AudioFeeder(file) { main.post { onEof(r) } }
+        r = Run(config, idx, rec, feeder)
+        run = r
+        live.value = null
+        rec.setRecognitionListener(listener(r))
+        session(r)
+        main.postDelayed({ if (run === r && !r.done) finish(r, "timeout") }, feeder.audioMs + PROMPT_SLACK_MS)
+    }
+
+    /** Opens one recognizer session fed by a new pipe. */
+    private fun session(r: Run) {
+        val pipe = ParcelFileDescriptor.createPipe()
+        r.readEnd?.close()
+        r.readEnd = pipe[0]
+        r.feeder.attach(ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]))
+        r.sessionOpen = true
+        r.recognizer.startListening(intentFor(r.config, pipe[0]))
+    }
+
+    private fun listener(r: Run) =
+        object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                trace(r, "ready")
+                if (r.feedStarted == 0L) {
+                    r.feedStarted = SystemClock.elapsedRealtime()
+                    r.feeder.start()
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (p.isNullOrBlank() || r.done) return
+                r.partials++
+                r.lastPartial = p.trim()
+                if (r.firstPartialMs < 0 && r.feedStarted > 0) r.firstPartialMs = SystemClock.elapsedRealtime() - r.feedStarted
+                live.value = (r.segments + p.trim()).joinToString(" ")
+            }
+
+            override fun onSegmentResults(segmentResults: Bundle) {
+                trace(r, "segment", words(segmentResults))
+                addText(r, segmentResults)
+            }
+
+            override fun onEndOfSegmentedSession() {
+                trace(r, "endOfSession")
+                r.sessionOpen = false
+                if (!r.done) finish(r, "none")
+            }
+
+            override fun onResults(results: Bundle?) {
+                trace(r, "results", words(results))
+                r.sessionOpen = false
+                addText(r, results)
+                continueOrFinish(r)
+            }
+
+            override fun onError(error: Int) {
+                trace(r, "error", errorName(error))
+                r.sessionOpen = false
+                if (r.done) return
+                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    r.empties++
+                    continueOrFinish(r)
+                } else {
+                    finish(r, errorName(error))
+                }
+            }
+
+            override fun onBeginningOfSpeech() = trace(r, "speechBegin")
+
+            override fun onRmsChanged(rmsdB: Float) = Unit
+
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+
+            override fun onEndOfSpeech() = trace(r, "speechEnd")
+
+            override fun onEvent(
+                eventType: Int,
+                params: Bundle?,
+            ) = Unit
+        }
+
+    private fun trace(
+        r: Run,
+        ev: String,
+        detail: Any? = null,
+    ) {
+        if (!r.config.trace) return
+        ProbeLog.result("trace", "idx" to r.idx, "t" to SystemClock.elapsedRealtime() - r.started, "ev" to ev, "detail" to detail)
+    }
+
+    private fun words(b: Bundle?): Int =
+        b
+            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            ?.firstOrNull()
+            ?.split(' ')
+            ?.count { it.isNotBlank() } ?: 0
+
+    private fun addText(
+        r: Run,
+        b: Bundle?,
+    ) {
+        if (r.done) return
+        val text = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        if (text.isNullOrBlank()) r.empties++ else r.segments.add(text.trim())
+        live.value = r.segments.joinToString(" ").ifEmpty { null }
+    }
+
+    private fun onEof(r: Run) {
+        if (run !== r || r.done) return
+        r.eof = true
+        // Close the pipe: the recognizer reads end-of-stream and delivers what it has.
+        r.feeder.detach()
+        if (!r.sessionOpen && !r.config.segmented) finish(r, "none")
+    }
+
+    /** Restart strategy: after a session's result, start the next one unless the audio is over. */
+    private fun continueOrFinish(r: Run) {
+        if (run !== r || r.done) return
+        if (r.config.segmented || r.eof) {
+            finish(r, "none")
+        } else {
+            r.feeder.detach()
+            session(r)
+        }
+    }
+
+    private fun finish(
+        r: Run,
+        err: String,
+    ) {
+        if (r.done) return
+        r.done = true
+        ProbeLog.result(
+            "dictate",
+            "network" to r.config.label,
+            "recognizer" to r.config.recognizer,
+            "seg" to (if (r.config.segmented) r.config.segMode else "restart"),
+            "bias" to r.config.biasing,
+            "offline" to r.config.preferOffline,
+            "voice" to r.config.audioPrefix,
+            "idx" to r.idx,
+            "ms" to SystemClock.elapsedRealtime() - r.started,
+            "audioMs" to r.feeder.audioMs,
+            "segments" to r.segments.size,
+            "empties" to r.empties,
+            "lostMs" to r.feeder.lostMs,
+            "partials" to r.partials,
+            "firstPartialMs" to r.firstPartialMs,
+            "heard" to (r.segments.isNotEmpty() || r.partials > 0),
+            "lastPartialWords" to r.lastPartial.split(' ').count { it.isNotBlank() },
+            "err" to err,
+            // Last, so a parser can take everything after "text=".
+            "text" to r.segments.joinToString(" "),
+        )
+        end(r)
+        next(r.config, r.idx)
+    }
+
+    private fun next(
+        config: Config,
+        idx: Int,
+    ) {
+        if (idx < config.to) {
+            main.postDelayed({ if (!stopped && run?.done != false) begin(config, idx + 1) }, NEXT_PROMPT_GAP_MS)
+        } else {
+            ProbeLog.result("dictate", "network" to config.label, "done" to "$idx/${config.to}")
+            run = null
+        }
+    }
+
+    /** Every exit: stop the feeder, close the pipe ends, destroy the recognizer. */
+    private fun end(r: Run) {
+        r.done = true
+        r.feeder.halt()
+        r.readEnd?.close()
+        r.readEnd = null
+        r.recognizer.destroy()
+    }
+
+    private fun baseIntent() =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, EN_US)
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun intentFor(
+        c: Config,
+        audio: ParcelFileDescriptor,
+    ): Intent {
+        val i =
+            baseIntent()
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, c.preferOffline)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, audio)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, AudioFeeder.SAMPLE_RATE)
+        if (c.segmented) {
+            if (c.segMode == "silence") {
+                i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+                i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, c.silenceMs.toLong())
+            } else {
+                i.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+            }
+        }
+        if (c.biasing) i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(BIASING))
+        return i
+    }
+
+    private fun micGranted() =
+        ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun enUs(s: RecognitionSupport): String =
+        when {
+            s.installedOnDeviceLanguages.any { it.equals(EN_US, true) } -> "installed"
+            s.pendingOnDeviceLanguages.any { it.equals(EN_US, true) } -> "pending"
+            s.supportedOnDeviceLanguages.any { it.equals(EN_US, true) } -> "supported"
+            s.onlineLanguages.any { it.equals(EN_US, true) } -> "online-only"
+            else -> "none"
+        }
+
+    companion object {
+        private const val EN_US = "en-US"
+        private const val NEXT_PROMPT_GAP_MS = 1_500L
+        private const val PROMPT_SLACK_MS = 45_000L
+        private const val SUPPORT_WAIT_MS = 5_000L
+        private const val ERROR_CANNOT_CHECK_SUPPORT = 14
+        private const val ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS = 15
+
+        /** The product terms WP4 saw misheard, plus the project's other jargon in the prompt set. */
+        val BIASING =
+            listOf(
+                "Claudesk",
+                "FileVault",
+                "Tailscale",
+                "adb",
+                "OnePlus",
+                "Pixel",
+                "logcat",
+                "keystore",
+                "trackpoint",
+                "handoff",
+            )
+
+        fun errorName(e: Int): String =
+            when (e) {
+                SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "NETWORK_TIMEOUT"
+                SpeechRecognizer.ERROR_NETWORK -> "NETWORK"
+                SpeechRecognizer.ERROR_AUDIO -> "AUDIO"
+                SpeechRecognizer.ERROR_SERVER -> "SERVER"
+                SpeechRecognizer.ERROR_CLIENT -> "CLIENT"
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "SPEECH_TIMEOUT"
+                SpeechRecognizer.ERROR_NO_MATCH -> "NO_MATCH"
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "RECOGNIZER_BUSY"
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "INSUFFICIENT_PERMISSIONS"
+                SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "TOO_MANY_REQUESTS"
+                SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "SERVER_DISCONNECTED"
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "LANGUAGE_NOT_SUPPORTED"
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "LANGUAGE_UNAVAILABLE"
+                // API 33/34 constants, written as literals so minSdk 31 needs no InlinedApi exception.
+                ERROR_CANNOT_CHECK_SUPPORT -> "CANNOT_CHECK_SUPPORT"
+                ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> "CANNOT_LISTEN_TO_DOWNLOAD_EVENTS"
+                else -> "code$e"
+            }
+    }
+}

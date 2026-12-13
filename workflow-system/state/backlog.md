@@ -14,6 +14,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE
+- **Source:** feature:build (M4 WP2 Phase 1)
+- **Target level:** product:arch (M4 Dictation, `AndroidRecognizer`)
+- **Type:** gap
+- **Summary:** On the Pixel 8a, both recognizers (on-device and default) keep **one session across pauses** when `EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE` and the audio comes through a pipe, and give an exact transcript of prompt 1. The **silence-ended** segmented mode (`EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS`) fails on-device (`CLIENT`) and is ignored by the default recognizer, which ends at the first pause. Arch currently says "segmented session if probe 2 confirms it, else restart-per-segment" with the mic as the source.
+- **Context:** `probes/m4wp2/results/p1-*.log`, `p1t-*.log`; WIP `m4-wp2-recognizer-probe.md` P1.4. The on-device recognizer is also invisible without a `<queries>` entry for `android.speech.RecognitionService` (added to the main manifest).
+- **Suggested action:** at WP2's close (or WP5's spec), revise arch → Dictation. `AndroidRecognizer` captures the mic with `AudioRecord` (16 kHz mono PCM, while Companion mode is in front) and pipes it in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session; the operator's Stop closes the pipe. Restart-per-segment stays the fallback. Verify-self then swaps the mic for a file (the same pipe).
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT
 - **Source:** feature:build (M3 WP5 Phase 2)
 - **Target level:** feature (M3 WP5 / WP1 verdict)

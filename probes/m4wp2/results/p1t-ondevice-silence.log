@@ -1,0 +1,7 @@
+PROBE trace idx=1 t=32 ev=ready detail=null
+PROBE trace idx=1 t=635 ev=speechBegin detail=null
+PROBE trace idx=1 t=8536 ev=speechEnd detail=null
+PROBE trace idx=1 t=8542 ev=speechEnd detail=null
+PROBE trace idx=1 t=8588 ev=error detail=CLIENT
+PROBE dictate network=p1t-ondevice-silence recognizer=ondevice seg=silence bias=false offline=false voice=p idx=1 ms=8588 audioMs=7934 segments=0 empties=0 lostMs=0 partials=35 firstPartialMs=4087 heard=true lastPartialWords=17 err=CLIENT text=
+PROBE dictate network=p1t-ondevice-silence done=1/1

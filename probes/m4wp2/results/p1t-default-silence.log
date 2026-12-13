@@ -1,0 +1,6 @@
+PROBE trace idx=1 t=37 ev=ready detail=null
+PROBE trace idx=1 t=394 ev=speechBegin detail=null
+PROBE trace idx=1 t=3040 ev=speechEnd detail=null
+PROBE trace idx=1 t=3054 ev=results detail=5
+PROBE dictate network=p1t-default-silence recognizer=default seg=silence bias=false offline=false voice=p idx=1 ms=3055 audioMs=7934 segments=1 empties=0 lostMs=0 partials=10 firstPartialMs=1228 heard=true lastPartialWords=4 err=none text=yes_go_with_your_recommendation
+PROBE dictate network=p1t-default-silence done=1/1

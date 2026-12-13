@@ -1,0 +1,2 @@
+PROBE dictate network=p1-default-false recognizer=default seg=false bias=false offline=false voice=p idx=1 ms=9572 audioMs=7934 segments=0 empties=1 lostMs=0 partials=40 firstPartialMs=1231 heard=true err=none text=
+PROBE dictate network=p1-default-false done=1/1

@@ -33,3 +33,6 @@ captures/
 *.keystore
 *.p12
 *.pfx
+
+# M4 WP2: TTS audio rendered by probes/m4wp2/make-audio.sh (regenerable)
+probes/m4wp2/audio/
