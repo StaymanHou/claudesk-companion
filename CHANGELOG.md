@@ -4,6 +4,9 @@
 
 - **Task closed:** The password run's drop guard now matches what the device can do: `SecretRun` no longer checks the link before each key (a check that could never see a mid-run drop, since the Bluetooth callbacks wait behind the run on the HID thread), and its docs, arch.md and tests state that the first failed `sendReport` is what stops a dropped run, with nothing sent after it.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP — the per-key check was removed and the docs and test now rest the guarantee on a failed send, ahead of WP5's release build.
+- **Feature shipped:** M3 WP5 acceptance: the release build on the phone holds the operator's real Mac password and types it on Unlock after a fresh fingerprint or face check (a real run typed it in full, never pressing Enter), the five stored-password conditions are recorded as go with their evidence, and debug builds now show as "Companion DEBUG" on the launcher. The FileVault cold boot wasn't observed: the operator accepted it on trust, so M3 is go, provisional.
+- **Milestone:** WP1: Probe — our own app at the FileVault screen (closed provisional)
+- **Milestone:** WP5: Acceptance — cold-boot unlock (release build)
 
 ## 2026-12-12
 

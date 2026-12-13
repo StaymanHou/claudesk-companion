@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Roadmap — Claudesk Companion
@@ -52,7 +52,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - A stored-password key meeting all five grill conditions: hardware-backed (StrongBox) Keystore key; a fresh strong-biometric check on every use, with **fingerprint or face** (both strong on the Pixel 8a); key invalidated on new biometric enrollment; excluded from backup; typed over HID only to the paired Mac and **never followed by an automatic Enter**.
 - The unlock prompt opens only on an explicit tap of the Unlock key (the operator is looking at the phone), with a "try face again" path, because the face sensor may stop before it sees a face (WP4b, one observation).
 - A set / replace / delete flow for the stored password.
-**Exit Criteria:** cold boot → FileVault unlocked from the phone over Bluetooth HID (Enter stays a separate press) → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key).
+**Exit Criteria:** cold boot → FileVault unlocked from the phone over Bluetooth HID (Enter stays a separate press) → desktop, with each of the five conditions demonstrated (incl. that a new fingerprint enrollment invalidates the key). _[2026-12-13 (WP5): the release build holds the real password; the five conditions are go with evidence (`probes.md` §M3 acceptance; enrollment invalidation rests on WP4b + `KeyInfo`, the operator skipped a re-demo); a real-password Unlock typed in full. The cold-boot unlock itself was not observed: the operator accepted it on trust and reports only a failure. **Go, provisional**; SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT carries it, as M2's dogfood item does.]_
 
 ## Group B — Claudesk integration
 

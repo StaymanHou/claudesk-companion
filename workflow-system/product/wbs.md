@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # WBS — Milestone 3: Biometric login key
@@ -29,7 +29,7 @@ updated: 2026-12-12
 
 ---
 
-### WP1: Probe — our own app at the FileVault screen
+### WP1: Probe — our own app at the FileVault screen ✅ CLOSED 2026-12-13, provisional (with WP5, commit 478632e)
 **Type:** probe
 **Milestone:** 3
 **Dependencies:** none (M2's release build is already on the phone)
@@ -38,13 +38,15 @@ updated: 2026-12-12
 **Timebox:** no agent time beyond the instructions; the operator's next natural restart (no scheduled reboot).
 **Success criterion:** the operator reports a cold-boot unlock done by typing the password in the release app's Keyboard & mouse mode, then ⏎. The result is recorded in `probes.md` §M3 WP1 (works / didn't connect / connected but keys lost), plus the connect line if it's still in the phone's log buffer. If the link doesn't come up, M3 goes back to `/product-research` before WP4 (WP2 and WP3 don't depend on it).
 **Tasks:**
-- [ ] 1.1 Write the operator's three-line instructions:
+- [x] 1.1 Write the operator's three-line instructions:
   - before the restart: release app installed and paired;
   - at the FileVault screen: open the app, wait for "ready", type the password with Gboard in Keyboard & mouse mode, press ⏎ on the modifier row;
   - afterwards: tell the agent "worked" or what happened.
 
   Put them where the operator will see them before a restart, as a short note in the chat and in the M3 WP1 WIP.
-- [ ] 1.2 After the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent, and record the verdict in `probes.md` §M3 WP1. No password, typed text or key usage is in any log (M2 rule), so the log is safe to quote by line type.
+- [x] 1.2 After the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent, and record the verdict in `probes.md` §M3 WP1. No password, typed text or key usage is in any log (M2 rule), so the log is safe to quote by line type.
+
+**Re-scoped at close (2026-12-13, operator):** 1.2's FileVault verdict was **not observed**: the operator accepted it without the restart ("I have faith in it. it will work. I'll just let you know later if it doesn't"), and backlog SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT carries it. The release app's real-password Unlock typed in full at a non-cold-boot (2026-12-13). Record in `probes.md` §M3 acceptance.
 
 **Status (2026-12-12):** still waiting on a restart. The operator chose to build WP4 without the verdict, so WP1 now rides on the same restart as WP5: try the Unlock key first, then fall back to typing in Keyboard & mouse mode.
 
@@ -154,15 +156,15 @@ updated: 2026-12-12
 
 **WP4 → WP5 rationale:** acceptance needs the whole chain in a release build. Everything before it is checked on the phone alone, so the one Mac-side moment is the real FileVault screen.
 
-### WP5: Acceptance — cold-boot unlock (release build)
+### WP5: Acceptance — cold-boot unlock (release build) ✅ SHIPPED 2026-12-13 (commit 478632e)
 **Description:** the M3 exit criterion in the operator's normal use. Release build on the phone, then the next natural restart is unlocked with the Unlock key.
 **Milestone:** 3
 **Dependencies:** WP4
 **Size:** S
 **Tasks:**
-- [ ] 5.1 Release build. `check-release-signing.sh`, the merged-manifest guard (still the M2 allowlist, no `USE_FINGERPRINT`), install over adb, and the release app re-adopts the bonded Mac. The operator sets the **real** password in the sheet themselves. The agent never sees it.
-- [ ] 5.2 Operator instructions for the next natural restart: open the app at the FileVault screen → wait for ready → Unlock → fingerprint or face → the dots appear → press ⏎ on the modifier row → desktop. Report "worked" or what happened (e.g. a short dot count means raise the 40 ms pace).
-- [ ] 5.3 Record the five conditions in `probes.md` §M3 acceptance, each with its evidence:
+- [x] 5.1 Release build. `check-release-signing.sh`, the merged-manifest guard (still the M2 allowlist, no `USE_FINGERPRINT`), install over adb, and the release app re-adopts the bonded Mac. The operator sets the **real** password in the sheet themselves. The agent never sees it.
+- [x] 5.2 Operator instructions for the next natural restart: open the app at the FileVault screen → wait for ready → Unlock → fingerprint or face → the dots appear → press ⏎ on the modifier row → desktop. Report "worked" or what happened (e.g. a short dot count means raise the 40 ms pace).
+- [x] 5.3 Record the five conditions in `probes.md` §M3 acceptance, each with its evidence:
   1. the `KeyInfo` line;
   2. the prompt on every Unlock;
   3. WP4b + `KeyInfo`, or the operator's WP3 demo;
@@ -170,6 +172,8 @@ updated: 2026-12-12
   5. the unit tests + "Enter pressed separately".
 
   The verdict is provisional until the restart unlock is reported, as M2's was until dogfood (a backlog item carries it if the restart hasn't happened by close).
+
+**Closed 2026-12-13:** 5.1 and 5.3 done (`probes.md` §M3 acceptance: five conditions go). 5.2's restart report is re-scoped like WP1 1.2: accepted by the operator, carried by SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT. **M3: go, provisional.**
 
 ---
 

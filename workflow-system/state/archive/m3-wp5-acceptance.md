@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP5 — Acceptance (cold-boot unlock, release build)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-13
 **Created:** 2026-12-13
 
 ## Problem Statement
@@ -81,8 +81,8 @@ M3's exit criterion is a cold boot unlocked from the phone: the operator taps Un
     Test scope: full — last phase → `./scripts/verify-auto.sh` exit 0 "verify-auto: OK" (Gradle up to date since Phase 1's full run; no source changed); `bash probes/test-check-probes.sh` 74/0 earlier this phase
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** review-quality done (1 MAJOR fixed in place, 4 MINOR backlogged) (P2.1, P2.3 done; P2.2 waits on the restart)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none (archived) (P2.1, P2.3 done; P2.2 waits on the restart)
 - **Blocked:** none
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none
@@ -115,6 +115,14 @@ The code change is small and correct and reduces debt; the WP5 record is thoroug
 
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
+
+## Retrospect
+- **What changed in our understanding:** "Counts only" was designed for logcat, but for the **real** password the count *is* its length, so it must never be recorded in a file or commit. The rule now says so (CLAUDE.md M3 rules). Separately, "same code as debug" can't prove the release key got StrongBox, because `VaultKey` falls back to TEE; only the release key's own `vault key` line proves it, and an accidental read supplied it.
+- **Assumptions that held:** The release build installs in place with data kept and re-adopts the Mac by itself (~2.3 s). The five conditions were already demonstrable from WP2–WP4 evidence plus the release manifest.
+- **Assumptions that were wrong:** That the operator would report a restart before close: they accepted the cold boot on trust and will report only a failure. That they could tell the two apps apart: both had the same name and icon, so the debug build got its own label mid-phase.
+- **Approach delta:** Phase 2's restart leaf closed on the operator's word, not an observation, and M3 is go, provisional (like M2). The review's MAJOR (the password length in the record) was fixed by scrubbing and amending the unpushed ship commit, not backlogged.
+
+**Feature complete:** Requester = operator — closure notice for self-record. M3 WP5 has shipped: the release app holds the real Mac password under the five stored-password conditions and types it on Unlock after a fresh biometric, never pressing Enter. See `probes.md` §M3 acceptance; the cold-boot verdict rides on SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
