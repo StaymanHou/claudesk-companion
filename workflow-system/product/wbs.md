@@ -46,6 +46,8 @@ updated: 2026-12-12
   Put them where the operator will see them before a restart, as a short note in the chat and in the M3 WP1 WIP.
 - [ ] 1.2 After the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent, and record the verdict in `probes.md` §M3 WP1. No password, typed text or key usage is in any log (M2 rule), so the log is safe to quote by line type.
 
+**Status (2026-12-12):** still waiting on a restart. The operator chose to build WP4 without the verdict, so WP1 now rides on the same restart as WP5: try the Unlock key first, then fall back to typing in Keyboard & mouse mode.
+
 **WP1 → WP2 rationale:** WP1 is the riskiest premise (our app at pre-boot) and costs nothing to start, so it starts first. Its result only gates WP4 (the Unlocker). WP2 and WP3 build the vault and its UI, which are needed whatever the delivery path, so they don't wait for a restart.
 
 ### WP2: PasswordVault core (key, blob, rule, state) ✅ SHIPPED 2026-12-12 (commit daab893)
@@ -114,34 +116,41 @@ updated: 2026-12-12
 
 **WP3 → WP4 rationale:** the Unlocker consumes the decrypted password, so the vault and its prompt must exist first. WP4 also waits on WP1: no point wiring the HID path until our app is known to work at the FileVault screen.
 
-### WP4: Unlock key and HidUnlocker
+### WP4: Unlock key and HidUnlocker ✅ SHIPPED 2026-12-12 (commit e9a21b5)
 **Description:** the Unlock key in Keyboard & mouse mode, `HidUnlocker`, `UnlockKeys` and the redacted, paced `HidItem.Secret`. Covers condition 5.
 **Milestone:** 3
-**Dependencies:** WP1 (verdict: works), WP3
+**Dependencies:** WP1 (verdict: works), WP3. **Operator, 2026-12-12:** built without waiting for WP1. A lock-screen check stood in for the live test, and the next natural restart covers WP1 and WP5 together.
 **Size:** M
+**As built:**
+- **Phase 1** fixed WP3's 2 review MAJORs with `secrets/PromptFlow`, a tested begin → prompt → use sequence on `VaultThreads` shared by Set and Unlock. It also added `PasswordVault.cancel(session)` and `VaultFailure.STALE`.
+- **Phase 2:** `unlock/UnlockKeys`, `HidItem.Secret` + `hid/SecretRun`, and `HidHub.sendSecret`, which refuses other input while a secret types and has a safety deadline.
+- **Phase 3:** `HidUnlocker`, `UnlockSteps`, and the Unlock key next to Launch Claudesk.
+- **Operator change at verify-human:** after a fully typed password the key becomes **"⏎ Log in"** for 60 s, and the operator's tap sends Return (prior `next-step-under-the-thumb`; never automatic).
+- 4.6 was replaced by the operator's **lock-screen check with a dummy password** (⌃⌘Q → Unlock → dots → ⏎ shakes): it passed.
+- The review MAJOR (the per-key link check can't see a drop during a run; the real guard is a failed send) is backlogged to fix before WP5's release build.
 **Tasks:**
-- [ ] 4.1 `UnlockKeys` (pure): password `CharArray` → `KeyMapper` key items; refuses anything `PasswordRule` refuses. Unit test: for each of the 95 allowed characters, the items contain no Return, Tab, Escape or other non-character key.
-- [ ] 4.2 `HidItem.Secret(keys)`:
+- [x] 4.1 `UnlockKeys` (pure): password `CharArray` → `KeyMapper` key items; refuses anything `PasswordRule` refuses. Unit test: for each of the 95 allowed characters, the items contain no Return, Tab, Escape or other non-character key.
+- [x] 4.2 `HidItem.Secret(keys)`:
   - one queue item; 40 ms between keys;
   - checks the link before each key and stops if it drops, reporting sent/total;
   - redacted `toString` and a dry-run summary `secret: N keys`;
   - the key array is zeroed after the run.
 
   Unit tests: steps, redaction, and stop-on-drop over a fake link.
-- [ ] 4.3 `HidUnlocker : Unlocker`: `withPassword` → `UnlockKeys` → enqueue → zero.
+- [x] 4.3 `HidUnlocker : Unlocker`: `withPassword` → `UnlockKeys` → enqueue → zero.
   - On completion the strip says "Password typed (N characters). Press ⏎ to log in."
   - On a drop it says "Link dropped after N of M characters. Clear the field on the Mac."
   - It never enqueues Return.
-- [ ] 4.4 Unlock key in Keyboard & mouse mode, next to Launch Claudesk:
+- [x] 4.4 Unlock key in Keyboard & mouse mode, next to Launch Claudesk:
   - enabled only when the vault is `Stored` and the link is ready;
   - with no password, a tap opens the sheet;
   - prompt title "Unlock the Mac", subtitle "Types your Mac password. No Enter.";
   - opens the prompt only on an explicit tap.
-- [ ] 4.5 verify-self (phone only, dry run; no Mac focus):
+- [x] 4.5 verify-self (phone only, dry run; no Mac focus):
   - Unlock disabled with no vault, and with the link down;
   - with an operator-set **dummy** password, a dry-run unlock logs exactly one `secret: N keys` line and nothing else about it;
   - `check-ui-safe-area.sh`.
-- [ ] 4.6 verify-human: one live unlock **on the logged-in Mac** is deliberately **not** planned, because the password would land in whatever has focus (arch: mis-aimed Unlock). The live check is WP5's FileVault unlock.
+- [x] 4.6 verify-human: one live unlock **on the logged-in Mac** is deliberately **not** planned, because the password would land in whatever has focus (arch: mis-aimed Unlock). The live check is WP5's FileVault unlock.
 
 **WP4 → WP5 rationale:** acceptance needs the whole chain in a release build. Everything before it is checked on the phone alone, so the one Mac-side moment is the real FileVault screen.
 

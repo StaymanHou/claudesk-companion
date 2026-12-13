@@ -43,7 +43,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver), m2wp6/ (`soak.sh`, the link-soak counter, and its self-test; raw captures in gitignored `run-*/`), m3wp3/ (`drive-sheet.sh`, the Mac password sheet's phone-only driver, + `secure_windows.py` and its self-test); the M1 harness app is archived at tag m1-probe-harness
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver), m2wp6/ (`soak.sh`, the link-soak counter, and its self-test; raw captures in gitignored `run-*/`), m3wp3/ (`drive-sheet.sh`, the Mac password sheet's phone-only driver, + `secure_windows.py` and its self-test), m3wp4/ (`drive-unlock.sh keys|empty|capture`, the Unlock key's phone-only driver, + its self-test); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
@@ -51,8 +51,8 @@ claudesk-companion/
 │       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
 │       ├── companion/  ClaudeskActions (interface), HidClaudeskActions
 │       ├── speech/     Dictation
-│       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots, sealed results), VaultHub (the one vault), VaultKey (Keystore), KeystoreFailures, FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2), BiometricGate / PromptOutcome  (M3 WP3)
-│       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure)  (M3)
+│       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots, sealed results), VaultHub (the one vault), VaultKey (Keystore), KeystoreFailures, FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2), BiometricGate / GatePort / PromptOutcome  (M3 WP3), PromptFlow (begin → prompt → use, pure) / SetSteps / VaultThreads  (M3 WP4)
+│       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure), UnlockSteps  (M3 WP4); hid/ gained SecretRun + HidItem.Secret
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), password/ (MacPasswordSheet, PasswordSheetModel; M3 WP3), companion/, settings/
 └── scripts/                      # verify-auto.sh (the gate), check-manifest-permissions.sh, check-release-signing.sh + release-cert.sha256, check-ui-safe-area.sh (on-device layout guard), check-ime-bridge.sh (on-device soft-keyboard bridge check), check-hid-hello.sh (on-device HID typing check: types on the Mac, so greenlight only), check-vault-selftest.sh (on-device vault-key check, M3 WP2), lib-adb-guard.sh (`guard` / `relaunch` for every script that sends input; `dry_tap` / `dry_hold` / `dry_drag` touch only while the app shows its dry-run banner) + lib-mac-focus.sh (the Mac-side guard with `hid_tap` / `hid_move`, refuses without `MAC_GREENLIGHT=1`) + check-adb-input-safety.sh (their offline pins), test-*.sh (their self-tests)
 ```
@@ -115,6 +115,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - **Pure logic stays pure and unit-tested** (`KeyMapper`, `PointerMotion` and the trackpad maths, descriptor bytes, `HidClaudeskActions` key sequences). Device behaviour is verified on the Pixel.
 - **Kotlin style:** ktlint defaults; no `!!` outside tests; errors as sealed results (e.g. `TypeResult` reports untypable characters, never drops them).
 - **Shell scripts with `set -o pipefail`: never pipe into `grep -q`** (or another early-exit reader such as `head`). `grep -q` exits at the first match, the writer gets SIGPIPE, and `pipefail` turns the match into a timing-dependent failure. Grep a variable instead (`grep -q … <<<"$text"`) or pipe into `grep … >/dev/null`. (2026-12-11: this made `check-adb-input-safety.sh`'s pins and the `wp5-p1` self-test nondeterministic; only WP3's last-phase full run caught it.)
+- **A device driver's mid-run log assertions read the phone's buffer (`adb logcat -d -s 'Companion:*'`), not the file it streams with `adb logcat … >file &`** (M3 WP4). The stream can hold a few quiet lines unflushed until it is stopped: a capture missed its one `secret:` line, and an **absence** check ("no prompt line") can pass vacuously. Keep the streamed file as the record. The older drivers still read the file: backlog SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE.
 - **Never guard `read … <<<"$(cmd)"` with `||`.** A here-string always gives `read` a line, so `read` succeeds even when `cmd` failed or printed nothing, and the guard never fires. Capture first: `b="$(cmd)" || { …; return; }; read -r x y <<<"$b"`. (M2 WP6: five sites in `drive-pointer.sh`, where a missing node would have become a touch stream from (0,0).)
 - **Dark only.** No light theme, no `isSystemInDarkTheme()` branching.
 - **Verification: what the agent can and cannot see.**
@@ -143,7 +144,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 ## Current Milestone
 
 **Milestone 3: Biometric login key** (product cycle opened 2026-12-12: research, arch, WBS done). The phone stores the Mac password under the five conditions (arch → Security model) and types it at the FileVault screen over the M2 HID link when the operator taps **Unlock** and passes a fresh fingerprint or face check. **Never Enter.** Plan: `workflow-system/product/wbs.md` (WP1–WP5); design: `arch.md` → "Milestone 3 design detail"; research: `research.md`.
-- **WP1: Probe, our own app at the FileVault screen.** It rides on the operator's **next natural restart**: unlock by typing in the release app's Keyboard & mouse mode, then report. It gates WP4 only.
+- **WP1: Probe, our own app at the FileVault screen.** It rides on the operator's **next natural restart** (or a power-on after a shutdown), now **together with WP5** (operator, 2026-12-12: WP4 was built without waiting for it). At that restart, try the Unlock key first; if it fails, type the password in Keyboard & mouse mode (WP1's original test), then report.
 - **WP2: ✅ shipped 2026-12-12** (commit daab893). PasswordVault core: `PasswordRule` (printable ASCII only), `VaultBlob`, `VaultKey`, and the state machine.
   - **Two key/file slots**, so a cancelled Replace keeps the old password. An unreadable blob reads as `Invalidated` (operator).
   - **Debug check:** `--ez vaultSelfTest true` (launch it with `--ez hidDisconnect true` in the same intent, so the debug HID service stops at once; ⚠️ on a cold process, e.g. right after `installDebug`, it still connects for ~0.5–0.8 s first: backlog SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT), driven by `scripts/check-vault-selftest.sh`. On the Pixel it shows StrongBox, per-use strong biometric, invalidate-on-enroll and unlocked-device-required, and an unauthenticated use refused.
@@ -154,8 +155,21 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **Sheet:** the Mac panel's **Mac password** opens `MacPasswordSheet`: Set/Replace via the prompt, Delete behind a dialog, `FLAG_SECURE` on every window, the dry-run banner repeated.
   - **Logs:** `vault key security=… invalidateOnEnroll=…`, and `prompt result=<outcome>` (names only).
   - **Device check:** `probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug <out>` (phone only, banner-gated). It clears a stored debug dummy through the Delete dialog first.
-  - **2 review MAJORs** (an un-zeroed copy if the sheet closes during `beginStore`; an untested inline Set controller) are backlogged to fix **at the start of WP4**, whose Unlock flow reuses the same steps.
-- **WP4: Unlock key + HidUnlocker.** `HidItem.Secret`: one redacted queue item, 40 ms between keys, zeroed afterwards.
+  - Its 2 review MAJORs were fixed in WP4's Phase 1 (`PromptFlow`).
+- **WP4: ✅ shipped 2026-12-12** (commits d13c624, 5485207, e9a21b5). Unlock key + HidUnlocker.
+  - **Prompt sequence:** `secrets/PromptFlow` (begin → prompt → use; "Try face again", cancel, dispose) on `VaultThreads`, never a screen's coroutine scope, so a closed screen still zeroes and abandons. `SetSteps` runs Set and Replace, and `unlock/UnlockSteps` runs Unlock. The vault gained `cancel(session)` and `VaultFailure.STALE`.
+  - **Typing:** `unlock/UnlockKeys` (printable ASCII only) → one `HidItem.Secret`, typed by `hid/SecretRun`: press, 12 ms, release, 12 ms, 40 ms between keys. `finish()` zeroes it on every path, and logs show `HID secret: sent N/M` / `HID dry-run: secret: N keys`. While a secret is typing, other input is refused with "Typing the password — nothing else sent".
+  - **The key** (`ui/keyboard/UnlockKey.kt`, next to Launch Claudesk):
+    - a password stored + link ready → the prompt ("Unlock the Mac");
+    - link down → disabled (the dry run doesn't enable it);
+    - nothing stored or invalidated → opens the sheet.
+  - **After a fully typed password** the key reads **"⏎ Log in"** for 60 s (operator, verify-human; prior `next-step-under-the-thumb`): the operator's tap sends Return. The offer ends on that tap, after 60 s, on other input (`HidHub.inputSeq`) or on a link drop. **Never an automatic Enter.**
+  - **Device checks** (`probes/m3wp4/drive-unlock.sh`, debug app only, banner-gated; it refuses the release app before any adb call):
+    - `keys`: disabled when the link is down, no self-opening prompt, the prompt's copy, no secret without a biometric; it keeps the dummy;
+    - `empty`: deletes the debug dummy, then Unlock opens the sheet;
+    - `capture`: the operator taps Unlock and passes the biometric; it checks one `secret: N keys` line, the strip, and ⏎ Log in.
+  - **Live check done:** the operator locked the Mac (⌃⌘Q), and Unlock typed the dummy's dots at the lock screen; ⏎ was pressed separately.
+  - 1 review MAJOR (the per-key link check can't see a drop during a run; the real guard is a failed send) is backlogged to fix **before WP5's release build**.
 - **WP5: Acceptance.** Release build; the next natural restart is unlocked with the Unlock key.
 - **M3 rules:**
   - **The real password never reaches the agent**, a probe, a test, a log or a commit. Device checks use a dummy password the operator types, and the operator sets the real one themselves at WP5.

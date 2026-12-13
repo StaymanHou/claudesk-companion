@@ -22,25 +22,12 @@
 - **Priority:** medium
 - **Status:** pending
 
-## SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD
-- **Source:** feature:verify-self (M3 WP4 Phase 2)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** `probes/m2wp4/drive-keyboard.sh dry` fails its first check, "row: missing: ⌘ off;…;Return", because the check runs right after the relaunch, before Gboard is up. Since M2 WP5 (commit 219ba33, `KeyboardMode.kt` `if (keyboardUp)`), the modifier row is drawn only while Gboard is visible.
-- **Context:** found when the driver was used as WP4 Phase 2's consuming-surface check. The same `ui_nodes.py check-row 126` on the driver's last dump, taken with Gboard up, passes all 12 keys + Launch Claudesk. Every input-path check (Launch Claudesk 12 items, ⌘ chord, ⌘ lock, hold-to-repeat) passed. So the driver is stale, not the product, but it reads as a failure every run.
-- **Suggested action:** move the row check after `keyboard_up` (or bring Gboard up first), then rerun `drive-keyboard.sh dry` to confirm exit 0.
+## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
+- **Pointer:** 4 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`. The 2 MAJORs and 3 MINORs (STALE, public cancel, the composition write) were resolved by M3 WP4 Phase 1.
+  - 4 MINOR: `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning; a `run-as` failure that reads as a pass in drive-sheet.sh.
 - **Priority:** low
 - **Status:** pending
-
-## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
-- **Pointer:** 9 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`.
-  - 2 MAJOR:
-    - the sheet's `begin()` leaves the Save copy unzeroed (and the new key un-abandoned) if the sheet closes during `beginStore`;
-    - the Set flow's controller is untested code inside the composable.
-  - 7 MINOR: a `STALE` failure reason; `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning; no public `cancel(session)`; a write during composition; a `run-as` failure that reads as a pass in drive-sheet.sh.
-- **Priority:** medium (MAJORs), low (MINORs)
-- **Status:** pending
-- **Pickup shape:** the 2 MAJORs are one refactor of `ui/password/`: extract a tested controller (zero in `finally`, cancel on dispose). Do it **at the start of M3 WP4**, whose Unlock flow reuses the same begin → prompt → use choreography.
+- **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
 - **Pointer:** 2 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
@@ -124,16 +111,6 @@
 - **Suggested action:** at M6 planning (or sooner, in a roadmap revision): (a) quick-research whether Claude Code Remote Control can be enabled per session non-interactively and whether the Claude Android app has a session deep link; (b) put the prior conflict to the operator: narrow the prior, or keep M6 native; (c) if adopted, M6 shrinks to "enable + open" and M7 may shrink too.
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-
-## SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING
-- **Source:** feature:build (WP4b Phase 2)
-- **Target level:** product:wbs (M3 WP4, the Unlock key)
-- **Type:** gap
-- **Summary:** On the Pixel 8a, face is a strong biometric that unlocks the per-use StrongBox key. But on the first try the face sensor had stopped while the crypto `BiometricPrompt` still waited on fingerprint, so the operator saw no face scan (one observation; likely the face sensor's short window when the prompt opens).
-- **Context:** WP4b's first face try: `dumpsys biometric` showed face `state: 4` (stopped) and fingerprint `state: 3` (authenticating), the prompt waited on fingerprint only, and the operator cancelled. The retry at eye level worked (`probes.md` §WP4 "Pixel 8a catch-up"). The unlock key flow fires at a cold-booted Mac's FileVault screen, often with the phone held low or on a desk.
-- **Suggested action:** (WP3 did the Set prompt: tap-only opening, and "Try face again", with the system icon as the one-tap face retry on API 37.2.) **Remaining, WP4:** open the Unlock prompt only on the Unlock key's tap, through the same `BiometricGate`. The operator's answer (WP4b verify-human, 2026-12-09): the unlock key accepts **face and fingerprint** (arch.md → Security model, condition 2).
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
 - **Source:** feature:build (WP4 Phase 2)

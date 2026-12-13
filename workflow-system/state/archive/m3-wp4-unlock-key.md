@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP4 — Unlock key and HidUnlocker
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** finalized — Completed 2026-12-12
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 3 design detail" → Unlocker, UI; "Security model" condition 5.
@@ -339,16 +339,11 @@ Two things come first, because the Unlock flow reuses them:
 - **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`, unit total=593 failures=0; `test-check-probes.sh` 74/0). Nothing changed since. Gate re-run at ship → "verify-auto: OK".
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** review-quality done (0 CRITICAL, 1 MAJOR + 6 MINOR auto-backlogged, autopilot)
+- **Path:** Feature > finalized (archived 2026-12-12)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize
-- **Open discoveries:**
-  - SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (backlog);
-  - SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD resolved in Phase 2 (finalize to record and delete);
-  - WP3's findings resolved by Phase 1 (SHEET-BEGIN-NOT-ZEROED-ON-CANCEL, SHEET-CONTROLLER-INLINE-UNTESTED, VAULT-STALE-REUSE-REPORTED-AS-KEYSTORE, VAULT-NO-PUBLIC-ABANDON, SHEET-COMPOSITION-SIDE-EFFECT): finalize to record and delete;
-  - SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING resolved (the Unlock prompt opens only on the tap);
-  - design prior `next-step-under-the-thumb` recorded.
+- **Unvisited:** none (next: session-reflect)
+- **Open discoveries:** none for this feature. Carried in the backlog: SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE and the WP4 code-quality pointer (its MAJOR to fix before WP5).
 
 ## Code-Quality Review
 
@@ -396,6 +391,26 @@ The one real weak point is a claim, not a bug: the per-key link check can't see 
 
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives this WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The WP3 cleanup bug came from tying cleanup to a screen's coroutine scope. Moving the sequence to process-wide threads fixed it structurally, not by adding a `finally`.
+  - `adb logcat >file &` can hold quiet lines unflushed. That can make an absence check pass vacuously, which is a driver-wide risk, not a one-off.
+  - The per-key link check can't see a drop during a run, because the callbacks share the blocked HID thread (review MAJOR).
+- **Assumptions that held:** one `PromptFlow` serves Set and Unlock; a single `Secret` queue item keeps other input out; the dry run plus phone-only drivers covered everything but the biometric and the Mac's lock screen; 40 ms pacing typed 6 characters cleanly at the lock screen.
+- **Assumptions that were wrong:**
+  - "Press ⏎ on the modifier row" was assumed one tap away. It is two (Type here, then ⏎), because the row shows only with Gboard up. The operator chose the "⏎ Log in" key.
+  - "WP4 must wait for WP1": the operator preferred building now and checking at the lock screen.
+- **Approach delta:**
+  - A lock-screen check with a dummy password (AC-3.8) replaced "no live check until WP5".
+  - `drive-unlock.sh` gained `empty` (the delete step moved out of `keys`) and buffer-read waits.
+  - One verify-human back-loop added "⏎ Log in" and the prior `next-step-under-the-thumb`.
+  - Two in-place verify-self fixes in Phase 2: secret zeroing at the deadline, and results reported outside the lock.
+
+## Closure
+> **Feature complete:** M3 WP4 (Unlock key + HidUnlocker) has shipped. In Keyboard & mouse mode, Unlock plus a fresh fingerprint or face types the stored Mac password over Bluetooth, never pressing Enter, and then offers "⏎ Log in" for 60 s for a separate deliberate tap. Seen in action at the Mac's lock screen with a dummy password; the FileVault test rides on the next natural restart (WP1 + WP5).
+
+Requester = operator — closure notice for self-record.
 
 ## Discoveries
 - [SURFACED-2026-12-12] feature-spec — arch.md exceeds size guard (323 lines), truncated to first 100 (plus the targeted "Milestone 3 design detail" and "Security model" sections). Consider summarizing.

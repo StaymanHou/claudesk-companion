@@ -355,36 +355,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m3-wp3-biometric-prompt-and-sheet — 2026-12-12
 
-## SURFACE-2026-12-12-QUALITY-SHEET-BEGIN-NOT-ZEROED-ON-CANCEL
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MAJOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:91-112
-- **Summary:** `begin()` has no `try/finally` around `withContext(Dispatchers.Default) { v.beginStore() }`. If the sheet is closed while `beginStore` runs (StrongBox keygen, or the "Try face again" re-begin), the coroutine resumes with `CancellationException`, so the `password` CharArray copied at Save is never zeroed and the new key in the free slot is never abandoned. `onDispose` can't catch it, because `pending.put` hasn't run yet.
-- **Why it matters:** The security rule is that the plaintext copy is "zeroed when done". This is a realistic window (tap Save, then swipe the sheet down) on the one path unit tests can't reach.
-- **Suggested action:** Zero the array in a `finally` unless it was handed to `pending`, and abandon the session on cancel. Best folded into the controller extraction below.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-SHEET-CONTROLLER-INLINE-UNTESTED
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MAJOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:85-160
-- **Summary:** The Set flow's controller is untested procedural code inside the composable: `busy`, `PendingStore` take/put, the `GateRef` re-entry, retry vs. zero vs. store, and the dispose cleanup. `PasswordSheetModel` holds only strings and predicates, and the WIP records "no unit test drives the TryAgain relaunch" (P3.vs.2).
-- **Why it matters:** CLAUDE.md: "pure logic stays pure and unit-tested". This is the logic that guards zeroization, and WP4's Unlock flow (begin → prompt → `withPassword`) needs the same choreography; copying an untested pattern into the higher-stakes Unlock path compounds the risk.
-- **Suggested action:** Before WP4: extract a plain controller class (gate and vault behind interfaces) with unit tests for Set, the retry, cancel, dispose mid-begin, and zeroing on every path. WP4 reuses it for Unlock.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-VAULT-STALE-REUSE-REPORTED-AS-KEYSTORE
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:207,210,278,282
-- **Summary:** A reused or stale session returns `Failed(VaultFailure.KEYSTORE)`, so the UI says "The phone's key store refused. Try again" for what is a caller race or misuse.
-- **Why it matters:** The message is inaccurate, and WP4 caller bugs hide in logs.
-- **Suggested action:** Add a `STALE` failure reason with its own message.
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC
 - **Source:** feature:review-quality (ship e90ee31)
 - **Severity:** MINOR
@@ -412,26 +382,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `NO_CRYPTO = -1` stands for both a success with no cipher and an error with no code, and both show as "error -1".
 - **Why it matters:** The two causes can't be told apart in logcat.
 - **Suggested action:** Use two distinct sentinels, or a distinct `PromptOutcome`.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-VAULT-NO-PUBLIC-ABANDON
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt (abandon)
-- **Summary:** There is no public way to abandon a `StoreSession` after a cancelled prompt: the new key stays in the Keystore until the next process start (`refresh()` runs only at construction).
-- **Why it matters:** Harmless today (the next `beginStore` regenerates the alias), but it contradicts the class doc; a `cancel(session)` would simplify the sheet cleanup.
-- **Suggested action:** Add `cancel(session)` and call it on Cancelled/dispose.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-SHEET-COMPOSITION-SIDE-EFFECT
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/password/MacPasswordSheet.kt:144
-- **Summary:** `gateRef.gate = gate` writes a field during composition.
-- **Why it matters:** A side effect in the composition body.
-- **Suggested action:** Use `SideEffect { … }`, or drop the indirection with the controller extraction.
 - **Priority:** low
 - **Status:** pending
 

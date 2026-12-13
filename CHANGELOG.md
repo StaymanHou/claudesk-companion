@@ -33,6 +33,15 @@
 - **Backlog resolved:** SURFACE-2026-12-11-SAFE-AREA-GUARD-DIALOG-ROOT — `check-ui-safe-area.sh` takes the screen size from `dumpsys window`'s DisplayFrames, so a dialog- or sheet-rooted dump is checked against the display, with fixtures for both.
 - **Backlog resolved:** SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING (partial) — the Set prompt opens only on the operator's tap and offers "Try face again" (the system icon also retries face in one tap); the Unlock prompt's tap-only opening stays open for WP4.
 - **Milestone:** WP3: Biometric prompt and the Mac password sheet
+- **Feature shipped:** M3 WP4 Unlock key: in Keyboard & mouse mode a tap on Unlock plus a fresh fingerprint or face types the stored Mac password over the Bluetooth link as one paced, zeroed, count-only-logged item, never pressing Enter. For 60 s afterwards the key becomes "⏎ Log in" for a separate deliberate tap. It was checked live at the Mac's lock screen with a dummy password.
+- **Backlog resolved:** SURFACE-2026-12-12-DRIVE-KEYBOARD-ROW-CHECK-BEFORE-GBOARD — `drive-keyboard.sh dry` now checks the modifier row after Gboard is up and passes.
+- **Backlog resolved:** SURFACE-2026-12-09-M3-FACE-PROMPT-TIMING — the Unlock prompt, like the Set prompt in WP3, opens only on the operator's tap, which is checked on the phone with no self-opening prompt after link-ready.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SHEET-BEGIN-NOT-ZEROED-ON-CANCEL — `PromptFlow` runs on process-wide threads, so a sheet closed during `beginStore` still zeroes the Save copy and drops the new key (unit-tested).
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SHEET-CONTROLLER-INLINE-UNTESTED — the Set flow moved out of the composable into the unit-tested `PromptFlow` + `SetSteps`, which Unlock reuses.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-STALE-REUSE-REPORTED-AS-KEYSTORE — reused or stale sessions now fail as `VaultFailure.STALE` with their own message.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-NO-PUBLIC-ABANDON — `PasswordVault.cancel(session)` drops a cancelled Set's key at once.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SHEET-COMPOSITION-SIDE-EFFECT — the sheet sets its gate in a `SideEffect` through `GatePort`, with no write during composition.
+- **Milestone:** WP4: Unlock key and HidUnlocker
 
 ## 2026-12-11
 

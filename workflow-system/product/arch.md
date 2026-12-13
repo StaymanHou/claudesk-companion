@@ -215,11 +215,26 @@ WP1 (M1) proved an **off-the-shelf** app types at the FileVault screen. Ours con
 - **`UnlockKeys` (pure):** password → `KeyMapper` key items. Unit test: for every allowed character, no item is Return, Tab or any key outside letters, digits, space and punctuation.
 - **`HidItem.Secret(keys)`:** one queue item for the whole password, paced at 40 ms between keys (see the probe section), so no other input interleaves and the dry-run summary is `secret: N keys` only (its `toString` is redacted; it never lists usages). The HID thread checks the link before each key and stops the run if it drops; the strip then says "Link dropped after N of M characters. Clear the field on the Mac." The key array is zeroed after the run, sent or not.
 - **After a run:** the strip shows "Password typed (N characters). Press ⏎ to log in." The Return key on the modifier row is right there. Nothing is ever pressed for the operator.
+- **As built (M3 WP4):**
+  - **The run.** `UnlockKeys` packs each character as `usage | mods << 8` (`KeyMapper.packedPrintable`, printable ASCII only), and `hid/SecretRun` types it: press, 12 ms, release, 12 ms, 40 ms. `HidItem.Secret.finish()` zeroes the keys and reports once, on every path (`SecretResult`: Typed / Dropped / Refused / NotRunning).
+  - **What stops a dropped run.** The check before each key can't see a drop during a run, because the profile callbacks wait behind the run on the same HID thread. What stops a dropped run is a failed `sendReport`, which ends it as `Dropped`. Backlog SURFACE-2026-12-12-QUALITY-LINK-CHECK-CANT-SEE-MIDRUN-DROP: fix before WP5.
+  - **Other input.** While a secret is typing, `HidHub` refuses other input ("Typing the password — nothing else sent"); a safety deadline (size × 200 ms + 10 s) zeroes a secret its thread never ran.
+  - **Prompt sequence.** Unlock and Set share `secrets/PromptFlow` (begin → prompt → use, on `VaultThreads`, not a screen's scope).
 
 ### UI
 - **Unlock key** in Keyboard & mouse mode, next to Launch Claudesk. Enabled only when the vault is `Stored` **and** the link is ready (block, don't buffer: prior `visible-block-over-silent-buffer`). With no password stored, tapping it opens the Mac password sheet.
 - **Mac password sheet** (a bottom sheet, like the Speed panel; as built, opened from a **Mac password** button in the Mac panel, per the operator at WP3): state (`Not set` / `Stored, StrongBox, <date>` / `Enrollment changed: set again`), **Set** or **Replace** (an `OutlinedSecureTextField` with a reveal toggle, then the biometric prompt that encrypts), and **Delete** behind a confirmation dialog (prior `confirm-destructive-actions`). Replace needs no dialog: it is a deliberate entry plus a biometric. One field with a reveal toggle, no "type it twice": the operator is storing an existing password, not inventing one, and a typo shows itself at the first unlock.
 - **`FLAG_SECURE`** on the window while the sheet is open, cleared when it closes: no screenshot and no Recents thumbnail of a revealed password. (A sheet is its own window, so the flag is set on the sheet's window and on the activity's.) In the debug dry run the sheet repeats `HidHub.DRY_RUN_BANNER` (M2 rule for sheets).
+
+- **As built (M3 WP4), the Unlock key** (`ui/keyboard/UnlockKey.kt`, pure rules in `UnlockKeyModel`):
+  - a password stored + link ready → the prompt;
+  - link down → disabled (the dry run doesn't enable it);
+  - nothing stored or invalidated → the Mac password sheet;
+  - the prompt opens only from the tap.
+- **"⏎ Log in" (operator, WP4 verify-human; prior `next-step-under-the-thumb`):**
+  - After a fully typed password the key reads "⏎ Log in" for 60 s, and the operator's tap sends Return.
+  - The offer ends on that tap, after 60 s, on any other input (`HidHub.inputSeq`, which counts sends and pointer gestures but never secrets), or on a link drop.
+  - Condition 5 holds: Return is never sent by itself, only by a separate deliberate press.
 
 ### M3 verification additions
 - **verify-auto:** `PasswordRule`, `UnlockKeys`, `VaultBlob` (round trip, truncated, wrong version), the vault state machine over a fake cipher, `HidItem.Secret` redaction; the merged-manifest guard (no `USE_FINGERPRINT`).
@@ -308,6 +323,17 @@ The M2 trackpoint (TransferCurve plateau, optional negative inertia, a nub and a
 ## Revision 2026-12-12 (M2 cycle close: resync to the code)
 
 `product-finalize` checked this doc against the built app. No design changed. The edits record what the code shows: `HidHub`/`HidItem` and the pure link classes (`LinkController`, `HostPolicy`, `IdleStopPolicy`, `UiPresence`) in the package layout; the `settings/` package; `HidState.Connected` carries no device; the gate's input-safety pins; the 10-minute idle stop; the click hold lasting until lift (WP6); the soak re-scoped to wakes after forced drops; and that our link stays up rather than idling off.
+
+## Revision 2026-12-12 (M3 WP4 finalize: resync to the code)
+
+Unlocker and UI resynced to the WP4 build:
+- `PromptFlow` / `SetSteps` / `UnlockSteps` on `VaultThreads`;
+- `HidItem.Secret` + `SecretRun` + `HidHub.sendSecret`, which refuses other input while typing and has a safety deadline;
+- the Unlock key's rules;
+- the operator's "⏎ Log in" (a deliberate press after a fully typed password, never automatic);
+- the per-key link check's real limit, backlogged before WP5.
+
+No change to the security model's five conditions, the permission allowlist or the milestone boundaries.
 
 ## Revision 2026-12-12 (M3 WP3 finalize: resync to the code)
 
