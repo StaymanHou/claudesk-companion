@@ -7,6 +7,16 @@
 - **Status:** pending
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT
+- **Source:** feature:build (M3 WP5 Phase 2)
+- **Target level:** feature (M3 WP5 / WP1 verdict)
+- **Type:** gap
+- **Summary:** M3 is go, provisional: the cold-boot unlock with the Unlock key (WP5) and WP1's "our app types at the FileVault screen" are not yet observed with the release build. The operator accepted WP5 without it and will report only if a restart fails ("I'll just let you know later if it doesn't"). The real password already typed in full through Unlock (sent equal to total) (2026-12-13 16:28, not a cold boot). Restart steps: `probes.md` §M3 acceptance.
+- **Context:** M3's exit criterion is that restart. Everything else (release build, five conditions) is go with evidence.
+- **Suggested action:** When the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent (`prompt result=`, and whether `HID secret: sent` equals its total: record "full" or "short", **never the number**, which is the real password's length), unless the operator waives it, and record the WP1 and WP5 verdicts in `probes.md` §M3 acceptance. A short dot count → raise `SecretRun.KEY_PACE_MS`. Didn't connect → M3 goes back to research for the pre-boot link.
+- **Priority:** low (passive: the operator reports only a failure)
+- **Status:** pending
+
 ## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
 - **Source:** feature:verify-human (M3 WP4 Phase 3)
 - **Target level:** product:wbs

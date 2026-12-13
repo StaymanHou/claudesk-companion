@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds install beside the release app (applicationIdSuffix ".debug"); a distinct launcher
+     name tells the two apart. Release keeps app/src/main's "Claudesk Companion". -->
+<resources>
+    <string name="app_name">Companion DEBUG</string>
+</resources>

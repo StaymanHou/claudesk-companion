@@ -21,12 +21,14 @@ updated: 2026-12-13
 - **Last:** 23s (2026-12-12), warm Gradle daemon and caches (M2 WP6). Run `scripts/check-release-signing.sh` after it.
 - **Use timeout:** 140000 (kept at the gate's cold figure)
 - **History:**
+  - 24s — 2026-12-13
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
 - **Last:** 114s (2026-12-12), all guard self-tests (74), M3 WP4 Phase 3 build.
 - **Use timeout:** 231000
 - **History:**
+  - 118s — 2026-12-13
   - 114s — 2026-12-12
   - 114s — 2026-12-12
   - 112s — 2026-12-12

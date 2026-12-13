@@ -450,3 +450,39 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 
 **M2 verdict: go, provisional.** Every M2 deliverable is built and verified on the device. The two exit criteria that need an hour of the operator's real use (the full session, and the soak with no failed wakes) close with the dogfood feedback. Any failure it reports becomes a fix or a backlog item.
 
+
+## M3 acceptance (WP1 + WP5, 2026-12-13)
+
+**What was run:** the release build with the Unlock key on the `<pixel>`, and the operator's **real** Mac password stored in it. The cold-boot unlock (WP5) and WP1's question (does **our** app type at the FileVault screen?) ride on the operator's **next natural restart** together. WP4's review MAJOR was fixed first (commit 790a76a): a password run stops at the first failed `sendReport`; there is no per-key link check (it couldn't see a mid-run drop).
+
+**Release build:**
+- `assembleRelease` (24 s), signed by the pinned release key (`check-release-signing.sh`: `63b6f0104e02…`). The merged manifest requests 7 permissions, all on the allowlist: no `INTERNET`, no `USE_FINGERPRINT`.
+- `adb install -r` over the M2 release install: `lastUpdateTime` 2026-12-13, `firstInstallTime` 2026-12-09 kept (an update in place, data kept). The installed `base.apk` has the same SHA-256 as the build.
+- On launch the release app auto-adopted the bonded `<mac-mini>`: "HID connect requested → ready in 2263 ms", with no Pair step and nothing typed. The safe-area guard passes (15 nodes), and **Unlock** is on the Keyboard & mouse screen.
+- The debug build is now labelled **"Companion DEBUG"** on the launcher (a debug-only `app_name`), so it can't be confused with the release **"Claudesk Companion"**. The operator couldn't tell them apart before.
+- **The real password** was set by the operator in the release app (Mac → Mac password → Set, biometric), and the sheet reads it as stored. The agent never saw it, and at the operator's word did not read the post-Set log (one key-flags line was seen by accident; see condition 1).
+
+**The five stored-password conditions (arch → Security model), each with its evidence:**
+
+| # | Condition | Evidence | Verdict |
+|---|---|---|---|
+| 1 | Hardware-backed key (StrongBox), usable only while the phone is unlocked | Same `VaultKey` code in debug and release (`setIsStrongBoxBacked`, `setUnlockedDeviceRequired(true)`). Debug `vaultSelfTest` on this `<pixel>` (WP2): `security=STRONGBOX … unlockedDeviceRequired=true`. WP3's dummy Set logged `vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true`. The operator waived reading the release app's post-Set log, but a verify-self link-state capture printed its first buffered line by accident: the **release** key's `vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true` (16:06:23, key flags only). That matters because `VaultKey` falls back to TEE if StrongBox is refused, so the shared code alone doesn't prove StrongBox. | **go** |
+| 2 | A fresh strong biometric on every use | `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)` (timeout 0 = per operation, bound to a `CryptoObject`). The self-test showed an unauthenticated use **refused** (`unauthenticatedUse=refused refusedBy=IllegalBlockSizeException`; keystore2 `KEY_USER_NOT_AUTHENTICATED`). `UnlockFlowTest`: a cancelled or failed prompt sends nothing, and Try face again sends nothing until it passes. WP4's device check `keys`: no secret without a biometric. The live lock-screen check prompted (one Unlock, one biometric), and the two operator dry-run captures each logged `prompt result=authenticated`. | **go** |
+| 3 | New enrollment invalidates the key | `setInvalidatedByBiometricEnrollment(true)`; the self-test reads `invalidateOnEnroll=true` from `KeyInfo`. WP4b on this `<pixel>`: enrolling a 4th fingerprint gave `KeyPermanentlyInvalidatedException` with no prompt. The vault reads that as `Invalidated` and asks for a new Set (`PasswordVaultTest`). The operator skipped the release-app demo. | **go** |
+| 4 | Never backed up | Release APK manifest (`aapt2 dump xmltree`): `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` → `data_extraction_rules.xml`, which excludes every domain from cloud backup and device transfer (`BackupRulesTest`). The ciphertext is in `noBackupFilesDir` (`VaultHub` → `FileBlobStore`). | **go** |
+| 5 | Only to the paired Mac, never with an automatic Enter | The Unlock key is enabled only while the link is ready, and `HostPolicy` drops any other host, so a ready link is the paired Mac (`HostPolicyTest`, `UnlockFlowTest`). `PasswordRule` accepts printable ASCII only (`PasswordRuleTest`). `UnlockKeysTest`: each of the 95 printable characters is one character key with at most Shift. `UnlockFlowTest`: `HidUnlocker` never enqueues Return, for every allowed character. `SecretRunTest`: a run never sends Return. The "⏎ Log in" offer needs its own tap. WP4's live check: the dummy's dots at the lock screen, ⏎ pressed separately. | **go** |
+
+**The restart (WP1 + WP5), operator steps:**
+1. Before: nothing to do. The release app is installed, paired and holds the password.
+2. At the FileVault screen after the next natural restart (or a power-on after a shutdown): open **Claudesk Companion** → wait for "Connected to the Mac" → tap **Unlock** → fingerprint or face → the dots appear → tap **⏎ Log in** → desktop.
+3. If it didn't connect, or the dot count looked short, say what you saw, then fall back to typing the password with Gboard in Keyboard & mouse mode and ⏎ (WP1's original test), and say whether that worked.
+4. Tell the agent "worked" or what happened. A short dot count means raising the 40 ms pace (`SecretRun.KEY_PACE_MS`).
+
+**Verdicts:**
+- **Release build with the real password stored:** go.
+- **Five conditions:** go, each with the evidence above.
+- **Real password through Unlock (16:28, release app):** `prompt result=authenticated`, then a full `HID secret: sent` count (sent equal to total): every character sent, no short count. The real password's count is deliberately not recorded (it is its length). The operator reported "works well". The Mac's boot time (15:36) predates the release install, so this wasn't a cold boot.
+- **WP1 (our app at the FileVault screen):** **not yet observed** with this build.
+- **WP5 (cold-boot unlock with the Unlock key):** **not yet observed**. The operator accepted it without the restart: "I have faith in it. it will work. I'll just let you know later if it doesn't."
+
+**M3 verdict: go, provisional.** The cold boot is carried by backlog SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT and closes on the operator's word, or reopens if a restart fails, as M2's verdict did with dogfooding.

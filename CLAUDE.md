@@ -173,7 +173,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **WP5: Acceptance.** Release build; the next natural restart is unlocked with the Unlock key.
 - **M3 rules:**
   - **The real password never reaches the agent**, a probe, a test, a log or a commit. Device checks use a dummy password the operator types, and the operator sets the real one themselves at WP5.
-  - **Logs carry counts only** (`secret: N keys`), never characters or key usages.
+  - **Logs carry counts only** (`secret: N keys`), never characters or key usages. **For the real password, the count is its length:** record only "full" or "short" (sent vs total), never the number, in any file or commit message (2026-12-13 review MAJOR).
   - **Never test Unlock on the logged-in Mac:** the password would land in whatever has focus.
   - **The agent can't pass a biometric**, so prompt checks are verify-human. Key *creation* needs no auth, which is what `vaultSelfTest` uses.
 
