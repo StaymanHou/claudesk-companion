@@ -303,12 +303,13 @@ All sequences are pure and unit-tested (arch → "Pure logic stays pure"). Compa
 - **`DictationSession` (pure state machine)** over a `RecognizerPort` interface. States: `Idle` / `Listening(committed, partial)` / `Stopped` / `Failed(reason)`. Its tests drive fake recognizer events.
 - **`AndroidRecognizer` (the port's adapter):**
   - Main thread only, and `destroy()` on every exit.
-  - On-device recognizer when `isOnDeviceRecognitionAvailable` allows it, else the default one. Which ran is shown and logged.
+  - **The on-device recognizer** (`createOnDeviceSpeechRecognizer`), with the default one only when on-device is unavailable. Which ran is shown and logged. *(WP2: the most accurate with both TTS voices, 1.8 % vs 6.4 % and 7.4 % vs 17.5 % WER, with the first partial in 0.6–0.8 s vs 1.4–1.5 s; the operator chose to stay on-device even if their own voice later does better online.)*
+  - **The manifest needs `<queries>` for `android.speech.RecognitionService`**, or `isOnDeviceRecognitionAvailable` reads false (WP2; in the main manifest since then, pinned by `test-verify-auto.sh`).
   - Accept the first `ok` from `checkRecognitionSupport` and ignore the rest (WP4b: the default recognizer calls back three times).
-  - Long-form capture: `EXTRA_SEGMENTED_SESSION` if probe 2 confirms it, otherwise restart-per-segment (proven on the `<oneplus>`). Both sit behind the same port, so the choice is one switch.
+  - **Long-form capture: our own `AudioRecord` (16 kHz mono PCM) piped in as `EXTRA_AUDIO_SOURCE`, in a segmented session ended by its audio source** (`EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`). The operator's Stop closes the pipe, and segments arrive in `onSegmentResults` until `onEndOfSegmentedSession`. WP2 found this the only mode that holds one session across pauses, on both recognizers. The silence-ended segmented mode fails on-device (`CLIENT`) and is ignored by the default recognizer. Restart-per-segment stays a fallback behind the same port. The same pipe makes verify-self a file swap (`dictationAudio`).
   - `EXTRA_PARTIAL_RESULTS` on, and the view works with sparse partials.
-  - `EXTRA_BIASING_STRINGS` with the product terms where supported.
-- **`VocabularyFixups` (pure):** a phone-side map applied to each committed segment ("cloud desk" → "Claudesk", "profile vault" → "FileVault", "tile scale" → "Tailscale", "a tv" → "adb", …). Matching is whole-word and case-aware, and the map is a constant list in v1. Unit-tested.
+  - **No `EXTRA_BIASING_STRINGS`** (WP2: no measurable effect on-device, slightly worse on the default recognizer). Product terms go through `VocabularyFixups`.
+- **`VocabularyFixups` (pure):** a phone-side map applied to each committed segment. The starting list is in `probes.md` §M4 WP2 ("log cut" → logcat, "tail scale" → Tailscale, "file vault" → FileVault, "track point" → trackpoint, "cloud desk"/"clone disk" → Claudesk, …). It covers multi-word or unambiguous forms only: real words such as "closes" are left for the operator to correct in the draft. Matching is whole-word and case-aware, and the map is a constant list in v1. Unit-tested.
 - **Controls:**
   - **Tap Dictate to start, tap to stop.** Hold-to-talk isn't in the first cut: the operator's prompts are long (median ~104 words), and the used/missed record will show whether it's missed.
   - **The draft panel** replaces the agent-key grid while a draft exists and stays reachable from it. It holds the live draft in a **bounded, auto-scrolling** area (the WP4 lesson). Committed text is editable with the phone's own keyboard: a **local** field with suggestions on, unlike Keyboard mode's HID bridge, because nothing in it reaches the Mac until Deliver. The current partial shows as a pending tail at the end of the draft.
@@ -401,6 +402,16 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 
 - **D2 — M5 transport** (M5 research).
 - **D3 — M6 renderer** (M6).
+
+## Revision 2026-12-13 (M4 WP2 finalize: the recognizer probe)
+
+WP2's evidence (`probes.md` §M4 WP2) settles the Dictation adapter:
+- the on-device recognizer first (the operator approved, and stays on-device even if their own voice later does better online);
+- our own `AudioRecord` capture piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session (the only mode holding one session across pauses), with restart-per-segment as a fallback;
+- no biasing strings; the starting `VocabularyFixups` list;
+- the `<queries>` entry for `RecognitionService`.
+
+Resolves backlog SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE. No change to permissions (`RECORD_AUDIO` was already allowed and is now declared), the security model or the milestone boundaries.
 
 ## Revision 2026-12-13 (Milestone 4 detail)
 

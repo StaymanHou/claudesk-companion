@@ -70,7 +70,7 @@ updated: 2026-12-13
 
 **WP1 → WP2 rationale:** both are probes and they run in parallel. WP1 is listed first because its answer changes the delivery design (a sequence, or copy that names the assumption) and because it needs a greenlight that should be asked for early. WP2 needs no operator.
 
-### WP2: Probe — the Pixel's recognizer for long dictation
+### WP2: Probe — the Pixel's recognizer for long dictation ✅ SHIPPED 2026-12-13 (commit 63b5b13)
 **Type:** probe
 **Milestone:** 4
 **Dependencies:** none (parallel with WP1)
@@ -91,17 +91,20 @@ updated: 2026-12-13
 The WER here is **relative** (a TTS voice, not the operator's); the operator's real accuracy comes from dogfooding.
 
 **Tasks:**
-- [ ] 2.1 Audio set, made silently: `say -o` renders each line of `probes/wp4/assets/dictation-prompts.txt` to a file (no sound played, no Mac focus), converted to 16 kHz mono WAV (`afconvert`). Add natural pauses between sentences (`[[slnc 1200]]`) so segmentation is tested. Generated audio stays gitignored, and the generator script is committed.
-- [ ] 2.2 A debug-only speech probe in `src/debug` (`--ez speechProbe true --es audio <file> --es recognizer ondevice|default --ez segmented true|false --ez biasing true|false`):
+- [x] 2.1 Audio set, made silently: `say -o` renders each line of `probes/wp4/assets/dictation-prompts.txt` to a file (no sound played, no Mac focus), converted to 16 kHz mono WAV (`afconvert`). Add natural pauses between sentences (`[[slnc 1200]]`) so segmentation is tested. Generated audio stays gitignored, and the generator script is committed.
+- [x] 2.2 A debug-only speech probe in `src/debug` (`--ez speechProbe true --es audio <file> --es recognizer ondevice|default --ez segmented true|false --ez biasing true|false`):
   - It logs `PROBE` lines: support check, segments, partial count, final text.
   - It creates the recognizer once per run and destroys it on every exit (the WP4b MINOR: the old probe destroyed it on its first callback).
   - It accepts the first `ok` from `checkRecognitionSupport`.
   - Results come off the phone with `adb logcat -d`. Probe output may contain the TTS prompt text, which is ours, not the operator's.
-- [ ] 2.3 Run the matrix: recognizer × segmented × biasing, online and in airplane mode (switched by the agent and restored). Score it with `probes/wp4/score-dictation.sh`.
+- [x] 2.3 Run the matrix: recognizer × segmented × biasing, online and in airplane mode (switched by the agent and restored). Score it with `probes/wp4/score-dictation.sh`.
   - **If `EXTRA_AUDIO_SOURCE` is refused** by a recognizer, ask the operator for an OK to play the files aloud with `say` near the phone (sound only, no focus), or fall back to measuring that recognizer in WP5's verify-human.
-- [ ] 2.4 Record in `probes.md` §M4 WP2: the choices, the fixups list, and whether `dictationAudio` can be WP5's silent verify-self path.
+- [x] 2.4 Record in `probes.md` §M4 WP2: the choices, the fixups list, and whether `dictationAudio` can be WP5's silent verify-self path.
 
 **WP2 → WP3 rationale:** WP3 doesn't depend on WP2. It's listed after the probes so both probes start first, then WP3 can run alongside them. WP2 gates only WP5.
+
+**As shipped:** the on-device recognizer is primary (1.8 % vs 6.4 % WER on TTS; Reed 7.4 % vs 17.5 %). Capture is our own `AudioRecord` piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session. Biasing is off, and the fixups list is in `probes.md` §M4 WP2. Re-scoped: offline was measured as on-device + `preferOffline`, not airplane mode on the operator's main phone (operator accepted). Restart and silence-ended modes can't be measured with file audio. The silent `dictationAudio` path works for WP5's verify-self. The driver was hardened after a Play Protect dialog blocked `adb install` (the operator turned *Verify apps over USB* off until the final milestone).
+
 
 ### WP3: Companion mode — keys and `HidClaudeskActions`
 **Description:** the control surface with no dictation yet:

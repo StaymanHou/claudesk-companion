@@ -8,6 +8,10 @@
 - **Milestone:** WP1: Probe — our own app at the FileVault screen (closed provisional)
 - **Milestone:** WP5: Acceptance — cold-boot unlock (release build)
 - **Product cycle complete:** Milestone 3 (biometric login key): the phone stores the Mac password under five conditions (a StrongBox key, a fresh fingerprint or face on every use, invalidated by new enrollment, never backed up, typed only to the paired Mac with no automatic Enter) and types it from an Unlock key over Bluetooth HID; go, provisional until the operator reports a cold-boot unlock (accepted on trust).
+- **Feature shipped:** M4 WP2 probe of the Pixel's speech recognizers: silent TTS recordings played through a debug-only probe showed the on-device recognizer is the most accurate and quickest to stream (1.8 % vs 6.4 % word error rate), that only a segmented session fed from the app's own audio pipe keeps one session across pauses, and that biasing strings don't help, so WP5's Dictate key builds on those choices.
+- **Backlog resolved:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE — arch.md's Dictation adapter now captures the mic with `AudioRecord` and pipes it in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session, as the WP2 evidence showed.
+- **Backlog resolved:** SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (partial) — the Pixel re-measurement and the biasing question are settled by WP2 (on-device recognizer, no biasing, a fixups list); the build items stay open for WP5.
+- **Milestone:** WP2: Probe — the Pixel's recognizer for long dictation
 
 ## 2026-12-12
 

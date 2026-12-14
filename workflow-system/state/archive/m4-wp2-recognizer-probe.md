@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-13 (ship 63b5b13; refactor 6f0150d; finalize archived)
 **Created:** 2026-12-13
 **WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
 
@@ -122,10 +122,10 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0; `bash probes/test-check-probes.sh` → 0, 80/80 (146 s, after the slowdown triage below); `bash probes/check-probes.sh` → OK.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** feature-finalize
+- **Path:** Feature > done (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
@@ -182,4 +182,25 @@ Mark a finding `[DISMISSED]` here before `feature-finalize` archives this WIP.
 - **Proof:** in a scratch repo copy, an injected big HID-import file → "debug probe: no HID code" FAILs 5/5, and an injected `lightColorScheme()` → "theme: dark only" FAILs. The real tree passes 30/30, and `test-run-probe.sh` passes 11/11.
 - **Full suite:** `verify-auto.sh` → 0; all `scripts/test-*.sh` → 0; `test-check-probes.sh` → 80/80 (145 s).
 - **Scope guard:** a mechanical pin against the pattern (and the pre-existing `probes/wp4b/biometric-sitting.sh:27` hit) is new work → backlog SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The recognizers accept a pipe as `EXTRA_AUDIO_SOURCE`, so dictation is testable without sound.
+  - Only a segmented session ended by its audio source holds one session across pauses; the silence-ended mode is broken or ignored.
+  - So the product design changed: the app should capture the mic itself and pipe it in, rather than restart sessions.
+  - The on-device recognizer clearly beats the online default (accuracy and streaming), and biasing strings do nothing.
+- **Assumptions that held:** file input would work (the WBS bet on it); the on-device recognizer could be offline-capable and good enough; a scorer-backed guard would keep the quoted numbers honest.
+- **Assumptions that were wrong:**
+  - The on-device recognizer was invisible without a `<queries>` manifest entry.
+  - Restart mode isn't measurable with file audio (an empty final).
+  - Re-installing the APK per configuration was harmless: it ran into Play Protect's dialog, and `adb install` waited silently for 30 min.
+  - A probe launched behind another app would still run: it was recreated without its extras and logged nothing.
+  - My own negated `! … | grep -q` pin "worked" because my negative test used a tiny input. The reviewer proved it false-passes 8/8 on a realistic one, and found a pre-existing pin with the same flaw.
+- **Approach delta:**
+  - The matrix dropped restart and silence modes and gained a second-voice run on both recognizers, to check the ranking wasn't voice-specific.
+  - Airplane mode was replaced by on-device + `preferOffline` (operator accepted).
+  - The driver gained install-once + a Play Protect timeout and a start-line abort, with a stub-adb self-test.
+  - The doc guard gained a content-hash cache after it doubled the self-test runtime.
+
+**Closure:** Feature complete: M4 WP2 (the Pixel recognizer probe) has shipped. It shows WP5's Dictate key should use the on-device recognizer, fed from the app's own mic through a pipe in one segmented session, with no biasing and a phone-side fix-up map. The evidence and choices are in `workflow-system/product/probes.md` §M4 WP2. Requester = operator: closure notice for self-record.
 

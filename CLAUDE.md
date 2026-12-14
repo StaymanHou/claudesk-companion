@@ -148,7 +148,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 **Milestone 4: Companion mode over Bluetooth** (product cycle opened 2026-12-13). A **Companion** mode drives Claudesk through its existing hotkeys over the M2 HID link, with **no Claudesk change** and nothing sent to Claudesk's inbox. It has agent keys 1–9 (⌘⇧1–9), Prompt, Send (⌘↵), arrows, Enter, Esc and **Dictate**: a phone-side streaming, editable draft typed into the Prompt panel only on **Deliver**, then "Send ⌘↵" under the thumb for 60 s. **Never an automatic Send.** Plan: `workflow-system/product/wbs.md` (WP1–WP6); research: `research.md`; design: `arch.md` → "Milestone 4 design detail". Exit: one real working day driving Claudesk from the phone, prompts by dictation.
 - **WPs:**
   - WP1: probe of the Prompt focus and long HID text runs. It needs **one greenlit Mac sitting of about 5 min** in `../claudesk-scratch`.
-  - WP2: probe of the Pixel's recognizer, run silently on `say -o` files through `EXTRA_AUDIO_SOURCE`.
+  - WP2: ✅ shipped 2026-12-13 (commit 63b5b13). The Pixel's recognizer, probed silently on `say -o` files through `EXTRA_AUDIO_SOURCE` (`probes/m4wp2/`). **WP5 builds on its choices:** the on-device recognizer; our own `AudioRecord` piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session; no biasing; the fixups list in `probes.md` §M4 WP2; `<queries>` for `RecognitionService` (already in the main manifest). Debug probe: `bash probes/m4wp2/run-probe.sh caps|dictate …` (installs only a changed APK; aborts on a Play Protect dialog or a probe that never starts).
   - WP3: Companion keys + `HidClaudeskActions` + usage record.
   - WP4: `HidItem.TextRun` (long text as one stoppable item, sharing `SecretRun`'s loop).
   - WP5: Dictation.
