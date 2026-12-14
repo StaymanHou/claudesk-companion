@@ -288,7 +288,18 @@ else
         msect="$(sed -n "/^## M4 WP2: the Pixel's recognizer/,/^## /p" "$notes")"
         scorer="$root/probes/m4wp2/score-all.sh"
         if [[ -f "$scorer" && -d "$root/probes/m4wp2/results" ]]; then
-          fresh="$(bash "$scorer" "$root/probes/m4wp2/results" 2>/dev/null)" || err "probes/m4wp2/score-all.sh failed"
+          # Re-scoring takes ~2 s and this guard runs on every check (dozens of times in the self-test),
+          # so the table is cached under a hash of everything it's computed from: any change to a raw
+          # log, the scorers or the prompts re-scores.
+          key="$(cat "$root"/probes/m4wp2/results/*.log "$scorer" "$root/probes/wp4/score-dictation.sh" \
+            "$root/probes/wp4/assets/dictation-prompts.txt" 2>/dev/null | shasum -a 256 | cut -c1-16)"
+          cache="${TMPDIR:-/tmp}/check-probes-m4wp2-$key.txt"
+          if [[ -s "$cache" ]]; then
+            fresh="$(cat "$cache")"
+          else
+            fresh="$(bash "$scorer" "$root/probes/m4wp2/results" 2>/dev/null)" || err "probes/m4wp2/score-all.sh failed"
+            [[ -n "$fresh" ]] && printf '%s\n' "$fresh" >"$cache"
+          fi
           rows="$(printf '%s\n' "$msect" | grep -E '^\| [a-z]+-[a-z-]+ \| ' || true)"
           [[ -n "$rows" ]] || err "the M4 WP2 section has no matrix rows"
           while IFS= read -r row; do

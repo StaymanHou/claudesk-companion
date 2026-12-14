@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-13
 **WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
 
@@ -73,7 +73,7 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0 (test-verify-auto 30/30); `bash probes/test-check-probes.sh` → 0, 74/74 (117s); `bash probes/check-probes.sh` → 0.
     — not codified (on purpose): the device behaviour (recognizer outputs) is the probe's evidence, not a regression target; `run-probe.sh`'s log filter is exercised by every run and gets its guard with Phase 2's probes.md section.
 
-- [ ] Phase 2: The matrix, scoring, and the choices for WP5  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [x] Phase 2: The matrix, scoring, and the choices for WP5  <!-- done 2026-12-13: on-device primary; AudioRecord → pipe → audio-ended segmented session; biasing off; fixups list (operator approved) -->
   **Observable outcomes:**
   - CLI (state-changing, Pixel as in Phase 1): `probes/m4wp2/run-probe.sh` over all 10 prompts for every configuration that Phase 1 showed works. The configurations are recognizer {ondevice, default} × segmented(audio) × biasing {off, on}, plus the default recognizer with `preferOffline`, and a second-voice (Reed) spot check on the best configuration. *[Revised after Phase 1: restart and silence-segmented modes can't be measured with file audio, see P1.4.]* Each saves `probes/m4wp2/results/<config>.log` with 10 `PROBE dictate … idx=1..10` lines.
   - CLI: `probes/wp4/score-dictation.sh probes/wp4/assets/dictation-prompts.txt probes/m4wp2/results/<config>.log` (raw and `--lenient`) prints a WER line per configuration. `bash probes/wp4/test-score-dictation.sh` still passes. A `probes/m4wp2/score-all.sh` writes the table that goes into `probes.md`.
@@ -114,16 +114,29 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     - [x] P2.verify-human.2: (decision) if dogfooding shows your real voice does better on the online recognizer, which wins: accuracy or working offline?  <!-- operator 2026-12-13: stay on-device -->
     - [x] P2.verify-human.3: (evidence gap) offline was measured as on-device + preferOffline, not a real airplane-mode run: accept, or run airplane mode?  <!-- operator 2026-12-13: accept -->
     - [x] P2.verify-human.4: (cosmetic) probes.md copy, partials per prompt + the "a map can fix every miss" overclaim: fix now (recommended) or accept?  <!-- operator 2026-12-13: fix now; done: per-prompt partials (192 vs 160) and the first-partial ranges added; the overclaim scoped to Samantha, with Reed's unmappable misses named -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- done 2026-12-13 -->
+    Test scope: full — last phase
+    — new: `probes/m4wp2/test-run-probe.sh` (stub adb, 11 cases). An install stuck on Play Protect → exit 3 in 2 s, naming the dialog and "Don't send". No start line → exit 4, naming what's in front. Unchanged APK → no reinstall; changed APK → reinstall. A normal run saves only its own lines.
+    — new: `probes/m4wp2/test-score-all.sh` (5 cases, synthetic logs: a perfect row, a mangled row with misses listed, a short log skipped).
+    — new: `test-check-probes.sh` m4wp2-p2 cases (real tree passes; drifted figure, missing capture choice and missing raw log each caught). It also runs both new self-tests. `m4wp2-p2` joined `probes/completed-phases`, so the doc-vs-logs guard runs on every check.
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0; `bash probes/test-check-probes.sh` → 0, 80/80 (146 s, after the slowdown triage below); `bash probes/check-probes.sh` → OK.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-codify
-- **Active scope:** Phase 2 verify-codify
+- **Path:** Feature > ship
+- **Active scope:** feature-ship
 - **Blocked:** none
-- **Unvisited:** none after Phase 2 (ship, then finalize)
+- **Unvisited:** ship → finalize
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
 [SURFACED-2026-12-13] product:arch (M4 Dictation, `AndroidRecognizer`) — the probe shows a segmented session works when it's ended by its audio source (file → pipe), on both recognizers. The silence-ended segmented mode fails (on-device `CLIENT`) or is ignored (default). WP5 should capture the mic itself (`AudioRecord`) and pipe it in as `EXTRA_AUDIO_SOURCE`, rather than rely on restart-per-segment. Also: the `<queries>` entry is needed for the on-device recognizer.
+
+## Test Triage — probes/test-check-probes.sh slowdown (117 s → 268 s)
+Classification: not a failure (all 80 cases pass), a performance regression the new probe data caused in the self-test's own scaffolding
+Confidence: high
+Evidence: `fresh()` runs `cp -R "$repo/probes"` for every case, which now includes the 23 MB of gitignored TTS audio in `probes/m4wp2/audio/` (plus the gitignored soak captures in `probes/m2wp6/run-*/`)
+Action: `fresh()` copies `probes/` without those gitignored, regenerable directories (rsync with excludes); no assertion changes. Re-run and time it.
+Correction: the re-time still showed 268 s. Timing the pieces found the real cause: `m4wp2-p2` (now in `completed-phases`) re-scores all 7 logs on every `check-probes.sh` run (+2.3 s × ~60 calls). Action: the guard caches the recomputed table under a hash of the raw logs, the scorers and the prompts, so any change to the evidence still re-scores. The rsync exclude is kept (harmless, smaller scratch copies).
+

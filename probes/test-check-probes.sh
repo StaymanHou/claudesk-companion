@@ -17,7 +17,9 @@ trap 'rm -rf "$scratch"' EXIT
 fresh() {
   rm -rf "${scratch:?}"/*
   mkdir -p "$scratch/workflow-system/product"
-  cp -R "$repo/probes" "$scratch/probes"
+  # Without the gitignored bulk data (TTS audio, soak captures): regenerable, and copying it per case
+  # more than doubled this test's runtime (M4 WP2).
+  rsync -a --exclude 'm4wp2/audio/' --exclude 'm2wp6/run-*/' "$repo/probes/" "$scratch/probes/"
   cp "$repo/workflow-system/product/probes.md" "$scratch/workflow-system/product/probes.md"
   cp "$repo/workflow-system/product/arch.md" "$repo/workflow-system/product/roadmap.md" "$scratch/workflow-system/product/"
   cp "$repo/CLAUDE.md" "$scratch/CLAUDE.md"
@@ -211,6 +213,17 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m2wp4/test-drive-keyboard.sh" >/dev/null; expect "m2wp4: test-drive-keyboard.sh passes" 0 $?
 "$here/m2wp5/test-drive-pointer.sh" >/dev/null; expect "m2wp5: test-drive-pointer.sh passes (mac refuses before any call)" 0 $?
 "$here/m2wp6/test-soak.sh" >/dev/null; expect "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)" 0 $?
+"$here/m4wp2/test-score-all.sh" >/dev/null; expect "m4wp2: test-score-all.sh passes (matrix table + product-term misses)" 0 $?
+"$here/m4wp2/test-run-probe.sh" >/dev/null; expect "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once)" 0 $?
+
+# M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
+fresh; run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 on the real tree passes" 0 $?
+fresh; sed -i '' 's/^| ondevice-seg-nobias | 1.8 %/| ondevice-seg-nobias | 1.7 %/' "$scratch/workflow-system/product/probes.md"
+run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 matrix figure drifted from the raw logs caught" 1 $?
+fresh; sed -i '' '/^\*\*Choice for WP5 — capture:\*\*/d' "$scratch/workflow-system/product/probes.md"
+run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 missing capture choice caught" 1 $?
+fresh; rm "$scratch/probes/m4wp2/results/default-seg-nobias.log"
+run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 quoted row without its raw log caught" 1 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/../scripts/check-release-signing.sh"

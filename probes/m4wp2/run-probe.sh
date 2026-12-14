@@ -12,15 +12,18 @@
 # Results: the probe's own files/probe.log (it outlives logcat's ring buffer), filtered to this run,
 # saved to probes/m4wp2/results/<label>.log. Those lines carry the recognizers' transcript of our own
 # TTS fixture only. Exit: 0 done, 1 timed out, 2 usage/setup, 3 install blocked or failed (Play Protect
-# dialog named), 4 the probe never started the run. INSTALL_TIMEOUT (s, default 45) bounds the install.
+# dialog named), 4 the probe never started the run. INSTALL_TIMEOUT (s, default 45) bounds the install;
+# START_WAIT (s, default 20) bounds the wait for the start line. APK, RESULTS_DIR and STAMP override
+# paths (probes/m4wp2/test-run-probe.sh runs the driver against a stub adb in a scratch dir).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 pkg=com.claudesk.companion.debug
 act="$pkg/com.claudesk.companion.debugprobe.SpeechProbeActivity"
-apk="$root/app/build/outputs/apk/debug/app-debug.apk"
-results="$here/results"
+apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
+results="${RESULTS_DIR:-$here/results}"
+START_WAIT="${START_WAIT:-20}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 
 ash() { adb shell "$@" </dev/null; }
@@ -32,7 +35,7 @@ front() { ash dumpsys window | grep -m1 mCurrentFocus | grep -oE '[A-Za-z0-9_.]+
 # a new APK can wait on Play Protect's "Send app for a security check?" dialog (2026-12-13: a run hung
 # 30 min on it), so the install gets a timeout and names the dialog instead of hanging silently.
 install_if_changed() {
-  local stamp="$here/.installed-apk.sha256" sum
+  local stamp="${STAMP:-$here/.installed-apk.sha256}" sum
   sum="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
   if [[ -f "$stamp" && "$(cat "$stamp")" == "$sum" ]] && ash pm path "$pkg" | grep -q package:; then
     return 0
@@ -113,7 +116,7 @@ case "$1" in
       --es segMode "${SEGMODE:-audio}" --ei silenceMs "${SILENCE_MS:-4000}" --ez trace "${TRACE:-false}" >/dev/null
     # The probe logs a start line at once; without it the intent never landed (e.g. the activity was
     # recreated without extras behind another app), so abort now instead of waiting out the whole run.
-    if ! wait_for "PROBE dictate network=$label start=" 20; then
+    if ! wait_for "PROBE dictate network=$label start=" "$START_WAIT"; then
       echo "ABORT: the probe never started '$label' (front: $(front))" >&2
       exit 4
     fi

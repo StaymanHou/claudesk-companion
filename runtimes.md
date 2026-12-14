@@ -25,9 +25,11 @@ updated: 2026-12-13
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 117s (2026-12-13), all guard self-tests (74), M4 WP2 Phase 1 codify.
-- **Use timeout:** 236000
+- **Last:** 146s (2026-12-13), all guard self-tests (80), M4 WP2 Phase 2 codify (a 268s run before the m4wp2-p2 guard cached its re-scoring).
+- **Use timeout:** 279000
 - **History:**
+  - 146s — 2026-12-13
+  - 268s — 2026-12-13 (uncached m4wp2-p2 guard)
   - 117s — 2026-12-13
   - 118s — 2026-12-13
   - 114s — 2026-12-12
