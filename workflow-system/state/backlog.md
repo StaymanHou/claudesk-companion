@@ -21,6 +21,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN
+- **Source:** feature:refactor (M4 WP2 review CRITICAL)
+- **Target level:** product:wbs (a small guard task, any milestone)
+- **Type:** tech-debt
+- **Summary:** CLAUDE.md bans piping into `grep -q` / `grep -m` under `pipefail`, but nothing enforces it. M4 WP2 shipped two negated pins in `scripts/test-verify-auto.sh` that falsely passed (8/8 on a 109 KB input), and the pre-existing "dark only" pin had the same shape over all of `src/main`. All were fixed in the F40 refactor. One pre-existing hit remains: `probes/wp4b/biometric-sitting.sh:27` (`printf … | grep -qE`, an M1 driver).
+- **Context:** the reviewer's assessment: "the pattern keeps recurring, so a mechanical pin is worth considering".
+- **Suggested action:** extend `scripts/check-adb-input-safety.sh` (or add `scripts/check-shell-pitfalls.sh`, run by the gate) to flag `| grep -q…` and `| grep -m…` in non-comment lines of `scripts/` and `probes/` `*.sh`, with an allow-list for reviewed exceptions; fix `biometric-sitting.sh:27`; self-test it.
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
 - **Target level:** product:finalize (the **final** roadmap milestone's cycle close, currently M7)

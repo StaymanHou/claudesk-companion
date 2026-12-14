@@ -4,6 +4,9 @@
 # The guard's own logic is covered by test-check-manifest-permissions.sh; this pins that the gate
 # still RUNS it, and that the posture the gate can't see from an APK stays in place.
 set -uo pipefail
+# Never pipe a stream into `grep -q` here (CLAUDE.md): under pipefail the writer's SIGPIPE fails the
+# pipeline, and a negated pin (`! … | grep -q`) then PASSES when the forbidden text is present
+# (M4 WP2 review CRITICAL: 8/8 false passes on a 109 KB input). Capture to a variable, grep a here-string.
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
@@ -28,7 +31,8 @@ grep -q 'android:allowBackup="false"' "$m"; ok "manifest: allowBackup=false" $?
 grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$m"; ok "manifest: dataExtractionRules set" $?
 ! grep -q 'android.permission.INTERNET' "$m"; ok "manifest: no INTERNET in the source manifest" $?
 for d in cloud-backup device-transfer; do
-  awk "/<$d>/,/<\/$d>/" app/src/main/res/xml/data_extraction_rules.xml | grep -q '<exclude domain="root" path="\."'
+  block="$(awk "/<$d>/,/<\/$d>/" app/src/main/res/xml/data_extraction_rules.xml)"
+  grep -q '<exclude domain="root" path="\."' <<<"$block"
   ok "data_extraction_rules: $d excludes root" $?
 done
 
@@ -36,7 +40,8 @@ done
 
 # Dark only (CLAUDE.md): no light scheme and no system-theme branching outside comments.
 src=app/src/main/java
-! grep -rhv '^\s*//' "$src" | grep -Eq 'isSystemInDarkTheme|lightColorScheme'; ok "theme: dark only (no light scheme / isSystemInDarkTheme)" $?
+code="$(grep -rhv '^\s*//' "$src")"
+! grep -Eq 'isSystemInDarkTheme|lightColorScheme' <<<"$code"; ok "theme: dark only (no light scheme / isSystemInDarkTheme)" $?
 grep -rq 'enableEdgeToEdge()' "$src/com/claudesk/companion/MainActivity.kt"; ok "shell: MainActivity enables edge-to-edge" $?
 grep -rq 'contentWindowInsets = WindowInsets.safeDrawing' "$src"; ok "shell: Scaffold content uses the safe-drawing insets" $?
 
@@ -51,10 +56,12 @@ done
 
 # M4 WP2: the debug speech probe stays isolated, and the recognizer stays visible.
 dbg=app/src/debug/java
-! grep -rhvE '^\s*(//|/?\*)' "$dbg" | grep -Eq 'companion\.hid|HidHub|HidService'; ok "debug probe: no HID code (a probe run never touches the Mac link)" $?
+dbgcode="$(grep -rhvE '^\s*(//|/?\*)' "$dbg")"
+! grep -Eq 'companion\.hid|HidHub|HidService' <<<"$dbgcode"; ok "debug probe: no HID code (a probe run never touches the Mac link)" $?
 ! grep -rq 'debugprobe' app/src/main; ok "debug probe: nothing in src/main references it (release never ships it)" $?
 grep -q 'SpeechProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'SpeechProbe' "$m"; ok "debug probe: declared in the debug manifest only" $?
-awk '/<queries>/,/<\/queries>/' "$m" | grep -q 'android.speech.RecognitionService'; ok "manifest: <queries> RecognitionService (else the on-device recognizer reads unavailable)" $?
+queries="$(awk '/<queries>/,/<\/queries>/' "$m")"
+grep -q 'android.speech.RecognitionService' <<<"$queries"; ok "manifest: <queries> RecognitionService (else the on-device recognizer reads unavailable)" $?
 
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

@@ -122,10 +122,10 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0; `bash probes/test-check-probes.sh` → 0, 80/80 (146 s, after the slowdown triage below); `bash probes/check-probes.sh` → OK.
 
 ## Current Node
-- **Path:** Feature > refactor (F40)
-- **Active scope:** feature-refactor: the CRITICAL (test-verify-auto.sh pipe-into-grep -q pins) + the folded MAJOR (run-probe.sh front/install_if_changed)
+- **Path:** Feature > finalize
+- **Active scope:** feature-finalize
 - **Blocked:** none
-- **Unvisited:** refactor → review-quality re-run → finalize
+- **Unvisited:** finalize
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
@@ -153,10 +153,10 @@ Correction: the re-time still showed 268 s. Timing the pieces found the real cau
 
 ### Issues
 **CRITICAL**
-- [scripts/test-verify-auto.sh:54] The "no HID code in the debug probe" pin is `! grep … | grep -Eq …` under `pipefail`. When a forbidden name is present, `grep -q` exits early, the writer gets SIGPIPE, and the negation turns that into a pass (8/8 in the reviewer's simulation). The guard passes in exactly the case it exists to catch, the very pattern CLAUDE.md bans. Its `awk … | grep -q` sibling has the same shape. → **F40 refactor.**
+- [FIXED in F40 refactor] [scripts/test-verify-auto.sh:54] The "no HID code in the debug probe" pin is `! grep … | grep -Eq …` under `pipefail`. When a forbidden name is present, `grep -q` exits early, the writer gets SIGPIPE, and the negation turns that into a pass (8/8 in the reviewer's simulation). The guard passes in exactly the case it exists to catch, the very pattern CLAUDE.md bans. Its `awk … | grep -q` sibling has the same shape. → **F40 refactor.**
 
 **MAJOR**
-- [probes/m4wp2/run-probe.sh:32,40] `front()` (`… | grep -m1 …` with an `|| echo unknown` fallback) and `install_if_changed` (`… | grep -q package:`) repeat the pattern. In practice they only garble the abort message. → **folded into the F40 refactor** (same pattern, two lines; disclosed: Mode 3 would otherwise auto-backlog it).
+- [FIXED in F40 refactor] [probes/m4wp2/run-probe.sh:32,40] `front()` (`… | grep -m1 …` with an `|| echo unknown` fallback) and `install_if_changed` (`… | grep -q package:`) repeat the pattern. In practice they only garble the abort message. → **folded into the F40 refactor** (same pattern, two lines; disclosed: Mode 3 would otherwise auto-backlog it).
 
 **MINOR**
 - [SpeechProbe.kt:163-166] `fail()` logs no `start=` line, so the driver reports "never started" and hides the real reason (no mic permission / no on-device recognizer).
@@ -175,4 +175,11 @@ Mark a finding `[DISMISSED]` here before `feature-finalize` archives this WIP.
 - Cleanup: clean tree, no TODO/FIXME (only `mktemp` templates); all `probes/m4wp2/results/*.log` are cited evidence (Phase 1 one-prompt runs, the verify-self runs, the matrix).
 - Full suite: reused the last-phase codify run (Test scope: full — last phase; gate 0, 7 scripts self-tests 0, test-check-probes 80/80, check-probes OK). Nothing changed since.
 - Release: local commit on `main` (no remote; nothing pushed), as for M3.
+
+## Refactor (F40, 2026-12-13)
+- **Reproduced first:** the old negated pin `! grep -rhvE … | grep -Eq …`, with a forbidden import at the top of a 109 KB file, falsely passed **8/8**; the here-string form 0/8.
+- **Fixed:** all four pipe-into-`grep -q` pins in `scripts/test-verify-auto.sh`. That includes two pre-existing ones: the "dark only" pin, negated over all of `src/main` and the same false-pass shape, and the data-extraction-rules pin. Each captures to a variable and greps a here-string, and a header comment says why. `run-probe.sh`'s `front()` and `install_if_changed` no longer pipe into `grep -m1` / `grep -q`.
+- **Proof:** in a scratch repo copy, an injected big HID-import file → "debug probe: no HID code" FAILs 5/5, and an injected `lightColorScheme()` → "theme: dark only" FAILs. The real tree passes 30/30, and `test-run-probe.sh` passes 11/11.
+- **Full suite:** `verify-auto.sh` → 0; all `scripts/test-*.sh` → 0; `test-check-probes.sh` → 80/80 (145 s).
+- **Scope guard:** a mechanical pin against the pattern (and the pre-existing `probes/wp4b/biometric-sitting.sh:27` hit) is new work → backlog SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN.
 

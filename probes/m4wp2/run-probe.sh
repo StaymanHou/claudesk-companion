@@ -29,7 +29,14 @@ INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 ash() { adb shell "$@" </dev/null; }
 
 # What's in front on the phone (component only), for the abort messages.
-front() { ash dumpsys window | grep -m1 mCurrentFocus | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' || echo unknown; }
+# The dump is captured first: piping it into `grep -m1` under pipefail would SIGPIPE adb and fire the
+# fallback after the component was already printed (M4 WP2 review).
+front() {
+  local w c
+  w="$(ash dumpsys window)"
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' | head -1)" || true
+  echo "${c:-unknown}"
+}
 
 # Installs the debug APK only when it changed since this driver last installed it. An adb install of
 # a new APK can wait on Play Protect's "Send app for a security check?" dialog (2026-12-13: a run hung
@@ -37,7 +44,7 @@ front() { ash dumpsys window | grep -m1 mCurrentFocus | grep -oE '[A-Za-z0-9_.]+
 install_if_changed() {
   local stamp="${STAMP:-$here/.installed-apk.sha256}" sum
   sum="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
-  if [[ -f "$stamp" && "$(cat "$stamp")" == "$sum" ]] && ash pm path "$pkg" | grep -q package:; then
+  if [[ -f "$stamp" && "$(cat "$stamp")" == "$sum" && "$(ash pm path "$pkg")" == *package:* ]]; then
     return 0
   fi
   adb install -r "$apk" >/dev/null 2>&1 &
