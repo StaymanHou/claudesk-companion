@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Design Priors — Claudesk Companion
@@ -49,3 +49,11 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** the operator uses the phone one-handed while looking at the Mac, so every extra tap or reach (bringing up a keyboard, moving to another row) is friction at exactly the moment they want to be done.
 - **source:** operator, M3 WP4 Phase 3 verify-human (2026-12-12): "UX wise, ⏎ is 2 taps away after the password is entered: tap type, then tap ⏎. can it be improved?" → chose "Unlock becomes ⏎ Log in for 60 s" over a strip button or an always-on ⏎ key. The operator confirmed recording it ("record the prior") with the inferred why as written.
 - **date:** 2026-12-12
+
+## works-offline-over-marginal-accuracy
+- **axis:** a capability that can run on the phone alone vs. one that needs the network
+- **lean:** prefer the path that works on the phone alone (offline-capable) unless the networked one is **clearly** better. A marginal gain in accuracy or polish doesn't justify a network dependency.
+- **inferred-why:** the operator travels to conferences and hotels where Wi-Fi is bad, isolated or absent, so a feature that silently degrades or fails without a network fails exactly where the product is meant to be used.
+- **source:** operator, M4 WP2 Phase 2 verify-human (2026-12-13). Asked "if dogfooding shows your own voice does better on the online recognizer, which wins?", they chose "stay on-device"; then at session-reflect they confirmed recording this prior with the inferred why as written ("Record it").
+- **date:** 2026-12-13
+
