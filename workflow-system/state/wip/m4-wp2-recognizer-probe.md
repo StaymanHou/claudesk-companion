@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-13
 **WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
 
@@ -122,10 +122,10 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0; `bash probes/test-check-probes.sh` → 0, 80/80 (146 s, after the slowdown triage below); `bash probes/check-probes.sh` → OK.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** feature-ship
+- **Path:** Feature > review-quality
+- **Active scope:** feature-review-quality (ship baseline = this commit)
 - **Blocked:** none
-- **Unvisited:** ship → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
@@ -139,4 +139,9 @@ Confidence: high
 Evidence: `fresh()` runs `cp -R "$repo/probes"` for every case, which now includes the 23 MB of gitignored TTS audio in `probes/m4wp2/audio/` (plus the gitignored soak captures in `probes/m2wp6/run-*/`)
 Action: `fresh()` copies `probes/` without those gitignored, regenerable directories (rsync with excludes); no assertion changes. Re-run and time it.
 Correction: the re-time still showed 268 s. Timing the pieces found the real cause: `m4wp2-p2` (now in `completed-phases`) re-scores all 7 logs on every `check-probes.sh` run (+2.3 s × ~60 calls). Action: the guard caches the recomputed table under a hash of the raw logs, the scorers and the prompts, so any change to the evidence still re-scores. The rsync exclude is kept (harmless, smaller scratch copies).
+
+## Ship (2026-12-13)
+- Cleanup: clean tree, no TODO/FIXME (only `mktemp` templates); all `probes/m4wp2/results/*.log` are cited evidence (Phase 1 one-prompt runs, the verify-self runs, the matrix).
+- Full suite: reused the last-phase codify run (Test scope: full — last phase; gate 0, 7 scripts self-tests 0, test-check-probes 80/80, check-probes OK). Nothing changed since.
+- Release: local commit on `main` (no remote; nothing pushed), as for M3.
 
