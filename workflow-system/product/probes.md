@@ -515,9 +515,10 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 | reed-default-seg-nobias | 17.5 % | 16.2 % | 2/15 | 4.7 | 4.4 | 1.5 s | 0 |
 | reed-ondevice-seg-nobias | 7.4 % | 6.4 % | 5/15 | 4.7 | 5.5 | 0.8 s | 0 |
 
+- **Partials per prompt** (mean over the 10 prompts, from the raw logs) and the first-partial range: on-device **192**, first at 410–790 ms (median 641 ms); default **160**, at 1,170–2,455 ms (median 1,406 ms). With Reed: on-device 194 at 670–1,009 ms; default 152 at 1,431–2,771 ms.
 - **The default recognizer with `EXTRA_PREFER_OFFLINE` scores exactly like the on-device one** (same WER, partial rate and first-partial time), so it apparently runs the same on-device model.
 - **Biasing (`EXTRA_BIASING_STRINGS`) does nothing useful:** the same WER on-device (the text differs slightly), and slightly worse on the default recognizer (7.4 % vs 6.4 %).
-- **Every product term the on-device recognizer misses is a spacing or near-sound error** that a phone-side map can fix. The default recognizer drops words and invents phrases ("will never call the school", "that blood cat").
+- **With Samantha, every product term the on-device recognizer misses is a spacing or near-sound error** that a phone-side map can fix ("tail scale", "log cut", "file vault", "track point"). With Reed, some misses are ordinary words ("closes", "keystone", "ad", "end of") that a map can't safely rewrite, so those stay for the operator to correct in the draft. The default recognizer drops words and invents phrases ("will never call the school", "that blood cat").
 
 **Product-term misses (reference → output):**
 - **On-device, Samantha:** logcat → "log cut" / "logcut"; tailscale → "tail scale" (×2); trackpoint → "track point"; filevault → "file vault" (×2). Claudesk, adb, OnePlus, Pixel, keystore and handoff came out right.

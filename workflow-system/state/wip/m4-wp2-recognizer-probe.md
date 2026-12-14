@@ -106,15 +106,19 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
   - [x] verify-self  <!-- done 2026-12-13: 2 PASS, 1 FAILED-cosmetic, 2 align CAPTURED (feature-verify-self-runner); no integration boundary (debug probe, scripts, a doc section) -->
     - [x] matrix — evidence: 7 config logs, each idx=1..10 once, 10× err=none, `done=10/10`; a one-prompt re-run (`run-probe.sh dictate vs2-ondevice-p1 ondevice true false false p 1 1`) → exit 0, the **same text** as the committed prompt 1, wer=0.000; release app back in front; vs2 log deleted, git clean
     - [x] scoring — evidence: `score-dictation.sh` raw and lenient → a `condition=… wer=` line for all 7 (e.g. ondevice 0.018/0.006, default 0.064/0.050, Reed 0.074 vs 0.175); `test-score-dictation.sh` → 17/17; `score-all.sh` → exit 0, 7 rows
-    - [ ] probes.md section  <!-- status: FAILED-cosmetic: (1) the partial rate is given per second, not per prompt as the outcome names (~192 on-device vs ~160 default per prompt); (2) "every product term the on-device recognizer misses is a spacing or near-sound error that a phone-side map can fix" is contradicted by the Reed misses the section leaves unfixed ("closes", "keystone", "ad", "end of"). Everything else present; `check-probes.sh` and `--complete m4wp2-p2` → OK; `test-check-probes.sh` → 74/74 -->
+    - [x] probes.md section  <!-- was FAILED-cosmetic; fixed per P2.verify-human.4: (1) the partial rate is given per second, not per prompt as the outcome names (~192 on-device vs ~160 default per prompt); (2) "every product term the on-device recognizer misses is a spacing or near-sound error that a phone-side map can fix" is contradicted by the Reed misses the section leaves unfixed ("closes", "keystone", "ad", "end of"). Everything else present; `check-probes.sh` and `--complete m4wp2-p2` → OK; `test-check-probes.sh` → 74/74 -->
     - [x] align: the recognizer + capture choices — evidence: on-device primary (default as fallback), own AudioRecord → pipe → audio-ended segmented session, biasing off. Samantha: on-device vs default WER 1.8 % vs 6.4 % (lenient 0.6 vs 5.0), terms 8/15 vs 4/15, partials ~192 vs ~160 per prompt, first partial 0.6 s vs 1.4 s. Reed: 7.4 % vs 17.5 %. preferOffline = on-device.
     - [x] align (decision): streaming vs no-network if close — evidence: the scenario didn't come up; on-device leads on both accuracy (4.6 and 10.1 points) and streaming (more partials, earlier first partial)
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- done 2026-12-13: operator approved all 4 leaves (F13) -->
+    - [x] P2.verify-human.1: the WP5 recognizer + capture choices (on-device primary; AudioRecord → pipe → audio-ended segmented session; biasing off): agree?  <!-- operator 2026-12-13: Agree -->
+    - [x] P2.verify-human.2: (decision) if dogfooding shows your real voice does better on the online recognizer, which wins: accuracy or working offline?  <!-- operator 2026-12-13: stay on-device -->
+    - [x] P2.verify-human.3: (evidence gap) offline was measured as on-device + preferOffline, not a real airplane-mode run: accept, or run airplane mode?  <!-- operator 2026-12-13: accept -->
+    - [x] P2.verify-human.4: (cosmetic) probes.md copy, partials per prompt + the "a map can fix every miss" overclaim: fix now (recommended) or accept?  <!-- operator 2026-12-13: fix now; done: per-prompt partials (192 vs 160) and the first-partial ranges added; the overclaim scoped to Samantha, with Reed's unmappable misses named -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human
+- **Path:** Feature > Phase 2 > verify-codify
+- **Active scope:** Phase 2 verify-codify
 - **Blocked:** none
 - **Unvisited:** none after Phase 2 (ship, then finalize)
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
