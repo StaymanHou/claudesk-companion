@@ -122,10 +122,10 @@ WBS WP2's success criterion lists these, plus whether `EXTRA_AUDIO_SOURCE` accep
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0; all 7 `scripts/test-*.sh` → 0; `bash probes/test-check-probes.sh` → 0, 80/80 (146 s, after the slowdown triage below); `bash probes/check-probes.sh` → OK.
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** feature-review-quality (ship baseline = this commit)
+- **Path:** Feature > refactor (F40)
+- **Active scope:** feature-refactor: the CRITICAL (test-verify-auto.sh pipe-into-grep -q pins) + the folded MAJOR (run-probe.sh front/install_if_changed)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** refactor → review-quality re-run → finalize
 - **Open discoveries:** SURFACE-2026-12-13-M4-DICTATION-CAPTURE-VIA-AUDIO-SOURCE (arch, note-and-continue)
 
 ## Discoveries
@@ -139,6 +139,37 @@ Confidence: high
 Evidence: `fresh()` runs `cp -R "$repo/probes"` for every case, which now includes the 23 MB of gitignored TTS audio in `probes/m4wp2/audio/` (plus the gitignored soak captures in `probes/m2wp6/run-*/`)
 Action: `fresh()` copies `probes/` without those gitignored, regenerable directories (rsync with excludes); no assertion changes. Re-run and time it.
 Correction: the re-time still showed 268 s. Timing the pieces found the real cause: `m4wp2-p2` (now in `completed-phases`) re-scores all 7 logs on every `check-probes.sh` run (+2.3 s × ~60 calls). Action: the guard caches the recomputed table under a hash of the raw logs, the scorers and the prompts, so any change to the evidence still re-scores. The rsync exclude is kept (harmless, smaller scratch copies).
+
+## Code-Quality Review
+
+## Code-Quality Review — m4-wp2-recognizer-probe (ship 63b5b13)
+
+### Strengths
+- The probe is isolated by construction: a debug-only activity with its own entry point, pinned by `test-verify-auto.sh`.
+- The `m4wp2-p2` guard recomputes every quoted matrix row from the raw logs, with a content-hash cache, and its self-test covers drift, a missing choice and a missing log.
+- Both incidents became tested driver behaviour (install-once + Play Protect timeout, the start-line abort, `test-run-probe.sh`).
+- `SpeechProbe` cleans up on every exit, and `AudioFeeder` counts dropped audio.
+- Reproducible evidence: `make-audio.sh`, and the relative-WER limit is stated.
+
+### Issues
+**CRITICAL**
+- [scripts/test-verify-auto.sh:54] The "no HID code in the debug probe" pin is `! grep … | grep -Eq …` under `pipefail`. When a forbidden name is present, `grep -q` exits early, the writer gets SIGPIPE, and the negation turns that into a pass (8/8 in the reviewer's simulation). The guard passes in exactly the case it exists to catch, the very pattern CLAUDE.md bans. Its `awk … | grep -q` sibling has the same shape. → **F40 refactor.**
+
+**MAJOR**
+- [probes/m4wp2/run-probe.sh:32,40] `front()` (`… | grep -m1 …` with an `|| echo unknown` fallback) and `install_if_changed` (`… | grep -q package:`) repeat the pattern. In practice they only garble the abort message. → **folded into the F40 refactor** (same pattern, two lines; disclosed: Mode 3 would otherwise auto-backlog it).
+
+**MINOR**
+- [SpeechProbe.kt:163-166] `fail()` logs no `start=` line, so the driver reports "never started" and hides the real reason (no mic permission / no on-device recognizer).
+- [SpeechProbe.kt:136,157] A dictate within 5 s of `caps` cancels the delayed `destroy()` of the two caps recognizers (a leak).
+- [score-all.sh:41-49] An error line with no `segments`/`partials`/`audioMs` fields (e.g. `no-audio-file`) makes the Python raise `KeyError`, and the scorer and guard die.
+- [check-probes.sh:297-299] A partial scorer output is cached despite the error; the row regex skips labels with digits or capitals.
+- [probes.md §M4 WP2] The prose figures (192/160 partials per prompt, the ms ranges, "70 prompt runs") aren't covered by the row guard.
+
+### Assessment
+The WP delivers what a probe should. The serious problem is in the safety net, where the new HID-isolation pin repeats the documented `pipefail` + `grep -q` race in a negated form. The reviewer suggests a mechanical pin that flags `| grep -q` / `| grep -m` in `scripts/` and `probes/`. The rest is edge-path robustness, fine to backlog.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives this WIP.
 
 ## Ship (2026-12-13)
 - Cleanup: clean tree, no TODO/FIXME (only `mktemp` templates); all `probes/m4wp2/results/*.log` are cited evidence (Phase 1 one-prompt runs, the verify-self runs, the matrix).

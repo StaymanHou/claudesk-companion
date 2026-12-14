@@ -508,3 +508,56 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Use `getString(R.string.app_name)` for the title.
 - **Priority:** low
 - **Status:** pending
+
+# m4-wp2-recognizer-probe — 2026-12-13
+
+## SURFACE-2026-12-13-QUALITY-PROBE-FAIL-NO-START-LINE
+- **Source:** feature:review-quality (ship 63b5b13)
+- **Severity:** MINOR
+- **Location:** app/src/debug/java/com/claudesk/companion/debugprobe/SpeechProbe.kt:163-166
+- **Summary:** `fail()` (`no-mic-permission`, `ondevice-unavailable`) logs `done=0/0` but no `start=` line, so `run-probe.sh` exits 4 with "the probe never started".
+- **Why it matters:** It hides the real setup failure.
+- **Suggested action:** Log the `start=` line before the precondition checks, or have the driver also match `err=` on the run's label.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-CAPS-DESTROY-CANCELLED
+- **Source:** feature:review-quality (ship 63b5b13)
+- **Severity:** MINOR
+- **Location:** app/src/debug/java/com/claudesk/companion/debugprobe/SpeechProbe.kt:136,157
+- **Summary:** `support()` schedules `rec.destroy()` 5 s later on `main`; a dictate within 5 s calls `stop()` → `removeCallbacksAndMessages(null)`, which cancels it, and both caps recognizers leak.
+- **Why it matters:** It contradicts the file's "destroyed on every path" claim.
+- **Suggested action:** Keep the caps recognizers in a list and destroy them in `stop()`, or post the destroy on a separate handler.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-SCORE-ALL-KEYERROR
+- **Source:** feature:review-quality (ship 63b5b13)
+- **Severity:** MINOR
+- **Location:** probes/m4wp2/score-all.sh:41-49
+- **Summary:** The embedded Python indexes `segments`/`partials`/`audioMs`/`firstPartialMs` without a default; an error line that matches `idx=` but lacks them (`no-audio-file`) raises `KeyError`, and `set -e` kills the scorer and the `m4wp2-p2` guard.
+- **Why it matters:** Fragile parsing of a line shape the probe itself emits.
+- **Suggested action:** Use `.get(...)` with defaults and count such lines as errors.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-M4WP2-GUARD-CACHE-AND-REGEX
+- **Source:** feature:review-quality (ship 63b5b13)
+- **Severity:** MINOR
+- **Location:** probes/check-probes.sh:297-299
+- **Summary:** If the scorer fails after printing part of the table, the partial output is still cached under the content key, so later runs report "row doesn't match" instead of "score-all.sh failed". The row regex `^\| [a-z]+-[a-z-]+ \| ` skips labels with digits or capitals.
+- **Why it matters:** A misleading diagnostic, and coverage can quietly shrink with new labels.
+- **Suggested action:** Cache only on scorer success; widen the regex to `[A-Za-z0-9-]+`.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-13-QUALITY-M4WP2-PROSE-FIGURES-UNGUARDED
+- **Source:** feature:review-quality (ship 63b5b13)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/probes.md §M4 WP2 (the "Partials per prompt" bullet)
+- **Summary:** The prose figures (192/160 partials per prompt, the first-partial ranges and medians, "70 prompt runs") aren't covered by the row-equality guard.
+- **Why it matters:** They can drift from the logs unnoticed.
+- **Suggested action:** Add a partials-per-prompt column to `score-all.sh`'s table (guarded) and cut the prose to a pointer, or accept as is.
+- **Priority:** low
+- **Status:** pending
+
