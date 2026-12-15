@@ -11,4 +11,6 @@ Never use `s.replace(s[i:j], new)` where `i` and `j` come from two independent `
 
 **Why:** on 2026-12-11 this turned the M2 WP4 WIP (378 lines) into ~375,000 lines. A "## Test Triage" section had been inserted *before* "## Current Node", which reversed the assumed order. The file was still untracked (a WIP is first committed at ship), so git couldn't restore it. It was recovered exactly only because the inserted block was known: removing all 53,534 copies left the original. Related: [[bash-tool-is-zsh]].
 
+**Recurred 2026-12-15** (M4 WP1 WIP, 118 → 126,307 lines, and committed this time in 30f38fd): the edit again used two independent `index()` calls, and the end heading's text ("## Test Triage") also appeared earlier, inside evidence prose ("see ## Test Triage"). So a heading string is not unique even when the section is. It was recovered the same way, checked with `corrupted == blk + blk.join(orig) + blk`.
+
 **How to apply:** for any scripted state-file edit, bound the slice by the next heading after the start, assert the span (and `count(old) == 1` for literal replacements), and check `wc -l` / `grep -n "^## "` afterwards before moving on.
