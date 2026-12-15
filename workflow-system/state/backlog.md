@@ -21,6 +21,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS
+- **Source:** operator (2026-12-15, session restore)
+- **Target level:** product:roadmap (a later milestone, or a small feature after M4)
+- **Type:** feature-idea
+- **Summary:** add common macOS shortcuts to the app as one-tap keys (e.g. ⌘Tab, ⌘Space, ⌘C/⌘V, ⌘W, Mission Control). Operator: "I'd love to add some common MacOS shortcuts down the line, but not urgent."
+- **Context:** Keyboard & mouse mode has sticky ⌘ ⌥ ⌃ ⇧ and a Launch Claudesk macro, so any chord is already typeable in several taps. This is about one-tap convenience. Which shortcuts, and where they live (Keyboard & mouse mode or Companion), is open.
+- **Suggested action:** after M4, ask the operator which shortcuts they reach for, then plan a small feature. The keys go through `HidService`'s single queue like Launch Claudesk.
+- **Priority:** low
+- **Status:** pending
+
 ## SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN
 - **Source:** feature:refactor (M4 WP2 review CRITICAL)
 - **Target level:** product:wbs (a small guard task, any milestone)
@@ -40,16 +50,6 @@
 - **Suggested action:** at the final milestone's `/product-finalize`, remind the operator to (1) turn *Verify apps over USB* back on and (2) turn USB debugging off (and Wireless debugging, if on). The operator changes both settings; the agent never does.
 - **Priority:** medium
 - **Status:** deferred — open on purpose until the final milestone closes
-
-## SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT
-- **Source:** feature:build (M3 WP5 Phase 2)
-- **Target level:** feature (M3 WP5 / WP1 verdict)
-- **Type:** gap
-- **Summary:** M3 is go, provisional: the cold-boot unlock with the Unlock key (WP5) and WP1's "our app types at the FileVault screen" are not yet observed with the release build. The operator accepted WP5 without it and will report only if a restart fails ("I'll just let you know later if it doesn't"). The real password already typed in full through Unlock (sent equal to total) (2026-12-13 16:28, not a cold boot). Restart steps: `probes.md` §M3 acceptance.
-- **Context:** M3's exit criterion is that restart. Everything else (release build, five conditions) is go with evidence.
-- **Suggested action:** When the operator reports, read `adb logcat -d -s 'Companion:*'` if the restart was recent (`prompt result=`, and whether `HID secret: sent` equals its total: record "full" or "short", **never the number**, which is the real password's length), unless the operator waives it, and record the WP1 and WP5 verdicts in `probes.md` §M3 acceptance. A short dot count → raise `SecretRun.KEY_PACE_MS`. Didn't connect → M3 goes back to research for the pre-boot link.
-- **Priority:** low (passive: the operator reports only a failure)
-- **Status:** deferred — carry to next cycle (open on purpose: it closes on the operator's word or reopens M3 if a cold boot fails)
 
 ## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
 - **Source:** feature:verify-human (M3 WP4 Phase 3)
@@ -101,19 +101,6 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
-
-## SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK
-- **Source:** feature:verify-human (M2 WP6 Phase 3)
-- **Target level:** product:wbs (M2 exit criteria)
-- **Type:** gap
-- **Summary:** M2's two time-bound exit criteria were deferred by the operator to natural dogfooding: a full working session with no physical keyboard or mouse, and about an hour of use with no failed wakes after forced drops (Disconnect/Connect, Mac sleep/wake, out of range). The hold-Left drag with thumb drift (fixed at WP6) also hasn't been tried in hand yet.
-- **Context:** WP6, 2026-12-12. Operator: "I won't be using it for 1 hour tho. I guess i'll just naturally dogfood it once it's released. and provide feedback afterward." `probes.md` §M2 acceptance records M2 as **go, provisional**. The soak capture keeps running on the release app (`probes/m2wp6/run-2026-12-12/`, gitignored), so natural use is counted.
-- **Suggested action:** when the operator gives feedback:
-  1. Run `bash probes/m2wp6/soak.sh stop probes/m2wp6/run-2026-12-12`. If the stream died (Mac reboot), use `soak.sh count probes/m2wp6/run-2026-12-12/logcat.txt` instead.
-  2. Record the counts and the operator's yes/no on the full session in `probes.md` §M2 acceptance, and turn the verdict from provisional to final.
-  3. Any failed wake or fallback becomes a fix or a SURFACE.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (open on purpose: it awaits the operator's dogfood feedback and turns M2's verdict from provisional to final; M2 cycle closed 2026-12-12)
 
 ## SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT
 - **Source:** session-reflect (after M2 WP5)

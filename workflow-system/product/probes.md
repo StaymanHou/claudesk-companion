@@ -450,6 +450,8 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 
 **M2 verdict: go, provisional.** Every M2 deliverable is built and verified on the device. The two exit criteria that need an hour of the operator's real use (the full session, and the soak with no failed wakes) close with the dogfood feedback. Any failure it reports becomes a fix or a backlog item.
 
+**Dogfood feedback (2026-12-15): go, final.** The operator: "both good" (M2 and M3). The soak capture on the release app (`probes/m2wp6/run-2026-12-12/`, stopped 2026-12-15; the stream had already ended, after 176 min) counted `wakes=2 failed_wakes=0 connecting_at_end=0 send_failed=0 drops=0 refused=0`, ready in 1652 ms median / 2091 ms max, idle stops only. The full no-keyboard session is answered by the operator's word.
+
 
 ## M3 acceptance (WP1 + WP5, 2026-12-13)
 
@@ -486,6 +488,8 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 - **WP5 (cold-boot unlock with the Unlock key):** **not yet observed**. The operator accepted it without the restart: "I have faith in it. it will work. I'll just let you know later if it doesn't."
 
 **M3 verdict: go, provisional.** The cold boot is carried by backlog SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT and closes on the operator's word, or reopens if a restart fails, as M2's verdict did with dogfooding.
+
+**Operator report (2026-12-15): go, final.** The operator: "both good" (M2 and M3). The Mac last booted 2026-12-15 17:03. The phone's log no longer held that run's `prompt result=` / `HID secret:` lines, so the WP1 and WP5 verdicts rest on the operator's word, as planned.
 
 ## M4 WP2: the Pixel's recognizer (2026-12-13)
 

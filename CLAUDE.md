@@ -165,7 +165,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Discard draft asks first (prior `confirm-destructive-actions`).
 - Backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS is folded into WP2/WP5 and resolved when WP5 ships.
 
-**Milestone 3: Biometric login key** (closed 2026-12-13, **go, provisional**: the FileVault cold boot was never observed. The operator accepted it on trust and reports only a failure, SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT. If they report one: Unlock first, Keyboard & mouse typing as the fallback, then `probes.md` §M3 acceptance.) The release app holds the operator's **real** password, and a real Unlock typed it in full. Archive: `workflow-system/product/archive/milestone-3-biometric-login-key/`. Design: `arch.md` → "Milestone 3 design detail". Evidence: `probes.md` §M3 acceptance.
+**Milestone 3: Biometric login key** (closed 2026-12-13, **go**; final 2026-12-15 on the operator's report.) The release app holds the operator's **real** password, and a real Unlock typed it in full. Archive: `workflow-system/product/archive/milestone-3-biometric-login-key/`. Design: `arch.md` → "Milestone 3 design detail". Evidence: `probes.md` §M3 acceptance.
 - **Vault:** get it only from `VaultHub`, call it off the main thread; sealed results, never throws.
   - Two key/file slots, so a cancelled Replace keeps the old password. An unreadable blob reads as `Invalidated`.
   - The prompt is `BiometricGate` (`Class3(CryptoObject)`, no PIN fallback; "Try face again" sits behind "Verify another way" on API 37.2).
@@ -184,7 +184,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **Never test Unlock on the logged-in Mac:** the password would land in whatever has focus.
   - The agent can't pass a biometric, so prompt checks are verify-human.
 
-**Milestone 2: Keyboard & mouse mode** (closed 2026-12-12, **go, provisional** until dogfood feedback, SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK). Archive: `workflow-system/product/archive/milestone-2-keyboard-and-mouse-mode/`. Design: `arch.md` → "Milestone 2 design detail".
+**Milestone 2: Keyboard & mouse mode** (closed 2026-12-12, **go**; final 2026-12-15 on dogfood feedback and a clean soak count). Archive: `workflow-system/product/archive/milestone-2-keyboard-and-mouse-mode/`. Design: `arch.md` → "Milestone 2 design detail".
 - **Link:** the app connects by itself and counts the link **ready** 300 ms after CONNECTED. Input is **blocked, never buffered**; one retry, 5 s timeout, idle stop 10 min after the UI leaves. Pair a Mac / Forget (confirmed).
 - **Typing:** Gboard → our `InputConnection` → `ImeTranslator` → `HidHub`.
   - `KeyMapper` covers ASCII + the Mac's whole U.S. Option layer. Anything else is named on the strip ("Not sent: 🙂").

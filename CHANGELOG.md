@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15
+
+- **Backlog resolved:** SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK — the operator's dogfood feedback was good and the soak capture counted no failed wakes over 176 min, so Milestone 2 is go, final.
+- **Backlog resolved:** SURFACE-2026-12-13-M3-RESTART-UNLOCK-VERDICT — the operator reported the cold-boot unlock good, so Milestone 3 is go, final.
+
 ## 2026-12-13
 
 - **Task closed:** The password run's drop guard now matches what the device can do: `SecretRun` no longer checks the link before each key (a check that could never see a mid-run drop, since the Bluetooth callbacks wait behind the run on the HID thread), and its docs, arch.md and tests state that the first failed `sendReport` is what stops a dropped run, with nothing sent after it.
