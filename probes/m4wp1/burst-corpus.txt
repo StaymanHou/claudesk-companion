@@ -1,0 +1,15 @@
+the quick brown fox jumps over the lazy dog THE QUICK BROWN FOX
+0123456789
+` ~ ! @ # $ % ^ & * ( ) - _ = +
+[ ] { } \ | ; : ' " , . < > / ?
+line one
+  indented two
+line three
+é — “”
+Yes, go with your recommendation. Add it to the backlog as a low priority item and keep going with the next phase.
+Can you check the logcat output on the OnePlus again? I think the harness crashed when I tapped the button, and I want to know whether it's the keystore probe or something in the speech recognizer.
+So write something down about this in the handoff. I don't intend to work on it right now, I just want to get things started. Most likely next session we'll discuss it and try to flesh it out, so make sure you keep everything we talked about so far, including the open questions about Tailscale.
+The order of the items in the workspace picker should be sorted by last closed, not last opened. And then we need some treatment for the workspace that's already active. I don't want to see it at the top of the list, that's useless information. For the verification item, let's just drop this improvement. It's not too bad the way it is, we don't need to change it now.
+For the drive mode, whenever Claudesk already reports a mode for the workspace, the session should skip the selection and just go with it. I don't know if it's an environment variable or the hook, but either way I don't want to hit Enter every time a session starts. Add that to the backlog if it's hard, otherwise just fix it in this feature, and tell me which files you touched when you're done.
+å∫ç∂ƒ©˙∆˚¬µøπœ®ß†√∑≈¥Ω¡™£¢∞§¶•ªº –≠“‘«…æ≤≥÷ÅıÇÎ´Ï˝ÓˆÔÒÂ˜Ø∏Œ‰Íˇ¨◊„˛Á¸⁄€‹›ﬁﬂ‡°·‚ —±”’»ÚÆ`¯˘¿
+áéíóú´ÁÉÍÓÚ´âêîôûˆÂÊÎÔÛˆãñõ˜ÃÑÕ˜äëïöüÿ¨ÄËÏÖÜŸ¨àèìòù`ÀÈÌÒÙ`

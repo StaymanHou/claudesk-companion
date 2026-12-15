@@ -34,7 +34,7 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
 
 ## Work Tree
 
-- [ ] Phase 1: Probe tooling, built and checked without touching the Mac  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: Probe tooling, built and checked without touching the Mac  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. That includes `check-adb-input-safety.sh` pinning the new driver: the guard before every tap, and no `input text` / `keyevent`.
   - CLI: `zsh -lc './gradlew :app:processReleaseManifest'` and the merged-manifest guard show the debug probe activity **absent from the release manifest**, and the permission allowlist unchanged (`scripts/check-manifest-permissions.sh` exits 0).
@@ -45,19 +45,19 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - CLI: `bash probes/check-probes.sh` exits 0 (hygiene: no real device or host names).
   **Alignment questions:**
   - none (no operator-held result until the sitting)
-  - [ ] P1.1 Debug probe hooks in `src/debug`: a `HidProbeActivity`, modelled on `SpeechProbeActivity` and absent from release. It takes `--es probeChords "O|D,O|T,w150,O|agent3|…"` (parsed by a small pure `ProbeChordSpec` with an allow-list: O, D, T, E, agent1–9, wN waits; anything else, ⌘↵ included, is refused), `--es probeTextB64 <base64>` with `--ei probePaceMs N`, and `--es probeMarker <ascii>` with `--ez probeReturn true`. It calls `HidHub.uiStarted()` / `uiStopped()` so the link comes up while it's in front, and goes through `HidHub.send` / `sendText`. Logs carry counts and chord names only. If a pace isn't expressible with today's items, the activity interleaves `HidItem.Wait`s, which is enough for the probe; the real `TextRun` is WP4's.  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `ProbeChordSpec` unit tests: the allow-list, refusal of ⌘↵ / ⇧⌘↵ / anything unknown, wait parsing, agent 1–9 only.  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `probes/m4wp1/ax-focus.sh` (read-only, no focus change): prints `prompt|terminal|other|unknown` plus the role and classes of Claudesk's `AXFocusedUIElement`, and with `value` prints the Prompt editor's text **length and whether it contains a given marker** (never the text itself into a committed file). Its parser is a pure function, testable on recorded output.  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `scripts/lib-mac-focus.sh` gains `mac_guard_app <AppName>`: exit 3 with what's in front unless that app is frontmost. The existing TextEdit `mac_guard` is unchanged.  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 `probes/m4wp1/drive-focus.sh dry|focus|newline|burst`:
+  - [x] P1.1 Debug probe hooks in `src/debug`: a `HidProbeActivity`, modelled on `SpeechProbeActivity` and absent from release. It takes `--es probeChords "O|D,O|T,w150,O|agent3|…"` (parsed by a small pure `ProbeChordSpec` with an allow-list: O, D, T, E, agent1–9, wN waits; anything else, ⌘↵ included, is refused), `--es probeTextB64 <base64>` with `--ei probePaceMs N`, and `--es probeMarker <ascii>` with `--ez probeReturn true`. It calls `HidHub.uiStarted()` / `uiStopped()` so the link comes up while it's in front, and goes through `HidHub.send` / `sendText`. Logs carry counts and chord names only. If a pace isn't expressible with today's items, the activity interleaves `HidItem.Wait`s, which is enough for the probe; the real `TextRun` is WP4's.
+  - [x] P1.2 `ProbeChordSpec` unit tests: the allow-list, refusal of ⌘↵ / ⇧⌘↵ / anything unknown, wait parsing, agent 1–9 only.
+  - [x] P1.3 `probes/m4wp1/ax-focus.sh` (read-only, no focus change): prints `prompt|terminal|other|unknown` plus the role and classes of Claudesk's `AXFocusedUIElement`, and with `value` prints the Prompt editor's text **length and whether it contains a given marker** (never the text itself into a committed file). Its parser is a pure function, testable on recorded output.
+  - [x] P1.4 `scripts/lib-mac-focus.sh` gains `mac_guard_app <AppName>`: exit 3 with what's in front unless that app is frontmost. The existing TextEdit `mac_guard` is unchanged.
+  - [x] P1.5 `probes/m4wp1/drive-focus.sh dry|focus|newline|burst`:
     - `_mac_greenlit` first.
     - `focus <tile> <state> <candidate>` sends one candidate, reads `ax-focus.sh`, and types the marker only on `prompt`.
     - `newline` sends the marker with a Return in the Prompt editor and checks the AX value is two lines and that CC's turn count didn't change (the scratch session's transcript line count, read-only).
     - `burst [paceMs]` types the corpus into a scratch TextEdit and diffs it.
     - Steps are separate subcommands, so the agent reads each result before the next.
-    - Every phone tap goes through the guards, and the dry run is used where possible.  <!-- status: NOT-STARTED -->
-  - [ ] P1.6 `probes/m4wp1/burst-corpus.txt` (≥ 1,500 characters: the WP1 corpus lines, prose of the operator's prompt style from `probes/wp4/assets/dictation-prompts.txt`, the whole Option layer, several lines, no emoji) + a burst diff (extend `probes/wp1/diff-corpus.sh` with a `--exact` mode, or a sibling `diff-burst.py`) that reports dropped, doubled and swapped characters by position.  <!-- status: NOT-STARTED -->
-  - [ ] P1.7 `probes/m4wp1/test-drive-focus.sh`: stub binaries for `osascript` / `adb` / `open` and recorded AX samples. It pins the greenlight-first rule, the Claudesk guard, the chord allow-list and the parser.  <!-- status: NOT-STARTED -->
+    - Every phone tap goes through the guards, and the dry run is used where possible.
+  - [x] P1.6 `probes/m4wp1/burst-corpus.txt` (≥ 1,500 characters: the WP1 corpus lines, prose of the operator's prompt style from `probes/wp4/assets/dictation-prompts.txt`, the whole Option layer, several lines, no emoji) + a burst diff (extend `probes/wp1/diff-corpus.sh` with a `--exact` mode, or a sibling `diff-burst.py`) that reports dropped, doubled and swapped characters by position.
+  - [x] P1.7 `probes/m4wp1/test-drive-focus.sh`: stub binaries for `osascript` / `adb` / `open` and recorded AX samples. It pins the greenlight-first rule, the Claudesk guard, the chord allow-list and the parser.
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -82,12 +82,15 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (debug probe hooks)
-- **Blocked:** Phase 2 waits on the operator's greenlight for a ~5 min Mac sitting (asked at P2.1, not before).
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto
+- **Blocked:** Phase 2 waits on the operator's greenlight for a ~5 min Mac sitting (asked at P2.1, not before). **The phone's Bluetooth was off on 2026-12-15** (`bluetooth_on=0`, debug HID state `Error(BluetoothOff)`): the operator turns it on before the sitting.
 - **Unvisited:** Phase 2
-- **Open discoveries:** none
+- **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS (backlog)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+[SURFACED-2026-12-15] Phase 1 / P1.5 — `adb logcat -d` marks by line count skip new lines once a busy phone's ring buffer wraps (the first dry run failed every wait). drive-focus.sh marks by the phone's clock (`logcat -T`); `probes/m3wp4/drive-unlock.sh` still marks by line count → SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS.
+[SURFACED-2026-12-15] Phase 1 / P1.1 — two Android launch facts, fixed in the probe and worth a CLAUDE.md line at finalize: (a) `am start` to a standard activity already in front only brings it forward and drops the new extras ("intent has been delivered to currently running top-most instance", no onNewIntent), so the probe is `singleTop`; (b) after `adb install -r` the Pixel relaunches the top activity without its extras (package-update flow), swallowing the first intent, so the probe starts the debug HID service only on an explicit `hidDryRun false` and the driver retries its first intent once.
+[SURFACED-2026-12-15] Problem Statement / readback — `screencapture -x` fails without Screen Recording permission; Claudesk's AX tree (System Events, read-only, works with Claudesk in the background) gives the focused element and the Prompt editor's value length instead. Built as planned.

@@ -1,0 +1,47 @@
+front	1
+el	0	AXWindow		-	
+el	1	AXGroup		-	
+el	2	AXGroup		-	
+el	3	AXScrollArea		F	
+el	4	AXWebArea		F	
+el	5	AXButton	.filmstrip-collapse-toggle	-	
+el	5	AXButton	.filmstrip-tile.filmstrip-tile--active	-	tile=scratch
+el	5	AXButton	.filmstrip-tile	-	
+el	5	AXButton	.filmstrip-tile	-	
+el	5	AXButton	.filmstrip-tile	-	
+el	5	AXButton	.filmstrip-add	-	
+el	5	AXButton	.filmstrip-open-dashboard	-	
+el	5	AXStaticText		-	
+el	5	AXButton	.workspace-skill-btn.workspace-clear-btn	-	
+el	5	AXButton	.workspace-turn-nav-btn	-	
+el	5	AXGroup	.workspace-turn-nav-readout	-	
+el	6	AXStaticText		-	
+el	5	AXButton	.workspace-turn-nav-btn	-	
+el	5	AXCheckBox	.split-collapse-btn	-	
+el	5	AXButton	.split-cycle-btn	-	
+el	5	AXCheckBox	.split-collapse-btn	-	
+el	5	AXStaticText		-	
+el	5	AXGroup	.xterm-viewport	-	
+el	5	AXTextArea	.xterm-helper-textarea	F	
+el	5	AXGroup	.xterm-decoration-container	-	
+el	5	AXTabGroup	.right-panel-toggle	-	
+el	6	AXRadioButton	.panel-tab	-	
+el	6	AXRadioButton	.panel-tab.is-active	-	
+el	6	AXRadioButton	.panel-tab	-	
+el	6	AXRadioButton	.panel-tab	-	
+el	6	AXButton	.panel-launch	-	
+el	6	AXButton	.panel-launch	-	
+el	6	AXButton	.panel-launch	-	
+el	6	AXButton	.panel-launch	-	
+el	6	AXButton	.panel-launch	-	
+el	5	AXGroup	.right-panel-slot.right-panel-slot--prompt	-	
+el	6	AXGroup	.prompt-panel	-	
+el	7	AXGroup	.cm-editor	-	
+el	8	AXTextArea	.cm-content	-	len=0 lines=0 marker=0
+el	7	AXGroup	.prompt-actions	-	
+el	1	AXButton		-	
+el	1	AXButton		-	
+el	2	AXGroup		-	
+el	3	AXGroup		-	
+el	1	AXButton		-	
+el	1	AXStaticText		-	

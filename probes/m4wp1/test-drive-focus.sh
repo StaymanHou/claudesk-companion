@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Self-test for probes/m4wp1/drive-focus.sh and its pure parts, no device and no Mac: stub `adb`, `osascript`
+# and `open` go first on PATH and log every call. Pins:
+#   - every mode that touches the Mac refuses without MAC_GREENLIGHT=1 (exit 4) before ANY call;
+#   - the release app is refused (exit 2) before any call: the probe activity is debug-only;
+#   - claudesk_guard: another app in front, or a non-scratch workspace at center stage → exit 3, no `am start`;
+#   - a starting state that isn't reached sends no candidate;
+#   - with the guard satisfied, every `am start` is preceded by an accessibility read (the guard);
+#   - ax_focus.py classifies the recorded accessibility dumps; diff_burst.py passes / fails as it should.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+drv="$here/drive-focus.sh"
+fx="$here/fixtures"
+pass=0 failn=0
+expect() { # <name> <want-exit> <got-exit> [extra-condition-result, 0 = ok]
+  if [[ "$2" == "$3" && "${4:-0}" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else
+    echo "FAIL - $1 (want exit $2, got $3${4:+, extra condition $4})"; failn=$((failn + 1)); fi
+}
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/test-drive-focus.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+bin="$scratch/bin"; mkdir -p "$bin"
+cat >"$bin/adb" <<'SH'
+#!/bin/sh
+echo "adb $*" >>"$STUB_LOG"
+case "$*" in
+  *"dumpsys window"*) echo "isKeyguardShowing=false" ;;
+  *"pm path"*) echo "package:/data/app/x/base.apk" ;;
+  *date*) echo "12-15 18:00:00.000000000" ;;
+  *logcat*) printf '%s\n' "I Companion: PROBE hidchords names=O items=1" "I Companion: PROBE hidmarker chars=5 return=false" ;;
+esac
+exit 0
+SH
+cat >"$bin/osascript" <<'SH'
+#!/bin/sh
+echo "osascript $*" >>"$STUB_LOG"
+case "$*" in
+  *"-l JavaScript"*) cat "$AX_FIXTURE" ;;   # ax-dump.js: a recorded dump
+  *frontmost*) echo "$FRONT_APP" ;;          # _mac_front
+esac
+exit 0
+SH
+printf '#!/bin/sh\necho "open $*" >>"$STUB_LOG"\nexit 0\n' >"$bin/open"
+chmod +x "$bin"/*
+export STUB_LOG="$scratch/calls.log"
+run() { env -u MAC_GREENLIGHT PATH="$bin:/usr/bin:/bin" bash "$drv" "$@" >"$scratch/out" 2>&1; }
+glrun() { env MAC_GREENLIGHT=1 PATH="$bin:/usr/bin:/bin" bash "$drv" "$@" >"$scratch/out" 2>&1; }
+D=com.claudesk.companion.debug
+
+# --- greenlight first
+for m in setup focus newline clear burst; do
+  : >"$STUB_LOG"; run "$m" "$D" "$scratch/o" A - O; rc=$?
+  [[ ! -s "$STUB_LOG" ]]; expect "$m without MAC_GREENLIGHT: exit 4 and no adb / osascript / open call" 4 $rc $?
+done
+grep -q greenlight "$scratch/out"; expect "the refusal says to ask for a greenlight" 0 $?
+
+# --- debug app only
+: >"$STUB_LOG"; run dry com.claudesk.companion "$scratch/o"; rc=$?
+[[ ! -s "$STUB_LOG" ]]; expect "the release app: exit 2, nothing called" 2 $rc $?
+: >"$STUB_LOG"; run bogus "$D" "$scratch/o"; rc=$?
+[[ ! -s "$STUB_LOG" ]]; expect "an unknown mode: usage (exit 2), nothing called" 2 $rc $?
+
+# --- claudesk_guard
+export AX_FIXTURE="$fx/ax-prompt.txt"
+: >"$STUB_LOG"; FRONT_APP="Google Chrome" glrun focus "$D" "$scratch/o" C - O; rc=$?
+! grep -q 'am start' "$STUB_LOG"; expect "another app in front: exit 3, no am start" 3 $rc $?
+sed 's/tile=scratch/tile=other/' "$fx/ax-prompt.txt" >"$scratch/ax-prompt-other.txt"   # Prompt focused, another workspace
+export AX_FIXTURE="$scratch/ax-prompt-other.txt"
+: >"$STUB_LOG"; FRONT_APP=claudesk glrun focus "$D" "$scratch/o" C - O; rc=$?
+! grep -q 'am start' "$STUB_LOG"; expect "Claudesk in front but not a scratch workspace: exit 3, no am start" 3 $rc $?
+
+# --- a starting state that isn't reached sends nothing
+export AX_FIXTURE="$fx/ax-prompt-front-cc-focused.txt"   # scratch, Prompt in front, CC focused (= state A)
+: >"$STUB_LOG"; FRONT_APP=claudesk glrun focus "$D" "$scratch/o" C - O; rc=$?
+! grep -q 'am start' "$STUB_LOG"; expect "state C asked, state A found: exit 1, no candidate sent" 1 $rc $?
+
+# --- guard satisfied: every am start follows an accessibility read
+export AX_FIXTURE="$fx/ax-prompt.txt"   # scratch, Prompt editor focused, marker=1
+: >"$STUB_LOG"; FRONT_APP=claudesk glrun focus "$D" "$scratch/o" C - O; rc=$?
+n_am=$(grep -c 'am start' "$STUB_LOG")
+guarded=$(awk '/osascript -l JavaScript/ { ax = 1 } /am start/ { if (!ax) bad = 1; ax = 0 } END { print bad ? 1 : 0 }' "$STUB_LOG")
+expect "state C + O: exit 0, candidate and marker sent ($n_am am start), each after a guard read" 0 $rc "$( [[ $n_am == 2 && $guarded == 0 ]] && echo 0 || echo 1)"
+grep -q 'probeChords O' "$STUB_LOG" && grep -q 'probeMarker wp1-C-O-' "$STUB_LOG"; expect "the candidate and a marker without Return went out" 0 $?
+! grep -q 'probeReturn' "$STUB_LOG"; expect "a focus step never sends a Return" 0 $?
+
+# --- ax_focus.py on the recorded dumps
+ax() { python3 -I "$here/ax_focus.py" <"$fx/$1"; }
+[[ "$(ax ax-cc.txt)" == "front=1 tile=other focus=cc slot=editor prompt_len=- prompt_lines=- marker=-" ]]; expect "ax: CC pane focused, Editor in front (the live dump)" 0 $?
+[[ "$(ax ax-prompt.txt)" == "front=1 tile=scratch focus=prompt slot=prompt prompt_len=21 prompt_lines=2 marker=1" ]]; expect "ax: Prompt editor focused, marker present" 0 $?
+[[ "$(ax ax-prompt-front-cc-focused.txt)" == *"focus=cc slot=prompt"* ]]; expect "ax: Prompt in front but CC focused (state A)" 0 $?
+[[ "$(ax ax-terminal-panel.txt)" == *"focus=terminal-panel slot=terminal"* ]]; expect "ax: the Terminal panel's terminal is not the CC pane" 0 $?
+ax ax-no-window.txt >/dev/null; expect "ax: no window → exit 2" 2 $?
+
+# --- diff_burst.py
+c="$here/burst-corpus.txt"
+python3 -I "$here/diff_burst.py" "$c" "$c" >"$scratch/d"; expect "diff: the corpus against itself → PASS" 0 $?
+python3 -I - "$c" "$scratch/bad.txt" <<'PY'
+import sys
+t = open(sys.argv[1], encoding="utf-8").read()
+t = t[:100] + t[101:]            # one dropped character
+t = t[:500] + t[500] + t[500:]   # one doubled character
+open(sys.argv[2], "w", encoding="utf-8").write(t)
+PY
+python3 -I "$here/diff_burst.py" "$c" "$scratch/bad.txt" >"$scratch/d"; rc=$?
+grep -q 'dropped=1 doubled=1 inserted=0 replaced=0' "$scratch/d"; expect "diff: one dropped + one doubled → FAIL naming both" 1 $rc $?
+printf '%s' "$(cat "$c")" | tr '\n' '\r' >"$scratch/cr.txt"
+python3 -I "$here/diff_burst.py" "$c" "$scratch/cr.txt" >/dev/null; expect "diff: CR line ends and no final newline (TextEdit) → PASS" 0 $?
+
+echo "test-drive-focus: $pass passed, $failn failed"
+[[ $failn -eq 0 ]]

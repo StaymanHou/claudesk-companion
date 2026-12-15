@@ -114,29 +114,6 @@ dry() {
 }
 
 # ---------------------------------------------------------------- mac: types on the Mac (greenlight)
-settled() { # wait until the scratch document's text stops changing (2 s unchanged, at most <secs>)
-  local last="" now _ same=0
-  for _ in $(seq 1 "$1"); do
-    sleep 1; now="$(mac_scratch_text)"
-    if [[ -n "$now" && "$now" == "$last" ]]; then same=$((same + 1)); [[ $same -ge 2 ]] && return 0; else same=0; fi
-    last="$now"
-  done
-  return 1
-}
-
-mac_subst_off() { # best effort: the scratch document's Edit → Substitutions items off (per document, as in WP1)
-  osascript >/dev/null 2>&1 <<'AS'
-tell application "System Events" to tell process "TextEdit"
-  set m to menu 1 of menu item "Substitutions" of menu "Edit" of menu bar 1
-  repeat with nm in {"Smart Quotes", "Smart Dashes", "Text Replacement"}
-    if exists menu item nm of m then
-      if value of attribute "AXMenuItemMarkChar" of menu item nm of m is not missing value then click menu item nm of m
-    end if
-  end repeat
-end tell
-AS
-}
-
 macrun() {
   local corpus="$out/corpus-m2wp4.txt" typed="$out/typed.txt" first xy _ copy
   trap 'log_stop; osascript -e "tell application \"TextEdit\" to close (every document whose name starts with \"m2wp4-\") saving no" >/dev/null 2>&1' EXIT
@@ -164,7 +141,7 @@ macrun() {
   fi
   hid_tap "$pkg" $xy
   # ~500 keys at ~24 ms each: wait for the typing to finish, not for a line count.
-  settled 60 || no "the scratch document was still changing after 60 s"
+  mac_scratch_settled 60 || no "the scratch document was still changing after 60 s"
   mac_scratch_text >"$typed"
   head -n 8 "$corpus" >"$out/corpus8.txt"; head -n 8 "$typed" >"$out/typed8.txt"
   "$root/probes/wp1/diff-corpus.sh" "$out/corpus8.txt" "$out/typed8.txt" | tee "$out/diff.txt"
@@ -187,7 +164,7 @@ macrun() {
   ui; hid_tap "$pkg" $(at "$pkg" "⌘ off"); ui; hid_tap "$pkg" $(at "$G" c); sleep 0.5
   mac_focus_scratch "$root/tmp/m2wp4-pasted.txt" || { no "second scratch document didn't come to the front"; return; }
   ui; hid_tap "$pkg" $(at "$pkg" "⌘ off"); ui; hid_tap "$pkg" $(at "$G" v)
-  settled 20 || no "the pasted document was still changing after 20 s"
+  mac_scratch_settled 20 || no "the pasted document was still changing after 20 s"
   [[ "$(mac_scratch_text)" == "$copy" ]] && ok "⌘A ⌘C, then ⌘V into a new document: identical text" || no "⌘V'd text differs from the copied text"
 }
 

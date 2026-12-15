@@ -22,6 +22,15 @@
 #       and EXITS THE SCRIPT with code 3, so the phone sends nothing.
 #   mac_scratch_text
 #       Prints the scratch document's current text (unsaved edits included).
+#   mac_scratch_settled <secs>
+#       (M4 WP1, moved from drive-keyboard.sh) Waits until the scratch document's text is non-empty and
+#       unchanged for 2 s, checking once a second for at most <secs>. Non-zero if it never settles.
+#   mac_subst_off
+#       (moved from drive-keyboard.sh) Best effort, needs UI scripting: turns the scratch document's
+#       Edit → Substitutions (smart quotes, smart dashes, text replacement) off. Non-zero if it can't.
+#   mac_guard_app <AppName>
+#       (M4 WP1) Returns if <AppName> is the Mac's frontmost app (case-blind). Otherwise prints what is in front and EXITS
+#       THE SCRIPT with code 3, so the phone sends nothing. Read-only.
 #   hid_tap <pkg> <x> <y>
 #       mac_guard, then the phone-side guard (lib-adb-guard.sh), then the tap.
 #   hid_move <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
@@ -76,6 +85,39 @@ mac_guard() {
 
 mac_scratch_text() {
   osascript -e "tell application \"TextEdit\" to get text of document \"$MAC_SCRATCH_NAME\"" 2>/dev/null
+}
+
+mac_scratch_settled() { # <secs>
+  local last="" now _ same=0
+  for _ in $(seq 1 "$1"); do
+    sleep 1; now="$(mac_scratch_text)"
+    if [[ -n "$now" && "$now" == "$last" ]]; then same=$((same + 1)); [[ $same -ge 2 ]] && return 0; else same=0; fi
+    last="$now"
+  done
+  return 1
+}
+
+mac_subst_off() { # best effort (UI scripting): the scratch document's Edit → Substitutions items off
+  osascript >/dev/null 2>&1 <<'AS'
+tell application "System Events" to tell process "TextEdit"
+  set m to menu 1 of menu item "Substitutions" of menu "Edit" of menu bar 1
+  repeat with nm in {"Smart Quotes", "Smart Dashes", "Text Replacement"}
+    if exists menu item nm of m then
+      if value of attribute "AXMenuItemMarkChar" of menu item nm of m is not missing value then click menu item nm of m
+    end if
+  end repeat
+end tell
+AS
+}
+
+mac_guard_app() { # <AppName>
+  local f
+  f="$(_mac_front)"
+  # Process names differ in case from app names (Claudesk's process is "claudesk"), so compare case-blind.
+  if [[ "$(tr '[:upper:]' '[:lower:]' <<<"${f%%|*}")" != "$(tr '[:upper:]' '[:lower:]' <<<"$1")" ]]; then
+    echo "ABORT: the Mac's frontmost app is not $1 ($f); the phone sent nothing" >&2
+    exit 3
+  fi
 }
 
 hid_tap() { # <pkg> <x> <y>

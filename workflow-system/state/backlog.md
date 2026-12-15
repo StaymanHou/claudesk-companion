@@ -21,6 +21,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS
+- **Source:** feature:build (M4 WP1 Phase 1)
+- **Target level:** product:wbs (a small paydown task)
+- **Type:** bug
+- **Summary:** `probes/m3wp4/drive-unlock.sh` marks the phone's log by line count (`mark() { dump | wc -l; }`, `since() { dump | tail -n +N; }` over `adb logcat -d`). Once a busy phone's ring buffer wraps (minutes), old lines drop, the count shrinks, and `since` skips the new lines, so a wait times out or an absence check passes vacuously.
+- **Context:** M4 WP1's driver had the same shape and failed every wait on its first dry run (2026-12-15); it now marks by the phone's clock: `adb shell "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18`, then `adb logcat -d -s 'Companion:*' -T "$mark"`.
+- **Suggested action:** switch drive-unlock.sh's `mark`/`since` to the clock form (copy from `probes/m4wp1/drive-focus.sh`), and pin it in its self-test. Consider amending CLAUDE.md's "mid-run log assertions read the phone's buffer" rule with "mark by time (`-T`), not line count".
+- **Priority:** medium
+- **Status:** pending
+
 ## SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS
 - **Source:** operator (2026-12-15, session restore)
 - **Target level:** product:roadmap (a later milestone, or a small feature after M4)

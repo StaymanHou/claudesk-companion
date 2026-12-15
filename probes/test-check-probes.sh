@@ -215,6 +215,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m2wp6/test-soak.sh" >/dev/null; expect "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)" 0 $?
 "$here/m4wp2/test-score-all.sh" >/dev/null; expect "m4wp2: test-score-all.sh passes (matrix table + product-term misses)" 0 $?
 "$here/m4wp2/test-run-probe.sh" >/dev/null; expect "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once)" 0 $?
+"$here/m4wp1/test-drive-focus.sh" >/dev/null; expect "m4wp1: test-drive-focus.sh passes (greenlight first, Claudesk scratch guard, AX parser, burst diff)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
 fresh; run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 on the real tree passes" 0 $?

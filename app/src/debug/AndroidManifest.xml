@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only. M4 WP2's speech probe: its own activity, so a probe run never starts the debug app's
-     HID service (MainActivity does), and the release app keeps the Mac link. Exported so `adb shell am start`
-     can reach it; the release APK doesn't contain it. API 33+ only (tools:targetApi): it only runs on the Pixel. -->
+<!-- Debug builds only; the release APK contains neither activity. Exported so `adb shell am start` can reach them.
+     M4 WP2's speech probe: its own activity, so a probe run never starts the debug app's HID service (MainActivity
+     does), and the release app keeps the Mac link. API 33+ only (tools:targetApi): it only runs on the Pixel.
+     M4 WP1's HID probe (probes/m4wp1/drive-focus.sh): sends allow-listed chords, a marker and a burst through
+     HidHub from intent extras. It DOES start the debug HID service, so stop the release app's link first. singleTop:
+     each `am start` must reach onNewIntent (a standard activity in front only comes to the front, dropping the extras). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application>
@@ -9,5 +12,9 @@
             android:name=".debugprobe.SpeechProbeActivity"
             android:exported="true"
             tools:targetApi="tiramisu" />
+        <activity
+            android:name=".debugprobe.HidProbeActivity"
+            android:exported="true"
+            android:launchMode="singleTop" />
     </application>
 </manifest>
