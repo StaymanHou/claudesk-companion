@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Runtime Registry
@@ -25,9 +25,11 @@ updated: 2026-12-13
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 146s (2026-12-13), all guard self-tests (80), M4 WP2 Phase 2 codify (a 268s run before the m4wp2-p2 guard cached its re-scoring).
-- **Use timeout:** 279000
+- **Last:** 196s (2026-12-15), all guard self-tests (81), M4 WP1 Phase 1 codify.
+- **Use timeout:** 354000
 - **History:**
+  - 196s — 2026-12-15
+  - 192s — 2026-12-15
   - 146s — 2026-12-13
   - 268s — 2026-12-13 (uncached m4wp2-p2 guard)
   - 117s — 2026-12-13

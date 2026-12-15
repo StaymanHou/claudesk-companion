@@ -54,10 +54,13 @@ done
 ! grep -Eq 'storePassword *= *"' "$b"; ok "release: no literal password in the build file" $?
 ! grep -Eq '^[^#]*CLAUDESK_RELEASE' gradle.properties; ok "release: no CLAUDESK_RELEASE_* setting in the repo's gradle.properties" $?
 
-# M4 WP2: the debug speech probe stays isolated, and the recognizer stays visible.
-dbg=app/src/debug/java
-dbgcode="$(grep -rhvE '^\s*(//|/?\*)' "$dbg")"
-! grep -Eq 'companion\.hid|HidHub|HidService' <<<"$dbgcode"; ok "debug probe: no HID code (a probe run never touches the Mac link)" $?
+# M4 WP2: the debug speech probe stays isolated, and the recognizer stays visible. Scoped to the speech probe's
+# own files: since M4 WP1, src/debug also holds the HID probe (HidProbeActivity, ProbeChordSpec), which sends
+# HID input on purpose, only from probes/m4wp1/drive-focus.sh.
+dbg=app/src/debug/java/com/claudesk/companion/debugprobe
+dbgcode="$(cat "$dbg"/SpeechProbe*.kt "$dbg"/AudioFeeder.kt "$dbg"/ProbeLog.kt | grep -vE '^\s*(//|/?\*)')"
+[[ -n "$dbgcode" ]] && ! grep -Eq 'companion\.hid|HidHub|HidService' <<<"$dbgcode"; ok "debug speech probe: no HID code (a speech probe run never touches the Mac link)" $?
+grep -q 'HidProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'HidProbe' "$m"; ok "debug HID probe (M4 WP1): declared in the debug manifest only" $?
 ! grep -rq 'debugprobe' app/src/main; ok "debug probe: nothing in src/main references it (release never ships it)" $?
 grep -q 'SpeechProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'SpeechProbe' "$m"; ok "debug probe: declared in the debug manifest only" $?
 queries="$(awk '/<queries>/,/<\/queries>/' "$m")"

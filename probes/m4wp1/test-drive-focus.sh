@@ -82,6 +82,28 @@ expect "state C + O: exit 0, candidate and marker sent ($n_am am start), each af
 grep -q 'probeChords O' "$STUB_LOG" && grep -q 'probeMarker wp1-C-O-' "$STUB_LOG"; expect "the candidate and a marker without Return went out" 0 $?
 ! grep -q 'probeReturn' "$STUB_LOG"; expect "a focus step never sends a Return" 0 $?
 
+# --- structural pins from the Phase 1 build (2026-12-15)
+# Log marks by the phone's clock: a line-count mark over `logcat -d` skips new lines once the ring buffer wraps.
+grep -q "logcat -d -s 'Companion:\*' -T" "$drv" && ! grep -qE 'logs \| wc -l|tail -n "\+' "$drv"; expect "the driver marks the log by time (-T), not by line count" 0 $?
+# singleTop: `am start` to a standard activity already in front drops the new extras (no onNewIntent).
+python3 -I - "$here/../../app/src/debug/AndroidManifest.xml" <<'PY'; expect "HidProbeActivity is singleTop in the debug manifest" 0 $?
+import sys, xml.etree.ElementTree as ET
+A = "{http://schemas.android.com/apk/res/android}"
+acts = [a for a in ET.parse(sys.argv[1]).iter("activity") if a.get(A + "name", "").endswith("HidProbeActivity")]
+sys.exit(0 if len(acts) == 1 and acts[0].get(A + "launchMode") == "singleTop" else 1)
+PY
+# The debug HID service starts only on an explicit live intent, never in onStart (a bare relaunch).
+act="$here/../../app/src/debug/java/com/claudesk/companion/debugprobe/HidProbeActivity.kt"
+python3 -I - "$act" <<'PY'; expect "HidProbeActivity starts HidService only from startLink(), called on hidDryRun=false" 0 $?
+import re, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+on_start = re.search(r"override fun onStart\(\) \{(.*?)\n    \}", src, re.S).group(1)
+ok = ("HidService.start" not in on_start
+      and src.count("HidService.start(") == 1
+      and re.search(r"if \(!HidHub\.debugDryRun\) startLink\(\)", src) is not None)
+sys.exit(0 if ok else 1)
+PY
+
 # --- ax_focus.py on the recorded dumps
 ax() { python3 -I "$here/ax_focus.py" <"$fx/$1"; }
 [[ "$(ax ax-cc.txt)" == "front=1 tile=other focus=cc slot=editor prompt_len=- prompt_lines=- marker=-" ]]; expect "ax: CC pane focused, Editor in front (the live dump)" 0 $?
