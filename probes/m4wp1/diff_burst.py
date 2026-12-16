@@ -9,7 +9,14 @@ differences show). A replacement matching a known macOS text substitution (smart
 as `substitution`, not HID loss. A dropped character equal to a neighbour is still `dropped`; an extra
 copy of an adjacent character is `doubled`, any other extra character `inserted`.
 Exit codes: 0 PASS, 1 FAIL, 2 usage.
+
+TextEdit also auto-corrects whole words even with Substitutions off ("Correct Spelling Automatically" and
+line-start capitalisation; the 2026-12-15 sitting saw logcat → logical, keystore → keystone, the → The). So when
+every line has the same number of words and each differing pair is two plain words (letters and apostrophes),
+the result is `PASS-AUTOCORRECT chars=N words=W` (exit 0) with each pair listed: no key was lost or doubled over
+HID, TextEdit rewrote words. Any other difference is still FAIL.
 """
+import re
 import difflib
 import sys
 
@@ -55,6 +62,43 @@ def diff(exp, got):
     return exp == got, len(exp), counts, out
 
 
+WORD = re.compile(r"[A-Za-z']+")
+
+
+def hid_shaped(x, y):
+    """y is x with one key lost or one key repeated: what an HID drop looks like (keys are never swapped)."""
+    if len(y) == len(x) - 1:
+        return any(x[:i] + x[i + 1 :] == y for i in range(len(x)))
+    if len(y) == len(x) + 1:
+        return any(y[:i] + y[i + 1 :] == x and y[i] in (y[i - 1 : i] + y[i + 1 : i + 2]) for i in range(len(y)))
+    return False
+
+
+def autocorrect_only(exp, got):
+    """The word pairs TextEdit rewrote, or None if any difference isn't a whole-word swap."""
+    el, gl = norm(exp).split("\n"), norm(got).split("\n")
+    if len(el) != len(gl):
+        return None
+    pairs = []
+    for n, (a, b) in enumerate(zip(el, gl), 1):
+        wa, wb = a.split(" "), b.split(" ")
+        if len(wa) != len(wb):
+            return None
+        for x, y in zip(wa, wb):
+            if x == y:
+                continue
+            # Strip shared leading/trailing punctuation, then both cores must be plain words.
+            core = lambda t: t.strip(".,;:!?\"()")
+            if x[: len(x) - len(x.lstrip(".,;:!?\"()"))] != y[: len(y) - len(y.lstrip(".,;:!?\"()"))]:
+                return None
+            if not (WORD.fullmatch(core(x)) and WORD.fullmatch(core(y))):
+                return None
+            if hid_shaped(core(x), core(y)):
+                return None  # a lost or repeated key inside a word is HID loss, not auto-correct
+            pairs.append(f"  autocorrect line {n}: {core(x)!r} -> {core(y)!r}")
+    return pairs
+
+
 def main(argv):
     if len(argv) != 3:
         print(__doc__.strip().split("\n")[2], file=sys.stderr)
@@ -68,6 +112,11 @@ def main(argv):
     same, n, counts, lines = diff(exp, got)
     if same:
         print(f"PASS chars={n}")
+        return 0
+    ac = autocorrect_only(exp, got)
+    if ac:
+        print(f"PASS-AUTOCORRECT chars={n} words={len(ac)}")
+        print("\n".join(ac))
         return 0
     print(f"FAIL chars={n} " + " ".join(f"{k}={v}" for k, v in counts.items()))
     print("\n".join(lines))

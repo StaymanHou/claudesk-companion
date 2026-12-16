@@ -7,7 +7,7 @@
 //   front	<1|0>                          Claudesk is the frontmost app
 //   el	<depth>	<role>	<.classes>	<F|->	[extra]
 // [extra] is set on two kinds of element only, and never carries text:
-//   - the active filmstrip tile: tile=<scratch|other> (its title starts with "scratch-" or not);
+//   - the active filmstrip tile: tile=<scratch|other> (its workspace name, AXHelp, starts with "scratch-" or not);
 //   - a CodeMirror content element (.cm-content): len=<chars> lines=<n> marker=<1|0>.
 // Workspace names and editor text stay on the Mac: only lengths, counts and booleans are printed.
 // Heavy subtrees (file tree, terminal viewport, editor lines) are not descended into.
@@ -32,7 +32,8 @@ function run(argv) {
     try { focused = el.focused(); } catch (e) {}
     let extra = '';
     if (classes.indexOf('filmstrip-tile--active') >= 0) {
-      const t = String(attr(el, 'AXTitle') || attr(el, 'AXDescription') || '');
+      // The tile's AXHelp is the workspace name ("scratch-a"); its title is "Switch to <name>".
+      const t = String(attr(el, 'AXHelp') || String(attr(el, 'AXTitle') || '').replace(/^Switch to /, ''));
       extra = 'tile=' + (/^scratch-/.test(t) ? 'scratch' : 'other');
     } else if (classes.split('.').indexOf('cm-content') >= 0) {
       const v = String(attr(el, 'AXValue') || '');

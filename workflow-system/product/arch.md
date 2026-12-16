@@ -81,7 +81,7 @@ flowchart LR
   | Action | Hotkey |
   |---|---|
   | `focusWorkspace(n)` | ⌘⇧1–⌘⇧9 (promote the Nth filmstrip tile) |
-  | `focusPrompt()` | ⌘⇧O-based sequence chosen by M4 probe 1 (a bare ⌘⇧O doesn't refocus a Prompt panel already in front; see "Milestone 4 design detail") |
+  | `focusPrompt()` | ⌘⇧D, ⌘⇧O (chosen by M4 WP1, 2026-12-15: a bare ⌘⇧O doesn't refocus a Prompt panel already in front; see "Milestone 4 design detail") |
   | `sendPrompt()` | ⌘↵ |
   | `deliverText(text)` | `focusPrompt()` then one `HidItem.TextRun` |
 
@@ -279,7 +279,7 @@ Scope: **Companion mode.** It has agent keys 1–9, Prompt, Send, arrows, Enter,
 | Action | Sequence |
 |---|---|
 | `focusWorkspace(n)` | ⌘⇧n (1–9). Claudesk then focuses that workspace's CC terminal, so the nav keys answer CC menus directly. |
-| `focusPrompt()` | **the sequence chosen by probe 1** |
+| `focusPrompt()` | **⌘⇧D, ⌘⇧O**, no wait (chosen by WP1, 2026-12-15; works from CC-focused, another-panel and Prompt-focused states; a remote Prompt-only workspace is not covered, so Deliver's copy names the assumption; `probes.md` §M4 WP1) |
 | `sendPrompt()` | ⌘↵ (only works while the Prompt panel is in front; Claudesk ignores it elsewhere) |
 | `deliverText(text)` | `focusPrompt()`, then one `HidItem.TextRun` (below). Never followed by ⌘↵. |
 | `arrow(dir)`, `enter()`, `escape()` | the bare keys |
@@ -289,7 +289,7 @@ All sequences are pure and unit-tested (arch → "Pure logic stays pure"). Compa
 ### `HidItem.TextRun` (`hid/`): long text as one stoppable item
 - **Why:** `HidHub.sendText` queues one `Key` item per character, which is right for Gboard's per-keystroke commits. A dictated prompt can run to thousands of characters: about 24 ms each at the M2 timing, so roughly 15 s for a median prompt and up to 3 min for the longest seen. It needs progress, a Stop, and nothing else interleaving.
 - **Shape:** like `HidItem.Secret`, one queue item typed by a shared run loop (`SecretRun`'s loop generalized to `KeyRun`).
-  - Pacing is a per-kind constant: the secret keeps 40 ms, and text uses probe 2's value.
+  - Pacing is a per-kind constant: the secret keeps 40 ms, and text uses **0 ms** (WP1, 2026-12-15: 1,749 keys at M2's timing arrived with none lost or repeated; `probes.md` §M4 WP1).
   - It stops at the first failed `sendReport`.
   - It checks a **cancel flag** between keys.
   - It reports progress (`typed / total`) on a `StateFlow` and finishes exactly once (`Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`).

@@ -124,6 +124,13 @@ open(sys.argv[2], "w", encoding="utf-8").write(t)
 PY
 python3 -I "$here/diff_burst.py" "$c" "$scratch/bad.txt" >"$scratch/d"; rc=$?
 grep -q 'dropped=1 doubled=1 inserted=0 replaced=0' "$scratch/d"; expect "diff: one dropped + one doubled → FAIL naming both" 1 $rc $?
+sed -e '1s/^the /The /' -e 's/logcat/logical/' "$c" >"$scratch/ac.txt"
+python3 -I "$here/diff_burst.py" "$c" "$scratch/ac.txt" >"$scratch/d"; rc=$?
+grep -q '^PASS-AUTOCORRECT chars=1708 words=2' "$scratch/d"; expect "diff: TextEdit whole-word auto-correct (the → The, logcat → logical) → PASS-AUTOCORRECT" 0 $rc $?
+sed -e 's/quick brown/quck brown/' "$c" >"$scratch/lost.txt"
+python3 -I "$here/diff_burst.py" "$c" "$scratch/lost.txt" >/dev/null; expect "diff: a key lost inside a word (quick → quck) is still FAIL, not auto-correct" 1 $?
+sed -e 's/quick brown/quickk brown/' "$c" >"$scratch/dup.txt"
+python3 -I "$here/diff_burst.py" "$c" "$scratch/dup.txt" >/dev/null; expect "diff: a key repeated inside a word (quick → quickk) is still FAIL" 1 $?
 printf '%s' "$(cat "$c")" | tr '\n' '\r' >"$scratch/cr.txt"
 python3 -I "$here/diff_burst.py" "$c" "$scratch/cr.txt" >/dev/null; expect "diff: CR line ends and no final newline (TextEdit) → PASS" 0 $?
 

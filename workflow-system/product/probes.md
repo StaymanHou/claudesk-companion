@@ -491,6 +491,40 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 
 **Operator report (2026-12-15): go, final.** The operator: "both good" (M2 and M3). The Mac last booted 2026-12-15 17:03. The phone's log no longer held that run's `prompt result=` / `HID secret:` lines, so the WP1 and WP5 verdicts rest on the operator's word, as planned.
 
+## M4 WP1: Prompt focus and long HID text runs (2026-12-15)
+
+**Questions (WBS M4 WP1):** which chord sequence leaves the caret in Claudesk's Prompt editor from every starting state? Is a plain Return there a newline, not Send? Does a ~1,500-character burst arrive intact at M2's key timing?
+
+**Method:** one greenlit Mac sitting of about 5 min (operator, 2026-12-15 18:57–19:02), the production Claudesk app, the `scratch-a` workspace at center stage.
+- Input came from the debug app's `HidProbeActivity` over the M2 link, driven by `am start` extras (`probes/m4wp1/drive-focus.sh`): no taps and no Gboard. Its allow-list refuses ⌘↵, ⇧⌘↵ and Return as chords.
+- **Readback:** Claudesk's accessibility tree, read-only through System Events (`probes/m4wp1/ax-focus.sh`). It gives the focused element (CodeMirror's `.cm-content` inside the Prompt slot vs the CC pane's xterm textarea), the front panel and the Prompt editor's value length and line count. It never gives text. `screencapture -x` isn't available, because the agent has no Screen Recording permission.
+- **Guard:** before every send, the driver checks that Claudesk is in front and that the active tile's workspace name (its AXHelp) starts with `scratch-`.
+- A marker was typed only after the tree showed the Prompt editor focused, and then read back from the editor's value. Nothing was ever typed into a CC input line.
+
+**Focus results** (`tmp/m4wp1-sitting/results.tsv`, gitignored):
+
+| Starting state | How it was built | ⌘⇧D, ⌘⇧O | ⌘⇧O alone |
+|---|---|---|---|
+| A: Prompt in front, CC pane focused (right after an agent key) | ⌘⇧O, then agent key 1, then agent key 4 (scratch-a); the tree confirmed slot=prompt, focus=cc | **Prompt editor, marker landed** | **stays in the CC pane** (nothing typed) |
+| B: another panel in front (Docs) | as found | **Prompt editor, marker landed** | not run (a panel change fires `autoFocus` anyway) |
+| C: Prompt editor already focused | after B | **Prompt editor, marker landed** | not run |
+| D: a workspace whose only panel is Prompt (remote) | **not tested**: the only remote workspace open is a real project | — | — |
+
+The control reproduces the research finding: after an agent key, a bare ⌘⇧O leaves focus in Claude Code, where typed text would land in CC's own input line.
+
+**Return:** a line break in the Prompt editor, not a Send. After marker, Return, marker, the editor had more lines and still held the second marker. A Send empties the draft, so the draft being intact is the evidence that nothing was sent; the probe also can't send ⌘↵. CodeMirror's AX value doesn't count lines 1:1 (an empty editor reads as `"\n"`, and one Return added 3 separators), so the driver checks lines relatively. scratch-a has no Claude Code transcripts on disk, so the transcript-growth check had nothing to compare.
+
+**Burst:** `probes/m4wp1/burst-corpus.txt` (1,708 characters, 15 lines: the WP1 corpus, five of the operator-style prompts and all 149 single-code-point Option-layer characters) went as one `sendText` (1,749 keys) into a scratch TextEdit document at M2's timing, with **no pace**. It took ~45 s.
+- `diff_burst.py` → `PASS-AUTOCORRECT chars=1708 words=7`. **No key was lost or repeated.** Every symbol and every Option-layer character arrived exactly.
+- The 7 differences are TextEdit's own corrections, which stay on with Substitutions off: line-start capitals (the, line ×2, indented) and spelling auto-correct (logcat → logical, keystore → keystone, Claudesk → Claude's).
+- The diff now treats a whole-word swap between plain words as auto-correct, except when it is the original word with one key lost or repeated, which is what an HID drop looks like.
+
+**Verdicts:**
+- **`focusPrompt()` = ⌘⇧D, ⌘⇧O**, with no wait. It works from states A, B and C. The Diff panel shows briefly before Prompt returns.
+- **State D (remote, Prompt-only workspace): not covered.** If ⌘⇧D has no panel to show there, ⌘⇧O changes nothing and the caret stays where it was. Per arch's outcome rule, Deliver's copy names the assumption ("Typing into the Prompt panel — click it first if the caret is elsewhere"). The Claudesk-side fix ("⌘⇧O always focuses the editor") goes into M5's `feature-request`.
+- **Return in the Prompt editor is a newline**, so a dictated draft's line breaks can be typed as Return.
+- **Text-run pace: 0 ms.** M2's timing (press, 12 ms, release, 12 ms) carried 1,749 keys intact, so WP4's `TextRun` adds no pace. Revisit only if a dogfood Deliver ever shows a lost key.
+
 ## M4 WP2: the Pixel's recognizer (2026-12-13)
 
 **Question (WBS M4 WP2):** for WP5's Dictate key, does a segmented session hold one session across pauses, how often do partials arrive, do biasing strings fix the product terms, and how do the on-device and default recognizers compare on the operator's long-prompt style?

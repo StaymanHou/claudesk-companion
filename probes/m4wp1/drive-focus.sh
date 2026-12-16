@@ -263,11 +263,16 @@ newline() {
   sleep 3
   a1="$(ax wp1-nl-two)"
   t1="$(transcript_lines "$ws")"
-  # An empty editor reads 0 lines; typing into it makes 1, so a Return adds one more on top of max(l0, 1).
-  local want=$(( (l0 > 0 ? l0 : 1) + 1 ))
-  if [[ "$(field marker "$a1")" == 1 && "$(field prompt_lines "$a1")" == "$want" ]]; then ok "Return is a newline in the Prompt editor ($a1)"; else no "Return: want $want lines with the marker ($a1)"; fi
-  if [[ "$t0" == "$t1" ]]; then ok "nothing reached Claude Code (transcripts $t0 → $t1 lines)"; else no "the transcripts grew ($t0 → $t1 lines): something was sent"; fi
-  record "newline	$a1	transcripts $t0→$t1"
+  # CodeMirror's AX value doesn't count lines 1:1 (an empty editor reads "\n"; the 2026-12-15 sitting saw one
+  # Return add 3 separators), so the check is relative: more lines than before, and the second marker is in the
+  # draft. A Send would have emptied the draft, so the marker still being there is the "not sent" evidence.
+  local l1
+  l1="$(field prompt_lines "$a1")"
+  [[ "$l1" =~ ^[0-9]+$ ]] || l1=0
+  if [[ "$(field marker "$a1")" == 1 && "$l1" -gt "$l0" ]]; then ok "Return is a line break in the Prompt editor, and the draft was kept (not sent) ($a1)"; else no "Return: want more than $l0 lines with the marker still in the draft ($a1)"; fi
+  if [[ "$t0" == 0 && "$t1" == 0 ]]; then echo "note: the workspace has no Claude Code transcripts here, so the transcript check proves nothing"
+  elif [[ "$t0" == "$t1" ]]; then ok "nothing reached Claude Code (transcripts ${t0} → ${t1} lines)"; else no "the transcripts grew (${t0} → ${t1} lines): something was sent"; fi
+  record "newline	$a1	transcripts ${t0}->${t1}"
 }
 
 clear_prompt() {
@@ -278,7 +283,10 @@ clear_prompt() {
   send_claudesk hidchords --es probeChords selall,bksp || return
   sleep 1.5
   a1="$(ax)"
-  [[ "$(field prompt_len "$a1")" == 0 ]] && ok "Prompt draft cleared" || no "Prompt draft not empty ($a1)"
+  # An empty CodeMirror editor's AX value is "\n" (length 1), seen 2026-12-15.
+  local len
+  len="$(field prompt_len "$a1")"
+  [[ "$len" =~ ^[0-9]+$ && "$len" -le 1 ]] && ok "Prompt draft cleared" || no "Prompt draft not empty ($a1)"
   record "clear	$a1"
 }
 

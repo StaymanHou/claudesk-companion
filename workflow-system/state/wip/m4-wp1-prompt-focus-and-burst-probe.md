@@ -96,19 +96,19 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - CLI: after the sitting, the scratch TextEdit documents are closed unsaved, the scratch Prompt draft is cleared (⌘A, ⌫ in the verified Prompt editor), the debug HID service is stopped (`hidDisconnect true`), and the release app is back in front with its link ready (logcat `ready`).
   **Alignment questions:**
   - (decision) If no candidate works from state A without a visible side effect (e.g. ⌘⇧D,⌘⇧O flashes the Diff panel for 150 ms): is a brief panel flash acceptable on every Deliver, or do you prefer Deliver's copy naming the assumption ("click into the Prompt panel first")? Asked only if it arises.
-  - [ ] P2.1 Ask the operator for the greenlight: ~5 min, `scratch-a` center stage in Claudesk, its tile number, and a scratch CC session idle in it.  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 Run the focus matrix (most likely winner first in A, B, C; fall back to the other candidates only where it fails), then the newline check, then the burst (and pace retries if needed).  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 Clean up (TextEdit scratch closed, Prompt draft cleared, debug HID stopped, release app in front).  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Record `probes.md` §M4 WP1. Fill in arch's `focusPrompt()` row only as "chosen by WP1: <sequence>" (WP3 and WP4 put the values into code, per WBS 1.4). Mark WP1 shipped in `wbs.md` at finalize.  <!-- status: NOT-STARTED -->
+  - [x] P2.1 Ask the operator for the greenlight: ~5 min, `scratch-a` center stage in Claudesk, its tile number, and a scratch CC session idle in it. — greenlit 2026-12-15 ("go. you can have the next 5 min"), production Claudesk, scratch-a = tile 4, Bluetooth on
+  - [x] P2.2 Run the focus matrix (most likely winner first in A, B, C; fall back to the other candidates only where it fails), then the newline check, then the burst (and pace retries if needed). — 18:57–19:02: ⌘⇧D,⌘⇧O → Prompt in A, B, C; bare ⌘⇧O from A → stays in CC; Return = line break, draft kept; burst pace 0 → PASS-AUTOCORRECT (no key lost). The guard first refused scratch-a: the tile's title is "Switch to scratch-a"; the name is AXHelp → ax-dump.js fixed in-sitting
+  - [x] P2.3 Clean up (TextEdit scratch closed, Prompt draft cleared, debug HID stopped, release app in front). — draft cleared (AX len 1 = empty CodeMirror), no TextEdit document open, `finish` → "debug HID service stopped", "release app in front, link ready"
+  - [x] P2.4 Record `probes.md` §M4 WP1. Fill in arch's `focusPrompt()` row only as "chosen by WP1: <sequence>" (WP3 and WP4 put the values into code, per WBS 1.4). Mark WP1 shipped in `wbs.md` at finalize. — probes.md §M4 WP1 written; arch rows: focusPrompt() = ⌘⇧D,⌘⇧O, TextRun pace 0 ms
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (ask the operator for the ~5 min greenlit Mac sitting)
-- **Blocked:** Phase 2's sitting needs the operator's greenlight (P2.1). **The phone's Bluetooth was off on 2026-12-15** (`bluetooth_on=0`): the operator turns it on before the sitting.
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto
+- **Blocked:** none (the Mac sitting is done; the Mac was released at 19:02)
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS (backlog)
 
@@ -124,3 +124,4 @@ Action: narrowed the pin to the speech probe's files (`SpeechProbe*.kt`, `AudioF
 [SURFACED-2026-12-15] Phase 1 / P1.5 — `adb logcat -d` marks by line count skip new lines once a busy phone's ring buffer wraps (the first dry run failed every wait). drive-focus.sh marks by the phone's clock (`logcat -T`); `probes/m3wp4/drive-unlock.sh` still marks by line count → SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS.
 [SURFACED-2026-12-15] Phase 1 / P1.1 — two Android launch facts, fixed in the probe and worth a CLAUDE.md line at finalize: (a) `am start` to a standard activity already in front only brings it forward and drops the new extras ("intent has been delivered to currently running top-most instance", no onNewIntent), so the probe is `singleTop`; (b) after `adb install -r` the Pixel relaunches the top activity without its extras (package-update flow), swallowing the first intent, so the probe starts the debug HID service only on an explicit `hidDryRun false` and the driver retries its first intent once.
 [SURFACED-2026-12-15] Problem Statement / readback — `screencapture -x` fails without Screen Recording permission; Claudesk's AX tree (System Events, read-only, works with Claudesk in the background) gives the focused element and the Prompt editor's value length instead. Built as planned.
+[SURFACED-2026-12-15] Phase 2 / sitting — four driver fixes from the live run, all offline after the Mac was released: (1) the workspace name is the tile's AXHelp; the title is "Switch to <name>" (fixed in-sitting, so the guard first refused scratch-a, safely); (2) CodeMirror's AX value: an empty editor is "\n" and one Return added 3 separators, so `newline`/`clear` now check relatively, with len ≤ 1 counting as empty; (3) `${t0}→` broke bash under `set -u` (a multibyte char read as part of the name); (4) TextEdit auto-corrects whole words with Substitutions off, so diff_burst.py reports PASS-AUTOCORRECT, but never for a word with one key lost or repeated.
