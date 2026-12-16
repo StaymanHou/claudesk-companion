@@ -54,7 +54,11 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, 700 unit tests, assembleDebug, merged-manifest guard: 8 permissions OK, input-safety pins: 8 scripts OK)
     — evidence: `git diff --stat a32b77e -- …/hid/SecretRunTest.kt` → empty (M3's secret tests unchanged); SecretRunTest 11/11 pass
     — evidence: KeyRunTest 7/7, TextRunTest 12/12, HidHubTest 32/32 (11 new text-run cases: one item + progress + refusal of keys/text/pointer/secret with `Typing the prompt — nothing else sent`, second run refused, text refused while the password types, NotRunning ×2, Stop, deadline 3×100 ms + 10 s → cancelled + NotRunning, `ab🙂c` → 3 keys + `Not sent: 🙂`, nothing typable → Typed(0), paced dry run refuses input and stops at `stopped 1/5`, no log line spells the text, input count)
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done (runner subagent, 4/4 PASS) -->
+    - [x] gate — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (manifest guard 8 permissions OK; input-safety pins 8 scripts OK)
+    - [x] secret path unchanged — evidence: `git diff --stat a32b77e -- …/SecretRunTest.kt` → empty; `--tests "*SecretRunTest"` → 11/11 pass
+    - [x] new tests cover every listed case — evidence: `--tests "*KeyRunTest" --tests "*TextRunTest" --tests "*HidHubTest"` → 7 + 12 + 32 pass; each case mapped to a named test. Cancel ends on a release report, so no key is left held. The HidHubTest diff only adds lines: the existing send/secret/pointer tests (the integration boundary) are untouched and pass
+    - [x] untypable + log hygiene — evidence: `ab🙂c` → 3 keys + `Not sent: 🙂`. The 10 log() calls added since a32b77e interpolate only counts and kind words; the dry-run test asserts no log line contains the text
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -86,10 +90,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self
-- **Active scope:** Phase 1 verify-self
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** Phase 1 verify-human
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-human → verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
+- **Unvisited:** Phase 1 verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
 - **Open discoveries:** none
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
 
