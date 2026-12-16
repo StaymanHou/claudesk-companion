@@ -173,7 +173,10 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
   - [x] P1.5 Wiring: a `DictationHub` (process-wide, like `CompanionHub`) owning one session; the Dictate tap (`CompanionController.dictate()`): first tap ever asks `RECORD_AUDIO` through an activity-result launcher (denied → strip notice "Microphone permission needed for Dictate", nothing sent); granted → `focusPrompt()` once (not sent → `Reject`, no listening), then start; a tap while active → stop. The swipe's Send calls `notePromptSent()`; ⏎ calls `noteNewline()`. Usage count `dictate` per tap. Replace `DICTATE_LATER`. Minimal key face: "Listening" while active.  <!-- status: done -->
   - [x] P1.6 Debug `--es dictationAudio <name>` (src/debug, `CompanionDebugExtras`): the next Dictate tap uses a `FileSource` reading `<filesDir>/<name>` (raw 16 kHz s16le) in real time instead of the mic, then silence until stop (a quiet mic), not end-of-stream. Logged as `dictation: audio=file`. Release twin ignores it.  <!-- status: done -->
   - [x] P1.7 `probes/m4wp5/drive-dictation.sh dry <pkg> <out>` (+ `test-drive-dictation.sh` self-test of its parsers and refusals): installs only a changed APK with a timeout, aborts on a missing start line within ~20 s, relaunches with `hidDryRun true` + `hidDisconnect true`, pushes the audio (reusing `probes/m4wp2/make-audio.sh` output; generated audio stays gitignored), marks by the phone's clock, taps via `dry_tap`, asserts from `adb logcat -d`, streams the full log to `<out>` as the record.  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlintCheck, lintDebug, testDebugUnitTest, assembleDebug; merged-manifest guard "checked 8 requested permission(s)… OK"; input-safety pins "10 input-sending script(s) checked… OK", drive-dictation.sh among them)
+    — evidence: `./gradlew testDebugUnitTest --tests "*DictationSession*" "*VocabularyFixups*" "*HidClaudeskActions*" "*DictationController*" "*CompanionController*"` → exit 0, 75 tests, 0 failures
+    — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0, "20 passed, 0 failed" (logcheck fixtures + the driver's safety shape)
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -215,8 +218,8 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto
+- **Path:** Feature > Phase 1 > verify-self
+- **Active scope:** Phase 1 verify-self
 - **Blocked:** none
 - **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
