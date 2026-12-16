@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-13
+updated: 2026-12-15
 ---
 
 # Design Priors — Claudesk Companion
@@ -57,3 +57,11 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **source:** operator, M4 WP2 Phase 2 verify-human (2026-12-13). Asked "if dogfooding shows your own voice does better on the online recognizer, which wins?", they chose "stay on-device"; then at session-reflect they confirmed recording this prior with the inferred why as written ("Record it").
 - **date:** 2026-12-13
 
+
+## spoken-corrections-over-manual-edits
+- **axis:** how dictated text gets corrected: by voice vs. by an edit step
+- **lean:** correct by voice. While dictating, misrecognitions are fixed by saying the correction ("no, I meant …"), which the agent reads in the prompt. So dictation shows the text where the operator is already looking (the Mac's Prompt box) and adds **no required edit step**. When a keyboard happens to be at hand (office, home office), editing with it stays possible but optional; nothing in the flow assumes it.
+- **inferred-why:** with no keyboard, an edit step is pure cost; Claude Code understands a spoken correction in context, so fixing the text by hand buys nothing.
+- **corrected-why:** there are two use cases. **Travelling without a keyboard:** the operator dictates the correction. **At the office or home office:** they can still fall back to the keyboard if they really want to. The design serves the first and doesn't block the second.
+- **source:** operator, M4 WP1 Phase 2 verify-human (2026-12-15): "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered"; on the proposed prior: "largely good … two use cases" (above). Backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT carries its first consequence (WP5).
+- **date:** 2026-12-15

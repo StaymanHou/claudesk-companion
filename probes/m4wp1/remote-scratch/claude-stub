@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stub `claude` for the M4 WP1 probe host: NOT Claude Code. It answers Claudesk's preflight auth check and,
+# when launched as the workspace's session, prints one line and swallows whatever is typed (nothing is run).
+if [ "$1" = auth ] && [ "$2" = status ]; then
+  echo '{"loggedIn": true, "note": "stub"}'
+  exit 0
+fi
+if [ "$1" = --version ]; then echo "0.0.0 (stub)"; exit 0; fi
+echo "stub Claude Code (M4 WP1 probe host): input is ignored"
+exec cat >/dev/null
