@@ -259,3 +259,10 @@
 - **Priority:** low (all)
 - **Status:** pending
 - **Pickup shape:** the ordinal and tuning-location items fit M5's touch of the strip and keys; the trap-order item fits the next guard-lib change; each is a few lines with its test.
+
+## Code-quality findings — m4-wp4-text-run (2026-12-16)
+- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL, the MAJOR and 5 MINORs were fixed in the refactor):
+  - 1 MINOR: the Off state recognises a run-end notice by its wording (`isRunEndNotice` prefix match).
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** fits WP5's touch of the strip notices; a few lines with its StripViewTest case.

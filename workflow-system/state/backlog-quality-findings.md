@@ -599,3 +599,15 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Why it matters:** hard to find; someone looking for the strip's on/off switch (M5) won't look in `SendSwipe.kt`.
 - **Suggested action:** move it to its own `CompanionTuning.kt` when M5 touches the strip.
 - **Priority:** low
+
+# m4-wp4-text-run — 2026-12-16
+
+## SURFACE-2026-12-16-QUALITY-RUN-END-NOTICE-BY-PREFIX
+- **Source:** feature:review-quality (ship 0b5d015)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidHub.kt (`isRunEndNotice`), ui/StripView.kt (the Off branch)
+- **Summary:** The strip's Off state keeps a text run's stop or drop notice by matching its wording (prefix "Stopped after " / "Link dropped after "), so the Off-state rule depends on the text of two messages.
+- **Why it matters:** rewording either notice silently changes what the Off state keeps (StripViewTest builds its inputs from the same helpers, so it wouldn't catch it).
+- **Suggested action:** give the hub a typed notice (e.g. a `Notice(text, kind)`), or have the strip compare against the hub's stored `runEndNotice`, when WP5 touches the strip or the notices.
+- **Priority:** low
+

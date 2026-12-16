@@ -13,7 +13,7 @@ sealed interface TextResult {
         override val sent get() = total
     }
 
-    /** The operator tapped Stop after [sent] keys; nothing was sent after it. */
+    /** The run was cancelled ([HidItem.TextRun.cancel]) after [sent] keys; nothing was sent after it. */
     data class Stopped(
         override val sent: Int,
         override val total: Int,
@@ -32,7 +32,11 @@ sealed interface TextResult {
         override val sent get() = 0
     }
 
-    /** No keyboard service was running to take it (or its result never came in time): nothing more sent. */
+    /**
+     * No keyboard service was running to take it: nothing sent. Also the safety deadline's answer when a run's
+     * result never came in time: then [sent] is unknown, not zero (some keys may have been typed), so a caller
+     * must not resend the text on this result.
+     */
     data class NotRunning(
         override val total: Int,
     ) : TextResult {
@@ -42,8 +46,7 @@ sealed interface TextResult {
 
 /**
  * Types a [HidItem.TextRun] on the shared [KeyRun] loop (M4 WP4; arch → `HidItem.TextRun`), at
- * [TEXT_PACE_MS] between keys, reporting progress after each key and checking the run's cancel flag between
- * keys. The run is finished on every path, even if the link throws. On the device it runs on the HID thread
+ * [TEXT_PACE_MS] between keys, checking the run's cancel flag between keys. The run is finished on every path, even if the link throws. On the device it runs on the HID thread
  * and blocks it for the whole text (about 24 ms a key); in the debug dry run, on its own thread against a link
  * that sends nothing ([HidHub.sendTextRun]).
  *
@@ -91,10 +94,7 @@ object TextRunner {
                     packed = run::packed,
                     paceMs = TEXT_PACE_MS,
                     link = link,
-                    progress = {
-                        sent = it
-                        run.onProgress?.invoke(it)
-                    },
+                    progress = { sent = it },
                     cancelled = { run.isCancelled },
                 )
             val result =

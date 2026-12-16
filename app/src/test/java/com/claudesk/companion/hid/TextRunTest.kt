@@ -47,14 +47,6 @@ class TextRunTest {
     }
 
     @Test
-    fun `progress is reported after each key`() {
-        val seen = mutableListOf<Int>()
-        val r = run(3).apply { onProgress = { seen += it } }
-        TextRunner.run(r, FakeLink())
-        assertEquals(listOf(1, 2, 3), seen)
-    }
-
-    @Test
     fun `Stop mid-run ends it as stopped after the keys already sent, with nothing sent after`() {
         val r = run(5)
         val link = FakeLink().apply { onSend = { if (it == 4) r.cancel() } } // during key 2's release

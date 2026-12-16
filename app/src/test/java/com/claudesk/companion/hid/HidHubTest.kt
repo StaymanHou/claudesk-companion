@@ -3,6 +3,7 @@ package com.claudesk.companion.hid
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -37,7 +38,14 @@ class HidHubTest {
     private val current = FakeLink()
     private val quit = FakeLink(accepts = false)
 
-    private val logged = mutableListOf<String>()
+    // Written from the dry-run text run's own thread too, so it must be safe to read while appended to.
+    private val logged = CopyOnWriteArrayList<String>()
+
+    /** Wait (≤ 5 s) for a line the dry-run thread logs just after its result. */
+    private fun awaitLogged(line: String) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (line !in logged && System.nanoTime() < until) Thread.sleep(5)
+    }
 
     @BeforeEach
     fun reset() {
@@ -327,13 +335,8 @@ class HidHubTest {
         val run = queuedRun()
         assertEquals(listOf<HidItem>(run), current.sent, "one item, not one per character")
         assertEquals(3, run.size)
-        assertEquals(TextRunProgress(0, 3), HidHub.textRun.value)
         assertTrue(HidHub.typingText())
         assertFalse(HidHub.typingSecret())
-
-        clock += HidHub.PROGRESS_EVERY_MS
-        run.onProgress?.invoke(2)
-        assertEquals(TextRunProgress(2, 3), HidHub.textRun.value)
 
         assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)))
         HidHub.sendText("x")
@@ -351,7 +354,6 @@ class HidHubTest {
         assertTrue(logged.contains("HID secret refused (typing the prompt)"))
 
         run.finish(TextResult.Typed(3)) // the HID thread's result
-        assertNull(HidHub.textRun.value)
         assertFalse(HidHub.typingText())
         assertEquals(SendOutcome.Queued, HidHub.send(HidItem.Key(Usage.ENTER)))
         assertEquals(listOf<TextResult>(TextResult.Typed(3)), textResults)
@@ -365,7 +367,7 @@ class HidHubTest {
         sendRun("de")
         assertEquals(listOf<TextResult>(TextResult.Refused(2)), textResults)
         assertEquals(listOf<HidItem>(first), current.sent)
-        assertEquals(TextRunProgress(0, 3), HidHub.textRun.value)
+        assertTrue(HidHub.typingText(), "the first still holds the slot")
         assertTrue(logged.contains("HID text refused (another is still typing)"))
         first.finish(TextResult.Typed(3))
     }
@@ -378,7 +380,6 @@ class HidHubTest {
         sendRun("abc")
         assertEquals(listOf<TextResult>(TextResult.Refused(3)), textResults)
         assertEquals(HidHub.TYPING_PASSWORD, HidHub.notice.value)
-        assertNull(HidHub.textRun.value)
         assertTrue(HidHub.typingSecret(), "the refused run didn't free the secret's slot")
         s.finish(SecretResult.Typed(3))
     }
@@ -389,7 +390,6 @@ class HidHubTest {
         assertEquals(TextResult.NotRunning(3), textResults.single())
         assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
         assertFalse(HidHub.typingText())
-        assertNull(HidHub.textRun.value)
         HidHub.attach(quit)
         sendRun("abc")
         assertEquals(TextResult.NotRunning(3), textResults.last())
@@ -421,7 +421,6 @@ class HidHubTest {
         assertFalse(HidHub.typingText())
         assertTrue(logged.contains("HID text: no result in time, input unblocked"))
         assertTrue(run.isCancelled, "a loop still somehow typing stops at its next key")
-        assertNull(HidHub.textRun.value)
         assertEquals(listOf<TextResult>(TextResult.NotRunning(3)), textResults)
     }
 
@@ -467,7 +466,7 @@ class HidHubTest {
         resume.countDown()
         assertTrue(done.await(5, TimeUnit.SECONDS))
         assertEquals(listOf<TextResult>(TextResult.Stopped(1, 5)), textResults)
-        Thread.sleep(50) // the dry-run thread logs its summary just after the result
+        awaitLogged("HID dry-run: text: stopped 1/5") // the dry-run thread logs its summary just after the result
         assertTrue(logged.contains("HID dry-run: text: stopped 1/5"))
         assertEquals(emptyList(), current.sent, "nothing reached the service")
         assertFalse(HidHub.typingText())
@@ -482,7 +481,7 @@ class HidHubTest {
             done.countDown()
         }
         assertTrue(done.await(5, TimeUnit.SECONDS))
-        Thread.sleep(50)
+        awaitLogged("HID dry-run: text: typed 14/14")
         assertEquals(listOf<TextResult>(TextResult.Typed(14)), textResults)
         assertTrue(logged.contains("HID dry-run: text: typed 14/14"))
         assertFalse(logged.any { "zebra" in it || "crossing" in it })
@@ -526,20 +525,31 @@ class HidHubTest {
     }
 
     @Test
-    fun `the strip's count moves at most once a second, and always on the last key`() {
+    fun `a trackpad gesture that outlives a dry-run text run still sends nothing`() {
         HidHub.attach(current)
-        sendRun("abcd")
-        val run = queuedRun()
-        clock += 500
-        run.onProgress?.invoke(1)
-        assertEquals(TextRunProgress(0, 4), HidHub.textRun.value, "held back: under a second since the last count")
-        clock += 500
-        run.onProgress?.invoke(2)
-        assertEquals(TextRunProgress(2, 4), HidHub.textRun.value)
-        clock += 10
-        run.onProgress?.invoke(4)
-        assertEquals(TextRunProgress(4, 4), HidHub.textRun.value, "the last key always shows")
-        run.finish(TextResult.Typed(4))
+        HidHub.setState(current, HidState.Connected) // the dry run is used with the link up
+        HidHub.debugDryRun = true
+        val inRun = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        HidHub.dryRunSleep = {
+            inRun.countDown()
+            resume.await(5, TimeUnit.SECONDS)
+        }
+        HidHub.sendTextRun("abc") {
+            textResults += it
+            done.countDown()
+        }
+        assertTrue(inRun.await(5, TimeUnit.SECONDS))
+        val sink = HidHub.openPointerSink() // the finger goes down while the run types
+        sink.send(HidItem.Pointer(dx = 3)) // refused
+        HidHub.dryRunSleep = {}
+        resume.countDown()
+        assertTrue(done.await(5, TimeUnit.SECONDS), "the run ends while the finger is still down")
+        assertTrue(sink.ready, "the link is up and nothing types: the sink would send")
+        repeat(3) { sink.send(HidItem.Pointer(dx = 2)) }
+        sink.close()
+        assertEquals(emptyList(), current.sent, "a dry run never queues a report for the Mac")
     }
 
     @Test

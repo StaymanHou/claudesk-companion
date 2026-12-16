@@ -7,8 +7,7 @@
 #       seeds a 600-character text run (`--ei textRunDemo 600`, about 15 s) and checks, from `adb logcat -d`
 #       (marked by the phone's clock) and UI dumps:
 #         - start: `HID dry-run: text: 600 keys`;
-#         - no progress UI (near-streaming, operator 2026-12-16): mid-run, no `Typing the prompt — n/N` line
-#           and no Stop button on screen;
+#         - no Stop button on screen mid-run (near-streaming, operator 2026-12-16: Dictate is the one control);
 #         - refusal: a `dry_tap` on Workspace 1 logs `HID input refused (typing the prompt, …)` and no dry-run
 #           send (the strip's notice isn't checked: the driver runs Off, which shows only a run's stop/drop notice);
 #         - the run ends by itself: `HID dry-run: text: typed 600/600`;
@@ -22,7 +21,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,22p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,21p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-textrun: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -49,7 +48,6 @@ ui() { # fresh dump of every window → $out/ui.xml (a failed dump leaves the ol
 }
 at() { python3 -I "$root/probes/m2wp4/ui_nodes.py" "$out/ui.xml" "$pkg" exact "$1" 2>/dev/null; }  # <label> → "x y"
 has() { at "$1" >/dev/null; }
-progress() { python3 -I "$here/strip_text.py" "$out/ui.xml" "$pkg" progress "$N"; }  # → n, exit 1 if no progress line
 wait_label() { # <label> <tries of 0.5 s>
   local _
   for _ in $(seq 1 "$2"); do ui; has "$1" && return 0; sleep 0.5; done
@@ -96,7 +94,7 @@ dry() {
   if wait_log "$first" "HID dry-run: text: $N keys" 10; then ok "seed: 'HID dry-run: text: $N keys' logged"; else no "seed: no 'HID dry-run: text: $N keys' line within 5 s (see $out/last.log)"; return; fi
 
   ui
-  if ! progress >/dev/null && ! has "Stop"; then ok "no progress UI mid-run: no 'Typing the prompt — n/$N' line, no Stop"; else no "mid-run: a progress line or a Stop button is on screen (near-streaming has none)"; fi
+  if ! has "Stop"; then ok "no Stop button mid-run (near-streaming: Dictate is the one control)"; else no "mid-run: a Stop button is on screen (near-streaming has none)"; fi
 
   xy="$(at "Workspace 1")" || { no "no Workspace 1 key"; return; }
   m="$(mark)"
@@ -134,7 +132,7 @@ dry() {
 trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
 case "$mode" in
   dry) dry ;;
-  *) sed -n '2,22p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,21p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-textrun $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

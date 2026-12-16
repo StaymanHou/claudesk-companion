@@ -109,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > refactor (F40: CRITICAL from review-quality)
-- **Active scope:** the CRITICAL (dry-run pointer sink), the MAJOR (unused progress flow) and the cheap MINORs
+- **Path:** Feature > finalize
+- **Active scope:** finalize (refactor complete)
 - **Blocked:** none
-- **Unvisited:** refactor → finalize
+- **Unvisited:** finalize → session-reflect
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
@@ -159,10 +159,23 @@ The core is well built; the flaw is where the dry run meets a text run (the 2bb6
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
 
+### Refactor (F40, 2026-12-16)
+- **CRITICAL, fixed:** `HidHub.deliver` never queues during a dry run (`if (debugDryRun) return SendOutcome.DryRun`), so a trackpad gesture that outlives a dry-run text run sends nothing. New HidHubTest "a trackpad gesture that outlives a dry-run text run still sends nothing": red with the guard removed, green with it.
+- **MAJOR, fixed:** removed the unused progress flow (`HidHub.textRun`, `TextRunProgress`, the 1 Hz throttle, `TextRun.onProgress`); kept `stopTextRun()` (arch names its callers).
+- **MINORs, fixed:** stale Stop/progress KDoc (TextRunner, HidItem, HidHub); `strip_text.py` and its fixtures removed (the driver checks only "no Stop"); `noteUntypable` only for an accepted run; `TextResult.NotRunning` documents "sent unknown at the deadline, don't resend"; HidHubTest's log capture is a CopyOnWriteArrayList with a polling wait instead of `Thread.sleep(50)`.
+- **MINOR, backlogged:** the run-end notice recognised by its wording (SURFACE-2026-12-16-QUALITY-RUN-END-NOTICE-BY-PREFIX).
+- **Re-verified:** `verify-auto.sh` OK; HidHubTest 36, TextRunTest 11, KeyRunTest 7, SecretRunTest 11, StripViewTest 11, all green; `test-drive-textrun.sh` 9/9; the device driver `drive-textrun.sh dry` → 7/7 on the reinstalled debug build.
+
 ## Ship (2026-12-16)
 - Cleanup: no scratch files in the repo, no TODO/FIXME/debug logging added (`git diff a32b77e -- app probes`).
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: verify-auto 706 unit tests OK, guard self-tests 83/83); the linters and gate re-run at ship → `verify-auto: OK`.
 - Release: local `main`, no remote (sideloaded app; nothing to push). Not a release build: WP6 installs the release app.
+
+## Test Triage — refactor (F40): HidHubTest / TextRunTest progress assertions
+Classification: obsolete tests, superseded on purpose (the review's MAJOR removed the unused `HidHub.textRun` progress flow, `TextRunProgress`, the 1 Hz throttle and `TextRun.onProgress`)
+Confidence: high
+Evidence: the assertions read `HidHub.textRun` / `PROGRESS_EVERY_MS` / `onProgress`, which no longer exist; the behaviour they pinned (a count for a UI) was rejected by the operator
+Action: removed those assertions and the throttle test; `KeyRunTest` still pins per-key progress inside the loop (it feeds `sent` for the `finally` backstop). Added a test for the CRITICAL (a gesture that outlives a dry-run text run sends nothing) and made the dry-run log capture thread-safe (CopyOnWriteArrayList + polling instead of `Thread.sleep(50)`)
 
 ## Discoveries
 [SHORTCUT-2026-12-16] P2.3 (verify-self, after the back-loop) — the driver checked the strip's "Typing the prompt — nothing else sent" mid-run, but it runs with the HID service stopped (Off), and Off shows only a run's stop/drop notice. In real use a run needs the link on, so this was a test artifact, not a product bug. The two strip-notice checks were dropped from the driver (the refusal is asserted by its log line; the notice by HidHubTest/StripViewTest), the outcome text was updated, and a freshly spawned runner re-verified.

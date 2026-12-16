@@ -77,12 +77,13 @@ sealed interface HidItem {
     }
 
     /**
-     * A long text as **one** queue item (M4 WP4; arch → `HidItem.TextRun`): a delivered prompt, typed by
+     * A run of text as **one** queue item (M4 WP4; arch → `HidItem.TextRun`): one dictated segment, typed by
      * [TextRunner] on the shared [KeyRun] loop at [TextRunner.TEXT_PACE_MS], so nothing else interleaves with
      * it. Each key is packed as `usage | mods << 8` ([KeyRun.pack]); it takes ownership of [keys].
      *
      * Not a data class: compared by identity, and a redacted [toString] (`TextRun(N keys)`), so a log line
-     * can never spell the prompt. [cancel] asks the run to stop between keys (Stop). [finish] reports the
+     * can never spell the prompt. [cancel] asks the run to stop between keys (`HidHub.stopTextRun`, for Dictation's
+     * own use: there is no Stop button). [finish] reports the
      * result exactly once, on every path (typed, stopped, dropped, refused, not running).
      */
     class TextRun(
@@ -94,13 +95,9 @@ sealed interface HidItem {
         private val finished = AtomicBoolean(false)
         private val cancelled = AtomicBoolean(false)
 
-        /** [HidHub]'s own hook, run just before [onResult]: it stops refusing other input and clears the progress. */
+        /** [HidHub]'s own hook, run just before [onResult]: it stops refusing other input and sets the run-end notice. */
         @Volatile
         internal var afterFinish: ((TextResult) -> Unit)? = null
-
-        /** [HidHub]'s progress hook: keys whose press reached the link so far. Called on the typing thread. */
-        @Volatile
-        internal var onProgress: ((Int) -> Unit)? = null
 
         internal fun packed(i: Int): Int = keys[i]
 
