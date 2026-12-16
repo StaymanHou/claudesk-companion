@@ -10,11 +10,10 @@
 #         - no progress UI (near-streaming, operator 2026-12-16): mid-run, no `Typing the prompt — n/N` line
 #           and no Stop button on screen;
 #         - refusal: a `dry_tap` on Workspace 1 logs `HID input refused (typing the prompt, …)` and no dry-run
-#           send, and the strip shows `Typing the prompt — nothing else sent`;
-#         - the run ends by itself: `HID dry-run: text: typed 600/600`, and the "typing" notice is gone;
+#           send (the strip's notice isn't checked: the driver runs Off, which shows only a run's stop/drop notice);
+#         - the run ends by itself: `HID dry-run: text: typed 600/600`;
 #         - input flows again: Workspace 1 then logs one dry-run send;
 #         - hygiene: no log line since the seed holds the seed's marker word.
-#       (a screenshot of the refused-key moment: <out-dir>/strip-refused.png)
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
 # Needs one adb device (ANDROID_SERIAL honoured), unlocked, the debug build installed. bash 3.2 compatible.
@@ -22,7 +21,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,22p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,21p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-textrun: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -106,14 +105,11 @@ dry() {
   else
     no "refusal: no 'HID input refused (typing the prompt' line for Workspace 1 (see $out/last.log)"
   fi
-  ui
-  adb exec-out screencap -p >"$out/strip-refused.png" 2>/dev/null </dev/null  # evidence (read-only)
-  if has "Typing the prompt — nothing else sent"; then ok "the strip names the refusal: 'Typing the prompt — nothing else sent'"; else no "the strip doesn't show 'Typing the prompt — nothing else sent' after the refused tap"; fi
+  # The strip's "Typing the prompt — nothing else sent" can't be read here: the driver runs with the HID service
+  # stopped (Off), and Off shows only a run's stop/drop notice. In real use a run needs the link on, and the
+  # notice shows (StripViewTest, HidHubTest). The log line above is the refusal's evidence.
 
   if wait_log "$first" "HID dry-run: text: typed $N/$N" 60; then ok "the run ends by itself: 'HID dry-run: text: typed $N/$N'"; else no "no 'typed $N/$N' within 30 s (see $out/last.log)"; return; fi
-  sleep 0.5
-  ui
-  if ! has "Typing the prompt — nothing else sent"; then ok "after the run: the 'typing' notice is gone"; else no "after the run: the 'typing' notice is still on the strip"; fi
 
   xy="$(at "Workspace 1")" || { no "no Workspace 1 key after the run"; return; }
   m="$(mark)"
@@ -127,7 +123,7 @@ dry() {
 trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
 case "$mode" in
   dry) dry ;;
-  *) sed -n '2,22p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,21p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-textrun $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

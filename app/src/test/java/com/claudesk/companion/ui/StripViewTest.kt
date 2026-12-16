@@ -62,6 +62,11 @@ class StripViewTest {
     }
 
     @Test
+    fun `with the link on, the strip shows the refusal while a text run types`() {
+        assertEquals(HidHub.TYPING_PROMPT, stripView(HidState.Connected, HidHub.TYPING_PROMPT, false).notice)
+    }
+
+    @Test
     fun `Off keeps a text run's stop or drop notice, and only that`() {
         val stopped = HidHub.stoppedNotice(1129, 1500)
         assertEquals(StripView(OFF_TEXT, stopped, StripAction.Connect), stripView(HidState.Unregistered, stopped, userStopped = true))
