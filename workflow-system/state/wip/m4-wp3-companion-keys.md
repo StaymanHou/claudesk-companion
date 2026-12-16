@@ -414,15 +414,17 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
       — evidence: `check-ui-safe-area.sh … "Companion"` → exit 0; `adb logcat -d -b crash -T <mark>` → 0 lines
     - [x] align: the Usage sheet — tmp/m4wp3-p3/usage-sheet.png (banner, "Usage", "35 presses", two columns esc…agent9 / tok1…sendShort, all 32 rows visible, dictate 0 dimmed, footer + Copy)  <!-- status: CAPTURED -->
     - [x] align: refused presses not counted — CompanionControllerTest "the usage record counts a press that went out, never a refused or unsent one" (+ held arrow once, scroll refused, send refused)  <!-- status: CAPTURED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-    - [ ] Open ⋯ → Usage after some real presses; Copy and paste it somewhere  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-16 (F13; operator: "all good") -->
+    - [x] P3.verify-human.1 Happy path in the hand (debug app on the phone, dry run, Companion mode): press a few keys, ⋯ → the Usage sheet, see them counted; Copy and paste it somewhere on the phone. Is this the sheet you'll want after the dogfood day? (kind a; evidence tmp/m4wp3-p3/usage-sheet.png)  <!-- status: ok (operator 2026-12-16: "all good") -->
+    - [x] P3.verify-human.2 Counting rules, now visible: refused presses not counted (spec Assumed 1); a held arrow counts once; a send counts once as `send` though it also shows Docs; `sendShort` counted; the "comes with WP5" Dictate tap not counted. Still right? (kind b)  <!-- status: ok (operator 2026-12-16: "all good") -->
+    - [x] P3.verify-human.3 ⋯ opens the Usage sheet directly, not a drop-down with one "Usage" item (build choice). OK? (kind b)  <!-- status: ok (operator 2026-12-16: "all good") -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-human
-- **Active scope:** verify-self done (full re-run after F9b); verify-human next (the Usage sheet in the hand; refused-not-counted)
+- **Path:** Feature > Phase 3 > verify-codify
+- **Active scope:** verify-human approved (all 3 leaves); verify-codify next
 - **Blocked:** none
-- **Unvisited:** Phase 3 verify-human, verify-codify; then ship, review-quality, finalize
+- **Unvisited:** Phase 3 verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
