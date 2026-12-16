@@ -423,11 +423,44 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — new: `DriverUsageContractTest` (3) pins the app↔driver contract: the driver finds ⋯ by "More" and Copy by "Copy usage"; every sheet row (`usageRow`) matches `usage_counts.py`'s ROW pattern and parses back to its name and count; the driver's expected row count is `UsageNames.all().size` (32). Existing coverage kept: UsageCountsTest 7, CompanionControllerTest 13 (counting rules the operator approved); the consuming surface (⋯ → the Usage sheet on the Pixel, counts, persistence, Copy) is driven end to end by `drive-companion.sh usage` / `all` (verify-self, 0 failures).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 670 unit tests / 0 failures (DriverUsageContractTest 3/3); `bash probes/test-check-probes.sh` → exit 0, 81 passed (220 s); `test-drive-companion.sh` → 55 passed; `test-check-adb-input-safety.sh` → 102 passed
 
+## Code-Quality Review
+
+Reviewed 2026-12-16 by the code-quality-reviewer subagent, window `a9eb4d4^..246a76d` (ship commit). 1 CRITICAL → F40 (refactor, drive_mode=autopilot).
+
+### Strengths
+- The `ClaudeskActions` seam is kept cleanly. `CompanionMode` → `CompanionController` → `ClaudeskActions`, and `Press` keeps `hid.SendOutcome` out of the interface, so M5 can put a network link behind it without a UI change.
+- Gesture decisions are pure, and cancellation sends nothing. `SendSwipe` decides only on release; `DictateSendKey`, `ScrollStrip` and `keyInput` reset their visual state in a `finally`, and `HidScroll.close()` runs from one.
+- Driver↔app contracts are pinned by tests: `DriverKeyTableTest` (keys.tsv ↔ `CompanionKey`, order and HID kind) and `DriverUsageContractTest` (sheet labels ↔ driver).
+- The logging rules hold: names and counts only; the debug extras live in `src/debug`, with a no-op twin in `src/release`.
+- `lib-adb-guard.sh` got real, self-tested hardening: heads-up pop-ups paused and restored, a covered tap point refused, `relaunch` needs MainActivity focus to hold.
+
+### Issues
+**CRITICAL**
+- [probes/m4wp3/drive-companion.sh:168] `since "$m" | grep -qF "companion sendSwipeDp=60" && ok … || no …` pipes into `grep -q` under `set -uo pipefail`, which CLAUDE.md bans (the SIGPIPE race seen 2026-12-11). A positive check, so the risk is a false FAIL; one-line fix (`>/dev/null`). CRITICAL because it breaks a convention that exists to defend against a known failure, and no pin caught it.
+
+**MAJOR**
+- [scripts/check-adb-input-safety.sh:41-44 / CompanionMode.kt:279,203] The rule-6 HID label list lacks `"Dictate"` (the Dictate/Send key: a swipe sends ⌘↵ then ⌘⇧K) and `"Scroll strip"`. A future driver that names only "Dictate" and uses a raw `input swipe` would pass the pin.
+- [CompanionControllerTest.kt:105] The "every description starts with a word the input-safety pin knows" test hard-codes its own copy of the prefixes instead of reading `HID_LABELS` from `check-adb-input-safety.sh`. Deleting a prefix from the shell list would leave the test green and the pin gone.
+- [probes/test-check-probes.sh:~217] `probes/m4wp3/test-drive-companion.sh` (55 checks) isn't in the aggregate "all guard self-tests" runner, though its sibling `m4wp1/test-drive-focus.sh` is.
+
+**MINOR**
+- [scripts/lib-adb-guard.sh:54-80] `_popups_hold` chains its restore by `eval`-ing `trap -p EXIT` and re-chains only on the next `guard`. A driver that sets its own EXIT trap after its last `guard` would drop the restore (latent: every current driver sets its trap first), leaving heads-up notifications off on the phone.
+- [hid/HidHub.kt:379] `SendOutcome.sent` is used only by `HidHubTest`. A second definition of "sent" that can drift from `Press.sent`.
+- [companion/CompanionKeys.kt:58] `workspace` is derived from `ordinal <= Agent9.ordinal`, so reordering the enum would silently change which chord each key sends. An explicit field would be order-independent.
+- [ui/Mode.kt:15] The companion object was renamed `Lookup` (to avoid a clash with the `Companion` enum entry) without a comment saying why.
+- [companion/SendSwipe.kt:65] `CompanionTuning` (mode-wide tuning incl. `SCROLL_STRIP`) lives in the swipe file, so it is hard to find.
+
+### Assessment
+The implementation is well-built and moves the codebase forward. The seam, the pure state machines (`SendSwipe`, `PointerHoming`, `UsageCounts`) and the controller are small, unit-tested, and documented with the why behind each operator decision; the scroll strip is a disciplined deferral behind one constant tied to a backlog item. The weak spots are all in the tooling around the app: one banned `| grep -q` in the new driver, the input-safety label list missing the control that sends ⌘↵, the test meant to pin that list duplicating it, and the new self-test missing from the aggregate runner. Each fix is small; none needs a redesign.
+
+### If you disagree
+Operator: mark any finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
+- **Path:** Feature > refactor (F40: 1 CRITICAL from review-quality)
+- **Active scope:** review-quality done; refactor the CRITICAL (drive-companion.sh:168 `| grep -q` under pipefail); MAJOR/MINOR as the refactor decides (see `## Code-Quality Review`). Shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
 - **Blocked:** none
-- **Unvisited:** review-quality, finalize
+- **Unvisited:** refactor, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
