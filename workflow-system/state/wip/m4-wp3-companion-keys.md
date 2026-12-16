@@ -28,6 +28,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 
 Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the failures were an accessibility-tree split (each key's label on a child node, its click/enabled state on the parent), a 2.5 s hint the check couldn't catch, and a clipped label. The keys behaved correctly (29/29 presses sent the right chord or key; with no link all were disabled where they act).
+Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usage record behaved as specified on the phone (32 rows, +2/+1, persisted, Copy logs a count); the failure was the driver's node parser, which a newly clickable ⋯ next to ⌘Z exposed.
 ## User Stories
 - As the operator, travelling with only the Mac mini, a monitor and the phone, I want to switch to the workspace whose agent needs me with one tap on the phone, so that I don't need a keyboard to move between agents.
 - As the operator, I want to answer a CC menu (a number, a letter, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
@@ -385,14 +386,34 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`: ktlint, lint, 667 unit tests / 0 failures incl. UsageCountsTest 7, CompanionControllerTest 13; merged-manifest guard 8 permissions; input-safety pins OK)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0, 52 passed (usage_counts.py sheet/store/diff, incl. a multi-byte varint and a truncated file)
     — evidence: `bash -n probes/m4wp3/drive-companion.sh` → ok; `python3 -I -m py_compile probes/m4wp3/usage_counts.py` → ok
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: FAILED leaves fixed in F9b and re-verified 2026-12-16; full re-run pending after verify-auto -->
+    — run: fresh subagent, 2026-12-16; outputs tmp/m4wp3-p3/; phone unlocked throughout, nothing reached the Mac
+    - [x] P3.vs.1 gate + UsageCountsTest 7 / CompanionControllerTest 13  <!-- status: PASS -->
+      — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK", 667 tests / 0 failures
+    - [x] P3.vs.2 `drive-companion.sh usage`  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
+      — fix: `companion_nodes.py` also takes an unlabelled parent clipped up to 40 px a side if it still covers ≥ 75 % of its label (self-test +3: clipped 10 px enabled / disabled pass, under 75 % falls back); the failing run's two real dumps (tmp/m4wp3-p3/usage/ui.xml enabled, tmp/m4wp3-p3/all/ui.xml disabled) now pass
+      — re-verify: inside `drive-companion.sh all` below: "Usage sheet: 32 rows", "agent2 +2, tokA +1, the other 30 counts unchanged", "Copy → 'companion usage copied lines=32'", "DataStore file on disk holds the sheet's 31 non-zero counts"
+      — evidence: `bash probes/m4wp3/drive-companion.sh usage com.claudesk.companion.debug tmp/m4wp3-p3/usage` → exit 1, "FAIL - keys not on screen" (companion_nodes.py: "cmdZ: 'Shortcut ⌘Z' is not clickable")
+      — cause: ⋯ became clickable in Phase 3, and its widened 48 dp touch area ([939..1065] around a visible [965..1038]) clips ⌘Z's control node to [834..939] while ⌘Z's label is [844..949]. `companion_nodes.py`'s containment rule then falls back to the label node (never clickable; always enabled). A tap there still goes to ⌘Z (Compose prefers the node whose real bounds hold the touch over a neighbour's widened area), so the app is right and the parser is wrong
+      — app behaviour confirmed by a scratch copy of the same steps minus that check (tmp/m4wp3-p3/usage-manual.log → exit 0): 32 rows; agent2 +2, tokA +1, the other 30 unchanged after a relaunch; Copy line; DataStore file = sheet
+    - [x] P3.vs.3 counts persist (DataStore)  <!-- status: PASS -->
+      — evidence: tmp/m4wp3-p3/usage-manual/usage-store.txt "agent2 2 / tokA 1" = the sheet's non-zero counts after a clear-task relaunch; later screenshot agent2 3 / tokA 2 after more relaunches
+    - [x] P3.vs.4 Copy logs `companion usage copied lines=32`, never the content  <!-- status: PASS -->
+      — evidence: usage-copy.log "I Companion: companion usage copied lines=32"; 0 logcat lines matching a `name count` row across 84 Companion lines
+    - [x] P3.vs.5 regression `drive-companion.sh all`  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
+      — re-verify: `bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug tmp/m4wp3-p3r/all` → exit 0 in 317 s, 46 ok, "drive-companion all: 0 failure(s)" (29 keys enabled ≥ 48 dp incl. ⌘Z; 29/29 presses; swipe 4/4; scroll skipped; usage 4/4; mode 2/2; no link → all 29 disabled); log tmp/m4wp3-p3r-all.log
+      — evidence: exit 1 in 285 s, "drive-companion all: 3 failure(s)" (tmp/m4wp3-p3/all.log); disabled dump: ⌘Z label [844,331][949,457], control [844,331][939,457] enabled=false
+    - [x] P3.vs.6 safe area 63 nodes OK; crash buffer empty  <!-- status: PASS -->
+      — evidence: `check-ui-safe-area.sh … "Companion"` → exit 0; `adb logcat -d -b crash -T <mark>` → 0 lines
+    - [x] align: the Usage sheet — tmp/m4wp3-p3/usage-sheet.png (banner, "Usage", "35 presses", two columns esc…agent9 / tok1…sendShort, all 32 rows visible, dictate 0 dimmed, footer + Copy)  <!-- status: CAPTURED -->
+    - [x] align: refused presses not counted — CompanionControllerTest "the usage record counts a press that went out, never a refused or unsent one" (+ held arrow once, scroll refused, send refused)  <!-- status: CAPTURED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
     - [ ] Open ⋯ → Usage after some real presses; Copy and paste it somewhere  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-self
-- **Active scope:** Phase 3 verify-auto green; verify-self next (on the Pixel, dry run: `drive-companion.sh usage` + `all`)
+- **Path:** Feature > Phase 3 > verify-auto (after F9b)
+- **Active scope:** P3.vs.2, P3.vs.5 fixed (parser) and re-verified on the phone; verify-auto re-run, then verify-self
 - **Blocked:** none
 - **Unvisited:** Phase 3 verify-self, verify-human, verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)

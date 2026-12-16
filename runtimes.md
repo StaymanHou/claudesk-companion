@@ -49,3 +49,9 @@ updated: 2026-12-16
 - **History:**
   - 144s — 2026-12-08 (cold)
 - **Archived 2026-12-09 (WP5.4):** the harness left the tree (tag `m1-probe-harness`). Kept as the first measurement of a cold Android Gradle build on this host, a starting estimate for M2's `./gradlew assembleDebug`.
+
+## bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug <out>
+- **Last:** 317s (2026-12-16), Pixel 8a, dry run: dry + swipe + scroll (skipped while the strip is off) + usage + mode + disabled. Phase 2's run without `usage` took ~180–285 s.
+- **Use timeout:** 536000
+- **History:**
+  - 317s — 2026-12-16

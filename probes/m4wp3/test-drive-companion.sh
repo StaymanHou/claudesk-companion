@@ -58,6 +58,21 @@ nested true true
 sed -i '' 's/<node package="com.claudesk.companion.debug" content-desc="" clickable="true" enabled="true" bounds="\[10,/<node package="com.claudesk.companion.debug" content-desc="" clickable="true" enabled="true" bounds="[0,/' "$scratch/ui.xml"
 nodes enabled 126; expect "Compose shape: a control wider than its label (touch target widened under 48 dp) passes" 0 $?
 grep -q 'bounds="\[0,' "$scratch/ui.xml"; expect "(fixture: the controls really are wider)" 0 $?
+clipped() { # <right-edge cut px> <enabled>: the control's right edge cut by a neighbour's widened touch area
+  local y=0
+  {
+    echo '<?xml version="1.0"?><hierarchy rotation="0">'
+    while IFS=$'\t' read -r usage desc _; do
+      y=$((y + 200))
+      printf '<node package="%s" content-desc="" clickable="true" enabled="%s" bounds="[0,%d][%d,%d]">' "$P" "$2" "$y" $((110 - $1)) $((y + 140))
+      printf '<node package="%s" content-desc="%s" clickable="false" enabled="true" bounds="[10,%d][110,%d]"/></node>\n' "$P" "$desc" "$y" $((y + 140))
+    done <"$here/keys.tsv"
+    echo '</hierarchy>'
+  } >"$scratch/ui.xml"
+}
+clipped 10 true; nodes enabled 126; expect "Compose shape: a control clipped 10 px by a neighbour's touch area passes enabled (⌘Z beside ⋯)" 0 $?
+clipped 10 false; nodes disabled 1; expect "Compose shape: the clipped control's disabled state is read (not the label's enabled=true)" 0 $?
+clipped 40 true; nodes enabled 126; expect "Compose shape: a control covering under 75 % of its label isn't taken as the control" 1 $?
 python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" sideways 1 >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
 
 # ---------- node_box.py ----------
