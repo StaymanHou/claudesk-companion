@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -424,10 +424,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 670 unit tests / 0 failures (DriverUsageContractTest 3/3); `bash probes/test-check-probes.sh` → exit 0, 81 passed (220 s); `test-drive-companion.sh` → 55 passed; `test-check-adb-input-safety.sh` → 102 passed
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** all three phases done and codified; ship next
+- **Path:** Feature > review-quality
+- **Active scope:** shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
 - **Blocked:** none
-- **Unvisited:** ship, review-quality, finalize
+- **Unvisited:** review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
