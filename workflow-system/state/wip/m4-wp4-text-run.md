@@ -94,7 +94,13 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (includes the new `m4wp4: test-drive-textrun.sh`, 15/15: progress parser, release app refused before any adb call, every seed with `--ez hidDryRun true`, no raw input, exit trap turns the dry run off)
     — evidence: StripViewTest 10/10 (new: count + Stop over every state, typing notice not repeated), HidHubTest 36/36 (new: 1 Hz count with the last key always shown, stop/drop notices with counts cleared by the next key or gesture, full run clears the typing notice, a newer notice left alone)
     — evidence: `bash -n drive-textrun.sh`, `py_compile strip_text.py`, `compileReleaseKotlin` (the release twin of the debug extras) → all exit 0
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done (run 1: 3/4 PASS, the post-Stop notice missing in the Off state → in-place fix; run 2, fresh runner: all PASS) -->
+    - [x] gate + input-safety pins — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `check-adb-input-safety: 9 input-sending script(s) checked, 7 HID-button script(s) / OK`
+    - [x] device driver (state-changing, phone, dry run) — evidence: `bash probes/m4wp4/drive-textrun.sh dry com.claudesk.companion.debug …/textrun2` → exit 0, `0 failure(s)`. Start `HID dry-run: text: 1500 keys`; progress `Typing the prompt — 123/1500` → 484, with Stop; Workspace 1 mid-run → `HID input refused (typing the prompt, 1 items)` + `companion key=agent1 refused`, no dry-run send; Stop → `HID dry-run: text: stopped 1126/1500`; after Stop, no progress line and no Stop, and the notice `Stopped after 1126 of 1500 keys — the rest wasn't sent`; full run `typed 200/200`; the marker word appears in none of the 14 log lines
+    - [x] safe area mid-run — evidence: the driver's `check-ui-safe-area.sh` → `checked 94 node(s) … against safe area y 121-2337 (screen 1080x2400) / OK`
+    - [x] guard self-tests — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (includes m4wp4 15/15; the driver returns before any tap when the start line is missing, `dry()`'s seed check)
+    - [x] align: strip copy and placement mid-run — evidence: `/private/tmp/claude-501/s/544806880951/scratchpad/textrun2/strip-midrun.png` (`Typing the prompt — 203/1500` · Stop · Mac, in the strip under Dictate)
+    - [x] align (decision): stop notice — evidence: `/private/tmp/claude-501/s/544806880951/scratchpad/textrun2/strip-after-stop.png` (`Off — keyboard link stopped` / `Stopped after 1126 of 1500 keys — the rest wasn't sent` · Connect · Mac)
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -103,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self
-- **Active scope:** Phase 2 verify-self (needs the Pixel unlocked)
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** Phase 2 verify-human
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-human → verify-codify, then ship
+- **Unvisited:** Phase 2 verify-codify, then ship
 - **Open discoveries:** none
 - **Build notes (Phase 2):**
   - The strip's count moves at most once a second (`HidHub.PROGRESS_EVERY_MS`) and always on the last key. At 40 updates a second the screen would never go idle for a `uiautomator dump`, and the operator gains nothing from it.
@@ -122,6 +128,7 @@ Evidence: `HubPointerSink.ready = dryRun || linkReady()`, and `HidHub.openPointe
 Action: auto-fixed in codify: `dryRun = debugDryRun && busy() == null`, so a gesture that starts during a run takes the real path and is refused (log + `Typing the prompt` notice); re-ran the tests
 
 ## Discoveries
+[SHORTCUT-2026-12-16] P2.1 (verify-self) — the Off state (Disconnect, and the driver's `hidDisconnect`) dropped every notice, so a run cut by Disconnect said nothing about the unsent rest. Extended P2.1's `stripView`: Off keeps a run's stop or drop notice (`HidHub.isRunEndNotice`), with a StripViewTest case, and the driver saves its two screenshots. Re-verified by a freshly spawned runner: the driver exits 0.
 [CODIFY-FIX-2026-12-16] Phase 1 — the dry-run pointer sink ignored an in-flight text run (found while codifying; fixed in place, test added). Not a verify-human item: zero leaves, and the fix only brings the code in line with P1.4's stated behaviour.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

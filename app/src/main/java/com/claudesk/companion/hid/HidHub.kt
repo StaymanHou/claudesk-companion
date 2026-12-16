@@ -554,6 +554,9 @@ object HidHub {
         total: Int,
     ): String = "Link dropped after $sent of $total keys — the rest wasn't sent"
 
+    /** Whether [n] is a text run's stop/drop notice (the strip keeps it even when the link is Off). */
+    fun isRunEndNotice(n: String): Boolean = n.startsWith("Stopped after ") || n.startsWith("Link dropped after ")
+
     /** How often the strip's count may move while a text run types. */
     const val PROGRESS_EVERY_MS = 1_000L
 

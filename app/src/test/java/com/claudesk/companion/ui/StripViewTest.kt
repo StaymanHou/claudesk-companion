@@ -74,4 +74,13 @@ class StripViewTest {
         assertEquals("Not sent: 🙂", stripView(HidState.Connected, "Not sent: 🙂", false, run = run).notice)
         assertEquals("Stop", StripAction.Stop.label)
     }
+
+    @Test
+    fun `Off keeps a text run's stop or drop notice, and only that`() {
+        val stopped = HidHub.stoppedNotice(1129, 1500)
+        assertEquals(StripView(OFF_TEXT, stopped, StripAction.Connect), stripView(HidState.Unregistered, stopped, userStopped = true))
+        val dropped = HidHub.droppedNotice(3, 9)
+        assertEquals(dropped, stripView(HidState.Unregistered, dropped, userStopped = true).notice)
+        assertEquals(null, stripView(HidState.Unregistered, HidHub.NOT_READY, userStopped = true).notice)
+    }
 }

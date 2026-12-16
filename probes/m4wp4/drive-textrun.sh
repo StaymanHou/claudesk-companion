@@ -13,6 +13,7 @@
 #         - refusal: a `dry_tap` on Workspace 1 logs `HID input refused (typing the prompt, …)` and no dry-run send;
 #         - Stop: a `dry_tap` on Stop logs `HID dry-run: text: stopped n/1500` (0 < n < 1500); the strip then shows
 #           `Stopped after n of 1500 keys — the rest wasn't sent`, and no Stop or progress line;
+#           (screenshots for the operator: <out-dir>/strip-midrun.png and strip-after-stop.png);
 #         - full run: a 200-character seed ends `HID dry-run: text: typed 200/200`;
 #         - hygiene: no log line since the first seed holds the seed's marker word.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
@@ -22,7 +23,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,24p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,23p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-textrun: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -95,6 +96,7 @@ dry() {
   if wait_log "$first" "HID dry-run: text: $N keys" 10; then ok "seed: 'HID dry-run: text: $N keys' logged"; else no "seed: no 'HID dry-run: text: $N keys' line within 5 s (see $out/last.log)"; return; fi
 
   ui
+  adb exec-out screencap -p >"$out/strip-midrun.png" 2>/dev/null </dev/null  # the alignment evidence (read-only)
   if n1="$(progress)" && has "Stop"; then ok "progress: strip shows 'Typing the prompt — $n1/$N' with Stop"; else no "progress: no 'Typing the prompt — n/$N' line with a Stop button"; return; fi
   if "$root/scripts/check-ui-safe-area.sh" "$pkg" "Stop" >"$out/safe-area.txt" 2>&1; then ok "safe area: the strip's progress row and Stop are inside the safe area (mid-run)"; else no "safe area: $(tail -n 3 "$out/safe-area.txt" | tr '\n' ';')"; fi
   sleep 1.5
@@ -123,6 +125,7 @@ dry() {
   fi
   sleep 0.5
   ui
+  adb exec-out screencap -p >"$out/strip-after-stop.png" 2>/dev/null </dev/null  # the stop notice, for the decision
   if ! has "Stop" && ! progress >/dev/null && has "Stopped after $n of $N keys — the rest wasn't sent"; then
     ok "after Stop: no progress line, no Stop; notice 'Stopped after $n of $N keys — the rest wasn't sent'"
   else
@@ -140,7 +143,7 @@ dry() {
 trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
 case "$mode" in
   dry) dry ;;
-  *) sed -n '2,24p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,23p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-textrun $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

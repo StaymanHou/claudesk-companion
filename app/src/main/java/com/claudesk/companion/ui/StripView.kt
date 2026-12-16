@@ -36,7 +36,9 @@ fun stripView(
     when {
         // A prompt typing wins over everything: its Stop must be on screen for the whole run (M4 WP4).
         run != null -> StripView(HidHub.typingProgress(run), notice?.takeIf { it != HidHub.TYPING_PROMPT }, StripAction.Stop)
-        userStopped -> StripView(OFF_TEXT, null, StripAction.Connect)
+        // Off drops stale notices, but keeps a text run's stop/drop notice: a Disconnect mid-prompt cuts the run,
+        // and the operator must see that the rest wasn't sent (M4 WP4).
+        userStopped -> StripView(OFF_TEXT, notice?.takeIf(HidHub::isRunEndNotice), StripAction.Connect)
         !paired && (state == HidState.Registered || state == HidState.Connecting) -> StripView(NO_MAC_TEXT, notice, StripAction.Pair)
         state == HidState.Error(HidState.Reason.PermissionMissing) -> StripView(state.label(), notice, StripAction.Allow)
         state == HidState.Error(HidState.Reason.BluetoothOff) -> StripView(state.label(), notice, StripAction.TurnOn)
