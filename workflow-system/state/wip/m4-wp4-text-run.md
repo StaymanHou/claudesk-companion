@@ -89,7 +89,11 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
   - [x] P2.1 `ConnectionStrip`: while `HidHub.textRun` is non-null, show `Typing the prompt — n/N` and a **Stop** button (`HidHub.stopTextRun()`), in place of the contextual button. On finish, show the stopped / dropped notice. Repeat `HidHub.DRY_RUN_BANNER` as before.  <!-- status: done -->
   - [x] P2.2 Debug seed `--ei textRunDemo N` in `src/debug` (`CompanionDebugExtras`; the release twin does nothing): builds N characters of generated ASCII text containing a marker word, and calls `HidHub.sendTextRun`.  <!-- status: done -->
   - [x] P2.3 `probes/m4wp4/drive-textrun.sh dry`: debug app only, banner-gated, phone-clock log marks, mid-run assertions from `adb logcat -d`, `install_if_changed` with a timeout. Plus `test-drive-textrun.sh`, wired into `probes/test-check-probes.sh`, and the Stop / Companion labels in the input-safety pin list if they need it.  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, unit tests, assembleDebug, manifest guard OK, input-safety pins: 9 scripts, 7 HID-button scripts, OK, so the new driver passes the pins)
+    — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (includes the new `m4wp4: test-drive-textrun.sh`, 15/15: progress parser, release app refused before any adb call, every seed with `--ez hidDryRun true`, no raw input, exit trap turns the dry run off)
+    — evidence: StripViewTest 10/10 (new: count + Stop over every state, typing notice not repeated), HidHubTest 36/36 (new: 1 Hz count with the last key always shown, stop/drop notices with counts cleared by the next key or gesture, full run clears the typing notice, a newer notice left alone)
+    — evidence: `bash -n drive-textrun.sh`, `py_compile strip_text.py`, `compileReleaseKotlin` (the release twin of the debug extras) → all exit 0
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -99,10 +103,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self (needs the Pixel unlocked)
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-self → verify-human → verify-codify, then ship
+- **Unvisited:** Phase 2 verify-human → verify-codify, then ship
 - **Open discoveries:** none
 - **Build notes (Phase 2):**
   - The strip's count moves at most once a second (`HidHub.PROGRESS_EVERY_MS`) and always on the last key. At 40 updates a second the screen would never go idle for a `uiautomator dump`, and the operator gains nothing from it.
