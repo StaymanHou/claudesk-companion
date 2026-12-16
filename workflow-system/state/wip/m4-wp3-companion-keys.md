@@ -314,6 +314,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`; SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 20 incl. the scroll session, CompanionControllerTest 9, DriverKeyTableTest 2; manifest 8 permissions; pins OK)
     — evidence: `zsh -lc './gradlew assembleRelease'` → BUILD SUCCESSFUL (the src/release no-op `CompanionDebugExtras` compiles)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → 37 passed (node_box incl. "a layout container is not the control"); `bash -n probes/m4wp3/drive-companion.sh` → ok
+    — after P2.5 (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (HidClaudeskActionsTest 21 incl. "showDocs is cmd shift K"; CompanionControllerTest 9 incl. Docs only after a sent prompt); `test-drive-companion.sh` → 40 passed (chord2); `test-check-adb-input-safety.sh` → 102 passed (relaunch focus must hold)
   - [ ] verify-self  <!-- status: P2.1–P2.4 passed 2026-12-16; swipe re-check owed for P2.5 (build smoke: `drive-companion.sh swipe` 5/5 with two chords) -->
     - [x] P2.vs.1 gate + SendSwipe / PointerHoming / scroll-session tests  <!-- status: PASS (plan text drift on the nudge target fixed: see the outcome) -->
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; SendSwipeTest 7/7, PointerHomingTest 9/9, HidClaudeskActionsTest 20/20, CompanionControllerTest 9/9; cancel sends nothing by construction (`SendSwipe` decides only in `release()`; `DictateSendKey` acts only on a non-null `end`)
@@ -360,7 +361,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto (after P2.5)
+- **Path:** Feature > Phase 2 > verify-self (swipe re-check after P2.5)
 - **Active scope:** Phase 2 verify-auto after P2.5 (send-then-Docs built; build smoke `drive-companion.sh swipe` 5/5, two chords per send), then a verify-self re-check of the swipe, then verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 2 verify-self, verify-human, verify-codify; Phase 3 (usage record); ship, review-quality, finalize
