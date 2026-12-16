@@ -381,17 +381,20 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — ⋯ opens the sheet directly (build choice above), always enabled; two 16-row columns, zeros dimmed, a total; each row one node "Usage <name> <count>"; Copy → clipboard + `companion usage copied lines=N`; opens fully expanded (the columns are taller than half the screen)
   - [x] P3.3 Driver: `drive-companion.sh usage`  <!-- status: done -->
     — 32 rows; agent2 ×2 + tokA ×1 → +2/+1, the rest unchanged (`usage_counts.py diff`); Copy's log line; persistence read from the DataStore file via `run-as` (no force-stop, per the guard rules) and decoded (`usage_counts.py store`); in `all`. Self-test 52 (+12)
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-16 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`: ktlint, lint, 667 unit tests / 0 failures incl. UsageCountsTest 7, CompanionControllerTest 13; merged-manifest guard 8 permissions; input-safety pins OK)
+    — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0, 52 passed (usage_counts.py sheet/store/diff, incl. a multi-byte varint and a truncated file)
+    — evidence: `bash -n probes/m4wp3/drive-companion.sh` → ok; `python3 -I -m py_compile probes/m4wp3/usage_counts.py` → ok
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
     - [ ] Open ⋯ → Usage after some real presses; Copy and paste it somewhere  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-auto
-- **Active scope:** Phase 3 build done (P3.1–P3.3); verify-auto next
+- **Path:** Feature > Phase 3 > verify-self
+- **Active scope:** Phase 3 verify-auto green; verify-self next (on the Pixel, dry run: `drive-companion.sh usage` + `all`)
 - **Blocked:** none
-- **Unvisited:** Phase 3 verify-auto, verify-self, verify-human, verify-codify; then ship, review-quality, finalize
+- **Unvisited:** Phase 3 verify-self, verify-human, verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
