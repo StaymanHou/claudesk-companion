@@ -1,0 +1,100 @@
+package com.claudesk.companion.companion
+
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+
+class CompanionControllerTest {
+    private val calls = mutableListOf<String>()
+    private var result: Press = Press.Sent
+    private val logged = mutableListOf<String>()
+
+    private val actions =
+        object : ClaudeskActions {
+            fun r(call: String): Press {
+                calls += call
+                return result
+            }
+
+            override fun focusWorkspace(n: Int) = r("workspace $n")
+
+            override fun focusPrompt() = r("focusPrompt")
+
+            override fun sendPrompt() = r("sendPrompt")
+
+            override fun typeToken(token: Token) = r("token ${token.text}")
+
+            override fun arrow(dir: Arrow) = r("arrow $dir")
+
+            override fun enter() = r("enter")
+
+            override fun escape() = r("escape")
+
+            override fun shortcut(s: Shortcut) = r("shortcut $s")
+        }
+    private val controller = CompanionController(actions, log = { logged += it })
+
+    @Test
+    fun `each key calls its action`() {
+        for (k in CompanionKey.entries) controller.press(k)
+        assertEquals(
+            (1..9).map { "workspace $it" } +
+                listOf("1", "2", "3", "4", "5", "A", "B", "C").map { "token $it" } +
+                listOf("enter", "arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
+                Shortcut.entries.map { "shortcut $it" },
+            calls,
+        )
+    }
+
+    @Test
+    fun `a press logs its key name only, and a refused one says so`() {
+        controller.press(CompanionKey.Agent3)
+        controller.press(CompanionKey.TokA)
+        result = Press.Refused
+        controller.press(CompanionKey.Enter)
+        result = Press.NotSent
+        controller.press(CompanionKey.CmdTab)
+        assertEquals(
+            listOf("companion key=agent3", "companion key=tokA", "companion key=enter refused", "companion key=cmdTab not-sent"),
+            logged,
+        )
+    }
+
+    @Test
+    fun `a hold's repeats send but log once`() {
+        controller.press(CompanionKey.Up)
+        controller.press(CompanionKey.Up, repeat = true)
+        controller.press(CompanionKey.Up, repeat = true)
+        assertEquals(3, calls.size)
+        assertEquals(listOf("companion key=up"), logged)
+    }
+
+    @Test
+    fun `the last agent sent is remembered, and a refused one doesn't replace it`() {
+        assertEquals(0, controller.lastAgent.value)
+        controller.press(CompanionKey.Agent4)
+        assertEquals(4, controller.lastAgent.value)
+        result = Press.Refused
+        controller.press(CompanionKey.Agent7)
+        assertEquals(4, controller.lastAgent.value)
+        result = Press.Sent
+        controller.press(CompanionKey.TokA)
+        assertEquals(4, controller.lastAgent.value)
+    }
+
+    @Test
+    fun `usage names and descriptions are unique, and every description starts with a word the input-safety pin knows`() {
+        val keys = CompanionKey.entries
+        assertEquals(keys.size, keys.map { it.usageName }.toSet().size)
+        assertEquals(keys.size, keys.map { it.description }.toSet().size)
+        val prefixes = listOf("Workspace ", "Type ", "Arrow ", "Shortcut ", "Esc key")
+        for (k in keys) kotlin.test.assertTrue(prefixes.any { k.description.startsWith(it) }, k.description)
+    }
+
+    @Test
+    fun `only the arrows repeat`() {
+        assertEquals(
+            setOf(CompanionKey.Up, CompanionKey.Down, CompanionKey.Left, CompanionKey.Right),
+            CompanionKey.entries.filter { it.repeats }.toSet(),
+        )
+    }
+}

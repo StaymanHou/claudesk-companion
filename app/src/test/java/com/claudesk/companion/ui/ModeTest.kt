@@ -5,14 +5,15 @@ import kotlin.test.assertEquals
 
 class ModeTest {
     @Test
-    fun `milestone 2 has exactly one mode and it is the default`() {
-        assertEquals(listOf(Mode.KeyboardMouse), Mode.entries)
+    fun `milestone 4 has Keyboard and mouse, then Companion, and Keyboard and mouse is the default`() {
+        assertEquals(listOf(Mode.KeyboardMouse, Mode.Companion), Mode.entries)
         assertEquals(Mode.KeyboardMouse, Mode.DEFAULT)
     }
 
     @Test
     fun `a saved mode restores by name`() {
         assertEquals(Mode.KeyboardMouse, Mode.fromName("KeyboardMouse"))
+        assertEquals(Mode.Companion, Mode.fromName("Companion"))
     }
 
     @Test
@@ -22,7 +23,8 @@ class ModeTest {
     }
 
     @Test
-    fun `the switcher label is the one the UI shows`() {
+    fun `the switcher labels are the ones the UI shows`() {
         assertEquals("Keyboard & mouse", Mode.KeyboardMouse.label)
+        assertEquals("Companion", Mode.Companion.label)
     }
 }

@@ -37,6 +37,13 @@ class CompanionSettings(
         store.edit { it[POINTER_SPEED] = PointerSettings.clamp(speed) }
     }
 
+    /** The mode selected last (M4 WP3), by `Mode.name`; null until one is chosen. `Mode.fromName` restores it. */
+    suspend fun lastMode(): String? = store.data.first()[LAST_MODE]
+
+    suspend fun setLastMode(name: String) {
+        store.edit { it[LAST_MODE] = name }
+    }
+
     /**
      * The settings `HidService` mirrors on its HID thread, read once when it starts. The service is their
      * only writer after that (adopt, Forget), so it never needs to watch them (WP3 review:
@@ -77,5 +84,6 @@ class CompanionSettings(
         private val IDLE_STOP_MINUTES = intPreferencesKey("idleStopMinutes")
         private val AUTO_ADOPT = booleanPreferencesKey("autoAdopt")
         private val POINTER_SPEED = floatPreferencesKey("pointerSpeed")
+        private val LAST_MODE = stringPreferencesKey("lastMode")
     }
 }

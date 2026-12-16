@@ -104,6 +104,13 @@ freshd; printf '%s\n' 'adb shell am force-stop "$pkg"' >>"$drv"; run; expect "ru
 freshd; sed -i '' '/lib-adb-guard.sh/d' "$drv"; run; expect "a dry_tap caller that doesn't source the lib caught" 1 $?
 freshd; awk 'BEGIN{d=0} /^dry_tap\(\)/{d=1} d && /^  guard "\$1"$/{next} {print}' "$root/scripts/lib-adb-guard.sh" >"$scratch/lib" && cp "$scratch/lib" "$root/scripts/lib-adb-guard.sh"
 run; expect "lib: dry_tap's tap without a guard line before it caught" 1 $?
+# rule 6 (M4 WP3): every Companion key sends HID input ("Workspace N", "Type 1", "Arrow up", "Esc key", "Shortcut ⌘Tab")
+for lbl in 'Workspace 3' 'Type A' 'Arrow up' 'Esc key' 'Shortcut ⌘Tab'; do
+  fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' "x=\"$lbl\"" 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/comp.sh"; run
+  expect "rule 6: a direct tap in a driver naming the Companion key '$lbl' caught" 1 $?
+done
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_tap "$pkg" 1 2  # Workspace 3' >"$root/probes/x/comp.sh"; run; rc=$?
+grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Companion driver tapping only through dry_tap passes" 0 $rc $?
 # rule 6 (WP5): the pointer pad's labels send HID input too; dry_drag is an allowed way to drive them
 fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_drag "$pkg" 1 2 3 4 1000  # Trackpad' >"$root/probes/x/nub.sh"; run; rc=$?
 grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Trackpad driver dragging only through dry_drag passes" 0 $rc $?

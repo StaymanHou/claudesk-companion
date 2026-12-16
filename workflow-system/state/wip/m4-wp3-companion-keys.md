@@ -188,7 +188,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 ## Work Tree
 
-- [ ] Phase 1: Companion mode, `ClaudeskActions` and the keys  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: Companion mode, `ClaudeskActions` and the keys  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests pin `HidClaudeskActions`:
     - ⌘⇧1–9 → Chord(GUI|SHIFT, 1–9); 0 and 10 → no item;
@@ -215,9 +215,9 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
   - Agent tiles with no numbers, only position (v2 A) and the "last sent" outline: does the outline help, or is it noise?
   - Shortcut set in action (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap?
   - Haptics: does a press feel distinct from a refused press?
-  - [ ] P1.1 `Mode.Companion` + `CompanionSettings.lastMode` (DataStore; `CompanionApp` reads and writes it; `Mode.fromName`'s production caller)  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `companion/ClaudeskActions` (interface) + `HidClaudeskActions` (pure item sequences) + a `Press` result (`Sent` / `Refused` / `NotReady`). `HidHub` gains a send that reports refusal (secret typing) instead of only setting the notice  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `ui/companion/`:
+  - [x] P1.1 `Mode.Companion` + `CompanionSettings.lastMode` (DataStore; `CompanionApp` reads and writes it; `Mode.fromName`'s production caller)  <!-- status: done -->
+  - [x] P1.2 `companion/ClaudeskActions` (interface) + `HidClaudeskActions` (pure item sequences) + a `Press` result (`Sent` / `Refused` / `NotReady`). `HidHub` gains a send that reports refusal (secret typing) instead of only setting the notice  <!-- status: done -->
+  - [x] P1.3 `ui/companion/`:
     - `CompanionMode`, the screen;
     - `ShortcutRow` (Esc + 6 chords + ⋯ placeholder);
     - `AgentTiles` (5 + 4, `contentDescription` "Workspace N", last-sent outline);
@@ -226,8 +226,8 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
     - the Dictate/Send key as a placeholder (a tap shows "Dictation comes in WP5"; no swipe yet);
     - a scroll-strip placeholder slot.
     
-    Gating via `controlsEnabled`. Haptics `VirtualKey` / `Reject`. Each press logs `companion key=<name>` (names only)  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `probes/m4wp3/drive-companion.sh dry|disabled|mode` (sources `lib-adb-guard.sh`; `dry_tap` only; clock-based log marks) + its offline self-test; `check-adb-input-safety.sh` pins it  <!-- status: NOT-STARTED -->
+    Gating via `controlsEnabled`. Haptics `VirtualKey` / `Reject`. Each press logs `companion key=<name>` (names only)  <!-- status: done -->
+  - [x] P1.4 `probes/m4wp3/drive-companion.sh dry|disabled|mode` (sources `lib-adb-guard.sh`; `dry_tap` only; clock-based log marks) + its offline self-test; `check-adb-input-safety.sh` pins it  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -300,10 +300,10 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (Mode.Companion + lastMode)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto (P1.1–P1.4 built; gate green; driver self-test 25/25; pin self-test 87/87)
 - **Blocked:** none
-- **Unvisited:** Phase 2 (swipe-to-send + scroll strip), Phase 3 (usage record), ship, review-quality, finalize
+- **Unvisited:** Phase 1 verify-self, verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries

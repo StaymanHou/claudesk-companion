@@ -198,6 +198,25 @@ class HidHubTest {
     }
 
     @Test
+    fun `send says what became of it - queued, dry run, refused while a secret types, or no service`() {
+        assertEquals(SendOutcome.NotRunning, HidHub.send(HidItem.Key(Usage.ENTER)))
+        HidHub.attach(quit)
+        assertEquals(SendOutcome.NotRunning, HidHub.send(HidItem.Key(Usage.ENTER)), "a service that has quit took nothing")
+        HidHub.detach(quit)
+        HidHub.attach(current)
+        assertEquals(SendOutcome.Queued, HidHub.send(HidItem.Key(Usage.ENTER)))
+        HidHub.debugDryRun = true
+        assertEquals(SendOutcome.DryRun, HidHub.send(HidItem.Key(Usage.ENTER)))
+        HidHub.debugDryRun = false
+        val s = secret()
+        HidHub.sendSecret(s)
+        assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)))
+        s.finish(SecretResult.Typed(3))
+        assertTrue(SendOutcome.Queued.sent && SendOutcome.DryRun.sent)
+        assertFalse(SendOutcome.Refused.sent || SendOutcome.NotRunning.sent)
+    }
+
+    @Test
     fun `while a secret is typing, keys, text and the trackpad are refused with a notice, not queued`() {
         HidHub.attach(current)
         HidHub.setState(current, HidState.Connected)

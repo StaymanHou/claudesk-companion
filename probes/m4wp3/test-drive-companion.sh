@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Self-test for probes/m4wp3/drive-companion.sh's helpers (companion_nodes.py, logcheck.py) on fixtures,
+# and for the driver's own safety shape. No device. Exit 0 = all pass.
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+pass=0 failn=0
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/drive-companion-test.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+expect() { # <name> <want-exit> <got-exit>
+  if [[ "$2" == "$3" ]]; then echo "ok   - $1"; pass=$((pass + 1)); else echo "FAIL - $1 (want exit $2, got $3)"; failn=$((failn + 1)); fi
+}
+P=com.claudesk.companion.debug
+
+# ---------- companion_nodes.py ----------
+ui() { # <enabled> <height> [skip-usage]: a dump with every key of keys.tsv as a clickable node
+  local y=0
+  {
+    echo '<?xml version="1.0"?><hierarchy rotation="0">'
+    while IFS=$'\t' read -r usage desc _; do
+      [[ "$usage" == "${3:-}" ]] && continue
+      y=$((y + 200))
+      printf '<node package="%s" content-desc="%s" clickable="true" enabled="%s" bounds="[10,%d][110,%d]"/>\n' "$P" "$desc" "$1" "$y" $((y + $2))
+    done <"$here/keys.tsv"
+    echo '<node package="other.app" content-desc="Workspace 1" clickable="true" enabled="true" bounds="[0,0][9,9]"/>'
+    echo '</hierarchy>'
+  } >"$scratch/ui.xml"
+}
+nodes() { python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" "$@" >"$scratch/out" 2>"$scratch/err"; }
+
+ui true 140; nodes enabled 126; expect "every key enabled and tall enough passes" 0 $?
+[[ $(wc -l <"$scratch/out") -eq 29 ]]; expect "it prints one centre per key (29)" 0 $?
+grep -q '^agent3 60 ' "$scratch/out"; expect "centres are the node's middle" 0 $?
+ui true 100; nodes enabled 126; expect "a key shorter than 48 dp caught" 1 $?
+ui false 140; nodes enabled 126; expect "a disabled key caught when enabled is wanted" 1 $?
+ui false 140; nodes disabled 1; expect "all disabled passes the no-link check" 0 $?
+ui true 140; nodes disabled 1; expect "an enabled key caught when disabled is wanted" 1 $?
+ui true 140 tokB; nodes enabled 126; expect "a missing key caught" 1 $?
+grep -q "tokB: no node described 'Type B'" "$scratch/err"; expect "the missing key is named" 0 $?
+python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" sideways 1 >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
+
+# ---------- logcheck.py ----------
+C='I Companion: HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)'
+K='I Companion: HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)'
+press() { local u="$1" k="$2"; shift 2; printf '%s\n' "$@" >"$scratch/log"; python3 -I "$here/logcheck.py" "$scratch/log" press "$u" "$k" 2>/dev/null; }
+press agent3 chord "$C" 'I Companion: companion key=agent3'; expect "a chord, then the press: ok" 0 $?
+press tok1 key "$K" 'I Companion: companion key=tok1'; expect "a key, then the press: ok" 0 $?
+press agent3 chord "$K" 'I Companion: companion key=agent3'; expect "the wrong kind caught" 1 $?
+press agent3 chord "$C" "$C" 'I Companion: companion key=agent3'; expect "two sends for one press caught" 1 $?
+press agent3 chord 'I Companion: companion key=agent3'; expect "a press with no send caught" 1 $?
+press agent3 chord "$C"; expect "no press line yet → 3 (keep waiting)" 3 $?
+press agent3 chord 'I Companion: companion key=agent3 refused'; expect "a refused press isn't a press" 3 $?
+press agent1 chord "$C" 'I Companion: companion key=agent10'; expect "agent1 doesn't match agent10" 3 $?
+printf '%s\n' 'I Companion: something else' >"$scratch/log"; python3 -I "$here/logcheck.py" "$scratch/log" quiet; expect "quiet: no send passes" 0 $?
+printf '%s\n' "$K" >"$scratch/log"; python3 -I "$here/logcheck.py" "$scratch/log" quiet; expect "quiet: a send caught" 1 $?
+python3 -I "$here/logcheck.py" "$scratch/log" press agent3 sideways >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
+
+# ---------- the driver's shape ----------
+d="$(grep -vE '^[[:space:]]*#' "$here/drive-companion.sh")"
+grep -qE '(^|[^[:alnum:]_])input[[:space:]]+(tap|motionevent)' <<<"$d"; expect "the driver never taps directly (only dry_tap)" 1 $?
+grep -qE 'hidDryRun true' <<<"$d"; expect "the driver runs the dry run" 0 $?
+grep -qE 'logcat -d' <<<"$d"; expect "mid-run assertions read logcat -d" 0 $?
+grep -qE '(^|[^[:alnum:]_])(hid_tap|hid_move|mac_)' <<<"$d"; expect "the driver touches nothing on the Mac" 1 $?
+
+echo "test-drive-companion: $pass passed, $failn failed"
+[[ $failn -eq 0 ]]

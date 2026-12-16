@@ -39,6 +39,9 @@ SENDS='(^|[^[:alnum:]_.-])input[[:space:]]+(tap|text|keyevent|keycombination|swi
 # taps them names "Type here" (the bridge), so that counts too. WP5: the pointer pad (Trackpad.kt's labels).
 # M3 WP4: the Unlock key (UnlockKey.kt), which types the stored password on the Mac, and its "⏎ Log in" (Return).
 HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Trackpad' 'Left click' 'Right click' 'Unlock' '⏎ Log in')
+# M4 WP3: every Companion key (CompanionKey descriptions: "Workspace N", "Type 1" … "Type Return", "Arrow up" …,
+# "Esc key", "Shortcut ⌘Tab" …). A unit test pins that each description starts with one of these.
+HID_LABELS+=('Workspace ' 'Type ' 'Arrow ' 'Esc key' 'Shortcut ')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 

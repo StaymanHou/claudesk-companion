@@ -19,15 +19,22 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.claudesk.companion.settings.CompanionSettings
+import com.claudesk.companion.ui.companion.CompanionMode
 import com.claudesk.companion.ui.keyboard.KeyboardMode
+import kotlinx.coroutines.launch
 
 /**
  * The app frame: the mode switcher on top, the active mode in the middle, the connection strip at the
@@ -36,15 +43,31 @@ import com.claudesk.companion.ui.keyboard.KeyboardMode
  */
 @Composable
 fun CompanionApp(actions: StripActions) {
-    var mode by rememberSaveable { mutableStateOf(Mode.DEFAULT) }
+    val context = LocalContext.current
+    val settings = remember { CompanionSettings(context) }
+    val scope = rememberCoroutineScope()
+    // The mode is remembered across launches (M4 WP3, `lastMode`); null until the saved one is read, so the
+    // screen never flashes the default mode first.
+    var name by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (name == null) name = Mode.fromName(settings.lastMode()).name
+    }
+    val mode = name?.let { Mode.fromName(it) }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = { ModeSwitcher(selected = mode, onSelect = { mode = it }) },
+        topBar = {
+            ModeSwitcher(selected = mode ?: Mode.DEFAULT, onSelect = {
+                name = it.name
+                scope.launch { settings.setLastMode(it.name) }
+            })
+        },
         bottomBar = { ConnectionStrip(actions) },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) {
             when (mode) {
                 Mode.KeyboardMouse -> KeyboardMode()
+                Mode.Companion -> CompanionMode()
+                null -> Unit
             }
         }
     }

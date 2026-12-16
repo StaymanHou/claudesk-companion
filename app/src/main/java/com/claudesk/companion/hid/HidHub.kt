@@ -89,26 +89,37 @@ object HidHub {
      */
     val inputSeq: StateFlow<Int> = _inputSeq.asStateFlow()
 
-    /** Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is sent, and the strip says so. */
-    fun send(items: List<HidItem>) {
+    /**
+     * Queue [items] for the Mac, in order. With no running service (or one that has just quit) nothing is
+     * sent, and the strip says so. The result says which (M4 WP3: Companion keys give a `Reject` haptic on a
+     * press that wasn't sent); callers that don't need it ignore it.
+     */
+    fun send(items: List<HidItem>): SendOutcome {
         _inputSeq.update { it + 1 }
-        if (debugDryRun) return log("HID dry-run: ${summary(items)}")
+        if (debugDryRun) {
+            log("HID dry-run: ${summary(items)}")
+            return SendOutcome.DryRun
+        }
         if (typingSecret()) {
             // Refused, not queued behind the password (prior visible-block-over-silent-buffer).
             log("HID input refused (typing the password, ${items.size} items)")
             _notice.value = TYPING_PASSWORD
-            return
+            return SendOutcome.Refused
         }
-        deliver(items)
+        return deliver(items)
     }
 
-    private fun deliver(items: List<HidItem>) {
+    private fun deliver(items: List<HidItem>): SendOutcome {
         if (typingSecret()) {
             _notice.value = TYPING_PASSWORD
-            return
+            return SendOutcome.Refused
         }
         val s = service
-        if (s == null || !s.enqueue(items)) _notice.value = NOT_RUNNING
+        if (s == null || !s.enqueue(items)) {
+            _notice.value = NOT_RUNNING
+            return SendOutcome.NotRunning
+        }
+        return SendOutcome.Queued
     }
 
     private val secretLock = Any()
@@ -199,12 +210,12 @@ object HidHub {
         return HubPointerSink(
             dryRun = debugDryRun,
             linkReady = { _state.value == HidState.Connected && !typingSecret() },
-            deliver = { deliver(listOf(it)) },
+            deliver = { deliver(listOf(it)) }, // its outcome isn't needed: a gesture logs one summary
             log = { log(it) },
         )
     }
 
-    fun send(item: HidItem) = send(listOf(item))
+    fun send(item: HidItem): SendOutcome = send(listOf(item))
 
     /**
      * Type [text] on the Mac (US layout, [KeyMapper]): every typable character is queued in order. Any
@@ -347,6 +358,25 @@ object HidHub {
     const val FORGET_STEPS =
         "Forgotten. To remove the pairing completely: on this phone, Settings → Connected devices → the Mac → Forget; " +
             "on the Mac, System Settings → Bluetooth → ⓘ next to this phone → Forget This Device."
+}
+
+/** What became of one [HidHub.send]. */
+enum class SendOutcome {
+    /** Handed to the running service's queue. */
+    Queued,
+
+    /** The debug dry run: logged, nothing sent. */
+    DryRun,
+
+    /** Refused while the stored password types (nothing queued behind it). */
+    Refused,
+
+    /** No running service took it; the strip says so. */
+    NotRunning,
+    ;
+
+    /** Whether the press counts as made: queued, or logged in the dry run. */
+    val sent: Boolean get() = this == Queued || this == DryRun
 }
 
 /**

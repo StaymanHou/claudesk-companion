@@ -1,16 +1,18 @@
 package com.claudesk.companion.ui
 
 /**
- * The app's modes, one tap apart (prior `one-interface-no-app-switching`). Milestone 2 has one;
- * Companion (M4) and Session (M6) join this enum as they arrive.
+ * The app's modes, one tap apart (prior `one-interface-no-app-switching`). Companion joined in M4 WP3;
+ * Session (M6) joins as it arrives. The selected mode is remembered across launches
+ * (`CompanionSettings.lastMode`, restored through [fromName]).
  */
 enum class Mode(
     val label: String,
 ) {
     KeyboardMouse("Keyboard & mouse"),
+    Companion("Companion"),
     ;
 
-    companion object {
+    companion object Lookup {
         val DEFAULT: Mode = KeyboardMouse
 
         /** Restores a saved mode by name, falling back to [DEFAULT] for unknown or missing names. */

@@ -1,0 +1,78 @@
+package com.claudesk.companion.companion
+
+/**
+ * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
+ * UI calls only this, never `HidHub` or `HidService`. M4's one implementation, [HidClaudeskActions], sends
+ * Claudesk's existing hotkeys over Bluetooth HID; M5 can put a network link behind the same interface.
+ * Every call reports what became of it ([Press]), so the UI can give a `Reject` haptic when nothing was sent.
+ */
+interface ClaudeskActions {
+    /** Promote filmstrip tile [n] (1–9; ⌘⇧n). Claudesk then focuses that workspace's CC terminal. */
+    fun focusWorkspace(n: Int): Press
+
+    /** Focus the Prompt editor, caret at the end (⌘⇧O on Claudesk ≥ v0.11.3, M4 WP1). Dictate's first step (WP5). */
+    fun focusPrompt(): Press
+
+    /** Send the Prompt draft (⌘↵). */
+    fun sendPrompt(): Press
+
+    /** Type one answer token where focus is: CC's menu takes it, or the Prompt editor gets the character. */
+    fun typeToken(token: Token): Press
+
+    fun arrow(dir: Arrow): Press
+
+    /** Return: a newline in the Prompt editor (M4 WP1), Enter in CC's terminal. */
+    fun enter(): Press
+
+    fun escape(): Press
+
+    /** One of the hard-coded macOS shortcuts (spec Assumed 1b). */
+    fun shortcut(s: Shortcut): Press
+}
+
+/** What became of one action. */
+sealed interface Press {
+    /** Queued for the Mac (or logged, in the debug dry run). */
+    data object Sent : Press
+
+    /** Refused while the stored password types: nothing queued (prior `visible-block-over-silent-buffer`). */
+    data object Refused : Press
+
+    /** Not sent: no running link, or an argument outside the action's range (e.g. workspace 10). */
+    data object NotSent : Press
+
+    val sent: Boolean get() = this == Sent
+}
+
+/** The answer tokens (backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: `1`–`5` cover 87 %, `A`–`C` 93 %). */
+enum class Token(
+    val text: String,
+) {
+    One("1"),
+    Two("2"),
+    Three("3"),
+    Four("4"),
+    Five("5"),
+    A("A"),
+    B("B"),
+    C("C"),
+}
+
+enum class Arrow {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/** The shortcut row (spec Assumed 1b): hard-coded, one line each to swap. */
+enum class Shortcut(
+    val cap: String,
+) {
+    CmdTab("⌘Tab"),
+    CmdSpace("⌘Space"),
+    MissionControl("⌃↑"),
+    Copy("⌘C"),
+    Paste("⌘V"),
+    Undo("⌘Z"),
+}

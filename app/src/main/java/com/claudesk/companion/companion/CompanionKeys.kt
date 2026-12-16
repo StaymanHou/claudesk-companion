@@ -1,0 +1,132 @@
+package com.claudesk.companion.companion
+
+import android.util.Log
+import com.claudesk.companion.AppInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Every key on the Companion screen, with the name the usage record and the logs use (`companion key=<name>`:
+ * key names only, never text; M4 rule) and the description device checks find it by. Descriptions start
+ * with a word `scripts/check-adb-input-safety.sh` knows as HID-sending ("Workspace ", "Type ", "Arrow ",
+ * "Shortcut ", "Esc key"), so a driver that names one must tap it through `dry_tap` or `hid_tap`.
+ */
+enum class CompanionKey(
+    val usageName: String,
+    val cap: String,
+    val description: String,
+) {
+    Agent1("agent1", "", "Workspace 1"),
+    Agent2("agent2", "", "Workspace 2"),
+    Agent3("agent3", "", "Workspace 3"),
+    Agent4("agent4", "", "Workspace 4"),
+    Agent5("agent5", "", "Workspace 5"),
+    Agent6("agent6", "", "Workspace 6"),
+    Agent7("agent7", "", "Workspace 7"),
+    Agent8("agent8", "", "Workspace 8"),
+    Agent9("agent9", "", "Workspace 9"),
+    Tok1("tok1", "1", "Type 1"),
+    Tok2("tok2", "2", "Type 2"),
+    Tok3("tok3", "3", "Type 3"),
+    Tok4("tok4", "4", "Type 4"),
+    Tok5("tok5", "5", "Type 5"),
+    TokA("tokA", "A", "Type A"),
+    TokB("tokB", "B", "Type B"),
+    TokC("tokC", "C", "Type C"),
+    Enter("enter", "⏎", "Type Return"),
+    Up("up", "↑", "Arrow up"),
+    Down("down", "↓", "Arrow down"),
+    Left("left", "←", "Arrow left"),
+    Right("right", "→", "Arrow right"),
+    Esc("esc", "Esc", "Esc key"),
+    CmdTab("cmdTab", Shortcut.CmdTab.cap, "Shortcut ⌘Tab"),
+    CmdSpace("cmdSpace", Shortcut.CmdSpace.cap, "Shortcut ⌘Space"),
+    MissionControl("missionControl", Shortcut.MissionControl.cap, "Shortcut Mission Control"),
+    CmdC("cmdC", Shortcut.Copy.cap, "Shortcut ⌘C"),
+    CmdV("cmdV", Shortcut.Paste.cap, "Shortcut ⌘V"),
+    CmdZ("cmdZ", Shortcut.Undo.cap, "Shortcut ⌘Z"),
+    ;
+
+    /** 1–9 for an agent key, else 0. */
+    val workspace: Int get() = if (ordinal <= Agent9.ordinal) ordinal + 1 else 0
+
+    /** Arrows repeat while held (M2 `KeyRepeat`); nothing else does. */
+    val repeats: Boolean get() = this == Up || this == Down || this == Left || this == Right
+
+    companion object {
+        val AGENTS: List<CompanionKey> = entries.filter { it.workspace > 0 }
+        val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
+        val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
+        val SHORTCUTS: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
+    }
+}
+
+/**
+ * What a Companion key press does: the [ClaudeskActions] call, one `companion key=<name>` log line (names
+ * only), and the last agent key sent, which the screen outlines (the phone's own memory, not Claudesk's).
+ * Pure apart from [log]; unit-tested.
+ */
+class CompanionController(
+    private val actions: ClaudeskActions,
+    private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
+) {
+    private val _lastAgent = MutableStateFlow(0)
+
+    /** The workspace (1–9) of the last agent key sent, 0 before any. */
+    val lastAgent: StateFlow<Int> = _lastAgent.asStateFlow()
+
+    /**
+     * Press [key]. [repeat] marks a hold's repeats (arrows): they send, but don't log again, so one hold is
+     * one press in the log (and, from Phase 3, in the usage counts).
+     */
+    fun press(
+        key: CompanionKey,
+        repeat: Boolean = false,
+    ): Press {
+        val result = act(key)
+        if (!repeat) log(if (result.sent) "companion key=${key.usageName}" else "companion key=${key.usageName} ${result.word}")
+        if (result.sent && key.workspace > 0) _lastAgent.value = key.workspace
+        return result
+    }
+
+    private fun act(key: CompanionKey): Press =
+        when (key) {
+            CompanionKey.Agent1, CompanionKey.Agent2, CompanionKey.Agent3, CompanionKey.Agent4, CompanionKey.Agent5,
+            CompanionKey.Agent6, CompanionKey.Agent7, CompanionKey.Agent8, CompanionKey.Agent9,
+            -> actions.focusWorkspace(key.workspace)
+            CompanionKey.Tok1 -> actions.typeToken(Token.One)
+            CompanionKey.Tok2 -> actions.typeToken(Token.Two)
+            CompanionKey.Tok3 -> actions.typeToken(Token.Three)
+            CompanionKey.Tok4 -> actions.typeToken(Token.Four)
+            CompanionKey.Tok5 -> actions.typeToken(Token.Five)
+            CompanionKey.TokA -> actions.typeToken(Token.A)
+            CompanionKey.TokB -> actions.typeToken(Token.B)
+            CompanionKey.TokC -> actions.typeToken(Token.C)
+            CompanionKey.Enter -> actions.enter()
+            CompanionKey.Up -> actions.arrow(Arrow.Up)
+            CompanionKey.Down -> actions.arrow(Arrow.Down)
+            CompanionKey.Left -> actions.arrow(Arrow.Left)
+            CompanionKey.Right -> actions.arrow(Arrow.Right)
+            CompanionKey.Esc -> actions.escape()
+            CompanionKey.CmdTab -> actions.shortcut(Shortcut.CmdTab)
+            CompanionKey.CmdSpace -> actions.shortcut(Shortcut.CmdSpace)
+            CompanionKey.MissionControl -> actions.shortcut(Shortcut.MissionControl)
+            CompanionKey.CmdC -> actions.shortcut(Shortcut.Copy)
+            CompanionKey.CmdV -> actions.shortcut(Shortcut.Paste)
+            CompanionKey.CmdZ -> actions.shortcut(Shortcut.Undo)
+        }
+
+    private val Press.word: String
+        get() =
+            when (this) {
+                Press.Sent -> "sent"
+                Press.Refused -> "refused"
+                Press.NotSent -> "not-sent"
+            }
+}
+
+/** The one controller for the app's process, so the "last sent" outline survives a mode switch. */
+object CompanionHub {
+    val controller: CompanionController by lazy { CompanionController(HidClaudeskActions()) }
+}
