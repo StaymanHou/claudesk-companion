@@ -1,0 +1,46 @@
+package com.claudesk.companion.companion
+
+/**
+ * The usage record (M4 WP3 spec AC 11–12): how many times each Companion key was pressed, kept so WP6's
+ * dogfood day can say which keys earned their place and which were never touched. Pure; the counts live in
+ * DataStore (`CompanionSettings.usage`), and [CompanionController] counts only presses that went out.
+ */
+data class UsageCounts(
+    val counts: Map<String, Int> = emptyMap(),
+) {
+    fun count(name: String): Int = counts[name] ?: 0
+
+    operator fun plus(name: String): UsageCounts = UsageCounts(counts + (name to count(name) + 1))
+
+    /** Every name in [names] with its count, zeros included ("never touched" is the point). */
+    fun rows(names: List<String> = UsageNames.all()): List<Pair<String, Int>> = names.map { it to count(it) }
+
+    fun total(names: List<String> = UsageNames.all()): Int = names.sumOf { count(it) }
+
+    /** What Copy puts on the clipboard: one `name count` line per key, in screen order, zeros included. */
+    fun copyText(names: List<String> = UsageNames.all()): String = rows(names).joinToString("\n") { (n, c) -> "$n $c" }
+}
+
+/** The names the usage record lists, in the Companion screen's order. */
+object UsageNames {
+    const val DICTATE = "dictate"
+    const val SEND = "send"
+    const val SEND_SHORT = "sendShort"
+    const val SCROLL = "scroll"
+
+    /** The shortcut row and the agent tiles: the sheet's first column. */
+    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.AGENTS).map { it.usageName }
+
+    /**
+     * The strip (while it's on), the typing keys, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send
+     * key: the sheet's second column. `dictate` stays 0 until WP5 builds dictation.
+     */
+    fun bottom(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> =
+        (if (scrollStrip) listOf(SCROLL) else emptyList()) +
+            (CompanionKey.TOKEN_ROW_1 + CompanionKey.TOKEN_ROW_2 + CompanionKey.Enter + ARROWS).map { it.usageName } +
+            listOf(DICTATE, SEND, SEND_SHORT)
+
+    fun all(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> = top() + bottom(scrollStrip)
+
+    private val ARROWS = listOf(CompanionKey.Left, CompanionKey.Up, CompanionKey.Down, CompanionKey.Right)
+}

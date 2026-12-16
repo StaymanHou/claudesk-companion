@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** build (phase 3 complete) → verify-auto
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -350,7 +350,18 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — new: `CompanionTuningTest` (2) pins the operator's verify-human decisions (send threshold 100 dp; strip off until M5; flush inset). Existing coverage kept: SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 21 (scroll session, showDocs), CompanionControllerTest 9 (Docs only after a sent prompt), DriverKeyTableTest 2. The consuming surface (Companion mode on the Pixel) is driven end to end by `drive-companion.sh all` (41/41, verify-self).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 656 unit tests / 0 failures; `test-drive-companion.sh` → 40 passed; `test-check-adb-input-safety.sh` → 102 passed
 
-- [ ] Phase 3: The usage record  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [ ] Phase 3: The usage record  <!-- status: in-progress (resumed 2026-12-16 on the operator's go) -->
+  **Relevance check (before Phase 3):**
+  - Requester still needs this: yes — WP6's dogfood day judges the button set by these counts (M4 deliverable "which buttons were used").
+  - Requirements unchanged: yes, with two carry-overs from Phase 2: the `scroll` row is listed only while `CompanionTuning.SCROLL_STRIP` is on (it's off until M5, so a 0 there would say nothing); `send` counts one completed swipe even though it now also sends ⌘⇧K (Docs is part of the send, not its own key).
+  - Solution still feasible: yes — DataStore and the sheet pattern (`PointerSpeedSheet`, banner repeated) exist.
+  - No superior alternative discovered: yes — none.
+  **Verdict:** proceed
+  **Build choices (assumed, flag if wrong):**
+  - ⋯ opens one bottom sheet ("More") whose content is the Usage view, not a drop-down menu with a single "Usage" item: one tap fewer, and a sheet is a window the driver already knows how to read (a drop-down is a second popup window). Later items (WP5) join the same sheet.
+  - ⋯ works with the link down: reading the counts sends nothing.
+  - The sheet lists the usage names in two columns, in screen order (shortcut row, agent tiles; typing keys, arrows, Dictate/Send), zeros dimmed so "never touched" stands out, plus a total.
+  - `dictate` stays 0 until WP5 (the "comes with WP5" tap isn't counted as dictation).
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, with new unit tests:
     - `UsageCounts` (pure): increment, every name present with zeros, refused not counted;
@@ -364,9 +375,12 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   **Alignment questions:**
   - The Usage sheet: does it show what you'll want to read after the dogfood day?
   - Refused presses not counted (spec Assumed 1): still right now you see the counts?
-  - [ ] P3.1 `UsageCounts` (pure) + DataStore persistence in `CompanionSettings`, counted on every `Sent` press  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 ⋯ menu → `UsageSheet` (counts, zeros included, Copy; repeats `DRY_RUN_BANNER`)  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Driver: `drive-companion.sh usage`  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `UsageCounts` (pure) + DataStore persistence in `CompanionSettings`, counted on every `Sent` press  <!-- status: done -->
+    — `companion/UsageCounts.kt` (`UsageCounts`, `UsageNames`: screen order, `scroll` only while the strip is on); `CompanionController` gains `count` (sent presses only, a hold once, `send` / `sendShort` / `scroll`; the WP5 Dictate hint isn't counted); `CompanionSettings.usage` / `countUsage` (one `usage.<name>` int each, incremented in one DataStore transaction); `CompanionHub.attach(context)` from `MainActivity.onCreate`. Tests: UsageCountsTest 7, CompanionControllerTest +4 (13)
+  - [x] P3.2 ⋯ menu → `UsageSheet` (counts, zeros included, Copy; repeats `DRY_RUN_BANNER`)  <!-- status: done -->
+    — ⋯ opens the sheet directly (build choice above), always enabled; two 16-row columns, zeros dimmed, a total; each row one node "Usage <name> <count>"; Copy → clipboard + `companion usage copied lines=N`; opens fully expanded (the columns are taller than half the screen)
+  - [x] P3.3 Driver: `drive-companion.sh usage`  <!-- status: done -->
+    — 32 rows; agent2 ×2 + tokA ×1 → +2/+1, the rest unchanged (`usage_counts.py diff`); Copy's log line; persistence read from the DataStore file via `run-as` (no force-stop, per the guard rules) and decoded (`usage_counts.py store`); in `all`. Self-test 52 (+12)
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -374,10 +388,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1 (not started)
-- **Active scope:** **PAUSED before Phase 3** at the operator's request (2026-12-16: "plz pause right before you'd start phase 3"). On resume: Phase 3's relevance check, then P3.1 `UsageCounts` + DataStore.
-- **Blocked:** waiting for the operator's go
-- **Unvisited:** Phase 3 (usage record: P3.1, P3.2, P3.3, verify loop), ship, review-quality, finalize
+- **Path:** Feature > Phase 3 > verify-auto
+- **Active scope:** Phase 3 build done (P3.1–P3.3); verify-auto next
+- **Blocked:** none
+- **Unvisited:** Phase 3 verify-auto, verify-self, verify-human, verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries

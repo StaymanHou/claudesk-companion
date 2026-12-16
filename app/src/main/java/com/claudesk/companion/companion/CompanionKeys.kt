@@ -1,10 +1,16 @@
 package com.claudesk.companion.companion
 
+import android.content.Context
 import android.util.Log
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.settings.CompanionSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Every key on the Companion screen, with the name the usage record and the logs use (`companion key=<name>`:
@@ -64,12 +70,14 @@ enum class CompanionKey(
 
 /**
  * What a Companion key press does: the [ClaudeskActions] call, one `companion key=<name>` log line (names
- * only), and the last agent key sent, which the screen outlines (the phone's own memory, not Claudesk's).
- * Pure apart from [log]; unit-tested.
+ * only), one [count] for the usage record (Phase 3; only presses that went out, never a refused one, and a
+ * hold once), and the last agent key sent, which the screen outlines (the phone's own memory, not Claudesk's).
+ * Pure apart from [log] and [count]; unit-tested.
  */
 class CompanionController(
     private val actions: ClaudeskActions,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
+    private val count: (String) -> Unit = {},
 ) {
     private val _lastAgent = MutableStateFlow(0)
 
@@ -78,14 +86,14 @@ class CompanionController(
 
     /**
      * Press [key]. [repeat] marks a hold's repeats (arrows): they send, but don't log again, so one hold is
-     * one press in the log (and, from Phase 3, in the usage counts).
+     * one press in the log and in the usage counts.
      */
     fun press(
         key: CompanionKey,
         repeat: Boolean = false,
     ): Press {
         val result = act(key)
-        if (!repeat) log(if (result.sent) "companion key=${key.usageName}" else "companion key=${key.usageName} ${result.word}")
+        if (!repeat) record(key.usageName, result)
         if (result.sent && key.workspace > 0) _lastAgent.value = key.workspace
         return result
     }
@@ -104,12 +112,15 @@ class CompanionController(
     fun swipeSend(): Press {
         val r = actions.sendPrompt()
         if (r.sent) actions.showDocs()
-        log(if (r.sent) "companion key=send" else "companion key=send ${r.word}")
+        record(UsageNames.SEND, r)
         return r
     }
 
     /** A swipe released short of the threshold: nothing sent; logged, so the usage record shows a too-long threshold. */
-    fun swipeShort() = log("companion key=sendShort")
+    fun swipeShort() {
+        log("companion key=${UsageNames.SEND_SHORT}")
+        count(UsageNames.SEND_SHORT)
+    }
 
     /**
      * A scroll-strip gesture starts: the pointer is put over the CC panel, and the session is returned for the
@@ -118,7 +129,7 @@ class CompanionController(
     fun beginScroll(): ScrollSession? {
         val s = actions.scrollSession()
         val r = s.begin()
-        log(if (r.sent) "companion key=scroll" else "companion key=scroll ${r.word}")
+        record(UsageNames.SCROLL, r)
         return if (r.sent) s else null
     }
 
@@ -149,6 +160,15 @@ class CompanionController(
             CompanionKey.CmdZ -> actions.shortcut(Shortcut.Undo)
         }
 
+    /** One log line per press; the usage record counts it only if it went out (spec Assumed 1). */
+    private fun record(
+        name: String,
+        r: Press,
+    ) {
+        log(if (r.sent) "companion key=$name" else "companion key=$name ${r.word}")
+        if (r.sent) count(name)
+    }
+
     private val Press.word: String
         get() =
             when (this) {
@@ -158,7 +178,21 @@ class CompanionController(
             }
 }
 
-/** The one controller for the app's process, so the "last sent" outline survives a mode switch. */
+/**
+ * The one controller for the app's process, so the "last sent" outline survives a mode switch. Its presses are
+ * counted into DataStore once [attach] has given it the app's settings (`MainActivity.onCreate`, before any
+ * screen exists). Each count is its own write on a background scope; DataStore serializes them.
+ */
 object CompanionHub {
-    val controller: CompanionController by lazy { CompanionController(HidClaudeskActions()) }
+    @Volatile
+    private var settings: CompanionSettings? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun attach(context: Context) {
+        if (settings == null) settings = CompanionSettings(context.applicationContext)
+    }
+
+    val controller: CompanionController by lazy {
+        CompanionController(HidClaudeskActions(), count = { name -> settings?.let { s -> scope.launch { s.countUsage(name) } } })
+    }
 }

@@ -2,6 +2,7 @@ package com.claudesk.companion.ui.companion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -88,6 +89,8 @@ fun CompanionMode(
     val enabled = controlsEnabled(ready, dryRun)
     val lastAgent by controller.lastAgent.collectAsState()
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
+    var more by remember { mutableStateOf(false) }
+    if (more) UsageSheet(dryRun) { more = false }
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (dryRun) {
@@ -97,8 +100,8 @@ fun CompanionMode(
             for (k in CompanionKey.SHORTCUTS) {
                 Key(k, enabled, press, Modifier.weight(shortcutWeight(k)).fillMaxHeight(), fontSize = 12)
             }
-            // The usage record's menu (Phase 3).
-            Cap("⋯", "More", enabled = false, Modifier.weight(0.7f).fillMaxHeight())
+            // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
+            MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
         AgentTiles(enabled, lastAgent, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -409,26 +412,21 @@ private fun tileAlpha(
         else -> 0.12f
     }
 
-/** A key cap that takes no input (the ⋯ menu until Phase 3): its description on its one node. */
+/** ⋯: opens the usage sheet. Always enabled (it sends nothing); its description on its one node. */
 @Composable
-private fun Cap(
-    text: String,
-    description: String,
-    enabled: Boolean,
+private fun MoreKey(
     modifier: Modifier,
-    fontSize: Int = 22,
+    onOpen: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
-            .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
-            .semantics(mergeDescendants = true) {
-                contentDescription = description
-                if (!enabled) disabled()
-            },
+            .border(1.dp, colors.outline, KEY_SHAPE)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = MORE_KEY },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
+        Text("⋯", color = colors.onSurface, fontSize = 22.sp, maxLines = 1)
     }
 }
 

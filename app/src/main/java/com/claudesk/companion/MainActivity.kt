@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidService
 import com.claudesk.companion.hid.HidState
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        CompanionHub.attach(this)
         setContent { CompanionTheme { CompanionApp(stripActions) } }
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)

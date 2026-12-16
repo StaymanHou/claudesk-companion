@@ -27,15 +27,22 @@
 #       the padding, `--ei stripInsetDp 0`) and outside it (default inset): each must scroll, and the app must
 #       stay in front (no back navigation). Ends with the default inset. While the strip is off (until M5:
 #       CompanionTuning.SCROLL_STRIP) it reports "skipped" and passes.
+#   probes/m4wp3/drive-companion.sh usage <package> <out-dir>
+#       (Phase 3) The usage record: opens ⋯ (the Usage sheet, which repeats the dry-run banner) and reads every
+#       row ("Usage <name> <count>"), taps Workspace 2 twice and Type A once (`dry_tap`), reopens the sheet and
+#       checks agent2 +2, tokA +1, every other count unchanged. Then Copy logs `companion usage copied
+#       lines=<rows>` (a count, never the content), and the counts are on disk: the debug app's DataStore file
+#       (`run-as`, read-only), decoded, holds the same non-zero counts as the sheet. No force-stop (the guard
+#       rules), so the file stands in for a process restart.
 #   probes/m4wp3/drive-companion.sh all <package> <out-dir>
-#       dry, swipe, scroll, then mode, then disabled.
+#       dry, swipe, scroll, usage, then mode, then disabled.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
 # Needs one adb device (ANDROID_SERIAL honoured), unlocked, the debug build installed. bash 3.2 compatible.
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,36p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,42p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -207,6 +214,61 @@ scroll() {
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei stripInsetDp -1 >/dev/null 2>&1
 }
 
+# ---------------------------------------------------------------- usage: the usage record
+sheet_counts() { # <file>: open ⋯ (fresh dry-run relaunch closes any sheet first) and write the sheet's rows
+  start_dry || return 1
+  to_companion || return 1
+  local xy _
+  ui; xy="$(at "More")" || { no "no ⋯ (More) key"; return 1; }
+  dry_tap "$pkg" $xy
+  for _ in 1 2 3 4 5 6 7 8; do
+    ui
+    python3 -I "$here/usage_counts.py" sheet "$out/ui.xml" "$pkg" >"$1" 2>/dev/null && return 0
+    sleep 0.5
+  done
+  no "the Usage sheet didn't show its rows after tapping ⋯"; return 1
+}
+
+usage() {
+  local m centres line x y n rows _
+  sheet_counts "$out/usage-before.txt" || return
+  rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
+  if [[ "$rows" -eq 32 ]]; then ok "Usage sheet: 32 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 32"; fi
+  start_dry || return
+  to_companion || return
+  ui
+  centres="$(python3 -I "$here/companion_nodes.py" "$out/ui.xml" "$pkg" "$KEYS" enabled 1 2>/dev/null)" || { no "keys not on screen"; return; }
+  for n in agent2 agent2 tokA; do
+    line="$(grep -E "^$n " <<<"$centres")" || { no "$n: not on screen"; return; }
+    read -r _ x y <<<"$line"
+    m="$(mark)"
+    dry_tap "$pkg" "$x" "$y"
+    for _ in 1 2 3 4 5 6 7 8; do since "$m" | grep -F "companion key=$n" >/dev/null && break; sleep 0.5; done
+  done
+  sheet_counts "$out/usage-after.txt" || return
+  if python3 -I "$here/usage_counts.py" diff "$out/usage-before.txt" "$out/usage-after.txt" agent2=2 tokA=1 >"$out/usage-diff.txt"; then
+    ok "after agent2 ×2 and tokA ×1: agent2 +2, tokA +1, the other $((rows - 2)) counts unchanged"
+  else
+    no "usage counts: $(tr '\n' ';' <"$out/usage-diff.txt")"
+  fi
+  local xy
+  xy="$(at "Copy usage")" || { no "no Copy button on the Usage sheet"; return; }
+  m="$(mark)"; dry_tap "$pkg" $xy; settle_log "$m" usage-copy
+  if grep -qF "companion usage copied lines=$rows" "$out/usage-copy.log"; then ok "Copy → 'companion usage copied lines=$rows'"; else no "Copy: no 'companion usage copied lines=$rows' line"; fi
+  # On disk: the debug app's DataStore file, read through run-as (read-only), holds the sheet's non-zero counts.
+  adb exec-out run-as "$pkg" cat files/datastore/settings.preferences_pb </dev/null >"$out/settings.preferences_pb" 2>/dev/null
+  if python3 -I "$here/usage_counts.py" store "$out/settings.preferences_pb" >"$out/usage-store.txt" 2>"$out/usage-store.err"; then
+    awk '$2 > 0' "$out/usage-after.txt" | sort >"$out/usage-after-nonzero.txt"
+    if diff -q "$out/usage-after-nonzero.txt" "$out/usage-store.txt" >/dev/null; then
+      ok "DataStore file on disk holds the sheet's $(wc -l <"$out/usage-store.txt" | tr -d ' ') non-zero counts"
+    else
+      no "DataStore file differs from the sheet (see $out/usage-store.txt vs usage-after-nonzero.txt)"
+    fi
+  else
+    no "DataStore file: $(cat "$out/usage-store.err")"
+  fi
+}
+
 # ---------------------------------------------------------------- mode: the mode is remembered
 modecheck() {
   start_dry || return
@@ -243,8 +305,9 @@ case "$mode" in
   disabled) disabled ;;
   swipe) swipe ;;
   scroll) scroll ;;
-  all) dry; swipe; scroll; modecheck; disabled ;;  # scroll skips itself while the strip is off
-  *) sed -n '2,36p' "$0" >&2; exit 2 ;;
+  usage) usage ;;
+  all) dry; swipe; scroll; usage; modecheck; disabled ;;  # scroll skips itself while the strip is off
+  *) sed -n '2,42p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-companion $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

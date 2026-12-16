@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.claudesk.companion.companion.UsageCounts
 import com.claudesk.companion.hid.LinkController
 import com.claudesk.companion.pointer.PointerSettings
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,27 @@ class CompanionSettings(
 
     suspend fun setLastMode(name: String) {
         store.edit { it[LAST_MODE] = name }
+    }
+
+    /**
+     * The usage record (M4 WP3 Phase 3): one `usage.<name>` int per key that was ever pressed. Never reset in
+     * WP3; the debug and release apps have separate stores, so dry-run presses never reach the release record.
+     */
+    val usage: Flow<UsageCounts> =
+        store.data.map { p ->
+            UsageCounts(
+                p
+                    .asMap()
+                    .entries
+                    .filter { (k, v) -> k.name.startsWith(USAGE_PREFIX) && v is Int }
+                    .associate { (k, v) -> k.name.removePrefix(USAGE_PREFIX) to v as Int },
+            )
+        }
+
+    /** One more press of [name]: a read-modify-write in one DataStore transaction, so no press is lost. */
+    suspend fun countUsage(name: String) {
+        val key = intPreferencesKey(USAGE_PREFIX + name)
+        store.edit { it[key] = (it[key] ?: 0) + 1 }
     }
 
     /**
@@ -85,5 +107,6 @@ class CompanionSettings(
         private val AUTO_ADOPT = booleanPreferencesKey("autoAdopt")
         private val POINTER_SPEED = floatPreferencesKey("pointerSpeed")
         private val LAST_MODE = stringPreferencesKey("lastMode")
+        private const val USAGE_PREFIX = "usage."
     }
 }

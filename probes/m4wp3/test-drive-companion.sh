@@ -88,6 +88,48 @@ printf '%s\n' 'I Companion: something else' >"$scratch/log"; python3 -I "$here/l
 printf '%s\n' "$K" >"$scratch/log"; python3 -I "$here/logcheck.py" "$scratch/log" quiet; expect "quiet: a send caught" 1 $?
 python3 -I "$here/logcheck.py" "$scratch/log" press agent3 sideways >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
 
+# ---------- usage_counts.py ----------
+U() { python3 -I "$here/usage_counts.py" "$@"; }
+{
+  echo '<?xml version="1.0"?><hierarchy rotation="0">'
+  printf '<node package="%s" content-desc="%s" bounds="[0,0][9,9]"/>\n' "$P" "Usage agent1 0" "$P" "Usage agent2 3" "$P" "Usage tokA 1"
+  printf '<node package="other.app" content-desc="Usage agent9 7" bounds="[0,0][9,9]"/>\n'
+  printf '<node package="%s" content-desc="Usage" bounds="[0,0][9,9]"/>\n' "$P"
+  echo '</hierarchy>'
+} >"$scratch/sheet.xml"
+U sheet "$scratch/sheet.xml" "$P" >"$scratch/s.txt"; expect "sheet: rows read" 0 $?
+[[ "$(tr '\n' ';' <"$scratch/s.txt")" == "agent1 0;agent2 3;tokA 1;" ]]; expect "sheet: our rows only, in order; the title and another app's node ignored" 0 $?
+echo '<?xml version="1.0"?><hierarchy rotation="0"></hierarchy>' >"$scratch/empty.xml"
+U sheet "$scratch/empty.xml" "$P" >/dev/null; expect "sheet: no rows → 1 (sheet not up yet)" 1 $?
+# A DataStore Preferences file: PreferenceMap { map<string, Value> preferences = 1 }, Value.integer = 3, .string = 5.
+python3 -I - "$scratch/settings.pb" <<'PY'
+import sys
+def v(n):
+    out = b""
+    while True:
+        b = n & 0x7F; n >>= 7
+        if n: out += bytes([b | 0x80])
+        else: return out + bytes([b])
+def ld(f, b): return v(f << 3 | 2) + v(len(b)) + b
+def entry(k, val): return ld(1, ld(1, k.encode()) + ld(2, val))
+data = entry("usage.agent2", v(3 << 3) + v(300)) + entry("lastMode", ld(5, b"Companion")) + entry("usage.tokA", v(3 << 3) + v(1))
+open(sys.argv[1], "wb").write(data)
+PY
+U store "$scratch/settings.pb" >"$scratch/st.txt"; expect "store: the file parses" 0 $?
+[[ "$(tr '\n' ';' <"$scratch/st.txt")" == "agent2 300;tokA 1;" ]]; expect "store: usage.* ints only (a multi-byte varint, lastMode skipped), sorted" 0 $?
+printf '\x0a\x40\x0a' >"$scratch/bad.pb"; U store "$scratch/bad.pb" >/dev/null 2>&1; expect "store: a truncated file → 1" 1 $?
+printf 'agent1 0\nagent2 3\ntokA 1\n' >"$scratch/b.txt"
+printf 'agent1 0\nagent2 5\ntokA 2\n' >"$scratch/a.txt"
+U diff "$scratch/b.txt" "$scratch/a.txt" agent2=2 tokA=1 >/dev/null; expect "diff: +2 / +1, rest unchanged passes" 0 $?
+printf 'agent1 1\nagent2 5\ntokA 2\n' >"$scratch/a.txt"
+U diff "$scratch/b.txt" "$scratch/a.txt" agent2=2 tokA=1 >"$scratch/d.txt"; expect "diff: another count moved caught" 1 $?
+grep -q '^agent1: want 0, got 1$' "$scratch/d.txt"; expect "diff: names what moved" 0 $?
+printf 'agent1 0\nagent2 4\ntokA 2\n' >"$scratch/a.txt"
+U diff "$scratch/b.txt" "$scratch/a.txt" agent2=2 tokA=1 >/dev/null; expect "diff: a press lost caught" 1 $?
+printf 'agent2 5\ntokA 2\n' >"$scratch/a.txt"
+U diff "$scratch/b.txt" "$scratch/a.txt" agent2=2 tokA=1 >/dev/null; expect "diff: a row gone caught" 1 $?
+U >/dev/null 2>&1; expect "usage_counts: bad usage exits 2" 2 $?
+
 # ---------- the driver's shape ----------
 d="$(grep -vE '^[[:space:]]*#' "$here/drive-companion.sh")"
 grep -qE '(^|[^[:alnum:]_])input[[:space:]]+(tap|motionevent)' <<<"$d"; expect "the driver never taps directly (only dry_tap)" 1 $?

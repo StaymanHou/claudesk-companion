@@ -7,6 +7,7 @@ class CompanionControllerTest {
     private val calls = mutableListOf<String>()
     private var result: Press = Press.Sent
     private val logged = mutableListOf<String>()
+    private val counted = mutableListOf<String>()
 
     private val actions =
         object : ClaudeskActions {
@@ -46,7 +47,7 @@ class CompanionControllerTest {
                     }
                 }
         }
-    private val controller = CompanionController(actions, log = { logged += it })
+    private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it })
 
     @Test
     fun `each key calls its action`() {
@@ -132,6 +133,47 @@ class CompanionControllerTest {
         kotlin.test.assertNull(controller.beginScroll())
         assertEquals(listOf("scroll begin", "wheel 2", "scroll close", "scroll begin"), calls)
         assertEquals(listOf("companion key=scroll", "companion key=scroll refused"), logged)
+    }
+
+    @Test
+    fun `the usage record counts a press that went out, never a refused or unsent one`() {
+        controller.press(CompanionKey.Agent2)
+        controller.press(CompanionKey.Agent2)
+        controller.press(CompanionKey.TokA)
+        result = Press.Refused
+        controller.press(CompanionKey.Agent2)
+        result = Press.NotSent
+        controller.press(CompanionKey.Esc)
+        assertEquals(listOf("agent2", "agent2", "tokA"), counted)
+    }
+
+    @Test
+    fun `a held arrow counts once`() {
+        controller.press(CompanionKey.Down)
+        repeat(5) { controller.press(CompanionKey.Down, repeat = true) }
+        assertEquals(listOf("down"), counted)
+    }
+
+    @Test
+    fun `send and sendShort are counted, the Docs chord isn't a key of its own, and a Dictate tap before WP5 isn't counted`() {
+        controller.swipeSend()
+        controller.swipeShort()
+        controller.dictateUnavailable()
+        result = Press.Refused
+        controller.swipeSend()
+        assertEquals(listOf("send", "sendShort"), counted)
+    }
+
+    @Test
+    fun `a scroll gesture counts once, a refused one not at all`() {
+        controller.beginScroll()?.apply {
+            wheel(3)
+            wheel(1)
+            close()
+        }
+        result = Press.Refused
+        controller.beginScroll()
+        assertEquals(listOf("scroll"), counted)
     }
 
     @Test
