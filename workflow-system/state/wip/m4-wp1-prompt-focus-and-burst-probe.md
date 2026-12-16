@@ -118,10 +118,10 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
 
 ## Current Node
 - **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human
-- **Blocked:** none (the Mac sitting is done; the Mac was released at 19:02)
-- **Unvisited:** none after Phase 2
-- **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS (backlog)
+- **Active scope:** P2.verify-human.1, P2.verify-human.2. **On hold (operator, 2026-12-15): "just pause here, send a note to claudesk workspace's inbox. ask it to change that"**
+- **Blocked:** waiting on Claudesk: feature-request `2026-12-15-claudesk-companion-cmd-shift-o-always-focuses-prompt.md` (outbox copy in `workflow-system/outbox/`): ⌘⇧O always focuses the Prompt editor, caret at the end, local and remote. When Claudesk replies that it's in the installed app, re-run the focus probe (a short greenlit sitting: bare ⌘⇧O from states A/B/C in scratch-a and in the Docker remote workspace `claudesk-scratch-remote:/scratch-remote`), then settle both verify-human leaves (expected: `focusPrompt()` = bare ⌘⇧O, no Diff flash, remote covered).
+- **Unvisited:** Phase 2 verify-codify, then ship
+- **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (backlog). Still up: the Docker probe host (`probes/m4wp1/remote-scratch/down.sh` removes it) and the `~/.ssh/config` block between `# BEGIN/END m4wp1 probe host`. Both are removed at finalize.
 
 ## Test Triage — test-verify-auto.sh: "debug probe: no HID code (a probe run never touches the Mac link)"
 Classification: Obsolete test — the new feature intentionally supersedes what the test checked. The M4 WP2 pin greps all of `app/src/debug/java` for `companion.hid|HidHub|HidService`; its intent (its own comment: "the debug speech probe stays isolated") is that the *speech* probe never touches the Mac link. M4 WP1 deliberately adds a debug HID probe (`HidProbeActivity`, `ProbeChordSpec`) to the same source set.
