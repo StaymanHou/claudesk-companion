@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP4 — `HidItem.TextRun`: long text as one stoppable item
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-16 (finalized)
 **Created:** 2026-12-16
 **WBS:** `workflow-system/product/wbs.md` → WP4 (size S). **Design:** `arch.md` → "Milestone 4 design detail" → `HidItem.TextRun`.
 
@@ -109,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (refactor complete)
+- **Path:** Feature > done (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize → session-reflect
+- **Unvisited:** session-reflect
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
@@ -183,3 +183,14 @@ Action: removed those assertions and the throttle test; `KeyRunTest` still pins 
 [CODIFY-FIX-2026-12-16] Phase 1 — the dry-run pointer sink ignored an in-flight text run (found while codifying; fixed in place, test added). Not a verify-human item: zero leaves, and the fix only brings the code in line with P1.4's stated behaviour.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** the run is one segment, not a whole prompt. Near-streaming makes text runs short and back-to-back, so the progress line and Stop the plan built for a 3-minute delivery had no job. The operator had said so on 2026-12-15 (and a design prior recorded it), but it sat in the backlog as "decide at WP5's spec".
+- **Assumptions that held:** `KeyRun` could be extracted with the secret path untouched (SecretRunTest unchanged throughout); one run slot covers both kinds of run; a paced dry run against a link that sends nothing makes refusal and cancel drivable on the phone without touching the Mac.
+- **Assumptions that were wrong:** (1) that a correction parked for a later WP's spec would be safe to build around: it cost a built-then-removed UI and a frustrated operator, and the docs now carry the decision (memory `propagate-design-corrections-immediately`). (2) That switching a dry-run gesture to the real path during a run was a safe way to refuse it: the review found it could send real reports once the run ended mid-gesture (fixed: `deliver` never queues in a dry run). (3) That the driver could read strip notices: it runs with the HID service stopped (Off), which shows only a run's stop/drop notice.
+- **Approach delta:** Phase 2 was rebuilt after the operator's rejection (no progress/Stop; the plan docs revised across arch/WBS/roadmap/vision/CLAUDE.md); the progress flow was removed at review; the Off state keeps a run's end notice (a Disconnect mid-segment cuts the run); the driver checks refusal by log and the seed's own dry-run-only guard.
+
+## Closure
+> **Feature complete:** M4 WP4 `HidItem.TextRun` has shipped. A dictated segment now types on the Mac as one stoppable item that nothing can interleave with, refuses other keys while it types, and says so on the strip if the link drops mid-segment. Verify it with `bash probes/m4wp4/drive-textrun.sh dry com.claudesk.companion.debug <out>` (dry run, nothing reaches the Mac); WP5's dictation builds on it.
+
+Requester = operator — closure notice for self-record.

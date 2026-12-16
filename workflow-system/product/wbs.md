@@ -136,7 +136,7 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 **WP3 → WP4 rationale:** WP4 changes the HID layer under a surface that already exists, so its refusal and progress UI has a screen to show on. WP4 is independent of WP3's UI and can run in parallel if convenient.
 
-### WP4: `HidItem.TextRun` — a run of text as one stoppable item
+### WP4: `HidItem.TextRun` — a run of text as one stoppable item ✅ SHIPPED 2026-12-16 (commit 0b5d015; review fixes fce42c8)
 **Description:** generalize `SecretRun`'s loop into `KeyRun` and add `HidItem.TextRun`, the unit WP5 types each dictated segment with:
 - one queue item, paced by WP1's constant;
 - progress on a `StateFlow`, a cancel flag checked between keys (`stopTextRun()`, for WP5's own use), and a stop at the first failed `sendReport`;
@@ -149,9 +149,11 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **Dependencies:** WP1 (the pace constant). The secret path must behave exactly as before.
 **Size:** S
 **Tasks:**
-- [ ] 4.1 `KeyRun` (shared loop) + `HidItem.TextRun`, with `HidItem.Secret` moved onto it. M3's `SecretRun` tests stay green unchanged, and new tests cover progress, cancel, drop, refusal, finish-once and the redacted `toString`.
-- [ ] 4.2 `HidHub`: `sendTextRun(text, onResult)`, `stopTextRun()`, the generalized refusal, and the run-end notices. The secret's safety deadline is unchanged; a text run gets its own (size × pace + grace).
-- [ ] 4.3 Device check (dry run): a debug extra seeds a text run; another key tapped mid-run is refused; the run ends `HID dry-run: text: typed N/N`; no log line spells the text. A greenlit real run is optional, and it rides with WP5's verify-human.
+- [x] 4.1 `KeyRun` (shared loop) + `HidItem.TextRun`, with `HidItem.Secret` moved onto it. M3's `SecretRun` tests stay green unchanged, and new tests cover progress, cancel, drop, refusal, finish-once and the redacted `toString`.
+- [x] 4.2 `HidHub`: `sendTextRun(text, onResult)`, `stopTextRun()`, the generalized refusal, and the run-end notices. The secret's safety deadline is unchanged; a text run gets its own (size × pace + grace).
+- [x] 4.3 Device check (dry run): a debug extra seeds a text run; another key tapped mid-run is refused; the run ends `HID dry-run: text: typed N/N`; no log line spells the text. A greenlit real run is optional, and it rides with WP5's verify-human.
+
+**Outcome (2026-12-16):** `KeyRun` is the shared loop (`SecretRun` on it, M3's tests unchanged); `HidHub.sendTextRun(text, onResult)` types one `TextRun` at 0 ms, refuses other input ("Typing the prompt — nothing else sent"), and leaves `Stopped/Link dropped after N of M keys — the rest wasn't sent` when it ends short (kept in the Off state, cleared by the next input); `stopTextRun()` is Dictation's cancel; no progress or Stop UI (near-streaming). Debug: `--ei textRunDemo N` (dry run only); a dry-run run walks the keys at real timing and `deliver` never queues during a dry run. Device check: `probes/m4wp4/drive-textrun.sh dry` (7 checks, ~45 s).
 
 **WP4 → WP5 rationale:** each dictated segment is one `TextRun`, typed while the operator keeps talking, so the run (with its refusal and drop handling) must exist first. WP2's choices decide the recognizer half.
 

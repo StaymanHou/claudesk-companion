@@ -16,6 +16,8 @@
 - **Backlog resolved:** SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS — Companion mode's shortcut row ships ⌘Tab, ⌘Space, Mission Control, ⌘C, ⌘V and ⌘Z as one-tap keys.
 - **Milestone:** WP3: Companion mode — keys and `HidClaudeskActions`
 - **Backlog resolved:** SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT — M4 dictation is now near-streaming in arch, the WBS, the roadmap, the vision and CLAUDE.md (each finished segment typed into the Prompt panel as the operator speaks; no phone draft, Deliver or Stop button).
+- **Feature shipped:** M4 WP4 `HidItem.TextRun`: a dictated segment types on the Mac as one stoppable queue item on a loop shared with the stored password, refusing other input while it types and naming a link drop on the strip, with no progress or Stop UI (near-streaming) and a dry run that never queues anything.
+- **Milestone:** WP4: `HidItem.TextRun` — a run of text as one stoppable item
 
 ## 2026-12-15
 
