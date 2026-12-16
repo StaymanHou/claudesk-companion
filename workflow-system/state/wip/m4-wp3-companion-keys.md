@@ -31,7 +31,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - As the operator, I want to answer a CC menu (a number, a letter, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
 - As the operator, I want to scroll Claude Code's output from the phone while I dictate, so that I can read long agent messages and talk at the same time.
 - As the operator, I want one-tap macOS shortcuts (⌘Tab and a few more), so that common moves don't need Keyboard & mouse mode.
-- As the operator, I want a Send key, so that the WP5 dictation flow has its end, and I can send a draft I've already typed.
+- As the operator, I want to send with a deliberate swipe on the same key I dictate with, so that the dictation flow ends under the same thumb, and neither a stray tap nor a resting thumb can send.
 - As the operator, I want the app to reopen in the mode I last used, so that Companion mode is one launch away on a working day.
 - As the operator (tuning the button set for M5), I want a count of every key press with Copy, so that the dogfood day says which keys earned their place and which were never touched.
 
@@ -48,10 +48,9 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
      - Measured set from backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (6).
      - No newline key: Enter in the Prompt editor already inserts a newline (WP1).
      - No `vh` key (operator, 2026-12-16): Claude reads a bare "1 … 2 …" as vh1/vh2 in context, so typing `1` is enough.
-   - ↑ ↓ ← →, Enter (⏎) and Esc;
-   - **Dictate** (the largest key): a disabled placeholder, visibly "coming". In WP5 it will focus the Prompt editor itself, then listen;
-   - **Send** (⌘↵);
-   - a **shortcut row**, hard-coded: ⌘Tab, ⌘Space, Mission Control (⌃↑), ⌘C, ⌘V, ⌘Z;
+   - ⏎ beside `A` `B` `C` (with the typing keys), and the arrows ↑ ↓ ← → (← and → two rows tall);
+   - **one Dictate/Send key** across the bottom row. In WP3 a tap shows "Dictation comes in WP5"; in WP5 a tap starts / stops dictation, focusing the Prompt editor itself first. **Swipe up = Send ⌘↵**, with a drag fill (see "Layout decisions"). There is no separate Send key;
+   - a **shortcut row**, hard-coded: Esc, ⌘Tab, ⌘Space, Mission Control (⌃↑), ⌘C, ⌘V, ⌘Z;
    - a **scroll strip** (AC 10c);
    - a small **⋯** menu holding Usage (AC 12).
 4. `companion/ClaudeskActions` (interface) has:
@@ -93,7 +92,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 **Usage record**
 11. Each accepted press increments a per-key count in DataStore:
-    - the keys are `agent1`…`agent9`, `tok1`…`tok5`, `tokA` `tokB` `tokC`, `up` `down` `left` `right` `enter` `esc`, `send`, each shortcut (`cmdTab` …), and `scroll`, plus `dictate`, reserved for WP5;
+    - the keys are `agent1`…`agent9`, `tok1`…`tok5`, `tokA` `tokB` `tokC`, `up` `down` `left` `right` `enter` `esc`, `send` and `sendShort` (a swipe released short), each shortcut (`cmdTab` …), and `scroll`, plus `dictate`, reserved for WP5;
     - each press logs one line, `companion key=<name>`: names only, never text;
     - a refused press (secret typing) is **not** counted as used; it logs `companion key=<name> refused`;
     - the counting is pure and unit-tested.
@@ -113,7 +112,8 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
     - right after an agent key, ↑/↓ + Enter answer an `AskUserQuestion`;
     - a token key answers a numbered / lettered question in CC, and types into the Prompt editor when that has focus;
     - the scroll strip scrolls CC's output with the caret in the Prompt editor, the pointer having started anywhere (homing + nudge land in the CC panel on the operator's monitor);
-    - the shortcuts do what they say, and Send sends a typed draft;
+    - the shortcuts do what they say;
+    - **swipe-to-send:** it sends a typed draft; a short swipe sends nothing; a thumb resting on the key sends nothing; the threshold is tuned by feel with `sendSwipeDp`, and the chosen value is recorded;
     - a quick feel check: key size, spacing, haptics.
 
 ## Out of Scope
@@ -153,13 +153,17 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - `[PRIOR: group-keys-by-effect]` (new, 2026-12-16) agrees: ⏎ beside A B C with the token keys; arrows apart; Esc in the top row.
 
 ## Open Questions
-- [ ] **The Send gesture on the one Dictate/Send key** (v4 mockup page: A hold ~1 s with a fill / B swipe up ~100 dp / C slide-to-send track). The v3 placements were all rejected: A and B sat Send next to the scroll strip (misfires), and C put it far from Dictate.
+- [x] All settled at spec review (2026-12-16). The swipe threshold is tuned by feel at verify-human (below).
 
 ## Layout decisions (operator, 2026-12-16; mockups in `docs/reference/m4-wp3-companion-layout/`; the verdict below governs, not the drawings)
 - **Agent keys = v2 A:** blank tiles in two rows (5 + 4), read left to right like Claudesk's filmstrip wrapped after the 5th (⌘⇧1…⌘⇧9). No numbers or names. The last tile the phone sent is outlined.
 - **Top:** the shortcut row (**Esc**, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯ → Usage), then the agent tiles. Esc lives up here: it's rarely used, so it isn't prominent (operator).
 - **Middle:** the **scroll strip on the left**, for the left thumb, inset ~30 dp from the edge, clear of Android's back gesture. Right of it are the **typing keys**, `1`–`5` on one row and `A` `B` `C` **⏎** on the next (⏎ spans two columns; operator: these all add characters to the prompt box, unlike the function keys). Below them are the **arrows**: ← and → span two rows, with ↑ over ↓ in the middle.
-- **Bottom:** **one Dictate/Send key across the full row**, under the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). **Send ⌘↵ folds into it** (operator: "can we somehow just fold that into the dictation button?"): tap = start / stop dictation (WP5); a deliberate gesture = Send (open question above). There is no separate Send key.
+- **Bottom:** **one Dictate/Send key across the full row**, under the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). **Send ⌘↵ folds into it** (operator: "can we somehow just fold that into the dictation button?"): tap = start / stop dictation (WP5); **swipe up = Send** (operator picked "B + drag fill", 2026-12-16). There is no separate Send key.
+  - **Swipe-to-send:** the key fills as the thumb travels up (the progress feedback the operator asked for). A haptic tick fires at the threshold, and releasing past it sends ⌘↵ (`sendPrompt()`). Released short, it springs back and nothing is sent. Movement beyond touch slop means a swipe, never a tap, so the two can't be confused. A thumb resting on the key can't send.
+  - **The threshold starts at ~100 dp** (the WhatsApp/Telegram lock distance) and is **tuned by feel at verify-human** (operator: "I'll have to feel it to decide"). It is one named constant. A debug-only extra (`--ei sendSwipeDp N`, `src/debug`) changes it without a rebuild, so the operator can try several values in one sitting; the chosen value goes into the constant.
+  - The gesture sends nothing until release, so a cancelled gesture (the link drops mid-swipe) sends nothing; the `finally` resets the fill.
+  - Usage record: `send` counts a completed swipe; `sendShort` counts a swipe released short (it shows whether the threshold is too long).
   - In WP3 (no dictation yet), a tap shows "Dictation comes in WP5", and the send gesture works.
   - This replaces WP5's "Deliver → Send ⌘↵ under the thumb for 60 s". WP5's spec takes it as an input.
 
@@ -187,9 +191,9 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 ## Current Node
 - **Path:** Feature > spec
-- **Active scope:** spec review + layout mockup v2 (agent-key form, whole-screen arrangement)
-- **Blocked:** feature-plan waits on the layout choice
-- **Unvisited:** layout mockup (util-option-mockup), feature-plan, build/verify phases, ship, review-quality, finalize
+- **Active scope:** spec complete → feature-plan
+- **Blocked:** none
+- **Unvisited:** feature-plan, build/verify phases, ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
