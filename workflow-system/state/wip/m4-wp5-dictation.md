@@ -221,7 +221,10 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
   - [x] P2.4 Lifecycle: `ON_STOP` or leaving Companion mode = stop (remaining segments still type); the end-of-session timeout destroys the recognizer; the mic never runs with Companion out of front.  <!-- status: done -->
   - [x] P2.5 Driver `all`: the view, gating, send-refused, drop, lifecycle and safe-area checks above; self-test updated.  <!-- status: done -->
   - [x] P2.6 Close the loop on SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: note per input (1)–(7) built or overridden, with reasons, ready for finalize's `**Backlog resolved:**` line.  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (merged-manifest guard "checked 8 requested permission(s)… OK": no new permission; input-safety pins "10 input-sending script(s) checked… OK")
+    — evidence: `./gradlew testDebugUnitTest --rerun` CompanionController, DictateFace, DictationController, HidHub → exit 0, 74 tests, 0 failures (gating, face, link watch, drop hook)
+    — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0, "23 passed, 0 failed" (logcheck, face.py, driver safety shape)
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -248,8 +251,8 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self
 - **Blocked:** none
 - **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
