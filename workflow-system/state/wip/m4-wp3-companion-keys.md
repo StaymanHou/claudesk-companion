@@ -26,6 +26,8 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - **no Prompt key**: Dictate will focus the Prompt editor itself (prior `no-setup-only-keys`);
 - Usage moves off the main screen.
 
+
+Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the failures were an accessibility-tree split (each key's label on a child node, its click/enabled state on the parent), a 2.5 s hint the check couldn't catch, and a clipped label. The keys behaved correctly (29/29 presses sent the right chord or key; with no link all were disabled where they act).
 ## User Stories
 - As the operator, travelling with only the Mac mini, a monitor and the phone, I want to switch to the workspace whose agent needs me with one tap on the phone, so that I don't need a keyboard to move between agents.
 - As the operator, I want to answer a CC menu (a number, a letter, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
@@ -324,3 +326,4 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
+- [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — **a guarded dry_tap landed on another app's heads-up notification.** During `drive-companion.sh dry`, the ⌘Z tap (top row, y≈488 px) opened a chat app: the next UI dump showed that app in front. Nothing was typed (a single tap). `guard` checks `mCurrentFocus`, and a heads-up notification draws over the top of the screen without taking focus, so the guard passed. No phone taps until the guard covers overlays. Backlog SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS.

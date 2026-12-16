@@ -235,3 +235,14 @@
 - **Suggested action:** at M4's `/product-finalize`, move the M2/M3 design detail and the Revision log to `workflow-system/product/archive/` (or `arch/` sub-docs, as Claudesk does), keeping arch.md to the durable design plus the active milestone.
 - **Priority:** low
 - **Status:** pending
+
+## SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS
+- **Source:** feature:build (M4 WP3 Phase 1, F9b re-verify)
+- **Target level:** product:wbs (a tooling fix, before any further device driver run)
+- **Type:** bug
+- **Summary:** `scripts/lib-adb-guard.sh`'s `guard` (and so `dry_tap` / `dry_hold` / `dry_drag`) checks only that the app's window has focus. A heads-up notification draws over the top of the screen without taking focus, so a guarded tap in the top ~300 px can land on another app's notification. 2026-12-16: `probes/m4wp3/drive-companion.sh dry`'s ⌘Z tap opened a chat app from its notification (a tap only; nothing typed).
+- **Context:** the CLAUDE.md rule "injected adb input goes to whatever window has focus … it never routes input through another app" assumed focus covers it. Every driver that taps near the top edge is exposed (M2 modifier row is lower; Companion's shortcut row and agent tiles are high).
+- **Suggested action:** (a) during a driver run, keep heads-up notifications from appearing (operator's choice of mechanism, restored at exit); (b) in the lib, check from a fresh `uiautomator dump --windows` that no other package's node covers the tap point, right before the tap; (c) a pin in `check-adb-input-safety.sh` + self-test.
+- **Priority:** high
+- **Status:** pending
+
