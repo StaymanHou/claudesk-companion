@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** build (phase 3 complete) → verify-auto
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -351,7 +351,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — new: `CompanionTuningTest` (2) pins the operator's verify-human decisions (send threshold 100 dp; strip off until M5; flush inset). Existing coverage kept: SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 21 (scroll session, showDocs), CompanionControllerTest 9 (Docs only after a sent prompt), DriverKeyTableTest 2. The consuming surface (Companion mode on the Pixel) is driven end to end by `drive-companion.sh all` (41/41, verify-self).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 656 unit tests / 0 failures; `test-drive-companion.sh` → 40 passed; `test-check-adb-input-safety.sh` → 102 passed
 
-- [ ] Phase 3: The usage record  <!-- status: in-progress (resumed 2026-12-16 on the operator's go) -->
+- [x] Phase 3: The usage record  <!-- status: done 2026-12-16 -->
   **Relevance check (before Phase 3):**
   - Requester still needs this: yes — WP6's dogfood day judges the button set by these counts (M4 deliverable "which buttons were used").
   - Requirements unchanged: yes, with two carry-overs from Phase 2: the `scroll` row is listed only while `CompanionTuning.SCROLL_STRIP` is on (it's off until M5, so a 0 there would say nothing); `send` counts one completed swipe even though it now also sends ⌘⇧K (Docs is part of the send, not its own key).
@@ -418,13 +418,16 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     - [x] P3.verify-human.1 Happy path in the hand (debug app on the phone, dry run, Companion mode): press a few keys, ⋯ → the Usage sheet, see them counted; Copy and paste it somewhere on the phone. Is this the sheet you'll want after the dogfood day? (kind a; evidence tmp/m4wp3-p3/usage-sheet.png)  <!-- status: ok (operator 2026-12-16: "all good") -->
     - [x] P3.verify-human.2 Counting rules, now visible: refused presses not counted (spec Assumed 1); a held arrow counts once; a send counts once as `send` though it also shows Docs; `sendShort` counted; the "comes with WP5" Dictate tap not counted. Still right? (kind b)  <!-- status: ok (operator 2026-12-16: "all good") -->
     - [x] P3.verify-human.3 ⋯ opens the Usage sheet directly, not a drop-down with one "Usage" item (build choice). OK? (kind b)  <!-- status: ok (operator 2026-12-16: "all good") -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-16 -->
+    Test scope: full — last phase
+    — new: `DriverUsageContractTest` (3) pins the app↔driver contract: the driver finds ⋯ by "More" and Copy by "Copy usage"; every sheet row (`usageRow`) matches `usage_counts.py`'s ROW pattern and parses back to its name and count; the driver's expected row count is `UsageNames.all().size` (32). Existing coverage kept: UsageCountsTest 7, CompanionControllerTest 13 (counting rules the operator approved); the consuming surface (⋯ → the Usage sheet on the Pixel, counts, persistence, Copy) is driven end to end by `drive-companion.sh usage` / `all` (verify-self, 0 failures).
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 670 unit tests / 0 failures (DriverUsageContractTest 3/3); `bash probes/test-check-probes.sh` → exit 0, 81 passed (220 s); `test-drive-companion.sh` → 55 passed; `test-check-adb-input-safety.sh` → 102 passed
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-codify
-- **Active scope:** verify-human approved (all 3 leaves); verify-codify next
+- **Path:** Feature > ship
+- **Active scope:** all three phases done and codified; ship next
 - **Blocked:** none
-- **Unvisited:** Phase 3 verify-codify; then ship, review-quality, finalize
+- **Unvisited:** ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
