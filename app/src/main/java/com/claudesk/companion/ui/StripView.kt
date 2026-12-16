@@ -2,6 +2,7 @@ package com.claudesk.companion.ui
 
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.hid.TextRunProgress
 import com.claudesk.companion.hid.label
 
 /** The strip's contextual button. */
@@ -13,6 +14,9 @@ enum class StripAction(
     Reconnect("Reconnect"),
     Connect("Connect"),
     Pair("Pair a Mac"),
+
+    /** Stop the text run typing now (M4 WP4). */
+    Stop("Stop"),
 }
 
 data class StripView(
@@ -27,8 +31,11 @@ fun stripView(
     notice: String?,
     userStopped: Boolean,
     paired: Boolean = true,
+    run: TextRunProgress? = null,
 ): StripView =
     when {
+        // A prompt typing wins over everything: its Stop must be on screen for the whole run (M4 WP4).
+        run != null -> StripView(HidHub.typingProgress(run), notice?.takeIf { it != HidHub.TYPING_PROMPT }, StripAction.Stop)
         userStopped -> StripView(OFF_TEXT, null, StripAction.Connect)
         !paired && (state == HidState.Registered || state == HidState.Connecting) -> StripView(NO_MAC_TEXT, notice, StripAction.Pair)
         state == HidState.Error(HidState.Reason.PermissionMissing) -> StripView(state.label(), notice, StripAction.Allow)

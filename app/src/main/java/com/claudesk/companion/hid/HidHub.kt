@@ -99,6 +99,7 @@ object HidHub {
         // Refused, not queued behind the run (prior visible-block-over-silent-buffer). Checked before the dry
         // run, so a dry-run text run refuses other input as a real one does (M4 WP4 device check).
         refusal(items.size)?.let { return it }
+        clearRunEndNotice()
         if (debugDryRun) {
             log("HID dry-run: ${summary(items)}")
             return SendOutcome.DryRun
@@ -247,11 +248,22 @@ object HidHub {
             return
         }
         // Hooks go on only once the run owns the slot, so a refused run can't clear another run's progress.
-        run.onProgress = { n -> if (!run.isFinished) _textRun.value = TextRunProgress(n, run.size) }
-        run.afterFinish = {
+        // The strip's count moves at most once a second (and on the last key): a 40-per-second recomposition
+        // buys the operator nothing and keeps the screen from ever going idle for a UI dump.
+        var shownAt = nowMs()
+        run.onProgress = { n ->
+            val now = nowMs()
+            if (!run.isFinished && (n == run.size || now - shownAt >= PROGRESS_EVERY_MS)) {
+                shownAt = now
+                _textRun.value = TextRunProgress(n, run.size)
+            }
+        }
+        run.afterFinish = { result ->
             synchronized(runLock) { if (runInFlight === run) runInFlight = null }
             _textRun.value = null
+            runEnded(result)
         }
+        clearRunEndNotice()
         _textRun.value = TextRunProgress(0, run.size)
         if (debugDryRun) {
             log("HID dry-run: text: ${run.size} keys")
@@ -286,6 +298,32 @@ object HidHub {
             is TextResult.Refused -> "refused"
             is TextResult.NotRunning -> "not running"
         }
+
+    // The notice a stopped or dropped text run left, so the next input can clear it.
+    @Volatile
+    private var runEndNotice: String? = null
+
+    /** What the strip says once a text run ends short; a full run clears the "typing" notice. */
+    private fun runEnded(r: TextResult) {
+        val n =
+            when (r) {
+                is TextResult.Stopped -> stoppedNotice(r.sent, r.total)
+                is TextResult.Dropped -> droppedNotice(r.sent, r.total)
+                else -> null
+            }
+        if (n != null) {
+            runEndNotice = n
+            _notice.value = n
+        } else if (_notice.value == TYPING_PROMPT) {
+            _notice.value = null
+        }
+    }
+
+    private fun clearRunEndNotice() {
+        val n = runEndNotice ?: return
+        if (_notice.value == n) _notice.value = null
+        runEndNotice = null
+    }
 
     /** Stop the text run typing now, before its next key (the strip's Stop). Does nothing when none types. */
     fun stopTextRun() {
@@ -357,6 +395,7 @@ object HidHub {
      */
     fun openPointerSink(): PointerSink {
         _inputSeq.update { it + 1 }
+        if (busy() == null) clearRunEndNotice()
         return HubPointerSink(
             // A gesture that starts while a run types takes the real path, so it is refused like any input,
             // dry run included (M4 WP4).
@@ -501,6 +540,22 @@ object HidHub {
     const val NOT_RUNNING = "Keyboard service not running — nothing sent"
     const val TYPING_PASSWORD = "Typing the password — nothing else sent"
     const val TYPING_PROMPT = "Typing the prompt — nothing else sent"
+
+    /** The strip's line while a text run types: keys typed so far, of all (M4 WP4). */
+    fun typingProgress(p: TextRunProgress): String = "Typing the prompt — ${p.typed}/${p.total}"
+
+    fun stoppedNotice(
+        sent: Int,
+        total: Int,
+    ): String = "Stopped after $sent of $total keys — the rest wasn't sent"
+
+    fun droppedNotice(
+        sent: Int,
+        total: Int,
+    ): String = "Link dropped after $sent of $total keys — the rest wasn't sent"
+
+    /** How often the strip's count may move while a text run types. */
+    const val PROGRESS_EVERY_MS = 1_000L
 
     private const val SECRET_MS_PER_KEY = 200L
     private const val SECRET_GRACE_MS = 10_000L

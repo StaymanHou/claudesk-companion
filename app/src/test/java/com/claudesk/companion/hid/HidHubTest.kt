@@ -331,6 +331,7 @@ class HidHubTest {
         assertTrue(HidHub.typingText())
         assertFalse(HidHub.typingSecret())
 
+        clock += HidHub.PROGRESS_EVERY_MS
         run.onProgress?.invoke(2)
         assertEquals(TextRunProgress(2, 3), HidHub.textRun.value)
 
@@ -522,5 +523,55 @@ class HidHubTest {
         HidHub.stopTextRun()
         resume.countDown()
         assertTrue(done.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `the strip's count moves at most once a second, and always on the last key`() {
+        HidHub.attach(current)
+        sendRun("abcd")
+        val run = queuedRun()
+        clock += 500
+        run.onProgress?.invoke(1)
+        assertEquals(TextRunProgress(0, 4), HidHub.textRun.value, "held back: under a second since the last count")
+        clock += 500
+        run.onProgress?.invoke(2)
+        assertEquals(TextRunProgress(2, 4), HidHub.textRun.value)
+        clock += 10
+        run.onProgress?.invoke(4)
+        assertEquals(TextRunProgress(4, 4), HidHub.textRun.value, "the last key always shows")
+        run.finish(TextResult.Typed(4))
+    }
+
+    @Test
+    fun `a stopped or dropped run leaves a notice with its counts, and the next input clears it`() {
+        HidHub.attach(current)
+        sendRun("abc")
+        queuedRun().finish(TextResult.Stopped(1, 3))
+        assertEquals("Stopped after 1 of 3 keys — the rest wasn't sent", HidHub.notice.value)
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        assertNull(HidHub.notice.value, "cleared by the next input")
+
+        sendRun("abcd")
+        queuedRun().finish(TextResult.Dropped(2, 4))
+        assertEquals("Link dropped after 2 of 4 keys — the rest wasn't sent", HidHub.notice.value)
+        HidHub.openPointerSink().close()
+        assertNull(HidHub.notice.value, "a trackpad gesture clears it too")
+    }
+
+    @Test
+    fun `a full run clears the typing notice, and a later notice isn't cleared by the next input`() {
+        HidHub.attach(current)
+        sendRun("abc")
+        val run = queuedRun()
+        HidHub.send(HidItem.Key(Usage.ENTER)) // refused: sets the typing notice
+        assertEquals(HidHub.TYPING_PROMPT, HidHub.notice.value)
+        run.finish(TextResult.Typed(3))
+        assertNull(HidHub.notice.value)
+
+        sendRun("ab")
+        queuedRun().finish(TextResult.Stopped(1, 2))
+        HidHub.setNotice(HidHub.NOT_READY) // something newer replaced the stop notice
+        HidHub.send(HidItem.Key(Usage.ENTER))
+        assertEquals(HidHub.NOT_READY, HidHub.notice.value, "only the run's own notice is cleared")
     }
 }
