@@ -225,7 +225,24 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (merged-manifest guard "checked 8 requested permission(s)… OK": no new permission; input-safety pins "10 input-sending script(s) checked… OK")
     — evidence: `./gradlew testDebugUnitTest --rerun` CompanionController, DictateFace, DictationController, HidHub → exit 0, 74 tests, 0 failures (gating, face, link watch, drop hook)
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0, "23 passed, 0 failed" (logcheck, face.py, driver safety shape)
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done -->
+    - [x] O1 gating unit tests in the gate — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; CompanionControllerTest 20/20 (focus-moving keys refused + disabled, tokens/⏎ refused while a segment types or waits, Send refused while active, arrows and ⌘C/⌘V/⌘Z still send)
+    - [x] O2 the Companion screen's keys and Dictate key (integration boundary) — evidence: `bash probes/m4wp5/drive-dictation.sh all com.claudesk.companion.debug <out>` → exit 0, "drive-dictation all: 0 failure(s)", 173–175 s, rerun after the layout fix → exit 0 in 174 s
+      - view: face "Listening · on-device" / partial / "tap: stop" (dump); `dictation: waiting=1` in the log at the stop tap (no dump caught "N waiting" on the face; unit-tested)
+      - gating: Workspace 1 + Shortcut ⌘Tab disabled while listening, enabled once idle (dumps)
+      - send refused: a real 150 dp swipe up while listening → "companion key=send refused", no chord; once idle → ⌘↵ + Docs chord
+      - drop: "HID dry-run: text: dropped 61/122", "dictation: dropped unsent=61 keys", idle at once, 1 run only; face "Not typed — say it again:", still there 3 s later, cleared by the next tap
+      - left: Keyboard & mouse tab → "dictation: stop reason=left", "recognizer destroyed", the remaining segment (43 keys) typed in full, idle
+      - hygiene: no prompt word in the 84-line log of all three modes
+    - [x] O3 safe area while dictating — evidence: `check-ui-safe-area.sh` mid-session → "checked 81 node(s) … OK" (it can't see text clipped inside a key: that was caught by screenshot, below)
+    - [x] O4 merged-manifest guard — evidence: `zsh -lc './scripts/check-manifest-permissions.sh'` → exit 0, "checked 8 requested permission(s) … OK"; foregroundServiceType="connectedDevice" only
+    - [x] O5 the key face fits (was FAILED-cosmetic: hint clipped under a two-line partial, and under the untyped words) — fixed in place (SHORTCUT below), re-verified by two fresh subagents: listening frame /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/listen-keyfull-05.png and drop view /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/drop-keyfull.png show title, two whole body lines and the full hint inside the key
+    - [x] align: happy-path latency (phone side, dry run) — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/drv/all.log: tap → first segment 8.4 s (TTS sentence), each run starts ≤ 2 ms after its commit, ~25 ms/key (123 keys 3.1 s, 98 in 2.5 s, 142 in 3.6 s); the final segment typed 1.6 s after the stop tap. Mac-side feel and spacing: operator
+    - [x] align: correct by dictation / tokens / stop / swipe, haptics — operator-only, nothing captured
+    - [x] align: key face readable — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/listen-keyfull-05.png (listening), /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap2/s1-face.png ("Typing… / the last words" after stop)
+    - [x] align: disabled keys while dictating — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/listening.png vs /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (Esc/⌘Tab/⌘Space/⌃↑ dimmed; agent tiles are blank, so their dimming is hard to see)
+    - [x] align: Send refused until stop — evidence: drv/all.log "companion key=send refused", then "companion key=send" once idle
+    - [x] align: show-not-retry after a drop — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/drop-keyfull.png (key) and /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (full screen, strip "Link dropped after 61 of 123 keys — the rest wasn't sent")
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -251,11 +268,12 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self
-- **Active scope:** Phase 2 verify-self
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** Phase 2 verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Discoveries
+- [SHORTCUT-2026-12-16] P2.2 (verify-self O5) — the Dictate key face clipped its hint under two body lines: tightened the face Column written in P2.2 (title 14 sp, body 13/16 sp with `weight(1f, fill = false)`, hint 11 sp, untyped-words box 36 dp); re-verified by two fresh verify-self subagents with phone screenshots (listening + drop view) and a full `drive-dictation.sh all` run (0 failures).
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (479 lines), truncated to first 100 (plus the "Milestone 4 design detail" section, read on purpose). Consider summarizing.

@@ -348,14 +348,18 @@ private fun DictateSendKey(
         )
         val face = dictateFace(dictation, armed.value)
         val alpha = if (enabled) 1f else 0.38f
+        // Title, up to two body lines and the hint must fit the 88 dp key (verify-self: the hint was clipped once
+        // the partial wrapped), so the body takes only the room left and the hint always shows.
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 face.title,
                 color = (if (face.unsent) colors.error else colors.onSurface).copy(alpha = alpha),
-                fontSize = if (face.body == null) 20.sp else 15.sp,
+                fontSize = if (face.body == null) 20.sp else 14.sp,
+                lineHeight = if (face.body == null) 24.sp else 17.sp,
                 maxLines = 1,
             )
             face.body?.let { body ->
@@ -363,15 +367,18 @@ private fun DictateSendKey(
                 Text(
                     body,
                     color = colors.onSurface.copy(alpha = alpha),
-                    fontSize = 14.sp,
-                    lineHeight = 17.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     maxLines = if (face.unsent) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = if (face.unsent) Modifier.heightIn(max = 36.dp).verticalScroll(rememberScrollState()) else Modifier,
+                    modifier =
+                        Modifier.weight(1f, fill = false).let {
+                            if (face.unsent) it.heightIn(max = 36.dp).verticalScroll(rememberScrollState()) else it
+                        },
                 )
             }
-            Text(face.detail, color = colors.onSurfaceVariant.copy(alpha = alpha), fontSize = 12.sp, maxLines = 1)
+            Text(face.detail, color = colors.onSurfaceVariant.copy(alpha = alpha), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1)
         }
     }
 }
