@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16
+
+- **Feature shipped:** M4 WP1 Prompt-focus and long-text probe: a bare ⌘⇧O now puts the caret in Claudesk's Prompt editor from every state, local and remote (Claudesk v0.11.3 shipped the fix the companion asked for), Return there is a newline, and a 1,749-key burst arrives intact with no pace, all recorded in `probes.md` §M4 WP1 with a greenlight-gated driver that reads focus from Claudesk's accessibility tree.
+- **Milestone:** WP1: Probe — Prompt focus and long HID text runs on the Mac
+
 ## 2026-12-15
 
 - **Backlog resolved:** SURFACE-2026-12-12-M2-DOGFOOD-FEEDBACK — the operator's dogfood feedback was good and the soak capture counted no failed wakes over 176 min, so Milestone 2 is go, final.

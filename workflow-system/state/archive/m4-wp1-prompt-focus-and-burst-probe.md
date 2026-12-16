@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP1 — Probe: Prompt focus and long HID text runs on the Mac
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-16
 **Created:** 2026-12-15
 **WBS:** M4 WP1 (probe, size S)
 
@@ -120,11 +120,11 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
     — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0 "81 passed, 0 failed" (172 s)
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review-quality done: 2 MAJOR + 4 MINOR auto-backlogged)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** review-quality, then finalize (finalize removes the Docker probe host and the `~/.ssh/config` block)
-- **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (backlog)
+- **Unvisited:** none
+- **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT, code-quality findings m4-wp1 (backlog). Probe host removed 2026-12-16: `~/.ssh/config` restored byte-for-byte from its backup; container, image and throwaway key deleted.
 
 ## Ship
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`; `verify-auto.sh` → OK, `test-check-probes.sh` → 81 passed, 0 failed). Nothing changed since 559eb00.
@@ -174,3 +174,26 @@ Mark a finding `[DISMISSED]` here before finalize archives this file.
 [SURFACED-2026-12-15] Phase 1 / P1.1 — two Android launch facts, fixed in the probe and worth a CLAUDE.md line at finalize: (a) `am start` to a standard activity already in front only brings it forward and drops the new extras ("intent has been delivered to currently running top-most instance", no onNewIntent), so the probe is `singleTop`; (b) after `adb install -r` the Pixel relaunches the top activity without its extras (package-update flow), swallowing the first intent, so the probe starts the debug HID service only on an explicit `hidDryRun false` and the driver retries its first intent once.
 [SURFACED-2026-12-15] Problem Statement / readback — `screencapture -x` fails without Screen Recording permission; Claudesk's AX tree (System Events, read-only, works with Claudesk in the background) gives the focused element and the Prompt editor's value length instead. Built as planned.
 [SURFACED-2026-12-15] Phase 2 / sitting — four driver fixes from the live run, all offline after the Mac was released: (1) the workspace name is the tile's AXHelp; the title is "Switch to <name>" (fixed in-sitting, so the guard first refused scratch-a, safely); (2) CodeMirror's AX value: an empty editor is "\n" and one Return added 3 separators, so `newline`/`clear` now check relatively, with len ≤ 1 counting as empty; (3) `${t0}→` broke bash under `set -u` (a multibyte char read as part of the name); (4) TextEdit auto-corrects whole words with Substitutions off, so diff_burst.py reports PASS-AUTOCORRECT, but never for a word with one key lost or repeated.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The operator corrects dictation by **speaking the correction**, never by editing. So the phone-draft + Deliver design rested on a wrong assumption, and WP5 will reconsider streaming finished segments into the Prompt box (design prior `spoken-corrections-over-manual-edits`).
+  - A Claudesk-side fix turned out cheap and fast (requested 2026-12-15, shipped in v0.11.3 the next morning). That beat a phone-side workaround that flashed a panel and couldn't cover remote workspaces.
+- **Assumptions that held:**
+  - After an agent key, a bare ⌘⇧O left focus in the CC pane (the control reproduced it).
+  - Return in the Prompt editor is a newline.
+  - Switching away and back re-fired the focus.
+  - The ~1,700-character burst needed no pace at M2's timing.
+- **Assumptions that were wrong:**
+  - `screencapture -x` as the readback: there's no Screen Recording permission. The accessibility tree replaced it and was better, since it reads focus before anything is typed.
+  - Workspace identity from the tile title: the name is in AXHelp; the title is "Switch to <name>".
+  - CodeMirror's AX value counting lines 1:1.
+  - TextEdit with Substitutions off typing text verbatim: it still auto-corrects words.
+  - `am start` delivering extras to an activity already in front: it doesn't, so the probe is singleTop.
+  - Line-count logcat marks surviving a busy phone's ring buffer: they don't.
+  - Remote workspaces being untestable without a real host: a Docker ssh host on 127.0.0.1 works, once Alpine's `AllowTcpForwarding no` is lifted for Claudesk's hook socket.
+- **Approach delta:**
+  - Two sittings instead of one: 2026-12-15 settled ⌘⇧D,⌘⇧O; 2026-12-16 re-checked on Claudesk 0.11.3, so `focusPrompt()` is a bare ⌘⇧O.
+  - The plan's state-A builder (the scratch tile's own agent key) couldn't fire Claudesk's visible-edge focus, so state A switched between two tiles instead.
+  - One process slip: a `replace("")` corrupted the WIP (repaired in e51b73b; the memory rule was updated).
+- **Closure (communicate):** Requester = operator — closure notice for self-record. **Feature complete:** M4 WP1 (Prompt focus + long HID text runs) has shipped. Delivering text into Claudesk's Prompt box needs only a bare ⌘⇧O first (Claudesk ≥ 0.11.3), Return is a newline, and long text needs no pace. The evidence is in `probes.md` §M4 WP1, and `probes/m4wp1/drive-focus.sh` re-runs the check under a greenlight.

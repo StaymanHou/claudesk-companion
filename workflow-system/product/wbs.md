@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-13
+updated: 2026-12-16
 ---
 
 # WBS — Milestone 4: Companion mode over Bluetooth
@@ -41,7 +41,7 @@ updated: 2026-12-13
 
 ---
 
-### WP1: Probe — Prompt focus and long HID text runs on the Mac
+### WP1: Probe — Prompt focus and long HID text runs on the Mac ✅ SHIPPED 2026-12-16 (commit d2738ce)
 **Type:** probe
 **Milestone:** 4
 **Dependencies:** none (M2's HID link and the debug app's dry run and clipboard hooks exist)
@@ -59,16 +59,18 @@ updated: 2026-12-13
 - the burst diff (`probes/wp1/diff-corpus.sh`) and the text-run pace constant.
 
 **Tasks:**
-- [ ] 1.1 A greenlit driver `probes/m4wp1/drive-focus.sh`:
+- [x] 1.1 A greenlit driver `probes/m4wp1/drive-focus.sh`:
   - It calls `_mac_greenlit` first.
   - For each starting state, it sends the candidate sequence from the debug app (debug extras in `src/debug`: `--es probeChords …`, no taps on Gboard), then types a short marker.
   - Candidates: ⌘⇧O; ⌘⇧D then ⌘⇧O; ⌘⇧T then ⌘⇧O; each also with a `Wait` of 150 ms.
   - It reads back where the marker landed with a silent `screencapture -x` after each state (no focus change), which the agent reads; otherwise the operator says where it landed. If the marker lands in CC's input line, the operator clears it. **Never in a real project's session.**
-- [ ] 1.2 The newline check: the marker includes a Return; confirm it's a line break in the Prompt editor and that nothing was sent to CC.
-- [ ] 1.3 The burst: the debug clipboard hook seeds a ~1,500-character corpus (ASCII + Option layer, several lines), sent as one `sendText` into a scratch TextEdit file, then diffed. If it isn't intact, retry with a 10–20 ms pace and record the smallest clean value.
-- [ ] 1.4 Record in `probes.md` §M4 WP1. The arch's `focusPrompt()` row and the text-run pace get their values at WP3 and WP4 build time.
+- [x] 1.2 The newline check: the marker includes a Return; confirm it's a line break in the Prompt editor and that nothing was sent to CC.
+- [x] 1.3 The burst: the debug clipboard hook seeds a ~1,500-character corpus (ASCII + Option layer, several lines), sent as one `sendText` into a scratch TextEdit file, then diffed. If it isn't intact, retry with a 10–20 ms pace and record the smallest clean value.
+- [x] 1.4 Record in `probes.md` §M4 WP1. The arch's `focusPrompt()` row and the text-run pace get their values at WP3 and WP4 build time.
 
 **WP1 → WP2 rationale:** both are probes and they run in parallel. WP1 is listed first because its answer changes the delivery design (a sequence, or copy that names the assumption) and because it needs a greenlight that should be asked for early. WP2 needs no operator.
+
+**Outcome (2026-12-16, `probes.md` §M4 WP1):** `focusPrompt()` = a **bare ⌘⇧O**, on Claudesk ≥ v0.11.3 (fixed at the operator's request during WP1; local and remote checked). Return in the Prompt editor is a newline. The text-run pace is **0 ms** (1,749 keys intact at M2's timing). Dictation's delivery shape (phone draft + Deliver vs streaming finished segments into the Prompt box) is reopened for WP5's spec: backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT.
 
 ### WP2: Probe — the Pixel's recognizer for long dictation ✅ SHIPPED 2026-12-13 (commit 63b5b13)
 **Type:** probe
@@ -212,4 +214,4 @@ WP2 (probe: Pixel recognizer, silent TTS files) ──────────�
   - WP5's dictation check in the scratch workspace;
   - WP6's working day (dogfood) and feedback.
   - Optionally, an OK for `say` aloud if file input fails in WP2.
-- **Nothing in M4 goes to Claudesk.** The Prompt-focus fix is held for M5's `feature-request` (arch → Forward compatibility).
+- **Nothing in M4 goes to Claudesk**, with one exception: the Prompt-focus fix, which the operator asked for during WP1 (2026-12-15). Claudesk shipped it in v0.11.3. The rest waits for M5's `feature-request` (arch → Forward compatibility).
