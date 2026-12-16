@@ -525,6 +525,27 @@ The control reproduces the research finding: after an agent key, a bare ⌘⇧O 
 - **Return in the Prompt editor is a newline**, so a dictated draft's line breaks can be typed as Return.
 - **Text-run pace: 0 ms.** M2's timing (press, 12 ms, release, 12 ms) carried 1,749 keys intact, so WP4's `TextRun` adds no pace. Revisit only if a dogfood Deliver ever shows a lost key.
 
+### Re-check on Claudesk v0.11.3 (2026-12-16): a bare ⌘⇧O now works everywhere
+
+At the operator's request (2026-12-15), the companion asked Claudesk to make ⌘⇧O always focus the Prompt editor (`workflow-system/outbox/2026-12-15-claudesk-companion-cmd-shift-o-always-focuses-prompt.md`). Claudesk shipped it in **v0.11.3** (fix `dabb392`; reply `workflow-system/inbox/archive/2026-12-16-claudesk-cmd-shift-o-focus-shipped-v0.11.3.md`). The installed app was 0.11.3, and the running process had started after the install.
+
+**Method:** one greenlit sitting (2026-12-16 09:15–09:19), the same driver and accessibility readback. Two scratch workspaces:
+- `scratch-a` (local, tile 6);
+- `scratch-remote`, a **remote** workspace on a throwaway local ssh host (`probes/m4wp1/remote-scratch/`: a Docker container on 127.0.0.1 with a stub `claude` that passes Claudesk's preflight). Like any remote workspace, its only panels are Prompt (and Docs, which is absent here because the remote host has no workflow system).
+
+State A was built by switching between the two scratch tiles, so no other workspace was touched. Afterwards the active tile was read back as `scratch-remote`. Results (`tmp/m4wp1-sitting2/results.tsv`, gitignored):
+
+| Workspace | Starting state | Bare ⌘⇧O |
+|---|---|---|
+| scratch-a | A: Prompt in front, CC pane focused (right after an agent key) | **Prompt editor, marker landed** |
+| scratch-a | B: another panel in front (Terminal) | **Prompt editor, marker landed** |
+| scratch-a | C: Prompt editor already focused | **Prompt editor, marker landed** |
+| scratch-remote | A: Prompt in front, CC pane focused (right after an agent key) | **Prompt editor, marker landed** |
+
+Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't one the accessibility reader names, so state B used the Terminal panel; ⌘⇧K isn't on the probe's allow-list, so the probe refused it and nothing was sent.
+
+**Verdict (supersedes the 2026-12-15 one above): `focusPrompt()` = a bare ⌘⇧O**, with no Diff flash. It covers local and remote workspaces, including right after an agent key. Deliver's copy needs no "click into the Prompt panel first" caveat. The other 2026-12-15 verdicts stand: Return is a newline, and the text-run pace is 0 ms.
+
 ## M4 WP2: the Pixel's recognizer (2026-12-13)
 
 **Question (WBS M4 WP2):** for WP5's Dictate key, does a segmented session hold one session across pauses, how often do partials arrive, do biasing strings fix the product terms, and how do the on-device and default recognizers compare on the operator's long-prompt style?

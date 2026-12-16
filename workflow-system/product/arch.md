@@ -81,7 +81,7 @@ flowchart LR
   | Action | Hotkey |
   |---|---|
   | `focusWorkspace(n)` | ⌘⇧1–⌘⇧9 (promote the Nth filmstrip tile) |
-  | `focusPrompt()` | ⌘⇧D, ⌘⇧O (chosen by M4 WP1, 2026-12-15: a bare ⌘⇧O doesn't refocus a Prompt panel already in front; see "Milestone 4 design detail") |
+  | `focusPrompt()` | ⌘⇧O (M4 WP1: Claudesk v0.11.3 made ⌘⇧O always focus the Prompt editor, caret at the end; re-checked 2026-12-16; see "Milestone 4 design detail") |
   | `sendPrompt()` | ⌘↵ |
   | `deliverText(text)` | `focusPrompt()` then one `HidItem.TextRun` |
 
@@ -279,7 +279,7 @@ Scope: **Companion mode.** It has agent keys 1–9, Prompt, Send, arrows, Enter,
 | Action | Sequence |
 |---|---|
 | `focusWorkspace(n)` | ⌘⇧n (1–9). Claudesk then focuses that workspace's CC terminal, so the nav keys answer CC menus directly. |
-| `focusPrompt()` | **⌘⇧D, ⌘⇧O**, no wait (chosen by WP1, 2026-12-15; works from CC-focused, another-panel and Prompt-focused states; a remote Prompt-only workspace is not covered, so Deliver's copy names the assumption; `probes.md` §M4 WP1) |
+| `focusPrompt()` | **⌘⇧O** (WP1, 2026-12-16: on Claudesk ≥ v0.11.3 a bare ⌘⇧O focuses the Prompt editor, caret at the end, from every state tested, local and remote; the 2026-12-15 workaround ⌘⇧D, ⌘⇧O is retired; `probes.md` §M4 WP1) |
 | `sendPrompt()` | ⌘↵ (only works while the Prompt panel is in front; Claudesk ignores it elsewhere) |
 | `deliverText(text)` | `focusPrompt()`, then one `HidItem.TextRun` (below). Never followed by ⌘↵. |
 | `arrow(dir)`, `enter()`, `escape()` | the bare keys |

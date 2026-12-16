@@ -156,7 +156,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Critical path: WP2 → WP5 → WP6. WP1, WP2 and WP3 start together.
 - **⚠️ Claudesk focus facts (verified 2026-12-13 in `../claudesk`):**
   - An agent key (⌘⇧N) focuses that workspace's **CC terminal**, so the nav keys answer `AskUserQuestion` directly.
-  - **A bare ⌘⇧O doesn't refocus a Prompt panel that is already in front** (`PromptPanel`'s `autoFocus` only fires on a change), so text typed next lands in CC's input line. `focusPrompt()` is the sequence WP1 settles. The Claudesk-side fix waits for M5's `feature-request`.
+  - **⌘⇧O always focuses the Prompt editor, caret at the end of the draft, on Claudesk ≥ v0.11.3** (fixed at our request, 2026-12-16; local and remote, re-checked by WP1). So `focusPrompt()` = a bare ⌘⇧O. On an older Claudesk, ⌘⇧O didn't refocus a Prompt panel already in front, and text landed in CC's input line.
 - **M4 rules:**
   - **No dictated or typed text in logcat:** counts and key names only (`companion key=agent3`, `text: N keys`).
   - New debug extras go in `src/debug`.
