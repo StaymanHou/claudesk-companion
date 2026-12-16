@@ -228,7 +228,10 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
     
     Gating via `controlsEnabled`. Haptics `VirtualKey` / `Reject`. Each press logs `companion key=<name>` (names only)  <!-- status: done -->
   - [x] P1.4 `probes/m4wp3/drive-companion.sh dry|disabled|mode` (sources `lib-adb-guard.sh`; `dry_tap` only; clock-based log marks) + its offline self-test; `check-adb-input-safety.sh` pins it  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-16 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`: ktlint, lint, 630 unit tests / 0 failures incl. HidClaudeskActionsTest 18, CompanionControllerTest 6, ModeTest 4, HidHubTest send-outcome; merged-manifest guard: 8 permissions, no VIBRATE/INTERNET; input-safety pins: 8 input-sending scripts, 6 HID-button scripts)
+    — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0 (`25 passed, 0 failed`: companion_nodes.py, logcheck.py, driver shape)
+    — evidence: `bash scripts/test-check-adb-input-safety.sh` → exit 0 (`87 passed, 0 failed`, incl. the 5 Companion-label cases)
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
     - [ ] In `../claudesk-scratch`: agent tiles 1, 2, 3 promote the matching filmstrip tiles  <!-- status: NOT-STARTED -->
@@ -300,10 +303,10 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto (P1.1–P1.4 built; gate green; driver self-test 25/25; pin self-test 87/87)
+- **Path:** Feature > Phase 1 > verify-self
+- **Active scope:** Phase 1 verify-self (install the debug build; drive-companion.sh all; safe-area check)
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-self, verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
+- **Unvisited:** Phase 1 verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
