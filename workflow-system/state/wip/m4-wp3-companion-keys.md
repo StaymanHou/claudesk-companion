@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -190,7 +190,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
 
 ## Work Tree
 
-- [ ] Phase 1: Companion mode, `ClaudeskActions` and the keys  <!-- status: in-progress -->
+- [x] Phase 1: Companion mode, `ClaudeskActions` and the keys  <!-- status: done 2026-12-16 -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests pin `HidClaudeskActions`:
     - ⌘⇧1–9 → Chord(GUI|SHIFT, 1–9); 0 and 10 → no item;
@@ -265,7 +265,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - [x] P1.verify-human.2 Layout in the hand (evidence tmp/m4wp3-p1b/companion.png): key sizes, spacing, Esc up top, the Dictate placeholder ("Dictation comes with WP5" on tap, spec Assumed 6), the shortcut row's narrow keys (Esc ~40 dp wide; Compose widens its touch target to 48 dp). Still what you want? (kind a/b)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
     - [x] P1.verify-human.3 Agent tiles without numbers (v2 A) + the "last sent" outline (tile 9 in the screenshot): helps, or noise? (kind a)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
     - [x] P1.verify-human.4 Shortcut set (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap? (kind a)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-16 -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last 26s; this run 5s)
+    — new: `DriverKeyTableTest` (2): probes/m4wp3/keys.tsv lists every CompanionKey once, in order, with its usage name and description, and each row's kind (chord / key) is what the key sends. Existing coverage kept: HidClaudeskActionsTest 18, CompanionControllerTest 7, ModeTest 4, HidHubTest send-outcome; drive-companion self-test 32; guard/pin self-test 102. The consuming surface (the app's Companion mode on the Pixel) is driven end to end by `probes/m4wp3/drive-companion.sh all` (verify-self evidence above), incl. quick arrow taps.
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (DriverKeyTableTest tests=2 failures=0); `bash probes/m4wp3/test-drive-companion.sh` → 32 passed; `bash scripts/test-check-adb-input-safety.sh` → 102 passed
 
 - [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: NOT-STARTED; depends on Phase 1 -->
   **Observable outcomes:**
@@ -332,11 +335,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-codify
-- **Active scope:** Phase 1 verify-codify
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (SendSwipe + the Dictate/Send key's swipe-to-send)
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
-- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh this back-loop; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
+- **Unvisited:** Phase 3 (usage record), ship, review-quality, finalize
+- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
