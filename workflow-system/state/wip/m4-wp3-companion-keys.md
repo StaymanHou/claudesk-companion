@@ -260,11 +260,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
       — re-verify: screenshot tmp/m4wp3-p1/top-rev.png: "Esc ⌘Tab ⌘Space ⌃↑ ⌘C ⌘V ⌘Z ⋯", all whole (weights by label length, 12 sp)
     - [x] align: layout / last-sent outline / shortcut set — evidence: tmp/m4wp3-p1/companion.png (tile 9 outlined after pressing 1–9; ⌘Space clipped)  <!-- status: CAPTURED -->
     - [x] align: haptics — evidence: undrivable (feel in the hand); code path `feel(haptic, Press)`  <!-- status: CAPTURED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-    - [ ] In `../claudesk-scratch`: agent tiles 1, 2, 3 promote the matching filmstrip tiles  <!-- status: NOT-STARTED -->
-    - [ ] Right after an agent tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`  <!-- status: NOT-STARTED -->
-    - [ ] Shortcuts do what they say (⌘Tab, ⌘Space, ⌃↑ at least)  <!-- status: NOT-STARTED -->
-    - [ ] Layout and haptics feel (Alignment questions above)  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: in-progress (presented 2026-12-16) -->
+    - [ ] P1.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app with the link): agent tiles 1–3 promote the matching filmstrip tiles; right after a tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`; ⌘Tab / ⌘Space / ⌃↑ do what they say; a press refused while no link is up feels different. (kind a + d: types on the shared Mac, haptics are feel)  <!-- status: NOT-STARTED -->
+    - [ ] P1.verify-human.2 Layout in the hand (evidence tmp/m4wp3-p1b/companion.png): key sizes, spacing, Esc up top, the Dictate placeholder ("Dictation comes with WP5" on tap, spec Assumed 6), the shortcut row's narrow keys (Esc ~40 dp wide; Compose widens its touch target to 48 dp). Still what you want? (kind a/b)  <!-- status: NOT-STARTED -->
+    - [ ] P1.verify-human.3 Agent tiles without numbers (v2 A) + the "last sent" outline (tile 9 in the screenshot): helps, or noise? (kind a)  <!-- status: NOT-STARTED -->
+    - [ ] P1.verify-human.4 Shortcut set (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap? (kind a)  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: NOT-STARTED; depends on Phase 1 -->
