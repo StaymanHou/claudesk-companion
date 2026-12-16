@@ -1,7 +1,7 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-13
+updated: 2026-12-16
 ---
 
 # Architecture — Claudesk Companion
@@ -307,7 +307,7 @@ All sequences are pure and unit-tested (arch → "Pure logic stays pure"). Compa
   - **The on-device recognizer** (`createOnDeviceSpeechRecognizer`), with the default one only when on-device is unavailable. Which ran is shown and logged. *(WP2: the most accurate with both TTS voices, 1.8 % vs 6.4 % and 7.4 % vs 17.5 % WER, with the first partial in 0.6–0.8 s vs 1.4–1.5 s; the operator chose to stay on-device even if their own voice later does better online.)*
   - **The manifest needs `<queries>` for `android.speech.RecognitionService`**, or `isOnDeviceRecognitionAvailable` reads false (WP2; in the main manifest since then, pinned by `test-verify-auto.sh`).
   - Accept the first `ok` from `checkRecognitionSupport` and ignore the rest (WP4b: the default recognizer calls back three times).
-  - **Long-form capture: our own `AudioRecord` (16 kHz mono PCM) piped in as `EXTRA_AUDIO_SOURCE`, in a segmented session ended by its audio source** (`EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`). The operator's second Dictate tap closes the pipe, and segments arrive in `onSegmentResults` until `onEndOfSegmentedSession`. WP2 found this the only mode that holds one session across pauses, on both recognizers. The silence-ended segmented mode fails on-device (`CLIENT`) and is ignored by the default recognizer. Restart-per-segment stays a fallback behind the same port. The same pipe makes verify-self a file swap (`dictationAudio`).
+  - **Long-form capture: our own `AudioRecord` (16 kHz mono PCM) piped in as `EXTRA_AUDIO_SOURCE`, in a segmented session ended by its audio source** (`EXTRA_SEGMENTED_SESSION = EXTRA_AUDIO_SOURCE`). The operator's second Dictate tap closes the pipe, and segments arrive in `onSegmentResults` until `onEndOfSegmentedSession`. WP2 found this the only mode that holds one session across pauses, on both recognizers. The silence-ended segmented mode fails on-device (`CLIENT`) and is ignored by the default recognizer. Restart-per-segment stays a fallback behind the same port (not built in WP5). The same pipe makes verify-self a file swap (debug `--es dictationAudio`, `debugprobe/FileSource`). The mic is an `AudioSource` (`MicSource`, `VOICE_RECOGNITION`) writing into the pipe on its own thread.
   - `EXTRA_PARTIAL_RESULTS` on, and the view works with sparse partials.
   - **No `EXTRA_BIASING_STRINGS`** (WP2: no measurable effect on-device, slightly worse on the default recognizer). Product terms go through `VocabularyFixups`.
 - **`VocabularyFixups` (pure):** a phone-side map applied to each committed segment before it is typed. The starting list is in `probes.md` §M4 WP2 ("log cut" → logcat, "tail scale" → Tailscale, "file vault" → FileVault, "track point" → trackpoint, "cloud desk"/"clone disk" → Claudesk, …). It covers multi-word or unambiguous forms only: real words such as "closes" are left for the operator to correct by dictation. Matching is whole-word and case-aware, and the map is a constant list in v1. Unit-tested.
@@ -315,13 +315,15 @@ All sequences are pure and unit-tested (arch → "Pure logic stays pure"). Compa
   - **Tap Dictate:** `focusPrompt()` (⌘⇧O) once, then listening starts. Segments append at the caret, each joined to the text before it with a single space (none after a line break).
   - **Each committed segment** becomes one `deliverText` → one `TextRun`. A segment that arrives while the previous one types waits on the phone, in order, and goes as soon as that run reports. This is a pipeline of the operator's own speech, not input queued for a link that isn't ready.
   - **Tap Dictate again:** listening stops, the recognizer's final segment still types (it is what the operator said), then dictation is idle. **Send is a swipe up on the Dictate key** (WP3: ⌘↵ then ⌘⇧K Docs) or the Send key, never automatic.
-  - **Link drop mid-dictation:** the run stops at its first failed send and the strip names it ("Link dropped after N of M keys — the rest wasn't sent"). Listening stops, and the segments not yet typed are **not** queued for later (prior `visible-block-over-silent-buffer`). WP5's spec decides whether the phone shows the unsent words for a re-dictation or offers a one-tap retry after reconnect.
+  - **Link drop mid-dictation:** the run stops at its first failed send and the strip names it ("Link dropped after N of M keys — the rest wasn't sent"). Listening stops, and the segments not yet typed are **not** queued for later (prior `visible-block-over-silent-buffer`). **Show, don't retry** (WP5 spec, confirmed at verify-human 2026-12-16): the Dictate key shows the untyped words (the rest of the segment from its first unsent key, plus the waiting ones) under "Not typed — say it again:" until the next tap; never typed, never logged, never retried. A link that stops being usable (`HidState.Connected` or the debug dry run) ends a dictation at once too.
   - **Answer tokens and line breaks** come from Companion's existing keys (WP3: `1`–`5`, `A`–`C`, ⏎ = a newline in the Prompt editor), typed at the caret between segments. They are refused while a segment types, like any input.
 - **The phone view while dictating** (Dictate key area, no draft panel): listening state, the live partial (the words in flight), a count of segments waiting to type, the recognizer's name, and its errors by name. Nothing editable.
 - **The mic runs only while Companion mode is in front.** Leaving the app or the mode stops listening; a segment already typing finishes. That means no microphone foreground service, which would need `FOREGROUND_SERVICE_MICROPHONE`, not on the allow-list.
 - **Status shown: which recognizer is running, and recognizer errors by name** (`NETWORK`, `LANGUAGE_UNAVAILABLE`, `NO_MATCH`, …). The backlog asked for an "offline: unavailable" state, but the app can't see connectivity without `ACCESS_NETWORK_STATE`, which isn't on the allow-list. The recognizer's own error says the same thing. *(Override of the backlog wording, disclosed.)*
 - **`RECORD_AUDIO`** is requested at the first Dictate tap, never at launch.
-- **Left open for WP5's spec (genuinely open, not deferred decisions):** the unsent-words behaviour after a link drop (above), and whether a segment re-runs `focusPrompt()` when the operator pressed an agent key mid-dictation.
+- **Keys while dictating** (WP5 spec, confirmed at verify-human 2026-12-16): the keys that would move the Mac's focus out of the Prompt editor (agent keys 1–9, ⌘Tab, ⌘Space, ⌃↑, Esc) are **disabled** while dictation is active (listening, or segments typing or waiting), so no segment ever needs another ⌘⇧O and none lands in a CC terminal or another app. Tokens and ⏎ are refused while a segment types or waits. **Send (the swipe) is refused while dictation is active**, so the final words are seen on the Mac first.
+- **The view lives on the Dictate key's face** (`ui/companion/DictateFace`, pure): "Listening · on-device" over the partial's tail (two lines) and "tap: stop" / "N waiting"; "Typing… / the last words" after the stop tap; the recognizer's error by name; the untyped words after a drop.
+- **One dictation per process** (`companion/DictationHub`, built once): `DictationController` (the tap's rules: mic permission at the first tap, ⌘⇧O once, stop, an 8 s end timeout tied to its own dictation by a generation number) over `DictationSession`; HID run results are posted to the main thread, the session's one thread.
 
 ### M4 verification additions
 - **verify-auto:** `HidClaudeskActions` sequences, `KeyRun`/`TextRun` (progress, cancel, stop at first failed send, other input refused, finish exactly once, redacted `toString`), `DictationSession` over fake events (segments, partials, restart loop, errors, stop while listening, segments in order behind a typing run, the final segment after stop, spacing between segments, a drop drops the pending ones), `VocabularyFixups`, usage counting, and the merged-manifest guard (no `INTERNET`, no `VIBRATE`, no microphone service type).
@@ -399,6 +401,10 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 
 - **D2 — M5 transport** (M5 research).
 - **D3 — M6 renderer** (M6).
+
+## Revision 2026-12-16 (M4 WP5 finalize: dictation as built)
+
+WP5 settled arch's two open Dictation questions (show the untyped words after a drop, no retry; focus-moving keys disabled while dictating, so no re-focus) and added Send refused while dictating. As built: `DictationSession` (pure, a generation per dictation) over `RecognizerPort`/`AndroidRecognizer` (on-device first, our `AudioSource` into an audio-ended segmented session, no biasing, restart-per-segment not built); `VocabularyFixups` with a counts-only `fixups=N` log field; `ClaudeskActions.deliverText(text, onResult)` → one `HidItem.TextRun`; the view on the Dictate key's face; the mic stops on `onStop` and when Companion leaves composition. No new permission. Debug: `--es dictationAudio`, `--ez dictationDropNext`; driver `probes/m4wp5/drive-dictation.sh dry|drop|left|all`.
 
 ## Revision 2026-12-16 (M4: near-streaming dictation, applied)
 

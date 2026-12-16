@@ -157,7 +157,7 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 **WP4 → WP5 rationale:** each dictated segment is one `TextRun`, typed while the operator keeps talking, so the run (with its refusal and drop handling) must exist first. WP2's choices decide the recognizer half.
 
-### WP5: Dictation — near-streaming into the Prompt panel
+### WP5: Dictation — near-streaming into the Prompt panel ✅ SHIPPED 2026-12-16 (commit 154d1c3; review fixes b43c124)
 **Description:** everything in arch → "Dictation":
 - `DictationSession` (pure) over `RecognizerPort`, and `AndroidRecognizer` (WP2's recognizer and capture strategy, sparse partials, destroy on every exit);
 - `VocabularyFixups` (WP2's list), applied to each segment before it is typed;
@@ -172,12 +172,14 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **Dependencies:** WP2, WP3, WP4
 **Size:** M (the feature plan splits it into phases: engine, then streaming delivery + the phone view)
 **Tasks:**
-- [ ] 5.1 Engine: `DictationSession`, `RecognizerPort`, `AndroidRecognizer`, `VocabularyFixups`. Unit tests over fake events: segments, partials, restart loop, errors, stop while listening, fixups, segments in order behind a typing run, the final segment after stop, spacing, a drop drops the pending ones.
-- [ ] 5.2 Streaming delivery and the phone view: focus once, one `TextRun` per segment chained from the previous result, untypable characters named on the strip, the listening/partial/pending view, the mic tied to the mode's lifecycle. `check-ui-safe-area.sh` passes while dictating.
-- [ ] 5.3 Device checks:
+- [x] 5.1 Engine: `DictationSession`, `RecognizerPort`, `AndroidRecognizer`, `VocabularyFixups`. Unit tests over fake events: segments, partials, restart loop, errors, stop while listening, fixups, segments in order behind a typing run, the final segment after stop, spacing, a drop drops the pending ones.
+- [x] 5.2 Streaming delivery and the phone view: focus once, one `TextRun` per segment chained from the previous result, untypable characters named on the strip, the listening/partial/pending view, the mic tied to the mode's lifecycle. `check-ui-safe-area.sh` passes while dictating.
+- [x] 5.3 Device checks:
   - **verify-self:** silent dictation through the debug `dictationAudio` extra (WP2 showed file input works): one `HID dry-run: text: N keys` per segment, in order, fixups applied, the partial on the phone, nothing sent after the stop's final segment; `probes/m4wp5/drive-dictation.sh`.
   - **verify-human** in `../claudesk-scratch`: dictate a long prompt and watch it arrive segment by segment, correct a misrecognition by dictating the fix, stop, swipe up to send; judge the latency and the haptics.
-- [ ] 5.4 Resolve backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: its seven inputs are built or overridden with reasons (the "offline: unavailable" wording → which recognizer + named errors; the editable draft → near-streaming; arch disclosure).
+- [x] 5.4 Resolve backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: its seven inputs are built or overridden with reasons (the "offline: unavailable" wording → which recognizer + named errors; the editable draft → near-streaming; arch disclosure).
+
+**Outcome (2026-12-16):** dictation streams into the Prompt panel as designed (operator's real run, verify-human "all good"). The spec settled arch's two open questions: after a link drop the untyped words are **shown** on the Dictate key ("Not typed — say it again:"), never retried; and the focus-moving keys (agents, ⌘Tab, ⌘Space, ⌃↑, Esc) are **disabled** while dictating, so no segment re-focuses. Send is refused while dictating. Restart-per-segment wasn't built (the segmented session works), so 5.1's "restart loop" test was dropped. The view is the Dictate key's face. Debug `--es dictationAudio`, `--ez dictationDropNext`; driver `probes/m4wp5/drive-dictation.sh dry|drop|left|all` (28 checks, ~3 min). Review: 1 CRITICAL (a stale end timeout could cut a later dictation short) fixed with a per-dictation generation; 1 MINOR backlogged.
 
 **WP5 → WP6 rationale:** acceptance needs the whole surface in a release build and a real day of use. Everything before it is checked on the phone or in the scratch workspace.
 

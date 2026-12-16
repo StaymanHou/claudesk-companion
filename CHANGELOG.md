@@ -18,6 +18,9 @@
 - **Backlog resolved:** SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT — M4 dictation is now near-streaming in arch, the WBS, the roadmap, the vision and CLAUDE.md (each finished segment typed into the Prompt panel as the operator speaks; no phone draft, Deliver or Stop button).
 - **Feature shipped:** M4 WP4 `HidItem.TextRun`: a dictated segment types on the Mac as one stoppable queue item on a loop shared with the stored password, refusing other input while it types and naming a link drop on the strip, with no progress or Stop UI (near-streaming) and a dry run that never queues anything.
 - **Milestone:** WP4: `HidItem.TextRun` — a run of text as one stoppable item
+- **Feature shipped:** M4 WP5 near-streaming dictation: tapping Dictate on the Companion screen focuses Claudesk's Prompt panel once and types each recognized segment as you keep talking (on-device recognizer, product-term fixups, spacing that respects ⏎ and Send), with focus-moving keys and Send off while dictating, the untyped words shown after a link drop instead of retried, and the microphone only while Companion mode is in front.
+- **Backlog resolved:** SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS — every input built or overridden by WP5 (continuous segmented capture, the fix-up map, near-streaming instead of an editable draft with Send kept separate, recognizer name and errors instead of an offline state, token keys from WP3, a bounded live partial on the Dictate key).
+- **Milestone:** WP5: Dictation — near-streaming into the Prompt panel
 
 ## 2026-12-15
 

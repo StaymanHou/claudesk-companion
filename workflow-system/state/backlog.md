@@ -5,7 +5,7 @@
   - 5 MINOR: `fail()` logs no start line; caps recognizers can leak; `score-all.sh` dies on an error line; the guard caches partial output and its row regex is narrow; prose figures unguarded.
 - **Priority:** low (all)
 - **Status:** pending
-- **Pickup shape:** fold the probe/scorer items into WP5's dictation work (it reuses the probe); the guard items are a small `check-probes.sh` task.
+- **Pickup shape:** WP5 didn't touch the WP2 probe or scorer (it has its own driver), so both halves are a small paydown task: the probe/scorer items in `probes/m4wp2/`, the guard items in `check-probes.sh`.
 
 ## Code-quality findings — m3-wp5-acceptance (2026-12-13)
 - **Pointer:** 4 open findings from the WP5 (+ SecretRun task) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance — 2026-12-13`. (Its MAJOR, the real password's length in the committed record, was fixed before finalize.)
@@ -142,23 +142,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
-## SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS
-- **Source:** feature:build (WP4 Phase 2)
-- **Target level:** product:wbs (Milestone 4: Dictate key)
-- **Type:** gap
-- **Summary:** WP4's dictation probe on the `<oneplus>` (default Google recognizer, online) found 14.2 % raw / 12.0 % lenient WER on the operator's long-prompt style. Product names fail consistently (Claudesk → "cloud desk", FileVault → "profile vault", Tailscale → "tile scale", adb → "a tv"); 4.6 % of words were dropped, including a "don't". One SpeechRecognizer session ends at the first pause, and there is no offline recognition on that phone.
-- **Context:** `probes.md` §WP4 Speech recognition; raw results in `probes/wp4/results-2026-12-08.log`. The operator dictates mostly long prompts (median ~100 words).
-- **Suggested action:** M4's Dictate key: (1) continuous capture (restart per segment, tap to stop), never one recognizer session; (2) a phone-side vocabulary fix-up map for known product terms, plus `EXTRA_BIASING_STRINGS` where API 33+; (3) the recognized text is always shown editable before a separate Send, never auto-sent (a dropped "don't" flips an instruction); (4) a visible "offline: unavailable" state; (5) re-measure on the Pixel (on-device + default) when M3's Pixel session runs. **(6) [Operator 2026-12-08] Token buttons next to Dictate:** `1` `2` `3` … and `A` `B` `C` …, plus a **newline** button. These are almost the only things the operator types while dictating; dictating them is harder than tapping them (they answer numbered or lettered questions, e.g. "1 just for myself", "vh1 good / vh2"). Each tap inserts at the current point of the dictated draft. Newline is a literal line break in the Prompt panel and must **never** act as Send (Send stays ⌘↵ / its own key). **Measured 2026-12-08** over 8,808 typed (non-dictated, non-pasted) prompts in the operator's transcripts, counting answer-shaped lines (a whole line, or a token followed by `.`, `)`, `:`, `-` or a space):
-  - **Numbers:** 1 (389), 2 (340), 3 (203), 4 (100), 5 (62), 6 (34), 7–9 (52), 0 (12), ≥ 10 (rare). `1–5` covers **87 %**, `1–6` 89 %.
-  - **Letters:** A (110), B (87), C (49), D (6), rest ≤ 3 each. `A–C` covers **93 %**.
-  - **Prefixed answers:** `vh` + number (202, verify-human leaf references such as "vh1 good") outnumbers every letter combined; also `wp` (45), `q` (40), `option` (16), `p` (14).
-  - **Newlines:** 29 % of typed prompts have more than one line.
-  - **Suggested key set:** `1`–`5`, `A`–`C`, `vh`, newline. Anything else is dictated or typed on the soft keyboard.
-  **(7) [Operator 2026-12-08] Streaming:** show the recognized text in near-real time, as Mac dictation does, so a disastrously wrong key word can be corrected on the spot rather than after the whole prompt. Android: `RecognizerIntent.EXTRA_PARTIAL_RESULTS` → `onPartialResults`. Correcting a live draft is easiest on the phone (an editable draft, delivered on Send). Streaming partial text into the Mac's Prompt panel over HID would need backspace rewrites on every revision. WP4 P3.6: the default recognizer streams (216 partials in one prompt); the operator confirmed the shape. **UX lesson:** the live transcript needs a bounded, auto-scrolling area (the probe's growing line pushed everything else off-screen). **Operator verdict on accuracy (2026-12-08): 12–14 % WER is good enough, given streaming + a separate Send.**
-- **Priority:** medium
-- **WP2 (2026-12-13) settled part of this:** (5) re-measured on the Pixel: the on-device recognizer is chosen, 1.8 % WER on TTS against the default's 6.4 % (`probes.md` §M4 WP2). (2) is settled: no `EXTRA_BIASING_STRINGS` (no effect); the fix-up map stays, and its starting list is in probes.md. (1) is decided: continuous capture = our own `AudioRecord` → `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session (arch → Dictation). (4) becomes "which recognizer + its named errors" (arch). **Still open, for WP5 to build:** (1) the capture itself, (2) the fix-up map, (3) editable draft + separate Send, (4) the recognizer/error state, (6) token keys, (7) streaming in a bounded view.
-- **Status:** deferred — open until WP5 ships (partially resolved by WP2)
-
 ## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)
 - **Pointer:** 6 findings (1 MAJOR: hygiene scan narrower than the no-real-names convention; 5 MINOR: fail-open name sources, Tailscale names, diff-corpus substitution tag, usage exit code, malformed-baseline handling) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
 - **Priority:** medium (MAJOR), low (rest)
@@ -272,7 +255,7 @@
   - 1 MINOR: the Off state recognises a run-end notice by its wording (`isRunEndNotice` prefix match).
 - **Priority:** low (all)
 - **Status:** pending
-- **Pickup shape:** fits WP5's touch of the strip notices; a few lines with its StripViewTest case.
+- **Pickup shape:** WP5 didn't touch the strip notices; a few lines with its StripViewTest case, in the next strip or notice change.
 
 ## SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD
 - **Source:** feature:spec (M4 WP5)
@@ -280,5 +263,14 @@
 - **Type:** debt
 - **Summary:** `workflow-system/product/arch.md` is 479 lines, over the entry skills' ~300-line size guard, so feature-spec reads only its first 100 lines plus headings (WP5's spec read the "Milestone 4 design detail" section on purpose). The bulk is M2/M3 design detail and nine revision logs.
 - **Suggested action:** at the M4 `/product-finalize` resync, move the closed milestones' design detail and the revision log into `workflow-system/product/archive/` (or `docs/lessons/`), keeping arch.md's durable decisions under ~300 lines.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-16-CLAUDE-MD-OVER-40K
+- **Source:** feature:finalize (M4 WP5)
+- **Target level:** product:finalize (M4 cycle close)
+- **Type:** debt
+- **Summary:** the project-root `CLAUDE.md` is ~42.5k characters, over the harness's 40k warning threshold. The bulk is per-WP "Current Milestone" detail (M2–M4 WP lines, driver usage) and long Dev Environment gotchas.
+- **Suggested action:** run `/util-prune-claude-md` at the M4 cycle close: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
 - **Priority:** low
 - **Status:** pending

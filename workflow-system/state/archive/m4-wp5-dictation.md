@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP5 — Dictation, near-streaming into the Prompt panel
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-16 (finalized)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP5 (size M). Design: `arch.md` → "Milestone 4 design detail" → Dictation.
@@ -284,11 +284,21 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - Release: committed on `main`; the repo is local with no remote (private/local per CLAUDE.md), so there is no push.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize
+- **Path:** Feature > done (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
+
+## Retrospect
+- **What changed in our understanding:** the dictation design held, but two details only showed up on the device: Claudesk's own "mark as dictated" wrap goes around whatever the phone types (no phone change needed), and the key face needs real room. Two body lines plus a hint overflow an 88 dp key at default sizes (caught by screenshot, not by the safe-area guard, which can't see clipping inside a node). The review found what no test had covered: a timer from one dictation outliving it into the next. Back-to-back dictations are exactly the operator's correction pattern.
+- **Assumptions that held:** WP2's capture choice (our `AudioRecord` → `EXTRA_AUDIO_SOURCE`, audio-ended segmented session) worked first time on the device, on-device, with partials and segments as probed; WP4's one-run-at-a-time `TextRun` chained cleanly from `onResult`; the debug file-audio path made the whole flow agent-verifiable with no sound and no Mac; the spec's defaults (disable focus-moving keys, show-not-retry, Send refused while dictating) were confirmed at verify-human unchanged.
+- **Assumptions that were wrong:** the plan's fixup check by key-count arithmetic was impossible by design (the driver can't see recognized text), so it became a counts-only `fixups=N` log field; `companion key=dictate` logs after its own ⌘⇧O chord (the controller records a press once it returns); a `uiautomator` dump can come back with every text empty, and a face dump can land on the partial's empty moment at a segment commit, so the driver waits/retries; `checkRecognitionSupport` wasn't needed.
+- **Approach delta:** two phases as planned. Additions: the WP3 driver stopped tapping Dictate (a tap now starts dictation and could open the mic dialog); a pure `DictateFace` for the key's text; `HidHub.debugDropNextTextRun` to drive the drop path in the dry run; the layout fix via the in-place shortcut (two fresh re-verifications); review fixes: a generation number per dictation for the end timeout, `askMic` ownership, `DictationHub` built once, a pipe failure as `Error(PIPE)`, the untyped rest cut by key count. Restart-per-segment wasn't built.
+
+## Closure
+> **Feature complete:** M4 WP5 Dictation has shipped. Tapping Dictate on the Companion screen focuses Claudesk's Prompt panel and types what you say, segment by segment, while you keep talking; tap again to stop, swipe up to send. Seen in the operator's own test dictation sent from the phone on 2026-12-16; agent-side, `probes/m4wp5/drive-dictation.sh all` checks it on the Pixel in the dry run.
+Requester = operator — closure notice for self-record.
 
 ## Code-Quality Review — m4-wp5-dictation (2026-12-16, ship 154d1c3)
 
