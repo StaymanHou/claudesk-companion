@@ -96,9 +96,14 @@ class CompanionController(
      */
     fun dictateUnavailable() = log("companion key=dictate unavailable")
 
-    /** A swipe up past the threshold on the Dictate/Send key: ⌘↵ (spec "Layout decisions"). */
+    /**
+     * A swipe up past the threshold on the Dictate/Send key: ⌘↵, then, only if that went out, ⌘⇧K to show the
+     * Docs tab (P2.5, operator: "after the prompt got sent out … automatically switch to the Docs tab"). Claudesk
+     * sends the draft inside the ⌘↵ keydown, so the panel switch right after can't lose it.
+     */
     fun swipeSend(): Press {
         val r = actions.sendPrompt()
+        if (r.sent) actions.showDocs()
         log(if (r.sent) "companion key=send" else "companion key=send ${r.word}")
         return r
     }

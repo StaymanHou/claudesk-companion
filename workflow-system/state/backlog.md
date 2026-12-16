@@ -256,3 +256,16 @@
 - **Priority:** medium
 - **Status:** pending
 
+## SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO
+- **Source:** operator (M4 WP3 Phase 2 dogfooding, 2026-12-16)
+- **Target level:** product:wbs (WP3 if pulled in at Phase 2 verify-human, else M4 WP6 dogfood findings / M5)
+- **Type:** new-work
+- **Summary:** The scroll strip scrolls only the left (Claude Code) panel: it homes the Mac pointer into the left half. The operator also reads the right panel, especially the Docs tab (which Send now switches to, P2.5), and needs to scroll it too: "I will need to be able to scroll both sides, left side and right side, in different situations." The operator added "maybe that's for a later milestone."
+- **Context:** the phone side is small: `PointerHoming` takes a target, so the right panel is a nudge to the right half (~1320–1440 pt on 1920×1080). The cost is the control. A second strip on the right edge would squeeze the token keys to ~37 dp (too narrow). Cheaper shapes:
+  - (a) one strip with a left/right target switch (◧/◨) on it;
+  - (b) the strip follows context: after a send (Docs shown) it scrolls the right panel, after an agent tile the left;
+  - (c) a layout rework for two strips.
+- **Suggested action:** at Phase 2 verify-human, once the operator has felt the left strip, ask whether to build it in WP3 and which shape. Draw a mockup if the operator wants (a) vs (c).
+- **Priority:** medium
+- **Status:** pending
+

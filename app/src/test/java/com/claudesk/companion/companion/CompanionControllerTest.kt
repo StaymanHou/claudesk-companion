@@ -21,6 +21,8 @@ class CompanionControllerTest {
 
             override fun sendPrompt() = r("sendPrompt")
 
+            override fun showDocs() = r("showDocs")
+
             override fun typeToken(token: Token) = r("token ${token.text}")
 
             override fun arrow(dir: Arrow) = r("arrow $dir")
@@ -116,7 +118,7 @@ class CompanionControllerTest {
         controller.swipeShort()
         result = Press.Refused
         assertEquals(Press.Refused, controller.swipeSend())
-        assertEquals(listOf("sendPrompt", "sendPrompt"), calls)
+        assertEquals(listOf("sendPrompt", "showDocs", "sendPrompt"), calls, "Docs follows a sent prompt only")
         assertEquals(listOf("companion key=send", "companion key=sendShort", "companion key=send refused"), logged)
     }
 

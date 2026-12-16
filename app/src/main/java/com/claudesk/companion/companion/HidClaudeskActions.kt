@@ -26,6 +26,8 @@ class HidClaudeskActions(
 
     override fun sendPrompt(): Press = sendOrNot(SEND_PROMPT)
 
+    override fun showDocs(): Press = sendOrNot(SHOW_DOCS)
+
     override fun typeToken(token: Token): Press = sendOrNot(token(token))
 
     override fun arrow(dir: Arrow): Press = sendOrNot(arrowItems(dir))
@@ -79,6 +81,9 @@ class HidClaudeskActions(
         val FOCUS_PROMPT: List<HidItem> = listOf(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('o')))
 
         val SEND_PROMPT: List<HidItem> = listOf(HidItem.Chord(MOD_GUI, Usage.ENTER))
+
+        /** ⌘⇧K: Claudesk's "Show the Docs panel" (`panelHost.ts` `panelForChord`; selects it, never toggles). */
+        val SHOW_DOCS: List<HidItem> = listOf(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('k')))
         val ENTER: List<HidItem> = listOf(HidItem.Key(Usage.ENTER))
         val ESCAPE: List<HidItem> = listOf(HidItem.Key(Usage.ESCAPE))
 

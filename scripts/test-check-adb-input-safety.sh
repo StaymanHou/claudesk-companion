@@ -182,7 +182,7 @@ win com.example.chat false; lib "relaunch $P || exit 9"; expect "relaunch: focus
 # M4 WP3: a probe activity of the same package holding focus isn't MainActivity; the start is re-sent once.
 printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.debugprobe.HidProbeActivity}\n  isKeyguardShowing=false\n' $P >"$STUB_WINDOW"; : >"$STUB_LOG"
 lib "relaunch $P || exit 9"; rc=$?; n=$(grep -c 'am start' "$STUB_LOG")
-expect "relaunch: our probe activity in front isn't MainActivity -> two starts, then non-zero" 9 $rc $(( n == 2 ? 0 : 1 ))
+expect "relaunch: our probe activity in front isn't MainActivity -> three starts, then non-zero" 9 $rc $(( n == 3 ? 0 : 1 ))
 printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.MainActivity}\n  isKeyguardShowing=false\n' $P >"$scratch/window2.txt"
 printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.debugprobe.HidProbeActivity}\n  isKeyguardShowing=false\n' $P >"$STUB_WINDOW"; : >"$STUB_LOG"
 STUB_WINDOW2="$scratch/window2.txt" lib "relaunch $P"; expect "relaunch: a swallowed first intent -> the second start brings MainActivity -> 0" 0 $?

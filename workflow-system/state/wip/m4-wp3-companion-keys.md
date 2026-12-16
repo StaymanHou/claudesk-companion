@@ -82,7 +82,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
    - The Mac scrolls **whatever is under its pointer**, whatever has focus. So it scrolls Claude Code's output while the caret stays in the Prompt editor.
    - **The phone puts the pointer there itself** (operator, 2026-12-16: "I don't want to have to always remember to park the pointer"). At the start of each scroll gesture, before the first wheel report:
      - it **homes** the pointer with a large up-left move, which pins it in the **top-left corner** whatever its start;
-     - it **nudges** the pointer to the left panel's middle in small paced steps, aimed at about (¼ width, 40 % height) of the 1920×1080 display. That's about (480, 430) in the operator's day-to-day layout: Claudesk near full screen, 50/50 split.
+     - it **nudges** the pointer into the left panel in small paced steps, aimed at about (360, 350) points of the 1920×1080 display (revised at build from (480, 430), so a 0.5–2.5× macOS acceleration error still lands in the left half in the operator's day-to-day layout: Claudesk near full screen, 50/50 split).
      - The nudge is an estimate. macOS speeds up fast pointer moves, so small steps keep the distance close to linear, and the target allows about ±200 px. verify-human confirms it lands in the CC panel.
      - It is pure: `HidClaudeskActions.scroll` = home + nudge + wheel reports, unit-tested.
      - The whole sequence goes through the one HID queue, so nothing interleaves.
@@ -287,7 +287,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
       - movement under touch slop → `Tap`.
     - `PointerHoming` (pure):
       - the home burst is enough −127/−127 reports to pin any display up to 8K in the top-left corner;
-      - the nudge is small paced steps summing to the target, aimed at (¼ w, 40 % h) of 1920×1080;
+      - the nudge is small paced steps summing to the target, aimed at (360, 350) points of 1920×1080 (revised at build from (¼ w, 40 % h): a 0.5–2.5× acceleration error then stays inside the left half, x 180–900, y 175–875);
       - no report has buttons.
     - `HidClaudeskActions.scroll`: home + nudge happen once per gesture, before the first wheel report.
   - CLI (state-changing, debug app on the Pixel, dry run only): `probes/m4wp3/drive-companion.sh swipe` exits 0, using `dry_drag` on the Dictate/Send key:
@@ -309,12 +309,27 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [x] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: done -->
   - [x] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: done -->
   - [x] P2.4 Driver: `drive-companion.sh swipe|scroll` (`dry_drag`; durations asserted from app-logged values, never host sleeps)  <!-- status: done -->
-  - [ ] P2.5 **Send, then Docs** (operator change request while dogfooding, 2026-12-16: "after the prompt got sent out, I'd love to have it automatically switch to the Docs tab … that's basically my default flow … probably don't need a key for that"). A completed swipe-to-send sends ⌘↵ (`sendPrompt()`) and then, only if that was sent, ⌘⇧K (a new `ClaudeskActions.showDocs()`). No new key. Checked in `../claudesk` (read-only): ⌘⇧K selects the Docs panel and doesn't toggle it (`panelHost.ts` `panelForChord`, gated by the workflow-features gate, which the operator has on); `PromptPanel.send` reads, injects, archives and clears the draft inside the ⌘↵ keydown, so a ⌘⇧K right after can't lose the prompt. Unit tests: the send sequence; Docs not sent when the send was refused. Device: the swipe's dry-run lines show two chords. verify-human: the Docs tab comes up after a real send.  <!-- status: NOT-STARTED -->
+  - [x] P2.5 **Send, then Docs** (operator change request while dogfooding, 2026-12-16: "after the prompt got sent out, I'd love to have it automatically switch to the Docs tab … that's basically my default flow … probably don't need a key for that"). A completed swipe-to-send sends ⌘↵ (`sendPrompt()`) and then, only if that was sent, ⌘⇧K (a new `ClaudeskActions.showDocs()`). No new key. Checked in `../claudesk` (read-only): ⌘⇧K selects the Docs panel and doesn't toggle it (`panelHost.ts` `panelForChord`, gated by the workflow-features gate, which the operator has on); `PromptPanel.send` reads, injects, archives and clears the draft inside the ⌘↵ keydown, so a ⌘⇧K right after can't lose the prompt. Unit tests: the send sequence; Docs not sent when the send was refused. Device: the swipe's dry-run lines show two chords. verify-human: the Docs tab comes up after a real send.  <!-- status: done 2026-12-16 -->
   - [x] verify-auto  <!-- status: done 2026-12-16 -->
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`; SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 20 incl. the scroll session, CompanionControllerTest 9, DriverKeyTableTest 2; manifest 8 permissions; pins OK)
     — evidence: `zsh -lc './gradlew assembleRelease'` → BUILD SUCCESSFUL (the src/release no-op `CompanionDebugExtras` compiles)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → 37 passed (node_box incl. "a layout container is not the control"); `bash -n probes/m4wp3/drive-companion.sh` → ok
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: P2.1–P2.4 passed 2026-12-16; swipe re-check owed for P2.5 (build smoke: `drive-companion.sh swipe` 5/5 with two chords) -->
+    - [x] P2.vs.1 gate + SendSwipe / PointerHoming / scroll-session tests  <!-- status: PASS (plan text drift on the nudge target fixed: see the outcome) -->
+      — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; SendSwipeTest 7/7, PointerHomingTest 9/9, HidClaudeskActionsTest 20/20, CompanionControllerTest 9/9; cancel sends nothing by construction (`SendSwipe` decides only in `release()`; `DictateSendKey` acts only on a non-null `end`)
+    - [x] P2.vs.2 swipe: 150 dp → send + one chord; 75 dp → sendShort, nothing; tap → dictate unavailable; sendSwipeDp 60 → 75 dp sends  <!-- status: PASS -->
+      — evidence: `bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug tmp/m4wp3-p2v/drive` → exit 0, 0 failures (incl. the Phase 1 regression: 29/29 keys)
+    - [x] P2.vs.3 scroll: one `companion key=scroll`, the 185-item homing batch, then a wheel-only gesture (scroll=12)  <!-- status: PASS -->
+      — evidence: scroll-default.log "HID dry-run: 185 items (keys=0 chords=0 waits=61 pointers=124)", "pointer gesture 12 reports (buttons=0 motion=0 scroll=12 …)"; order fixed in `HidScroll.begin()`
+    - [x] P2.vs.4 strip outside the back-gesture zone (x 79 px vs zone end 78 px) + `systemGestureExclusion`  <!-- status: PASS -->
+    - [x] P2.vs.5 drag inside the zone (flush strip, x=60 px) and outside: each scrolled 12 notches, the app stayed in front  <!-- status: PASS -->
+    - [x] P2.vs.6 safe area 95 nodes OK; no crash; heads-up setting 1/1  <!-- status: PASS -->
+    - [x] align: threshold — dry-run: 100 dp default: 150 sent, 75 short; 60 dp: 75 sent (feel is the operator's)  <!-- status: CAPTURED -->
+    - [x] align: drag fill — at rest no fill (tmp/m4wp3-p2v/companion.png); fill/tick/confirm in code  <!-- status: CAPTURED -->
+    - [x] align: pointer jump — one 185-item batch (~0.4 s+) per scroll start; landing on the Mac not measured (greenlit check not run)  <!-- status: CAPTURED -->
+    - [x] align (decision): strip speed — 206 dp of drag → 12 notches (~17 dp/notch)  <!-- status: CAPTURED -->
+    - [x] align (decision): margin — default strip at 30 dp (x 79), flush at 16 dp (x 42) inside the zone (ends 78): an in-zone drag scrolled, no back gesture  <!-- status: CAPTURED -->
+    - [ ] P2.vs.7 (optional, greenlit) `drive-homing.sh` landing on the Mac  <!-- status: UNVERIFIED: undrivable — needs the operator's Mac greenlight; covered at verify-human instead -->
     - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
     - [ ] Swipe-to-send on a typed draft in `../claudesk-scratch`: sends past the threshold, nothing when short, nothing with the thumb resting; pick the threshold  <!-- status: NOT-STARTED -->
@@ -345,8 +360,8 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self
-- **Active scope:** Phase 2 verify-self (P2.1–P2.4 built; gate green; device: `drive-companion.sh swipe` 5/5 and `scroll` 5/5 in the dry run; the flush strip scrolled from inside the back-gesture zone with no back gesture)
+- **Path:** Feature > Phase 2 > verify-auto (after P2.5)
+- **Active scope:** Phase 2 verify-auto after P2.5 (send-then-Docs built; build smoke `drive-companion.sh swipe` 5/5, two chords per send), then a verify-self re-check of the swipe, then verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 2 verify-self, verify-human, verify-codify; Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
@@ -355,3 +370,4 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
 - [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — **a guarded dry_tap landed on another app's heads-up notification.** During `drive-companion.sh dry`, the ⌘Z tap (top row, y≈488 px) opened a chat app: the next UI dump showed that app in front. Nothing was typed (a single tap). `guard` checks `mCurrentFocus`, and a heads-up notification draws over the top of the screen without taking focus, so the guard passed. No phone taps until the guard covers overlays. Backlog SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS.
 - [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — a quick ↑ tap sent nothing: `KeyRepeat.during`'s first send is async and a fast lift cancels it. Companion arrows now send on touch-down; M2's ModifierRow has the same shape: backlog SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS.
+- [SURFACED-2026-12-16] Phase 2 — operator: the right panel (Docs) needs scrolling too. Backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO; decide WP3-or-later at Phase 2 verify-human.

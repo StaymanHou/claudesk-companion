@@ -16,6 +16,12 @@ interface ClaudeskActions {
     /** Send the Prompt draft (⌘↵). */
     fun sendPrompt(): Press
 
+    /**
+     * Show the right panel's Docs tab (⌘⇧K; Claudesk's workflow-features gate on). The swipe-to-send follows a
+     * sent prompt with it (operator, 2026-12-16: Docs is where they spend most of their time after sending).
+     */
+    fun showDocs(): Press
+
     /** Type one answer token where focus is: CC's menu takes it, or the Prompt editor gets the character. */
     fun typeToken(token: Token): Press
 

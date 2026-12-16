@@ -36,7 +36,8 @@
 #   relaunch <pkg> [am start args…]
 #       Starts <pkg>'s MainActivity with NEW_TASK | CLEAR_TASK (-f 0x10008000), which recreates it
 #       fresh without stopping it first, then waits (read-only, up to ~5 s) for MainActivity itself to
-#       take focus; if it doesn't, sends the start once more (a swallowed first intent after an install).
+#       take focus and keep it for a second; if it doesn't, sends the start again, up to 3 times in all
+#       (a swallowed first intent, or an activity brought back on top, after an install).
 #       Returns non-zero if a start fails or MainActivity never gets focus.
 
 # 0 if <pkg> holds focus on an unlocked phone; else 1. Prints the focused window on stdout.
@@ -102,10 +103,16 @@ relaunch() { # <pkg> [extra start args…]
   # the activity that was on top and swallows the next intent (CLAUDE.md), and a debug probe activity of the
   # same package (M4 WP1's "HID probe (debug)", which also shows the dry-run banner) then kept focus while a
   # driver's checks ran against it (M4 WP3). So the start is sent once more if MainActivity doesn't come up.
-  for try in 1 2; do
+  # Focus must also HOLD: the package-update flow can bring the old activity back on top a moment after
+  # MainActivity first got focus (M4 WP3, twice after an install), so it is checked again 1 s later.
+  for try in 1 2 3; do
     adb shell am start -W -f 0x10008000 -n "$pkg/com.claudesk.companion.MainActivity" "$@" </dev/null >/dev/null 2>&1 || return 1
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-      _main_focused "$pkg" && return 0
+      if _main_focused "$pkg"; then
+        sleep 1
+        _main_focused "$pkg" && return 0
+        break
+      fi
       sleep 0.5
     done
   done

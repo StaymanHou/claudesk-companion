@@ -50,6 +50,12 @@ class HidClaudeskActionsTest {
     }
 
     @Test
+    fun `showDocs is cmd shift K`() {
+        assertEquals(Press.Sent, actions.showDocs())
+        assertEquals(listOf(listOf<HidItem>(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('k')))), sent)
+    }
+
+    @Test
     fun `tokens type as on a US keyboard, a letter with shift`() {
         actions.typeToken(Token.One)
         actions.typeToken(Token.Five)

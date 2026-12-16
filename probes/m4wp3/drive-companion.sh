@@ -17,7 +17,7 @@
 #       Taps nothing.
 #   probes/m4wp3/drive-companion.sh swipe <package> <out-dir>
 #       (Phase 2) The Dictate/Send key, with `dry_drag` (banner-gated): a swipe up of 150 dp logs
-#       `companion key=send` and one chord (⌘↵); 75 dp at the default 100 dp threshold logs `sendShort` and
+#       `companion key=send` and two chords (⌘↵, then ⌘⇧K for the Docs tab: P2.5); 75 dp at the default 100 dp threshold logs `sendShort` and
 #       sends nothing; a tap logs `dictate unavailable` and sends nothing; after `--ei sendSwipeDp 60`, the
 #       same 75 dp sends. Ends with the default threshold.
 #   probes/m4wp3/drive-companion.sh scroll <package> <out-dir>
@@ -147,7 +147,7 @@ swipe() {
   to_companion || return
   local m b x1 y1 x2 y2
   m="$(mark)"; swipe_up 150 || return; settle_log "$m" swipe-150
-  if python3 -I "$here/logcheck.py" "$out/swipe-150.log" press send chord 2>"$out/press.err"; then ok "swipe up 150 dp → companion key=send + one chord (⌘↵)"; else no "swipe up 150 dp: $(cat "$out/press.err")"; fi
+  if python3 -I "$here/logcheck.py" "$out/swipe-150.log" press send chord2 2>"$out/press.err"; then ok "swipe up 150 dp → companion key=send + two chords (⌘↵, then ⌘⇧K Docs)"; else no "swipe up 150 dp: $(cat "$out/press.err")"; fi
   m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75
   if grep -qF "companion key=sendShort" "$out/swipe-75.log" && python3 -I "$here/logcheck.py" "$out/swipe-75.log" quiet; then ok "swipe up 75 dp (threshold 100) → sendShort, nothing sent"; else no "swipe up 75 dp: not a clean sendShort (see $out/swipe-75.log)"; fi
   b="$(control Dictate)" || { no "no Dictate/Send key"; return; }
@@ -159,7 +159,7 @@ swipe() {
   wait_label "$BANNER" 16 || { no "no banner after the sendSwipeDp relaunch"; return; }
   since "$m" | grep -qF "companion sendSwipeDp=60" && ok "debug extra: sendSwipeDp=60 logged" || no "no 'companion sendSwipeDp=60' line"
   m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75-tuned
-  if python3 -I "$here/logcheck.py" "$out/swipe-75-tuned.log" press send chord 2>"$out/press.err"; then ok "threshold 60 dp: swipe up 75 dp → send"; else no "threshold 60 dp, 75 dp: $(cat "$out/press.err")"; fi
+  if python3 -I "$here/logcheck.py" "$out/swipe-75-tuned.log" press send chord2 2>"$out/press.err"; then ok "threshold 60 dp: swipe up 75 dp → send"; else no "threshold 60 dp, 75 dp: $(cat "$out/press.err")"; fi
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 0 >/dev/null 2>&1
 }
 
