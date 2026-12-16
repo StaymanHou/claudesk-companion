@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP5 — Dictation, near-streaming into the Prompt panel
 
 **Workflow:** feature
-**State:** spec
+**State:** plan (complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP5 (size M). Design: `arch.md` → "Milestone 4 design detail" → Dictation.
@@ -152,14 +152,69 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 12. `ClaudeskActions.deliverText` gains a result callback (`(TextResult) -> Unit`) so the session can chain. M5's link implementation will need the same shape.
 
 ## Work Tree
-_(written by `/feature-plan`)_
+
+- [ ] Phase 1: Engine and streaming delivery on the Dictate tap  <!-- status: NOT-STARTED -->
+  Spec AC 1–6, 14, 15, 16 (engine half), 17 (delivery half). The key face is minimal here ("Listening" / idle); the full view, gating, drop and lifecycle are Phase 2.
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0, and `zsh -lc './gradlew testDebugUnitTest --tests "*DictationSession*" --tests "*VocabularyFixups*" --tests "*HidClaudeskActions*"'` reports the new tests passing: segments in order behind a typing run, the final segment after stop, spacing (one space; none after ⏎, none after the companion's own Send), stop while listening, an error ends listening, a dropped run exposes the unsent text and clears the waiting segments, the stop timeout destroys the recognizer; every fixup in the starting list, whole-word only ("tail scales" untouched), sentence-initial capitalized; `deliverText` → one `HidItem.TextRun`, never followed by ⌘↵.
+  - CLI (state-changing, phone: installs the debug APK, pushes a WP2 `say -o` audio file into the debug app's own files dir, grants `RECORD_AUDIO` with `pm grant`): `bash probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` exits 0. From `adb logcat -d` (clock-marked), it asserts:
+    - after one `dry_tap` on Dictate: `companion key=dictate`, then the dry-run chord for ⌘⇧O exactly once, then `dictation: start recognizer=ondevice`;
+    - one `HID dry-run: text: N keys` per `dictation: segment` line, in order, with N equal to the segment's logged `keys=`;
+    - for the prompt containing "tail scale", the fixed segment's key count matches the fixed text's length (the driver computes it from the known prompt);
+    - after the second `dry_tap`: `dictation: stop`, the final segment's text run, then `dictation: idle`, and no `HID dry-run: text:` line after it for 10 s;
+    - no prompt word appears anywhere in the log (grep for 5 distinctive words of the prompt file).
+  - CLI: `bash scripts/check-adb-input-safety.sh` exits 0 with `probes/m4wp5/drive-dictation.sh` among the pinned scripts (it sources `lib-adb-guard.sh`, taps only through `dry_tap`).
+  **Alignment questions:**
+  - none (no real delivery yet: the Mac-side look of segments arriving, spacing included, is Phase 2's verify-human)
+  - [ ] P1.1 `speech/VocabularyFixups` (pure, constant list from `probes.md` §M4 WP2): whole-word, case-insensitive, keeps the term's casing, capitalizes a sentence-initial one. Unit tests.  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 `speech/RecognizerPort` (start(onEvent), stop(), destroy(); events: Ready(recognizer), Partial(text), Segment(text), End, Error(name)) and `speech/DictationSession` (pure): states Idle / Listening(partial, waiting) / Finishing / Failed(reason) / Dropped(unsent); a `TextSink` port (`deliver(text, onResult)`); the one-run-at-a-time pipeline chained from `onResult`; spacing state (after ⏎ via `noteNewline()`, after Send via `notePromptSent()`); fixups applied per segment; stop → `Finishing` until End or the timeout event; any non-`Typed` result → `Dropped(unsent = rest of the segment from the first unsent char + waiting)` and the port stopped. Counts-only log lines through an injected logger. Unit tests over fake events (spec AC 16 list).  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 `ClaudeskActions.deliverText(text, onResult: (TextResult) -> Unit): Press` + `HidClaudeskActions` over `HidHub.sendTextRun` (Refused while a secret/text run types, NotSent with no link); the `TextSink` adapter. Unit tests in `HidClaudeskActionsTest`.  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 `speech/AndroidRecognizer` (main thread): on-device (`createOnDeviceSpeechRecognizer`, availability via `isOnDeviceRecognitionAvailable`), else the default one; segmented session ended by the audio source; partials on; no biasing; first `ok` from `checkRecognitionSupport`; `destroy()` on every exit. An `AudioSource` interface writes 16 kHz mono PCM into the pipe's write end on its own thread: `MicSource` (`AudioRecord`, `VOICE_RECOGNITION`) in main. Error names reuse the probe's `errorName` mapping (moved to main).  <!-- status: NOT-STARTED -->
+  - [ ] P1.5 Wiring: a `DictationHub` (process-wide, like `CompanionHub`) owning one session; the Dictate tap (`CompanionController.dictate()`): first tap ever asks `RECORD_AUDIO` through an activity-result launcher (denied → strip notice "Microphone permission needed for Dictate", nothing sent); granted → `focusPrompt()` once (not sent → `Reject`, no listening), then start; a tap while active → stop. The swipe's Send calls `notePromptSent()`; ⏎ calls `noteNewline()`. Usage count `dictate` per tap. Replace `DICTATE_LATER`. Minimal key face: "Listening" while active.  <!-- status: NOT-STARTED -->
+  - [ ] P1.6 Debug `--es dictationAudio <name>` (src/debug, `CompanionDebugExtras`): the next Dictate tap uses a `FileSource` reading `<filesDir>/<name>` (raw 16 kHz s16le) in real time instead of the mic, then silence until stop (a quiet mic), not end-of-stream. Logged as `dictation: audio=file`. Release twin ignores it.  <!-- status: NOT-STARTED -->
+  - [ ] P1.7 `probes/m4wp5/drive-dictation.sh dry <pkg> <out>` (+ `test-drive-dictation.sh` self-test of its parsers and refusals): installs only a changed APK with a timeout, aborts on a missing start line within ~20 s, relaunches with `hidDryRun true` + `hidDisconnect true`, pushes the audio (reusing `probes/m4wp2/make-audio.sh` output; generated audio stays gitignored), marks by the phone's clock, taps via `dry_tap`, asserts from `adb logcat -d`, streams the full log to `<out>` as the record.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  Spec AC 7–13, 15–18.
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0, with new `CompanionController` tests: while dictation is active, agent keys / ⌘Tab / ⌘Space / ⌃↑ / Esc report disabled and a press is refused without a send; tokens and ⏎ are refused while a segment types or waits; `swipeSend()` is refused while active; arrows and ⌘C/⌘V/⌘Z still send between segments.
+  - CLI (state-changing, phone: as Phase 1): `bash probes/m4wp5/drive-dictation.sh all com.claudesk.companion.debug <out>` exits 0 and adds:
+    - **view:** a `uiautomator dump` while listening shows the Dictate node with "Listening", "on-device", and non-empty partial text; "N waiting" appears at least once in the dumps taken during the run (or the log's `dictation: waiting=` is ≥ 1 when it appears);
+    - **gating:** while listening, the Workspace 1 and Shortcut ⌘Tab nodes are `enabled=false`; after `dictation: idle` they are `enabled=true`;
+    - **send refused:** the accessibility custom action "Send ⌘↵" while listening logs a refusal and no `⌘↵` dry-run chord; after idle it sends;
+    - **drop:** with the debug `--ez dictationDropNext true` (the next text run ends `Dropped` after half its keys, dry run only), the log shows `dictation: dropped unsent=K keys`, `dictation: idle` with no further text runs, and the Dictate node shows "Not typed — say it again:" and stays until the next tap;
+    - **lifecycle:** while listening, `relaunch` to the Keyboard & mouse mode (debug `--es mode` or the mode tab via `dry_tap`) logs `dictation: stop reason=left`, the remaining segments type, and the recognizer is destroyed (`dictation: recognizer destroyed`);
+    - no prompt word in the log.
+  - CLI: `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Listening"` exits 0 while dictating (the driver runs it mid-session).
+  - CLI: `scripts/check-manifest-permissions.sh` still passes (no new permission, no microphone service type).
+  **Alignment questions:**
+  - Happy path in `../claudesk-scratch` (real Mac, you drive): tap Dictate, dictate a long prompt with pauses; do segments arrive in the Prompt panel near-streaming, with sensible spacing between them? Does the latency feel right?
+  - Correct a misrecognition by dictating the fix, tap `1` and ⏎ between sentences, tap Dictate to stop, then swipe up to send: does the whole flow feel right, haptics included?
+  - The Dictate key's face while dictating (Listening, recognizer, 2 lines of partial, "N waiting"): readable at a glance? (Assumed 7)
+  - Disabled agent keys and shortcuts while dictating, now that you see it: still what you want, or should an agent key stop dictation instead? (spec AC 8 / Assumed 1)
+  - Swipe-to-send refused until you stop: still what you want? (AC 9 / Assumed 3)
+  - The "Not typed — say it again:" words after a link drop (shown from the debug drop screenshot, no real drop needed): still show-not-retry? (AC 10 / Assumed 2)
+  - [ ] P2.1 Gating in `CompanionController` (pure, tested) + the screen: `dictationActive` flow from `DictationHub`; focus-moving keys disabled (visibly) and refused; tokens/⏎ refused while typing or waiting (`Reject`); the swipe not armed and the accessibility Send returning false while active.  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 The key face: "Listening · on-device|default", the partial (last 2 lines, auto-scrolled, bounded to the 88 dp key), "N waiting", errors by name, "Not typed — say it again:" + the unsent words (read-only, scrollable, cleared by the next tap); `VirtualKey` haptic at start and stop.  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 Link drop and errors end-to-end: a link-not-ready transition while active stops the session (`HidHub.state`); `Dropped`/`Refused`/`NotRunning` from a segment → `Dropped(unsent)`; the WP4 strip notice stays; recognizer errors end listening with the name shown. Debug `--ez dictationDropNext true` (src/debug, dry run only, refused and logged otherwise) makes the next dry-run text run end `Dropped` after half its keys.  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 Lifecycle: `ON_STOP` or leaving Companion mode = stop (remaining segments still type); the end-of-session timeout destroys the recognizer; the mic never runs with Companion out of front.  <!-- status: NOT-STARTED -->
+  - [ ] P2.5 Driver `all`: the view, gating, send-refused, drop, lifecycle and safe-area checks above; self-test updated.  <!-- status: NOT-STARTED -->
+  - [ ] P2.6 Close the loop on SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: note per input (1)–(7) built or overridden, with reasons, ready for finalize's `**Backlog resolved:**` line.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > spec
-- **Active scope:** spec review (operator)
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (first task)
 - **Blocked:** none
-- **Unvisited:** plan → build/verify phases → ship → review-quality → finalize
-- **Open discoveries:** 1 (arch.md size guard)
+- **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
+- **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (479 lines), truncated to first 100 (plus the "Milestone 4 design detail" section, read on purpose). Consider summarizing.
