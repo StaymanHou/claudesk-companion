@@ -25,7 +25,8 @@
 #       (185 items: 64 + 60 pointer moves, 61 waits) and one pointer gesture of wheel reports only. Then the
 #       margin decision's evidence: the same drag starting inside Android's back-gesture edge (strip flush with
 #       the padding, `--ei stripInsetDp 0`) and outside it (default inset): each must scroll, and the app must
-#       stay in front (no back navigation). Ends with the default inset.
+#       stay in front (no back navigation). Ends with the default inset. While the strip is off (until M5:
+#       CompanionTuning.SCROLL_STRIP) it reports "skipped" and passes.
 #   probes/m4wp3/drive-companion.sh all <package> <out-dir>
 #       dry, swipe, scroll, then mode, then disabled.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
@@ -186,6 +187,8 @@ scroll_drag() { # <name> <x-offset px from the strip's left edge>: a drag down t
 scroll() {
   start_dry || return
   to_companion || return
+  # The strip is off until M5 (CompanionTuning.SCROLL_STRIP; backlog SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5).
+  if ! control "Scroll strip" >/dev/null; then ok "scroll strip off (deferred to M5): skipped"; return; fi
   local zone edge
   zone="$(adb shell dumpsys window </dev/null | grep -m1 -E 'type=systemGestures .*sideHint=LEFT' | grep -oE 'frame=\[[0-9]+,[0-9]+\]\[[0-9]+,' | grep -oE '\]\[[0-9]+' | tr -d '][')"
   edge="${zone:-78}"
@@ -240,7 +243,7 @@ case "$mode" in
   disabled) disabled ;;
   swipe) swipe ;;
   scroll) scroll ;;
-  all) dry; swipe; scroll; modecheck; disabled ;;
+  all) dry; swipe; scroll; modecheck; disabled ;;  # scroll skips itself while the strip is off
   *) sed -n '2,36p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-companion $mode: $fails failure(s)"

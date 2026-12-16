@@ -258,7 +258,7 @@
 
 ## SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO
 - **Source:** operator (M4 WP3 Phase 2 dogfooding, 2026-12-16)
-- **Target level:** product:wbs (WP3 if pulled in at Phase 2 verify-human, else M4 WP6 dogfood findings / M5)
+- **Target level:** product:wbs (M5, together with SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5; operator at Phase 2 verify-human: "right panel scroll will also be later")
 - **Type:** new-work
 - **Summary:** The scroll strip scrolls only the left (Claude Code) panel: it homes the Mac pointer into the left half. The operator also reads the right panel, especially the Docs tab (which Send now switches to, P2.5), and needs to scroll it too: "I will need to be able to scroll both sides, left side and right side, in different situations." The operator added "maybe that's for a later milestone."
 - **Context:** the phone side is small: `PointerHoming` takes a target, so the right panel is a nudge to the right half (~1320–1440 pt on 1920×1080). The cost is the control. A second strip on the right edge would squeeze the token keys to ~37 dp (too narrow). Cheaper shapes:
@@ -266,6 +266,20 @@
   - (b) the strip follows context: after a send (Docs shown) it scrolls the right panel, after an agent tile the left;
   - (c) a layout rework for two strips.
 - **Suggested action:** at Phase 2 verify-human, once the operator has felt the left strip, ask whether to build it in WP3 and which shape. Draw a mockup if the operator wants (a) vs (c).
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5
+- **Source:** operator (M4 WP3 Phase 2 verify-human, 2026-12-16)
+- **Target level:** product:wbs (M5: the network link)
+- **Type:** new-work
+- **Summary:** WP3 built a scroll strip that scrolls Claude Code's output by sending mouse-wheel reports. Before each gesture it homes the Mac pointer top-left and nudges it into the left panel (`PointerHoming`). The operator turned it down: "the jump is terrible … I'd need to scroll it x times to get somewhere, then if every time it needs to reset the pointer, it's a very frustrating UX … for now can we just disable the scroll?" The strip is hidden behind `CompanionTuning.SCROLL_STRIP` (off). Its code, tests and the driver's `scroll` mode are kept.
+- **Context, for when it returns:**
+  - **M5's clean fix:** Claudesk scrolls a panel on command over the companion link, with no pointer, so either side can be scrolled (SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO).
+  - **Before M5:** the jump can be cut to once per session. With no physical mouse (travel), the pointer stays where homing left it, so home only on the first scroll, and again after the phone's own trackpad has moved the pointer.
+  - **Speed:** it must "feel similar to the two-finger scroll in trackpad mode". It already uses the same `ScrollMapper` (16 dp per notch), so tune by feel then.
+  - **Margin:** flush with the 16 dp padding (operator: "remove the margin"); the default inset is now 0. Exclusion from the back gesture is honoured for ≤ 200 dp of the strip, and a flush drag in the zone scrolled with no back navigation (WP3 verify-self).
+- **Suggested action:** at M5's planning, design both-panel scrolling through Claudesk's listener; if it's wanted sooner, the once-per-session homing variant above.
 - **Priority:** medium
 - **Status:** pending
 

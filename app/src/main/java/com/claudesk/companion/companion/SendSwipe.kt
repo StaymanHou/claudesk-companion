@@ -66,8 +66,14 @@ object CompanionTuning {
     /** ~100 dp: the WhatsApp/Telegram slide-up-to-lock distance (spec). */
     const val DEFAULT_SEND_SWIPE_DP = 100
 
-    /** 16 dp padding + 14 dp = 30 dp, clear of Android's back-gesture edge (`dumpsys window` systemGestures). */
-    const val DEFAULT_STRIP_INSET_DP = 14
+    /**
+     * The scroll strip is off until M5 (Phase 2 verify-human, 2026-12-16: the pointer jump before every scroll
+     * was "terrible"; backlog SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5). Its code and tests stay.
+     */
+    const val SCROLL_STRIP = false
+
+    /** Flush with the 16 dp padding (operator: "remove the margin"); the strip is excluded from the back gesture. */
+    const val DEFAULT_STRIP_INSET_DP = 0
 
     @Volatile
     var sendSwipeDp: Int = DEFAULT_SEND_SWIPE_DP

@@ -71,10 +71,10 @@ import kotlinx.coroutines.delay
  * the WIP's "Layout decisions" govern):
  * - top: the shortcut row (Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯), then the agent tiles, 5 + 4, blank,
  *   read left to right like Claudesk's filmstrip (⌘⇧1…9); the last one sent is outlined;
- * - middle: the scroll strip on the left (left thumb; Phase 2), the typing keys `1`–`5` / `A B C ⏎`
- *   (prior `group-keys-by-effect`), and the arrows, ← and → two rows tall;
- * - bottom: one Dictate/Send key across the row (right thumb). Dictation is WP5 and swipe-to-send is
- *   Phase 2, so for now a tap only says so.
+ * - middle: the typing keys `1`–`5` / `A B C ⏎` (prior `group-keys-by-effect`), and the arrows, ← and →
+ *   two rows tall. The scroll strip (left thumb) is built but off until M5 (`CompanionTuning.SCROLL_STRIP`);
+ * - bottom: one Dictate/Send key across the row (right thumb): a tap is Dictate (WP5; for now it says so),
+ *   a swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
  * Every key is disabled until the link is ready, or in the debug dry run (prior
  * `visible-block-over-silent-buffer`), and calls only [CompanionController] → `ClaudeskActions`.
  */
@@ -102,7 +102,10 @@ fun CompanionMode(
         }
         AgentTiles(enabled, lastAgent, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScrollStrip(enabled, controller, Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH).fillMaxHeight())
+            if (CompanionTuning.SCROLL_STRIP) {
+                val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
+                ScrollStrip(enabled, controller, strip.fillMaxHeight())
+            }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TypingKeys(enabled, press)
                 ArrowKeys(enabled, press)

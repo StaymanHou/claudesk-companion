@@ -78,7 +78,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
 10. Arrows repeat while held, through `KeyRepeat.during` (cancelled in its `finally`). If a key is disabled mid-hold (the link drops), the repeat stops. No other key repeats.
 
 **Scroll strip** (operator, 2026-12-16: "a scroll bar that can let me scroll the left panel up and down without having to switch back to the keyboard and mouse mode … I'm talking while reading")
-10c. A vertical strip: one finger dragging along it sends mouse-wheel reports (up = scroll up, as on a trackpad), sized like M2's two-finger scroll (`ScrollMapper`).
+10c. **[Deferred to M5 at Phase 2 verify-human, 2026-12-16: the pointer jump at each scroll start was "terrible"; the strip is hidden behind `CompanionTuning.SCROLL_STRIP` (off), its code and tests kept.]** A vertical strip: one finger dragging along it sends mouse-wheel reports (up = scroll up, as on a trackpad), sized like M2's two-finger scroll (`ScrollMapper`).
    - The Mac scrolls **whatever is under its pointer**, whatever has focus. So it scrolls Claude Code's output while the caret stays in the Prompt editor.
    - **The phone puts the pointer there itself** (operator, 2026-12-16: "I don't want to have to always remember to park the pointer"). At the start of each scroll gesture, before the first wheel report:
      - it **homes** the pointer with a large up-left move, which pins it in the **top-left corner** whatever its start;
@@ -160,7 +160,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
 ## Layout decisions (operator, 2026-12-16; mockups in `docs/reference/m4-wp3-companion-layout/`; the verdict below governs, not the drawings)
 - **Agent keys = v2 A:** blank tiles in two rows (5 + 4), read left to right like Claudesk's filmstrip wrapped after the 5th (⌘⇧1…⌘⇧9). No numbers or names. The last tile the phone sent is outlined.
 - **Top:** the shortcut row (**Esc**, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯ → Usage), then the agent tiles. Esc lives up here: it's rarely used, so it isn't prominent (operator).
-- **Middle:** the **scroll strip on the left**, for the left thumb, inset ~30 dp from the edge, clear of Android's back gesture. Right of it are the **typing keys**, `1`–`5` on one row and `A` `B` `C` **⏎** on the next (⏎ spans two columns; operator: these all add characters to the prompt box, unlike the function keys). Below them are the **arrows**: ← and → span two rows, with ↑ over ↓ in the middle.
+- **Middle:** ~~the scroll strip on the left~~ (hidden until M5, Phase 2 verify-human; when it returns it is flush with the 16 dp padding, operator: "remove the margin"). Right of it are the **typing keys**, `1`–`5` on one row and `A` `B` `C` **⏎** on the next (⏎ spans two columns; operator: these all add characters to the prompt box, unlike the function keys). Below them are the **arrows**: ← and → span two rows, with ↑ over ↓ in the middle.
 - **Bottom:** **one Dictate/Send key across the full row**, under the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). **Send ⌘↵ folds into it** (operator: "can we somehow just fold that into the dictation button?"): tap = start / stop dictation (WP5); **swipe up = Send** (operator picked "B + drag fill", 2026-12-16). There is no separate Send key.
   - **Swipe-to-send:** the key fills as the thumb travels up (the progress feedback the operator asked for). A haptic tick fires at the threshold, and releasing past it sends ⌘↵ (`sendPrompt()`). Released short, it springs back and nothing is sent. Movement beyond touch slop means a swipe, never a tap, so the two can't be confused. A thumb resting on the key can't send.
   - **The threshold starts at ~100 dp** (the WhatsApp/Telegram lock distance) and is **tuned by feel at verify-human** (operator: "I'll have to feel it to decide"). It is one named constant. A debug-only extra (`--ei sendSwipeDp N`, `src/debug`) changes it without a rebuild, so the operator can try several values in one sitting; the chosen value goes into the constant.
@@ -336,11 +336,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - [ ] P2.vs.7 (optional, greenlit) `drive-homing.sh` landing on the Mac  <!-- status: UNVERIFIED: undrivable — needs the operator's Mac greenlight; covered at verify-human instead -->
     - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: in-progress (presented 2026-12-16) -->
-    - [ ] P2.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app linked): a typed draft, swipe up → it sends and the Docs tab shows (P2.5); a short swipe and a resting thumb send nothing; the drag fill + tick readable with eyes on the Mac; threshold by feel (60 / 100 / 140 dp via `sendSwipeDp`, agent relaunches on request). (kind a + d: feel, the shared Mac)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.2 Scroll strip on the real Mac: pointer anywhere, caret in the Prompt editor → the strip scrolls CC's output; where the pointer lands after the jump (P2.vs.7, the greenlit landing check not run); the jump itself OK or distracting? (kind a + d)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.3 (decision) Strip speed: ~17 dp of drag per wheel notch (206 dp → 12 notches) — keep, faster, slower?  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.4 (decision) Strip margin: keep the 30 dp inset, or flush with the 16 dp padding (evidence: a flush strip scrolled from inside the back-gesture zone with no back navigation; exclusion is honoured for ≤ 200 dp of the ~344 dp strip)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.5 (decision) Right-panel scrolling (backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): build in WP3 now, or later; and which shape  <!-- status: NOT-STARTED -->
+    - [x] P2.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app linked): a typed draft, swipe up → it sends and the Docs tab shows (P2.5); a short swipe and a resting thumb send nothing; the drag fill + tick readable with eyes on the Mac; threshold by feel (60 / 100 / 140 dp via `sendSwipeDp`, agent relaunches on request). (kind a + d: feel, the shared Mac)  <!-- status: ok (operator 2026-12-16: \"send is good\"; threshold stays 100 dp) -->
+    - [ ] P2.verify-human.2 Scroll strip on the real Mac: pointer anywhere, caret in the Prompt editor → the strip scrolls CC's output; where the pointer lands after the jump (P2.vs.7, the greenlit landing check not run); the jump itself OK or distracting? (kind a + d)  <!-- status: FAILED (operator 2026-12-16): "the jump is terrible … I'd need to scroll it x times to get somewhere, then if every time it needs to reset the pointer, it's a very frustrating UX … for now can we just disable the scroll?" → strip hidden (feature off), deferred to M5 (network: Claudesk scrolls its panels on command, no pointer) -->
+    - [x] P2.verify-human.3 (decision) Strip speed: ~17 dp of drag per wheel notch (206 dp → 12 notches) — keep, faster, slower?  <!-- status: decided: tune later, with the strip (operator: "should feel similar to the two-finger scroll in trackpad mode") -->
+    - [x] P2.verify-human.4 (decision) Strip margin: keep the 30 dp inset, or flush with the 16 dp padding (evidence: a flush strip scrolled from inside the back-gesture zone with no back navigation; exclusion is honoured for ≤ 200 dp of the ~344 dp strip)  <!-- status: decided: flush (operator: "remove the margin"); default inset 0 when the strip returns -->
+    - [x] P2.verify-human.5 (decision) Right-panel scrolling (backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): build in WP3 now, or later; and which shape  <!-- status: decided: later, with the strip (M5) -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 3: The usage record  <!-- status: NOT-STARTED; depends on Phase 2 -->
@@ -367,11 +367,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human
+- **Path:** Feature > Phase 2 > verify-auto (after the F12 back-loop)
+- **Active scope:** strip hidden (`CompanionTuning.SCROLL_STRIP = false`), default inset 0, keys take the width; driver `scroll` skips while off; spec + backlog updated (deferred to M5). Next: verify-auto → verify-self (`drive-companion.sh all` + safe area + screenshot) → verify-human re-entry (P2.verify-human.2 only)
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-self, verify-human, verify-codify; Phase 3 (usage record); ship, review-quality, finalize
-- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
+- **Unvisited:** Phase 2 verify-auto, verify-self, verify-human (re-entry: P2.verify-human.2 only), verify-codify; **PAUSE before Phase 3** (operator, 2026-12-16: "plz pause right before you'd start phase 3"); Phase 3 (usage record); ship, review-quality, finalize
+- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5 with the strip)
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
