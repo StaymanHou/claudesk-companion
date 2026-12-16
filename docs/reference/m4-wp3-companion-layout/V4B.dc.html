@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>v4 B: swipe up to send</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.k{border:1px solid #938F99;border-radius:12px;background:transparent;color:#E8E6E3;font:500 16px Roboto,system-ui,sans-serif;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.n{font-size:28px}
+.off{opacity:.38}
+.t{border:1px solid #938F99;border-radius:6px;background:#1E1E22;padding:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.t i{display:block;height:7px;border-bottom:1px solid #4A4A52}
+.t.on{border:2px solid #E8E6E3}
+.s{font-size:13px}
+.chip{border:1px solid #938F99;border-radius:18px;background:transparent;color:#E8E6E3;font:500 14px Roboto,system-ui,sans-serif;padding:0 16px;height:36px}
+.ann{color:#0E7490;font:400 14px/1.45 Roboto,system-ui,sans-serif;margin:0 0 12px}
+</style>
+</helmet>
+<div style="width: 640px; height: 914px; display: flex; gap: 24px; font-family: Roboto, system-ui, sans-serif">
+<div style="position: relative; width: 411px; height: 914px; flex-shrink: 0; background: #121214; color: #E8E6E3; overflow: hidden; border-radius: 28px">
+<div style="height: 110px; box-sizing: border-box; padding: 58px 16px 12px; background: #26262B">
+<div style="display: flex; height: 40px; border: 1px solid #938F99; border-radius: 20px; overflow: hidden; font-size: 14px; font-weight: 500">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center">Keyboard &amp; mouse</div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; background: #4A4458; color: #E8DEF8; border-left: 1px solid #938F99"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Companion</div>
+</div>
+</div>
+<div style="height: 720px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="height: 40px; display: flex; gap: 6px">
+<button class="k s" style="flex: 1">Esc</button><button class="k s" style="flex: 1">⌘Tab</button><button class="k s" style="flex: 1.3">⌘Space</button><button class="k s" style="flex: 1">⌃↑</button><button class="k s" style="flex: 1">⌘C</button><button class="k s" style="flex: 1">⌘V</button><button class="k s" style="flex: 1">⌘Z</button><button class="k" style="flex: 0.7" aria-label="More: Usage">⋯</button>
+</div>
+<div style="height: 136px; display: flex; flex-direction: column; gap: 8px">
+<div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px"><button class="t" aria-label="Workspace 1"><i></i></button><button class="t" aria-label="Workspace 2"><i></i></button><button class="t on" aria-label="Workspace 3"><i></i></button><button class="t" aria-label="Workspace 4"><i></i></button><button class="t" aria-label="Workspace 5"><i></i></button></div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px"><button class="t" aria-label="Workspace 6"><i></i></button><button class="t" aria-label="Workspace 7"><i></i></button><button class="t" aria-label="Workspace 8"><i></i></button><button class="t" aria-label="Workspace 9"><i></i></button></div>
+</div>
+<div style="flex: 1; display: flex; gap: 12px; min-height: 0">
+<div style="width: 60px; margin-left: 14px; border: 1px solid #938F99; border-radius: 28px; background: #1E1E22; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px 0; color: #B8B6B3; font-size: 18px"><span>▲</span><span style="writing-mode: vertical-rl; font-size: 13px; letter-spacing: 1px">scroll</span><span>▼</span></div><div style="flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button class="k" style="font-size: 22px">1</button><button class="k" style="font-size: 22px">2</button><button class="k" style="font-size: 22px">3</button><button class="k" style="font-size: 22px">4</button><button class="k" style="font-size: 22px">5</button><button class="k" style="font-size: 22px">A</button><button class="k" style="font-size: 22px">B</button><button class="k" style="font-size: 22px">C</button><button class="k n" style="grid-column: span 2">⏎</button>
+</div>
+<div style="flex: 1.1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px">
+<button class="k n" style="grid-row: span 2">←</button><button class="k n">↑</button><button class="k n" style="grid-row: span 2">→</button>
+<button class="k n">↓</button>
+</div>
+</div>
+</div>
+<div style="height: 88px; display: flex; position: relative">
+<button class="k" style="flex: 1; font-size: 20px"><span style="font-size: 14px; color: #B8B6B3; line-height: 1">⌃</span>Dictate<span style="font-size: 12px; font-weight: 400; color: #B8B6B3">tap: start / stop · swipe up: Send ⌘↵</span></button>
+</div>
+</div>
+<div style="height: 60px; box-sizing: border-box; padding: 0 16px; background: #26262B; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 16px; color: #B8B6B3">Connected to the Mac</span><span style="font-size: 15px; font-weight: 500">Mac</span>
+</div>
+<div style="height: 24px; background: #26262B; display: flex; justify-content: center; align-items: center"><div style="width: 108px; height: 4px; border-radius: 2px; background: #E8E6E3"></div></div>
+<div style="position: absolute; left: 0; right: 0; top: 500px; border-top: 2px dashed #22D3EE"></div>
+</div>
+<div style="position: relative; flex: 1; height: 914px; box-sizing: border-box; padding: 130px 16px 16px; background: #F4F4F2">
+<p class="ann" style="font-weight: 500; font-size: 16px">B · One key: tap = Dictate, swipe up = Send</p>
+<p class="ann">Drag up ~100 dp from the key (the WhatsApp/Telegram lock distance) to send. A short drag springs back.</p>
+<p class="ann">Key ~379 × 88 dp (est.). Fast, one thumb, no wait.</p>
+<p class="ann">The swipe starts on the key, so it never collides with Android's home swipe from the bottom edge.</p>
+<p class="ann" style="position: absolute; left: 16px; right: 16px; top: 470px">↓ easy one-thumb reach (est.)</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":640,"height":914}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

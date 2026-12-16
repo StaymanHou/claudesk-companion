@@ -152,13 +152,15 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - `[PRIOR: no-setup-only-keys]` (new, 2026-12-16) agrees: no Prompt key; Dictate focuses the Prompt editor itself (WP5).
 
 ## Open Questions
-- [ ] **Where Send ⌘↵ sits** (v3 mockup page: A split row with Send at the left / B Send under the scroll strip / C Send in the top row).
+- [ ] **The Send gesture on the one Dictate/Send key** (v4 mockup page: A hold ~1 s with a fill / B swipe up ~100 dp / C slide-to-send track). The v3 placements were all rejected: A and B sat Send next to the scroll strip (misfires), and C put it far from Dictate.
 
 ## Layout decisions (operator, 2026-12-16; mockups in `docs/reference/m4-wp3-companion-layout/`; the verdict below governs, not the drawings)
 - **Agent keys = v2 A:** blank tiles in two rows (5 + 4), read left to right like Claudesk's filmstrip wrapped after the 5th (⌘⇧1…⌘⇧9). No numbers or names. The last tile the phone sent is outlined.
-- **Top:** the shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯ → Usage), then the agent tiles.
-- **Middle:** the **scroll strip on the left**, for the left thumb, inset ~30 dp from the edge, clear of Android's back gesture. Right of it are the token keys (`1`–`5` on one row, `A` `B` `C` on the next) and the nav keys (Esc ↑ ⏎ / ← ↓ →).
-- **Bottom:** **Dictate bottom-right**, for the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). Send's place is the open question above.
+- **Top:** the shortcut row (**Esc**, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯ → Usage), then the agent tiles. Esc lives up here: it's rarely used, so it isn't prominent (operator).
+- **Middle:** the **scroll strip on the left**, for the left thumb, inset ~30 dp from the edge, clear of Android's back gesture. Right of it are the **typing keys**, `1`–`5` on one row and `A` `B` `C` **⏎** on the next (⏎ spans two columns; operator: these all add characters to the prompt box, unlike the function keys). Below them are the **arrows**: ← and → span two rows, with ↑ over ↓ in the middle.
+- **Bottom:** **one Dictate/Send key across the full row**, under the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). **Send ⌘↵ folds into it** (operator: "can we somehow just fold that into the dictation button?"): tap = start / stop dictation (WP5); a deliberate gesture = Send (open question above). There is no separate Send key.
+  - In WP3 (no dictation yet), a tap shows "Dictation comes in WP5", and the send gesture works.
+  - This replaces WP5's "Deliver → Send ⌘↵ under the thumb for 60 s". WP5's spec takes it as an input.
 
 ## Elicitation record
 **Asked:**
