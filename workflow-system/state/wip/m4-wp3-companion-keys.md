@@ -232,7 +232,20 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`: ktlint, lint, 630 unit tests / 0 failures incl. HidClaudeskActionsTest 18, CompanionControllerTest 6, ModeTest 4, HidHubTest send-outcome; merged-manifest guard: 8 permissions, no VIBRATE/INTERNET; input-safety pins: 8 input-sending scripts, 6 HID-button scripts)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0 (`25 passed, 0 failed`: companion_nodes.py, logcheck.py, driver shape)
     — evidence: `bash scripts/test-check-adb-input-safety.sh` → exit 0 (`87 passed, 0 failed`, incl. the 5 Companion-label cases)
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: FAILED (2026-12-16, back-loop F9b) -->
+    - [x] P1.vs.1 verify-auto gate + unit tests + manifest (no VIBRATE)  <!-- status: PASS -->
+      — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; HidClaudeskActionsTest 18 / CompanionControllerTest 6 pass; merged manifest VIBRATE count 0
+    - [ ] P1.vs.2 drive-companion.sh dry: every key's press + dry-run summary  <!-- status: FAILED: the 29 presses all passed (one chord / one key each), but the node check read the label node, not the control: Compose puts each key's content-desc on a CHILD node (clickable=false) while its parent with the same bounds holds clickable/enabled; arrows' parent isn't clickable even when enabled. Also "no WP5 hint on screen": the 2.5 s hint expires before the post-tap dump (~3 s) -->
+    - [ ] P1.vs.3 no link → every key disabled  <!-- status: FAILED: same node split: the labelled child reads enabled=true while the control parent reads enabled=false (the keys ARE disabled where they act) -->
+    - [x] P1.vs.4 check-ui-safe-area "Companion"  <!-- status: PASS -->
+      — evidence: `bash scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Companion"` → exit 0, "checked 95 node(s) … y 121-2337 … OK"
+    - [x] P1.vs.5 mode memory across relaunch  <!-- status: PASS -->
+      — evidence: drive.log "ok - Keyboard & mouse selected → a relaunch opens Keyboard & mouse", "ok - Companion selected → a relaunch opens Companion"
+    - [x] P1.vs.6 no AndroidRuntime FATAL  <!-- status: PASS -->
+      — evidence: `adb logcat -d -T <mark>` → 0 E/F AndroidRuntime lines; crash buffer 0 lines
+    - [ ] P1.vs.7 "⌘Space" clipped to "⌘Spac" in the shortcut row  <!-- status: FAILED-cosmetic -->
+    - [x] align: layout / last-sent outline / shortcut set — evidence: tmp/m4wp3-p1/companion.png (tile 9 outlined after pressing 1–9; ⌘Space clipped)  <!-- status: CAPTURED -->
+    - [x] align: haptics — evidence: undrivable (feel in the hand); code path `feel(haptic, Press)`  <!-- status: CAPTURED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
     - [ ] In `../claudesk-scratch`: agent tiles 1, 2, 3 promote the matching filmstrip tiles  <!-- status: NOT-STARTED -->
     - [ ] Right after an agent tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`  <!-- status: NOT-STARTED -->
@@ -303,10 +316,10 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self
-- **Active scope:** Phase 1 verify-self (install the debug build; drive-companion.sh all; safe-area check)
+- **Path:** Feature > Phase 1 > build (F9b back-loop from verify-self)
+- **Active scope:** P1.vs.2, P1.vs.3, P1.vs.7. Fix: put each key's content-desc on its control node (one semantics node with the click action and description; arrows' node clickable when enabled); log the Dictate hint (`companion dictate hint`) and have the driver assert the log instead of the 2.5 s on-screen hint; widen the shortcut row so ⌘Space fits.
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
+- **Unvisited:** Phase 1 verify-auto (re-run), verify-self (re-run), verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
