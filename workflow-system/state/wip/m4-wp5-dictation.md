@@ -177,7 +177,11 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlintCheck, lintDebug, testDebugUnitTest, assembleDebug; merged-manifest guard "checked 8 requested permission(s)… OK"; input-safety pins "10 input-sending script(s) checked… OK", drive-dictation.sh among them)
     — evidence: `./gradlew testDebugUnitTest --tests "*DictationSession*" "*VocabularyFixups*" "*HidClaudeskActions*" "*DictationController*" "*CompanionController*"` → exit 0, 75 tests, 0 failures
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0, "20 passed, 0 failed" (logcheck fixtures + the driver's safety shape)
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done -->
+    - [x] O1 gate + targeted tests — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; `gradlew testDebugUnitTest --rerun` (DictationSession 22/22, VocabularyFixups 10/10, HidClaudeskActions 22/22, 0 failures); every listed behaviour has a named test (e.g. "the tail scales are fine" untouched; the drop keeps "world second part third")
+    - [x] O2 the Dictate key on the Companion screen (integration boundary) — evidence: `bash probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` → exit 0 in 61 s, "recognizer=ondevice segments=5 fixups=1 after_stop=1 stop=yes idle=yes"; the runner's own read of all.log: one ⌘⇧O chord, then 5 segments (keys=123/98/142/95/14), each followed by its own "text: N keys" and typed N/N, segment 5 after the stop, then idle, nothing in the next 10 s; none of prompt 7's 33 distinct 5+-letter words in the log. Refinements accepted (fixups≥1 is a little weaker than key-count arithmetic; the spelling is unit-tested)
+    - [x] O3 input-safety pins — evidence: `bash scripts/check-adb-input-safety.sh` → exit 0, "10 input-sending script(s) checked … OK"; the driver sources lib-adb-guard.sh and taps only via dry_tap (lines 92, 102)
+    - [x] align: none
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -218,8 +222,8 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self
-- **Active scope:** Phase 1 verify-self
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** Phase 1 verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
