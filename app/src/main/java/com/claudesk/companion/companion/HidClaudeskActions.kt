@@ -8,6 +8,7 @@ import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.KeyMapper
 import com.claudesk.companion.hid.PointerSink
 import com.claudesk.companion.hid.SendOutcome
+import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.hid.TypeResult
 import com.claudesk.companion.hid.Usage
 
@@ -19,12 +20,19 @@ import com.claudesk.companion.hid.Usage
 class HidClaudeskActions(
     private val send: (List<HidItem>) -> SendOutcome = { HidHub.send(it) },
     private val openSink: () -> PointerSink = { HidHub.openPointerSink() },
+    private val textRun: (String, (TextResult) -> Unit) -> Unit = { t, r -> HidHub.sendTextRun(t, r) },
 ) : ClaudeskActions {
     override fun focusWorkspace(n: Int): Press = sendOrNot(workspace(n))
 
     override fun focusPrompt(): Press = sendOrNot(FOCUS_PROMPT)
 
     override fun sendPrompt(): Press = sendOrNot(SEND_PROMPT)
+
+    /** One `HidItem.TextRun` through [HidHub.sendTextRun]: refusal, untypable notice and drop handling are its. */
+    override fun deliverText(
+        text: String,
+        onResult: (TextResult) -> Unit,
+    ) = textRun(text, onResult)
 
     override fun showDocs(): Press = sendOrNot(SHOW_DOCS)
 

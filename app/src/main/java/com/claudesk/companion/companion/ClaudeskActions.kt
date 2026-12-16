@@ -1,5 +1,7 @@
 package com.claudesk.companion.companion
 
+import com.claudesk.companion.hid.TextResult
+
 /**
  * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
  * UI calls only this, never `HidHub` or `HidService`. M4's one implementation, [HidClaudeskActions], sends
@@ -12,6 +14,16 @@ interface ClaudeskActions {
 
     /** Focus the Prompt editor, caret at the end (⌘⇧O on Claudesk ≥ v0.11.3, M4 WP1). Dictate's first step (WP5). */
     fun focusPrompt(): Press
+
+    /**
+     * Type one dictated segment at the caret as one stoppable run (M4 WP5; arch → `deliverText`). Dictation
+     * focuses the Prompt editor once, when it starts; this never focuses and is never followed by ⌘↵.
+     * [onResult] gets the run's result once, possibly synchronously, possibly from the HID thread.
+     */
+    fun deliverText(
+        text: String,
+        onResult: (TextResult) -> Unit,
+    )
 
     /** Send the Prompt draft (⌘↵). */
     fun sendPrompt(): Press

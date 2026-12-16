@@ -1,9 +1,13 @@
 package com.claudesk.companion
 
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.claudesk.companion.companion.CompanionTuning
+import com.claudesk.companion.companion.DictationHub
+import com.claudesk.companion.debugprobe.FileSource
 import com.claudesk.companion.hid.HidHub
+import java.io.File
 
 /**
  * M4 WP3 debug-only tuning extras (src/debug; the release build's twin does nothing). Memory only: a process
@@ -15,12 +19,34 @@ import com.claudesk.companion.hid.HidHub
  *                                    only** (refused, and logged, while `hidDryRun` is off: it would type on the
  *                                    Mac). Pass `--ez hidDryRun true` in the same start. The extra is consumed, so
  *                                    a recreated activity doesn't send it again.
+ *   am start … --es dictationAudio N M4 WP5: the next dictations read `files/speech/N` (raw 16 kHz mono s16le, from
+ *                                    `probes/m4wp2/make-audio.sh`) in real time instead of the microphone, then
+ *                                    silence until the stop tap. `"''"` goes back to the microphone. A missing
+ *                                    file is refused and logged. Nothing is played aloud.
  *
  * The operator tries values by feel at verify-human; the chosen one goes into `CompanionTuning`'s default.
  */
 object CompanionDebugExtras {
-    fun handle(intent: Intent?) {
+    fun handle(
+        context: Context,
+        intent: Intent?,
+    ) {
         if (intent == null) return
+        if (intent.hasExtra(DICTATION_AUDIO)) {
+            val name = intent.getStringExtra(DICTATION_AUDIO)?.takeIf { it.isNotBlank() }
+            val file = name?.let { File(File(context.filesDir, "speech"), it) }
+            when {
+                file == null -> {
+                    DictationHub.audioOverride = null
+                    Log.i(AppInfo.LOG_TAG, "dictation: audio=mic")
+                }
+                !file.isFile -> Log.i(AppInfo.LOG_TAG, "dictation: audio file refused (missing)")
+                else -> {
+                    DictationHub.audioOverride = { FileSource(file) { Log.i(AppInfo.LOG_TAG, it) } }
+                    Log.i(AppInfo.LOG_TAG, "dictation: audio=file")
+                }
+            }
+        }
         if (intent.hasExtra(SEND_SWIPE_DP)) {
             val dp = intent.getIntExtra(SEND_SWIPE_DP, 0)
             CompanionTuning.sendSwipeDp = if (dp > 0) dp else CompanionTuning.DEFAULT_SEND_SWIPE_DP
@@ -62,6 +88,7 @@ object CompanionDebugExtras {
     const val DEMO_MARKER = "zebrafinch"
 
     private const val TEXT_RUN_DEMO = "textRunDemo"
+    private const val DICTATION_AUDIO = "dictationAudio"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
     private const val STRIP_INSET_DP = "stripInsetDp"
 }

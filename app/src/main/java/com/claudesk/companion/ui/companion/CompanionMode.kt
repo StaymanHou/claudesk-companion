@@ -23,7 +23,6 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,7 +64,6 @@ import com.claudesk.companion.pointer.ScrollMapper
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 
 /**
  * Companion mode (M4 WP3; layout decided at spec review, `docs/reference/m4-wp3-companion-layout/` v4,
@@ -74,8 +72,8 @@ import kotlinx.coroutines.delay
  *   read left to right like Claudesk's filmstrip (⌘⇧1…9); the last one sent is outlined;
  * - middle: the typing keys `1`–`5` / `A B C ⏎` (prior `group-keys-by-effect`), and the arrows, ← and →
  *   two rows tall. The scroll strip (left thumb) is built but off until M5 (`CompanionTuning.SCROLL_STRIP`);
- * - bottom: one Dictate/Send key across the row (right thumb): a tap is Dictate (WP5; for now it says so),
- *   a swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
+ * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
+ *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
  * Every key is disabled until the link is ready, or in the debug dry run (prior
  * `visible-block-over-silent-buffer`), and calls only [CompanionController] → `ClaudeskActions`.
  */
@@ -243,8 +241,8 @@ private fun ScrollStrip(
 }
 
 /**
- * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate: WP5 builds dictation, so for now it says
- * so (on screen and as `companion key=dictate unavailable`) and sends nothing. A swipe up is Send ⌘↵
+ * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate (M4 WP5): it focuses the Prompt editor
+ * once and listens, and a second tap stops; each finished segment types on the Mac. A swipe up is Send ⌘↵
  * (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
  * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). Released short, it springs
  * back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
@@ -255,13 +253,7 @@ private fun DictateSendKey(
     controller: CompanionController,
     modifier: Modifier,
 ) {
-    var hint by remember { mutableStateOf(false) }
-    LaunchedEffect(hint) {
-        if (hint) {
-            delay(HINT_MS)
-            hint = false
-        }
-    }
+    val dictation by controller.dictation.view.collectAsState()
     val fill = remember { mutableFloatStateOf(0f) }
     val armed = remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -269,8 +261,8 @@ private fun DictateSendKey(
     val slop = LocalViewConfiguration.current.touchSlop
     val colors = MaterialTheme.colorScheme
     val onTap = {
-        controller.dictateUnavailable()
-        hint = true
+        val r = controller.dictate()
+        haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.VirtualKey else HapticFeedbackType.Reject)
     }
     Box(
         modifier
@@ -332,11 +324,19 @@ private fun DictateSendKey(
                 .background(if (armed.value) colors.primary.copy(alpha = 0.35f) else colors.surfaceVariant, KEY_SHAPE),
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Dictate", color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f), fontSize = 20.sp)
             Text(
                 when {
-                    hint -> DICTATE_LATER
+                    dictation.listening -> "Listening"
+                    dictation.active -> "Typing…"
+                    else -> "Dictate"
+                },
+                color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+                fontSize = 20.sp,
+            )
+            Text(
+                when {
                     armed.value -> "release to send ⌘↵"
+                    dictation.listening -> "tap: stop"
                     else -> "tap: dictate · swipe up: send ⌘↵"
                 },
                 color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
@@ -506,7 +506,3 @@ private const val ARROWS_WEIGHT = 1.1f
 private val STRIP_WIDTH = 60.dp
 private val STRIP_SHAPE = RoundedCornerShape(28.dp)
 private const val NANOS_PER_MS = 1_000_000L
-private const val HINT_MS = 2_500L
-
-/** What a tap on the Dictate/Send key says until dictation exists (WP5). */
-const val DICTATE_LATER = "Dictation comes with WP5"

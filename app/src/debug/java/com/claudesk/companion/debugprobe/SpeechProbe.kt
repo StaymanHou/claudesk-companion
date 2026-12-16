@@ -19,6 +19,7 @@ import android.speech.SpeechRecognizer
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
+import com.claudesk.companion.speech.RecognizerErrors
 import java.io.File
 
 /**
@@ -409,8 +410,6 @@ class SpeechProbe(
         private const val NEXT_PROMPT_GAP_MS = 1_500L
         private const val PROMPT_SLACK_MS = 45_000L
         private const val SUPPORT_WAIT_MS = 5_000L
-        private const val ERROR_CANNOT_CHECK_SUPPORT = 14
-        private const val ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS = 15
 
         /** The product terms WP4 saw misheard, plus the project's other jargon in the prompt set. */
         val BIASING =
@@ -427,25 +426,6 @@ class SpeechProbe(
                 "handoff",
             )
 
-        fun errorName(e: Int): String =
-            when (e) {
-                SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "NETWORK_TIMEOUT"
-                SpeechRecognizer.ERROR_NETWORK -> "NETWORK"
-                SpeechRecognizer.ERROR_AUDIO -> "AUDIO"
-                SpeechRecognizer.ERROR_SERVER -> "SERVER"
-                SpeechRecognizer.ERROR_CLIENT -> "CLIENT"
-                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "SPEECH_TIMEOUT"
-                SpeechRecognizer.ERROR_NO_MATCH -> "NO_MATCH"
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "RECOGNIZER_BUSY"
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "INSUFFICIENT_PERMISSIONS"
-                SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "TOO_MANY_REQUESTS"
-                SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "SERVER_DISCONNECTED"
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "LANGUAGE_NOT_SUPPORTED"
-                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "LANGUAGE_UNAVAILABLE"
-                // API 33/34 constants, written as literals so minSdk 31 needs no InlinedApi exception.
-                ERROR_CANNOT_CHECK_SUPPORT -> "CANNOT_CHECK_SUPPORT"
-                ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS -> "CANNOT_LISTEN_TO_DOWNLOAD_EVENTS"
-                else -> "code$e"
-            }
+        fun errorName(e: Int): String = RecognizerErrors.name(e)
     }
 }

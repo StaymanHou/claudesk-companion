@@ -1,5 +1,6 @@
 package com.claudesk.companion.companion
 
+import com.claudesk.companion.hid.TextResult
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -21,6 +22,14 @@ class CompanionControllerTest {
             override fun focusPrompt() = r("focusPrompt")
 
             override fun sendPrompt() = r("sendPrompt")
+
+            override fun deliverText(
+                text: String,
+                onResult: (TextResult) -> Unit,
+            ) {
+                r("deliver ${text.length}")
+                onResult(TextResult.Typed(text.length))
+            }
 
             override fun showDocs() = r("showDocs")
 
@@ -47,7 +56,39 @@ class CompanionControllerTest {
                     }
                 }
         }
-    private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it })
+
+    /** Records what the controller tells the Dictate half. */
+    private val dictation =
+        object : Dictation {
+            val notes = mutableListOf<String>()
+            var tapResult: Press = Press.Sent
+
+            override val view =
+                kotlinx.coroutines.flow.MutableStateFlow(
+                    com.claudesk.companion.speech
+                        .DictationView(),
+                )
+
+            override fun tap() = tapResult
+
+            override fun onMicResult(granted: Boolean) = Unit
+
+            override fun leave() = Unit
+
+            override fun notePromptSent() {
+                notes += "sent"
+            }
+
+            override fun noteNewline() {
+                notes += "newline"
+            }
+
+            override fun noteTyped() {
+                notes += "typed"
+            }
+        }
+
+    private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it }, dictation = dictation)
 
     @Test
     fun `each key calls its action`() {
@@ -116,10 +157,25 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `a Dictate tap before WP5 sends nothing and logs that it was unavailable`() {
-        controller.dictateUnavailable()
-        assertEquals(emptyList(), calls)
-        assertEquals(listOf("companion key=dictate unavailable"), logged)
+    fun `a Dictate tap goes to the dictation and is logged like a key`() {
+        assertEquals(Press.Sent, controller.dictate())
+        dictation.tapResult = Press.Refused
+        assertEquals(Press.Refused, controller.dictate())
+        assertEquals(emptyList(), calls, "the controller itself sends nothing for a Dictate tap")
+        assertEquals(listOf("companion key=dictate", "companion key=dictate refused"), logged)
+    }
+
+    @Test
+    fun `dictation hears where the caret stands - newline after Return, typed after other keys, sent after Send`() {
+        controller.press(CompanionKey.Enter)
+        controller.press(CompanionKey.Tok1)
+        controller.press(CompanionKey.Down)
+        controller.press(CompanionKey.Down, repeat = true)
+        controller.swipeSend()
+        result = Press.Refused
+        controller.press(CompanionKey.Enter)
+        controller.swipeSend()
+        assertEquals(listOf("newline", "typed", "typed", "sent"), dictation.notes, "only presses that went out, a hold once")
     }
 
     @Test
@@ -164,13 +220,15 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `send and sendShort are counted, the Docs chord isn't a key of its own, and a Dictate tap before WP5 isn't counted`() {
+    fun `send, sendShort and dictate are counted, the Docs chord isn't a key of its own, refusals aren't`() {
         controller.swipeSend()
         controller.swipeShort()
-        controller.dictateUnavailable()
+        controller.dictate()
         result = Press.Refused
+        dictation.tapResult = Press.NotSent
         controller.swipeSend()
-        assertEquals(listOf("send", "sendShort"), counted)
+        controller.dictate()
+        assertEquals(listOf("send", "sendShort", "dictate"), counted)
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.claudesk.companion.companion.CompanionHub
+import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidService
 import com.claudesk.companion.hid.HidState
@@ -29,6 +30,10 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) requestDiscoverable() else HidHub.pairingCancelled()
         }
+
+    // M4 WP5: RECORD_AUDIO is asked at the first Dictate tap, never at launch.
+    private val askMic =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> CompanionHub.controller.dictation.onMicResult(ok) }
 
     private val discoverable =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -54,10 +59,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         CompanionHub.attach(this)
+        DictationHub.askMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) }
         setContent { CompanionTheme { CompanionApp(stripActions) } }
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)
-        CompanionDebugExtras.handle(intent)
+        CompanionDebugExtras.handle(this, intent)
         if (wanted().any { !granted(it) }) askBluetooth()
     }
 
@@ -76,11 +82,16 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        DictationHub.askMic = null
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)
-        CompanionDebugExtras.handle(intent)
+        CompanionDebugExtras.handle(this, intent)
     }
 
     /** POST_NOTIFICATIONS (API 33+) is asked for but not required: a denial only hides the notification. */

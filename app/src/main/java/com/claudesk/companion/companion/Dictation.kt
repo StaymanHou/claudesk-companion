@@ -1,0 +1,188 @@
+package com.claudesk.companion.companion
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.claudesk.companion.AppInfo
+import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.hid.KeyMapper
+import com.claudesk.companion.speech.AndroidRecognizer
+import com.claudesk.companion.speech.AudioSource
+import com.claudesk.companion.speech.DictationSession
+import com.claudesk.companion.speech.DictationView
+import com.claudesk.companion.speech.MicSource
+import com.claudesk.companion.speech.TextSink
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** The Dictate key's half of Companion mode (M4 WP5), as [CompanionController] sees it. */
+interface Dictation {
+    val view: StateFlow<DictationView>
+
+    /** A tap on Dictate: start (focus the Prompt editor once, then listen), or stop while listening. */
+    fun tap(): Press
+
+    /** The answer to the microphone permission dialog a [tap] opened. */
+    fun onMicResult(granted: Boolean)
+
+    /** Companion mode or the app left the front: stop listening; what was said still types. */
+    fun leave()
+
+    fun notePromptSent()
+
+    fun noteNewline()
+
+    fun noteTyped()
+}
+
+/** No dictation (tests, and anything built before the hub). */
+object NoDictation : Dictation {
+    override val view: StateFlow<DictationView> = MutableStateFlow(DictationView())
+
+    override fun tap(): Press = Press.NotSent
+
+    override fun onMicResult(granted: Boolean) = Unit
+
+    override fun leave() = Unit
+
+    override fun notePromptSent() = Unit
+
+    override fun noteNewline() = Unit
+
+    override fun noteTyped() = Unit
+}
+
+/**
+ * The Dictate tap's rules (spec AC 1, 3): the first tap asks for the microphone; with it, `focusPrompt()` is sent
+ * **once** and listening starts (nothing more if ⌘⇧O didn't go out); a tap while listening stops; a tap while the
+ * last segments still type is refused. After a stop, [endTimeoutMs] later the session is told to give up waiting
+ * for the recognizer's end. Pure apart from its injected ports; unit-tested.
+ */
+class DictationController(
+    private val actions: ClaudeskActions,
+    private val session: DictationSession,
+    private val micGranted: () -> Boolean,
+    /** Open the permission dialog; false when no screen can show it. */
+    private val askMic: () -> Boolean,
+    private val notice: (String) -> Unit,
+    private val schedule: (Long, () -> Unit) -> Unit,
+    private val log: (String) -> Unit = {},
+    private val endTimeoutMs: Long = END_TIMEOUT_MS,
+) : Dictation {
+    override val view: StateFlow<DictationView> = session.view
+
+    override fun tap(): Press {
+        val v = session.view.value
+        return when {
+            v.listening -> {
+                stop("tap")
+                Press.Sent
+            }
+            v.active -> Press.Refused
+            !micGranted() -> {
+                if (!askMic()) notice(MIC_NEEDED)
+                Press.NotSent
+            }
+            else -> begin()
+        }
+    }
+
+    override fun onMicResult(granted: Boolean) {
+        if (granted) {
+            log("dictation: mic permission granted")
+            if (!session.view.value.active) begin()
+        } else {
+            log("dictation: mic permission denied")
+            notice(MIC_NEEDED)
+        }
+    }
+
+    override fun leave() {
+        if (session.view.value.listening) stop("left")
+    }
+
+    override fun notePromptSent() = session.notePromptSent()
+
+    override fun noteNewline() = session.noteNewline()
+
+    override fun noteTyped() = session.noteTyped()
+
+    private fun begin(): Press {
+        val p = actions.focusPrompt()
+        if (!p.sent) {
+            log("dictation: not started (prompt focus not sent)")
+            return p
+        }
+        session.start()
+        return Press.Sent
+    }
+
+    private fun stop(reason: String) {
+        session.stop(reason)
+        schedule(endTimeoutMs) { session.endTimeout() }
+    }
+
+    companion object {
+        const val MIC_NEEDED = "Microphone permission needed for Dictate"
+
+        /** How long a stopped session may take to deliver its last segment before the recognizer is released. */
+        const val END_TIMEOUT_MS = 8_000L
+    }
+}
+
+/**
+ * The one dictation for the app's process. [attach] gives it the application context (`MainActivity.onCreate`,
+ * via [CompanionHub.attach]); the activity sets [askMic] while it is alive, since only it can show the
+ * permission dialog. Everything runs on the main thread: the HID thread's run results are posted there.
+ */
+object DictationHub {
+    private val main = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var appContext: Context? = null
+
+    /** Debug builds only (`--es dictationAudio`): the next dictations read this instead of the microphone. */
+    @Volatile
+    var audioOverride: (() -> AudioSource)? = null
+
+    /** Opens the microphone permission dialog; set by the activity while it exists. */
+    @Volatile
+    var askMic: (() -> Unit)? = null
+
+    fun attach(context: Context) {
+        if (appContext == null) appContext = context.applicationContext
+    }
+
+    private fun log(s: String) {
+        Log.i(AppInfo.LOG_TAG, s)
+    }
+
+    fun controller(actions: ClaudeskActions): DictationController {
+        val ctx = checkNotNull(appContext) { "DictationHub.attach first" }
+        val recognizer =
+            AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
+        val sink = TextSink { text, onResult -> actions.deliverText(text) { r -> main.post { onResult(r) } } }
+        val session = DictationSession(recognizer, sink, log = ::log, keyCount = { KeyMapper.type(it).keys.size })
+        return DictationController(
+            actions = actions,
+            session = session,
+            micGranted = {
+                audioOverride != null ||
+                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            },
+            askMic = {
+                askMic?.let {
+                    it()
+                    true
+                } ?: false
+            },
+            notice = { HidHub.setNotice(it) },
+            schedule = { ms, f -> main.postDelayed(f, ms) },
+            log = ::log,
+        )
+    }
+}

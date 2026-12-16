@@ -78,6 +78,8 @@ class CompanionController(
     private val actions: ClaudeskActions,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
     private val count: (String) -> Unit = {},
+    /** The Dictate key's half (M4 WP5); none in tests that don't need it. */
+    val dictation: Dictation = NoDictation,
 ) {
     private val _lastAgent = MutableStateFlow(0)
 
@@ -95,14 +97,23 @@ class CompanionController(
         val result = act(key)
         if (!repeat) record(key.usageName, result)
         if (result.sent && key.workspace > 0) _lastAgent.value = key.workspace
+        // Dictation joins its next segment with a space, unless the caret is known to follow a line break.
+        if (result.sent && !repeat) {
+            if (key == CompanionKey.Enter) {
+                dictation.noteNewline()
+            } else {
+                dictation.noteTyped()
+            }
+        }
         return result
     }
 
-    /**
-     * A tap on the Dictate/Send key before dictation exists (WP5): nothing is sent; one log line, so the
-     * device check (and the operator's usage record later) sees the tap the screen's 2.5 s hint shows.
-     */
-    fun dictateUnavailable() = log("companion key=dictate unavailable")
+    /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */
+    fun dictate(): Press {
+        val r = dictation.tap()
+        record(UsageNames.DICTATE, r)
+        return r
+    }
 
     /**
      * A swipe up past the threshold on the Dictate/Send key: ⌘↵, then, only if that went out, ⌘⇧K to show the
@@ -111,7 +122,10 @@ class CompanionController(
      */
     fun swipeSend(): Press {
         val r = actions.sendPrompt()
-        if (r.sent) actions.showDocs()
+        if (r.sent) {
+            actions.showDocs()
+            dictation.notePromptSent()
+        }
         record(UsageNames.SEND, r)
         return r
     }
@@ -190,9 +204,15 @@ object CompanionHub {
 
     fun attach(context: Context) {
         if (settings == null) settings = CompanionSettings(context.applicationContext)
+        DictationHub.attach(context)
     }
 
     val controller: CompanionController by lazy {
-        CompanionController(HidClaudeskActions(), count = { name -> settings?.let { s -> scope.launch { s.countUsage(name) } } })
+        val actions = HidClaudeskActions()
+        CompanionController(
+            actions,
+            count = { name -> settings?.let { s -> scope.launch { s.countUsage(name) } } },
+            dictation = DictationHub.controller(actions),
+        )
     }
 }

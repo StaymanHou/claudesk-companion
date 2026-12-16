@@ -5,6 +5,7 @@ import com.claudesk.companion.hid.HidDescriptor.MOD_GUI
 import com.claudesk.companion.hid.HidDescriptor.MOD_SHIFT
 import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.SendOutcome
+import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.hid.Usage
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -47,6 +48,27 @@ class HidClaudeskActionsTest {
             ),
             sent,
         )
+    }
+
+    @Test
+    fun `deliverText is one text run of exactly the text, never focusing or sending, and passes the result back`() {
+        val runs = mutableListOf<String>()
+        val a =
+            HidClaudeskActions(
+                send = {
+                    sent += it
+                    outcome
+                },
+                textRun = { t, r ->
+                    runs += t
+                    r(TextResult.Dropped(2, t.length))
+                },
+            )
+        var got: TextResult? = null
+        a.deliverText(" hello world") { got = it }
+        assertEquals(listOf(" hello world"), runs)
+        assertEquals(TextResult.Dropped(2, 12), got)
+        assertTrue(sent.isEmpty(), "no chord: no focus, no cmd return")
     }
 
     @Test

@@ -1,0 +1,168 @@
+package com.claudesk.companion.companion
+
+import com.claudesk.companion.hid.TextResult
+import com.claudesk.companion.speech.DictationSession
+import com.claudesk.companion.speech.RecognizerEvent
+import com.claudesk.companion.speech.RecognizerPort
+import com.claudesk.companion.speech.TextSink
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class DictationControllerTest {
+    private val calls = mutableListOf<String>()
+    private var focus: Press = Press.Sent
+    private var granted = true
+    private var canAsk = true
+    private val notices = mutableListOf<String>()
+    private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
+    private val runs = mutableListOf<(TextResult) -> Unit>()
+
+    private val port =
+        object : RecognizerPort {
+            var onEvent: ((RecognizerEvent) -> Unit)? = null
+
+            override fun start(onEvent: (RecognizerEvent) -> Unit) {
+                calls += "listen"
+                this.onEvent = onEvent
+            }
+
+            override fun stop() {
+                calls += "stop audio"
+            }
+
+            override fun destroy() {
+                calls += "destroy"
+            }
+        }
+
+    private val actions =
+        object : ClaudeskActions by stubActions() {
+            override fun focusPrompt(): Press {
+                calls += "focusPrompt"
+                return focus
+            }
+        }
+
+    private val session =
+        DictationSession(
+            port,
+            TextSink { t, r ->
+                calls += "deliver ${t.length}"
+                runs += r
+            },
+        )
+
+    private val dictation =
+        DictationController(
+            actions,
+            session,
+            micGranted = { granted },
+            askMic = {
+                calls += "ask mic"
+                canAsk
+            },
+            notice = { notices += it },
+            schedule = { ms, f -> scheduled += ms to f },
+        )
+
+    @Test
+    fun `a tap focuses the Prompt editor once, then listens`() {
+        assertEquals(Press.Sent, dictation.tap())
+        assertEquals(listOf("focusPrompt", "listen"), calls)
+        assertTrue(dictation.view.value.listening)
+    }
+
+    @Test
+    fun `if cmd shift O didn't go out, nothing listens`() {
+        focus = Press.Refused
+        assertEquals(Press.Refused, dictation.tap())
+        focus = Press.NotSent
+        assertEquals(Press.NotSent, dictation.tap())
+        assertEquals(listOf("focusPrompt", "focusPrompt"), calls)
+        assertFalse(dictation.view.value.active)
+    }
+
+    @Test
+    fun `a tap while listening stops, and schedules the end timeout - no second focus`() {
+        dictation.tap()
+        calls.clear()
+        assertEquals(Press.Sent, dictation.tap())
+        assertEquals(listOf("stop audio"), calls)
+        assertEquals(DictationController.END_TIMEOUT_MS, scheduled.single().first)
+        scheduled.single().second()
+        assertTrue("destroy" in calls, "the timeout releases a recognizer that never ended")
+    }
+
+    @Test
+    fun `a tap while the last segments still type is refused`() {
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("still typing"))
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        calls.clear()
+        assertEquals(Press.Refused, dictation.tap())
+        assertEquals(emptyList(), calls)
+        runs.single()(TextResult.Typed(13))
+        assertEquals(Press.Sent, dictation.tap(), "idle again: a new dictation")
+    }
+
+    @Test
+    fun `without the microphone a tap asks for it and sends nothing, and a grant then starts`() {
+        granted = false
+        assertEquals(Press.NotSent, dictation.tap())
+        assertEquals(listOf("ask mic"), calls)
+        dictation.onMicResult(true)
+        assertEquals(listOf("ask mic", "focusPrompt", "listen"), calls)
+    }
+
+    @Test
+    fun `a denial names it on the strip, and so does a tap with no screen to ask from`() {
+        granted = false
+        dictation.tap()
+        dictation.onMicResult(false)
+        canAsk = false
+        dictation.tap()
+        assertEquals(listOf(DictationController.MIC_NEEDED, DictationController.MIC_NEEDED), notices)
+        assertFalse(calls.contains("focusPrompt"))
+    }
+
+    @Test
+    fun `leaving stops a listening dictation, and does nothing when idle`() {
+        dictation.leave()
+        assertEquals(emptyList(), calls)
+        dictation.tap()
+        dictation.leave()
+        assertTrue(dictation.view.value.finishing)
+        assertEquals(1, scheduled.size)
+    }
+
+    private fun stubActions(): ClaudeskActions =
+        object : ClaudeskActions {
+            override fun focusWorkspace(n: Int) = Press.Sent
+
+            override fun focusPrompt() = Press.Sent
+
+            override fun deliverText(
+                text: String,
+                onResult: (TextResult) -> Unit,
+            ) = onResult(TextResult.Typed(text.length))
+
+            override fun sendPrompt() = Press.Sent
+
+            override fun showDocs() = Press.Sent
+
+            override fun typeToken(token: Token) = Press.Sent
+
+            override fun arrow(dir: Arrow) = Press.Sent
+
+            override fun enter() = Press.Sent
+
+            override fun escape() = Press.Sent
+
+            override fun shortcut(s: Shortcut) = Press.Sent
+
+            override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
+        }
+}

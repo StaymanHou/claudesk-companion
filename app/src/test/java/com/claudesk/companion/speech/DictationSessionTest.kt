@@ -1,0 +1,353 @@
+package com.claudesk.companion.speech
+
+import com.claudesk.companion.hid.TextResult
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DictationSessionTest {
+    private class FakePort : RecognizerPort {
+        var onEvent: ((RecognizerEvent) -> Unit)? = null
+        var starts = 0
+        var stops = 0
+        var destroys = 0
+
+        override fun start(onEvent: (RecognizerEvent) -> Unit) {
+            starts++
+            this.onEvent = onEvent
+        }
+
+        override fun stop() {
+            stops++
+        }
+
+        override fun destroy() {
+            destroys++
+        }
+
+        fun emit(e: RecognizerEvent) = onEvent?.invoke(e)
+
+        fun segment(t: String) = emit(RecognizerEvent.Segment(t))
+    }
+
+    /** Holds each run until the test answers it, unless [auto] answers Typed at once (a synchronous sink). */
+    private class FakeSink(
+        var auto: Boolean = false,
+    ) : TextSink {
+        val delivered = mutableListOf<String>()
+        private val pending = ArrayDeque<Pair<String, (TextResult) -> Unit>>()
+
+        override fun deliver(
+            text: String,
+            onResult: (TextResult) -> Unit,
+        ) {
+            delivered += text
+            if (auto) onResult(TextResult.Typed(text.length)) else pending.addLast(text to onResult)
+        }
+
+        fun typeNext() {
+            val (t, cb) = pending.removeFirst()
+            cb(TextResult.Typed(t.length))
+        }
+
+        fun answerNext(r: (String) -> TextResult) {
+            val (t, cb) = pending.removeFirst()
+            cb(r(t))
+        }
+
+        val waitingOnRun get() = pending.size
+    }
+
+    private val port = FakePort()
+    private val sink = FakeSink()
+    private val logs = mutableListOf<String>()
+    private val session = DictationSession(port, sink, log = { logs += it })
+
+    private fun startReady() {
+        assertTrue(session.start())
+        port.emit(RecognizerEvent.Ready("ondevice"))
+    }
+
+    @Test
+    fun `start listens and reports the recognizer`() {
+        startReady()
+        assertEquals(1, port.starts)
+        val v = session.view.value
+        assertTrue(v.listening)
+        assertTrue(v.active)
+        assertEquals("ondevice", v.recognizer)
+        assertTrue("dictation: start recognizer=ondevice" in logs)
+    }
+
+    @Test
+    fun `partials show on the phone and are cleared by the segment they become`() {
+        startReady()
+        port.emit(RecognizerEvent.Partial("hello wor"))
+        assertEquals("hello wor", session.view.value.partial)
+        assertTrue(sink.delivered.isEmpty(), "a partial is never typed")
+        port.segment("hello world")
+        assertEquals("", session.view.value.partial)
+        assertEquals(1, sink.delivered.size)
+    }
+
+    @Test
+    fun `segments type in order, one run at a time, the later ones waiting on the phone`() {
+        startReady()
+        port.segment("one")
+        port.segment("two")
+        port.segment("three")
+        assertEquals(1, sink.delivered.size)
+        assertEquals(2, session.view.value.waiting)
+        assertTrue(session.view.value.typing)
+        sink.typeNext()
+        assertEquals(2, sink.delivered.size)
+        sink.typeNext()
+        sink.typeNext()
+        assertEquals(listOf(" one", " two", " three"), sink.delivered)
+        assertEquals(0, session.view.value.waiting)
+        assertTrue("dictation: waiting=2" in logs)
+    }
+
+    @Test
+    fun `a synchronous sink still types every segment once and in order`() {
+        sink.auto = true
+        startReady()
+        port.segment("a")
+        port.segment("b")
+        assertEquals(listOf(" a", " b"), sink.delivered)
+        assertFalse(session.view.value.typing)
+    }
+
+    @Test
+    fun `segments are trimmed, fixed up, and empty ones skipped`() {
+        startReady()
+        port.segment("  open tail scale  ")
+        port.segment("   ")
+        sink.typeNext()
+        assertEquals(listOf(" open Tailscale"), sink.delivered)
+    }
+
+    @Test
+    fun `spacing - one space between segments, none after a newline, none right after the companion's Send`() {
+        sink.auto = true
+        startReady()
+        port.segment("first")
+        port.segment("second")
+        session.noteNewline()
+        port.segment("third")
+        session.noteTyped()
+        port.segment("fourth")
+        assertEquals(listOf(" first", " second", "third", " fourth"), sink.delivered)
+    }
+
+    @Test
+    fun `after the companion's Send the next dictation starts with no space`() {
+        sink.auto = true
+        startReady()
+        port.segment("draft")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        session.notePromptSent()
+        startReady()
+        port.segment("next prompt")
+        assertEquals(listOf(" draft", "next prompt"), sink.delivered)
+    }
+
+    @Test
+    fun `stop closes the audio, and the final segment still types before idle`() {
+        startReady()
+        port.segment("before stop")
+        session.stop()
+        assertEquals(1, port.stops)
+        assertTrue(session.view.value.finishing)
+        assertTrue(session.view.value.active)
+        port.segment("final words")
+        port.emit(RecognizerEvent.End)
+        assertEquals(1, port.destroys)
+        sink.typeNext()
+        sink.typeNext()
+        assertEquals(listOf(" before stop", " final words"), sink.delivered)
+        assertFalse(session.view.value.active)
+        assertEquals("dictation: idle", logs.last())
+        assertTrue("dictation: stop" in logs)
+    }
+
+    @Test
+    fun `stop while listening with nothing said ends idle after End, nothing typed`() {
+        startReady()
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        assertTrue(sink.delivered.isEmpty())
+        assertFalse(session.view.value.active)
+        assertEquals(1, port.destroys)
+    }
+
+    @Test
+    fun `stop names its reason when the mode was left`() {
+        startReady()
+        session.stop(reason = "left")
+        assertTrue("dictation: stop reason=left" in logs)
+    }
+
+    @Test
+    fun `the end timeout destroys the recognizer, and segments already received still type`() {
+        startReady()
+        port.segment("said")
+        session.stop()
+        session.endTimeout()
+        assertEquals(1, port.destroys)
+        port.segment("too late")
+        sink.typeNext()
+        assertEquals(listOf(" said"), sink.delivered)
+        assertFalse(session.view.value.active)
+    }
+
+    @Test
+    fun `start is refused while a dictation is still active`() {
+        startReady()
+        assertFalse(session.start())
+        port.segment("x")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        assertFalse(session.start(), "the final segment still types")
+        sink.typeNext()
+        assertTrue(session.start())
+        assertEquals(2, port.starts)
+    }
+
+    @Test
+    fun `a recognizer error ends listening with its name, and segments already received still type`() {
+        startReady()
+        port.segment("kept")
+        port.segment("also kept")
+        port.emit(RecognizerEvent.Error("NO_MATCH"))
+        assertEquals(1, port.destroys)
+        assertFalse(session.view.value.listening)
+        assertEquals("NO_MATCH", session.view.value.error)
+        sink.typeNext()
+        sink.typeNext()
+        assertEquals(listOf(" kept", " also kept"), sink.delivered)
+        assertTrue("dictation: error=NO_MATCH" in logs)
+        assertTrue(session.start())
+        assertNull(session.view.value.error)
+    }
+
+    @Test
+    fun `a dropped run ends dictation and keeps its untyped rest and the waiting segments, in order`() {
+        startReady()
+        port.segment("hello world")
+        port.segment("second part")
+        port.segment("third")
+        sink.answerNext { TextResult.Dropped(sent = 6, total = it.length) }
+        val v = session.view.value
+        assertEquals("world second part third", v.unsent)
+        assertEquals(0, v.waiting)
+        assertFalse(v.active)
+        assertFalse(v.listening)
+        assertEquals(1, port.destroys)
+        assertEquals(1, sink.delivered.size, "nothing waiting is typed after a drop")
+        port.segment("after the drop")
+        assertEquals(1, sink.delivered.size, "nor anything the recognizer still sends")
+        assertTrue(logs.any { it.startsWith("dictation: dropped unsent=") && it.endsWith(" keys") })
+    }
+
+    @Test
+    fun `refused, stopped and not-running runs drop too, not-running showing the whole segment`() {
+        for (result in listOf<
+            (
+                Int,
+            ) -> TextResult,
+        >({ TextResult.Refused(it) }, { TextResult.Stopped(3, it) }, { TextResult.NotRunning(it) })) {
+            val p = FakePort()
+            val k = FakeSink()
+            val s = DictationSession(p, k)
+            s.start()
+            p.segment("abcdef")
+            k.answerNext { result(it.length) }
+            // The run typed " ab" (the joining space counts) when stopped after 3 keys.
+            val expected = if (result(7) is TextResult.Stopped) "cdef" else "abcdef"
+            assertEquals(expected, s.view.value.unsent)
+            assertFalse(s.view.value.active)
+        }
+    }
+
+    @Test
+    fun `link lost while a segment types - its untyped rest goes ahead of the waiting ones`() {
+        startReady()
+        port.segment("first segment")
+        port.segment("second")
+        session.linkLost()
+        assertEquals(1, port.destroys)
+        assertTrue(session.view.value.active, "the typing run still has to report")
+        assertNull(session.view.value.unsent)
+        sink.answerNext { TextResult.Dropped(sent = 7, total = it.length) }
+        assertEquals("segment second", session.view.value.unsent)
+        assertFalse(session.view.value.active)
+    }
+
+    @Test
+    fun `link lost while a segment types that still finishes - only the waiting ones are unsent`() {
+        startReady()
+        port.segment("done")
+        port.segment("not typed")
+        session.linkLost()
+        sink.typeNext()
+        assertEquals("not typed", session.view.value.unsent)
+        assertEquals(1, sink.delivered.size)
+    }
+
+    @Test
+    fun `link lost while only listening - nothing to show, listening ends`() {
+        startReady()
+        session.linkLost()
+        assertFalse(session.view.value.active)
+        assertNull(session.view.value.unsent)
+        assertEquals(1, port.destroys)
+    }
+
+    @Test
+    fun `the unsent words stay until the next start, which clears them`() {
+        startReady()
+        port.segment("lost words")
+        sink.answerNext { TextResult.Dropped(0, it.length) }
+        assertEquals("lost words", session.view.value.unsent)
+        assertTrue(session.start())
+        assertNull(session.view.value.unsent)
+    }
+
+    @Test
+    fun `after a drop the next dictation is joined with a space`() {
+        startReady()
+        session.notePromptSent()
+        port.segment("x")
+        sink.answerNext { TextResult.Dropped(0, 1) }
+        session.start()
+        port.segment("y")
+        assertEquals(" y", sink.delivered.last())
+    }
+
+    @Test
+    fun `the recognizer is destroyed once per dictation, whatever ends it`() {
+        startReady()
+        port.emit(RecognizerEvent.Error("CLIENT"))
+        session.linkLost()
+        session.endTimeout()
+        assertEquals(1, port.destroys)
+    }
+
+    @Test
+    fun `logs carry counts and states, never text`() {
+        startReady()
+        port.emit(RecognizerEvent.Partial("secret plans"))
+        port.segment("secret plans for tail scale")
+        port.segment("more secret words")
+        sink.typeNext()
+        sink.answerNext { TextResult.Dropped(2, it.length) }
+        for (word in listOf("secret", "plans", "Tailscale", "tail", "words")) {
+            assertTrue(logs.none { it.contains(word, ignoreCase = true) }, "$word leaked: $logs")
+        }
+        assertTrue("dictation: segment 1 keys=27 fixups=1" in logs, "the fixup is counted, its text never logged")
+    }
+}
