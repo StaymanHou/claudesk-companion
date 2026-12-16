@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP4 — `HidItem.TextRun`: long text as one stoppable item
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-16
 **WBS:** `workflow-system/product/wbs.md` → WP4 (size S). **Design:** `arch.md` → "Milestone 4 design detail" → `HidItem.TextRun`.
 
@@ -109,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality (ship baseline: a32b77e..HEAD)
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
@@ -128,6 +128,11 @@ Classification: obsolete test, superseded on purpose (not a failure: changed ahe
 Confidence: high
 Evidence: codify adds a driver check that the seed is refused with the dry run off (`--ez hidDryRun false --ez hidDisconnect true --ei textRunDemo 50` → `companion textRunDemo refused (dry run off)`); the old pin forbade any seed without the dry run
 Action: the pin now allows a seed with the dry run off only when the same start stops the HID service (`--ez hidDisconnect true`), so even a broken guard couldn't reach the Mac; added a negative case (a seed with neither flag is caught)
+
+## Ship (2026-12-16)
+- Cleanup: no scratch files in the repo, no TODO/FIXME/debug logging added (`git diff a32b77e -- app probes`).
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`: verify-auto 706 unit tests OK, guard self-tests 83/83); the linters and gate re-run at ship → `verify-auto: OK`.
+- Release: local `main`, no remote (sideloaded app; nothing to push). Not a release build: WP6 installs the release app.
 
 ## Discoveries
 [SHORTCUT-2026-12-16] P2.3 (verify-self, after the back-loop) — the driver checked the strip's "Typing the prompt — nothing else sent" mid-run, but it runs with the HID service stopped (Off), and Off shows only a run's stop/drop notice. In real use a run needs the link on, so this was a test artifact, not a product bug. The two strip-notice checks were dropped from the driver (the refusal is asserted by its log line; the notice by HidHubTest/StripViewTest), the outcome text was updated, and a freshly spawned runner re-verified.
