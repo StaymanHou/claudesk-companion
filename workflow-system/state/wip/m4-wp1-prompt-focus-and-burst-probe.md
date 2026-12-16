@@ -120,8 +120,8 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
     — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0 "81 passed, 0 failed" (172 s)
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (against the ship commit)
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 2 MAJOR + 4 MINOR auto-backlogged)
 - **Blocked:** none
 - **Unvisited:** review-quality, then finalize (finalize removes the Docker probe host and the `~/.ssh/config` block)
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (backlog)
@@ -136,6 +136,36 @@ Classification: Obsolete test — the new feature intentionally supersedes what 
 Confidence: high
 Evidence: `scripts/test-verify-auto.sh:59-60` scans every file under `app/src/debug/java`; the only matches are `HidProbeActivity.kt` and `ProbeChordSpec.kt` (WP1's).
 Action: narrowed the pin to the speech probe's files (`SpeechProbe*.kt`, `AudioFeeder.kt`, `ProbeLog.kt`), and added a pin that `HidProbeActivity` is declared in the debug manifest only (absent from src/main's).
+
+## Code-Quality Review
+Reviewer subagent, ship d2738ce, range fd1093d..d2738ce. 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all were auto-backlogged (F39): `backlog-quality-findings.md` → `# m4-wp1-prompt-focus-and-burst-probe — 2026-12-16`, with one pointer in `backlog.md`.
+
+### Strengths
+- Several independent safety layers that each fail closed: greenlight first, the scratch-workspace guard before every Claudesk send, a whole-spec allow-list, and an intent validated before any of it is sent.
+- The self-test checks the safety properties directly (exit 4 before any call, exit 3 with no `am start`, every `am start` after an AX read) and pins the two build-time failures (`singleTop`, the explicit live start).
+- Log handling follows CLAUDE.md: `logcat -d` with phone-clock `-T` marks, here-string greps, no pipe into `grep -q`.
+- The AX focus readback prints only counts, booleans and class names, with offline fixtures.
+- The TextEdit helpers were consolidated into `lib-mac-focus.sh`; the pure seams (`ProbeChordSpec`, `paced`, `diff_burst.py` with `hid_shaped`) are unit-tested.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [app/src/debug/AndroidManifest.xml:15-18] `HidProbeActivity` is exported with no permission: any installed app could make the debug build type text, Return included, on the Mac → SURFACE-2026-12-16-QUALITY-EXPORTED-HID-PROBE-NO-PERMISSION (high)
+- [ProbeChordSpec.kt:17-19] KDoc "the probe's only Return is the marker's" is false: the text path sends Return per newline → SURFACE-2026-12-16-QUALITY-PROBE-CHORDSPEC-ONLY-RETURN-DOC-FALSE
+
+**MINOR**
+- [drive-focus.sh:261-262] `newline`'s second marker doesn't re-check `focus=prompt`
+- [test-verify-auto.sh:61] the speech-probe pin is a file list, not "everything but the HID probe"
+- [test-drive-focus.sh:90] `seq()` shadows `/usr/bin/seq`
+- [drive-focus.sh:207-213] the start-retry loop is duplicated in `dry` and `setup`
+
+### Assessment
+Well-built probe tooling with layered, fail-closed protection for the shared Mac and a self-test that checks the safety properties themselves. The main debt is on the app side: the debug activity trusts its caller (exported, no permission, types any text including newlines). That's acceptable for a one-off sitting, but should be fixed before WP4/WP5 reuse it or while the debug build stays installed.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before finalize archives this file.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
