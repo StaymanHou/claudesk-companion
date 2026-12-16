@@ -11,12 +11,14 @@ updated: 2026-12-16
 **Output of the whole milestone:** a **Companion** mode in the app that drives Claudesk through its existing hotkeys over the M2 HID link, with no Claudesk change:
 - agent keys 1–9 (⌘⇧1–9);
 - Prompt, Send (⌘↵), arrows, Enter, Esc;
-- a **Dictate** key: a phone-side streaming, editable draft, typed into the Prompt panel only on **Deliver**, with Send a separate press;
+- a **Dictate** key: **near-streaming** dictation. Each finished segment is typed into the Prompt panel as the operator speaks, they read it on the Mac and correct it by dictating, and Send stays a separate press (revised 2026-12-16, operator; it replaces the phone draft + Deliver);
 - a usage record that says which buttons were used, missed or never touched.
 
 **Exit (roadmap M4):** one real working day (or a conference day) driving Claudesk from the phone, prompts entered by dictation, without a headset or physical keyboard.
 
 **Inputs:** `research.md` (M4, 2026-12-13) and `arch.md` → "Milestone 4 design detail". Backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (token keys, streaming, fix-up map, never auto-send) is folded into WP2 and WP5 and resolved when WP5 ships.
+
+**Revised 2026-12-16 (operator): dictation is near-streaming.** The operator's 2026-12-15 correction (they fix dictation by speaking while watching the Mac) was first parked in the backlog for WP5's spec; it is now applied here and in arch. WP4 loses its on-screen progress and Stop, and WP5 loses the draft panel, Deliver, Discard and the 60 s Send offer, and shrinks from L to M.
 
 **Design priors consulted:**
 - `[PRIOR: one-interface-no-app-switching]` agrees with Companion as a mode of the one app (WP3) and Dictate inside it rather than Gboard's voice typing (WP5).
@@ -24,9 +26,9 @@ updated: 2026-12-16
   - every companion key disabled until the link is ready (WP3);
   - other input refused while a text run types (WP4);
   - nothing queued for later.
-- `[PRIOR: next-step-under-the-thumb]` agrees with Deliver becoming "Send ⌘↵" for 60 s after a full delivery (WP5).
-- `[PRIOR: confirm-destructive-actions]` agrees with "Discard draft" behind a dialog (WP5). It doesn't govern Enter or an agent key (undone by the next keystroke), so those get no dialog (over-infer guard).
-- `[PRIOR: input-device-first]` agrees with the phone showing only controls and the draft being composed. Claude Code's output stays on the Mac.
+- `[PRIOR: next-step-under-the-thumb]` agrees with Send as a swipe up on the Dictate key, the thumb's resting place after a dictation (WP3, used by WP5).
+- `[PRIOR: confirm-destructive-actions]` doesn't govern Enter or an agent key (undone by the next keystroke), so those get no dialog (over-infer guard). Near-streaming has no draft to discard, so no dialog in WP5 either.
+- `[PRIOR: input-device-first]` agrees with near-streaming: the phone shows only controls, the live partial and the recognizer state; the dictated text and Claude Code's output are read on the Mac.
 - **Operator time** (memory `operator-time-lead-with-agent-evidence`):
   - The recognizer probe (WP2) uses macOS `say -o` **files** fed to the recognizer, with no sound, no Mac focus and no operator.
   - The one Mac-side probe (WP1) is a single greenlit sitting of about 5 min.
@@ -134,48 +136,46 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 **WP3 → WP4 rationale:** WP4 changes the HID layer under a surface that already exists, so its refusal and progress UI has a screen to show on. WP4 is independent of WP3's UI and can run in parallel if convenient.
 
-### WP4: `HidItem.TextRun` — long text as one stoppable item
-**Description:** generalize `SecretRun`'s loop into `KeyRun` and add `HidItem.TextRun`:
+### WP4: `HidItem.TextRun` — a run of text as one stoppable item
+**Description:** generalize `SecretRun`'s loop into `KeyRun` and add `HidItem.TextRun`, the unit WP5 types each dictated segment with:
 - one queue item, paced by WP1's constant;
-- progress on a `StateFlow`, a cancel flag checked between keys, and a stop at the first failed `sendReport`;
-- finishes exactly once (`Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`);
+- progress on a `StateFlow`, a cancel flag checked between keys (`stopTextRun()`, for WP5's own use), and a stop at the first failed `sendReport`;
+- finishes exactly once (`Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`); one run at a time;
 - other input refused while it types ("Typing the prompt — nothing else sent");
-- counts-only logs, and a dry-run summary of `text: N keys`.
+- counts-only logs, and a dry run that walks the keys at real timing and logs `text: N keys`.
 
-The strip shows progress and **Stop**. Untypable characters are found before the run and reported (the `TypeResult` rule).
+**No progress line and no Stop on screen** (operator, 2026-12-16: near-streaming, so the text is read on the Mac and Dictate is the one control). A run that ends short leaves a strip notice ("Link dropped after N of M keys — the rest wasn't sent"). Untypable characters are found before the run and reported (the `TypeResult` rule).
 **Milestone:** 4
 **Dependencies:** WP1 (the pace constant). The secret path must behave exactly as before.
 **Size:** S
 **Tasks:**
 - [ ] 4.1 `KeyRun` (shared loop) + `HidItem.TextRun`, with `HidItem.Secret` moved onto it. M3's `SecretRun` tests stay green unchanged, and new tests cover progress, cancel, drop, refusal, finish-once and the redacted `toString`.
-- [ ] 4.2 `HidHub`: `sendTextRun(text)`, the generalized refusal, and the progress + Stop in the strip. The secret's safety deadline is unchanged; a text run gets its own (size × pace + grace).
-- [ ] 4.3 Device check (dry run): a debug extra seeds a long text and the strip shows progress → `HID dry-run: text: N keys`. Stop mid-run is covered by unit tests, because the dry run doesn't type. A greenlit real run is optional, and it rides with WP5's verify-human.
+- [ ] 4.2 `HidHub`: `sendTextRun(text, onResult)`, `stopTextRun()`, the generalized refusal, and the run-end notices. The secret's safety deadline is unchanged; a text run gets its own (size × pace + grace).
+- [ ] 4.3 Device check (dry run): a debug extra seeds a text run; another key tapped mid-run is refused; the run ends `HID dry-run: text: typed N/N`; no log line spells the text. A greenlit real run is optional, and it rides with WP5's verify-human.
 
-**WP4 → WP5 rationale:** Deliver is `focusPrompt()` + one `TextRun`, so both must exist before the draft can be delivered. WP2's choices decide the recognizer half.
+**WP4 → WP5 rationale:** each dictated segment is one `TextRun`, typed while the operator keeps talking, so the run (with its refusal and drop handling) must exist first. WP2's choices decide the recognizer half.
 
-### WP5: Dictation — streaming draft, token keys, Deliver → Send
+### WP5: Dictation — near-streaming into the Prompt panel
 **Description:** everything in arch → "Dictation":
-- `DictationSession` (pure) over `RecognizerPort`, and `AndroidRecognizer` (WP2's recognizer and capture strategy, biasing, sparse partials, destroy on every exit);
-- `VocabularyFixups` (WP2's list);
-- the draft panel: bounded, auto-scrolling, a local editable field, the partial as a pending tail;
-- token keys `1`–`5` `A`–`C` `vh` newline at the caret;
-- Deliver → `deliverText`, then "Send ⌘↵" under the thumb for 60 s;
-- draft lifetime: it survives a stopped or dropped delivery and process death; Discard asks first; a delivered draft is replaced freely;
+- `DictationSession` (pure) over `RecognizerPort`, and `AndroidRecognizer` (WP2's recognizer and capture strategy, sparse partials, destroy on every exit);
+- `VocabularyFixups` (WP2's list), applied to each segment before it is typed;
+- delivery segment by segment: Dictate focuses the Prompt editor once (⌘⇧O); each committed segment becomes one `TextRun` at the caret, joined with a space; segments that arrive while one types wait on the phone, in order; the final segment types after the stop tap;
+- the phone view: listening state, the live partial, the count of segments waiting, the recognizer's name and its errors by name; nothing editable, no draft panel;
+- Send: a swipe up on Dictate (WP3) or the Send key, never automatic;
+- a link drop mid-dictation: the strip names it, listening stops, nothing is queued for later (the spec settles whether the unsent words are shown or retried);
 - the mic only while Companion mode is in front;
-- the recognizer shown by name, and errors by name;
 - `RECORD_AUDIO` asked at the first Dictate tap.
 
 **Milestone:** 4
 **Dependencies:** WP2, WP3, WP4
-**Size:** L (the feature plan splits it into phases: engine, draft UI, Deliver)
+**Size:** M (the feature plan splits it into phases: engine, then streaming delivery + the phone view)
 **Tasks:**
-- [ ] 5.1 Engine: `DictationSession`, `RecognizerPort`, `AndroidRecognizer`, `VocabularyFixups`. Unit tests over fake events: segments, partials, restart loop, errors, stop while listening, fixups.
-- [ ] 5.2 The draft panel and token keys: caret insertion, the newline token (never Send), the bounded auto-scroll, the pending partial, Discard behind a dialog, saved state, and the mic tied to the mode's lifecycle. `check-ui-safe-area.sh` passes for the panel.
-- [ ] 5.3 Deliver: `deliverText` (WP1's focus sequence, then a WP4 `TextRun`), untypable characters flagged in the draft before Deliver, the "Send ⌘↵" offer (60 s; it ends on a tap, other input or a link drop), and the delivered-draft marking.
-- [ ] 5.4 Device checks:
-  - **verify-self:** silent dictation through the debug `dictationAudio` extra if WP2 showed file input works (segments, partials, fixups in the draft; the dry-run Deliver logs `text: N keys`), else WP2's fallback; `probes/m4wp5/drive-dictation.sh`.
-  - **verify-human** in `../claudesk-scratch`: dictate a long prompt, correct it on the phone, Deliver, Send from the thumb offer, Stop a delivery mid-run, check haptics.
-- [ ] 5.5 Resolve backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: its seven inputs are built or overridden with reasons (the "offline: unavailable" wording → which recognizer + named errors; arch disclosure).
+- [ ] 5.1 Engine: `DictationSession`, `RecognizerPort`, `AndroidRecognizer`, `VocabularyFixups`. Unit tests over fake events: segments, partials, restart loop, errors, stop while listening, fixups, segments in order behind a typing run, the final segment after stop, spacing, a drop drops the pending ones.
+- [ ] 5.2 Streaming delivery and the phone view: focus once, one `TextRun` per segment chained from the previous result, untypable characters named on the strip, the listening/partial/pending view, the mic tied to the mode's lifecycle. `check-ui-safe-area.sh` passes while dictating.
+- [ ] 5.3 Device checks:
+  - **verify-self:** silent dictation through the debug `dictationAudio` extra (WP2 showed file input works): one `HID dry-run: text: N keys` per segment, in order, fixups applied, the partial on the phone, nothing sent after the stop's final segment; `probes/m4wp5/drive-dictation.sh`.
+  - **verify-human** in `../claudesk-scratch`: dictate a long prompt and watch it arrive segment by segment, correct a misrecognition by dictating the fix, stop, swipe up to send; judge the latency and the haptics.
+- [ ] 5.4 Resolve backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: its seven inputs are built or overridden with reasons (the "offline: unavailable" wording → which recognizer + named errors; the editable draft → near-streaming; arch disclosure).
 
 **WP5 → WP6 rationale:** acceptance needs the whole surface in a release build and a real day of use. Everything before it is checked on the phone or in the scratch workspace.
 

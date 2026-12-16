@@ -63,7 +63,7 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **lean:** correct by voice. While dictating, misrecognitions are fixed by saying the correction ("no, I meant …"), which the agent reads in the prompt. So dictation shows the text where the operator is already looking (the Mac's Prompt box) and adds **no required edit step**. When a keyboard happens to be at hand (office, home office), editing with it stays possible but optional; nothing in the flow assumes it.
 - **inferred-why:** with no keyboard, an edit step is pure cost; Claude Code understands a spoken correction in context, so fixing the text by hand buys nothing.
 - **corrected-why:** there are two use cases. **Travelling without a keyboard:** the operator dictates the correction. **At the office or home office:** they can still fall back to the keyboard if they really want to. The design serves the first and doesn't block the second.
-- **source:** operator, M4 WP1 Phase 2 verify-human (2026-12-15): "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered"; on the proposed prior: "largely good … two use cases" (above). Backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT carries its first consequence (WP5).
+- **source:** operator, M4 WP1 Phase 2 verify-human (2026-12-15): "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered"; on the proposed prior: "largely good … two use cases" (above). Applied 2026-12-16: M4 dictation is near-streaming (arch → "Milestone 4 design detail" → Dictation; WBS WP4/WP5).
 - **date:** 2026-12-15
 
 ## no-setup-only-keys

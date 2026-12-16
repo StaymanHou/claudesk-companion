@@ -53,10 +53,9 @@ fun ConnectionStrip(actions: StripActions) {
     val stopped by HidHub.userStopped.collectAsState()
     val paired by HidHub.paired.collectAsState()
     val dryRun by HidHub.dryRun.collectAsState()
-    val run by HidHub.textRun.collectAsState()
     var panel by remember { mutableStateOf(false) }
     var passwordSheet by remember { mutableStateOf(false) }
-    val view = stripView(state, notice, stopped, paired, run)
+    val view = stripView(state, notice, stopped, paired)
 
     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
         Row(
@@ -83,7 +82,6 @@ fun ConnectionStrip(actions: StripActions) {
                             actions.pair()
                             panel = true
                         }
-                        StripAction.Stop -> HidHub.stopTextRun()
                     }
                 }) { Text(a.label) }
             }

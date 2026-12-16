@@ -6,3 +6,4 @@
 - [git grep -E has no \b](git-grep-e-no-word-boundary.md) — `git grep -E '\b…'` matches nothing on this Mac; scrub with /usr/bin/grep -rn or git grep -P/-w
 - [Restore Pixel security at the final milestone](restore-pixel-security-at-final-milestone.md) — "Verify apps over USB" is off since 2026-12-13; at the last milestone's close remind the operator to turn it on + disable USB debugging
 - [Render mockups before publishing](render-mockups-before-publishing.md) — screenshot generated artboards via a localhost server before publish; a scripted v2 shipped broken
+- [Propagate design corrections now](propagate-design-corrections-immediately.md) — a product correction goes into arch/WBS/roadmap/CLAUDE.md that session, never a "decide later" backlog item

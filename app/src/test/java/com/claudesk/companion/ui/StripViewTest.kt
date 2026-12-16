@@ -2,7 +2,6 @@ package com.claudesk.companion.ui
 
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
-import com.claudesk.companion.hid.TextRunProgress
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -60,19 +59,6 @@ class StripViewTest {
     fun `Off and the error states win over No Mac paired`() {
         assertEquals(StripAction.Connect, stripView(HidState.Unregistered, null, true, paired = false).action)
         assertEquals(StripAction.TurnOn, stripView(HidState.Error(HidState.Reason.BluetoothOff), null, false, paired = false).action)
-    }
-
-    @Test
-    fun `a text run typing shows its count with Stop, over every other state`() {
-        val run = TextRunProgress(340, 1500)
-        assertEquals(
-            StripView("Typing the prompt — 340/1500", null, StripAction.Stop),
-            stripView(HidState.Connected, HidHub.TYPING_PROMPT, false, run = run),
-            "the 'typing' notice would only repeat the line",
-        )
-        assertEquals(StripAction.Stop, stripView(HidState.Unregistered, null, userStopped = true, run = run).action)
-        assertEquals("Not sent: 🙂", stripView(HidState.Connected, "Not sent: 🙂", false, run = run).notice)
-        assertEquals("Stop", StripAction.Stop.label)
     }
 
     @Test

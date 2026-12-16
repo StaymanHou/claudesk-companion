@@ -23,7 +23,7 @@ One interface with **three modes**, switched in one tap:
 1. **Keyboard & mouse mode.** The phone presents itself to the Mac as a Bluetooth keyboard + pointing device (Android's Bluetooth HID-device API), so it works with **no software on the Mac** and **before login**. Typing uses the phone's own keyboard; pointing uses an on-screen laptop-style trackpad with dedicated Left/Right click buttons. Includes a **biometric password key**: the Mac login password is stored on the phone, encrypted and gated behind a fingerprint/face check, and typed as keystrokes at the login or FileVault screen. Includes a **one-press "launch Claudesk"** macro.
 2. **Companion mode** (the core). A Codex-Micro-style control surface for Claudesk:
    - **Agent keys**: one per open workspace, showing the workspace name + its status dot (idle / running / awaiting input / background work, the same states Claudesk's filmstrip shows); press one to bring that workspace to center stage.
-   - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), the result delivered into the focused workspace's Prompt panel.
+   - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), streamed into the focused workspace's Prompt panel as the operator speaks, so they read it on the Mac and correct it by dictating.
    - **Prompt key**: focus the Prompt panel for typed input.
    - **Arrow keys + Enter**: navigate the workspace picker and CC's own option menus (e.g. `AskUserQuestion`).
 3. **Session mode** (later). One workspace's Claude Code session, full-screen on the phone, readable and typeable: "the left panel, as is". Not the right panel (editor/diff/docs).

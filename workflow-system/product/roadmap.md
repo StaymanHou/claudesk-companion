@@ -60,7 +60,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 **Goal:** a Codex-Micro-inspired control surface for Claudesk that works today with **no Claudesk change**, to learn what the button set should be.
 **Deliverables:**
 - Companion mode in the mode switcher: agent keys 1–9 (send ⌘⇧1–9; labelled by slot, no live status yet), a prompt key (⌘⇧O), arrow keys, Enter, Esc.
-- A **dictation key**: phone-side speech-to-text (Pixel recognizer), the text typed over HID into the Prompt panel after focusing it.
+- A **dictation key**: phone-side speech-to-text (Pixel recognizer), **near-streaming**: each finished segment is typed over HID into the Prompt panel as the operator speaks, so they read it on the Mac and correct by dictating; Send stays a separate press. (Revised 2026-12-16, operator: no phone-side draft or Deliver step.)
 - A note of which buttons were used, missed, or never touched over real use.
 **Exit Criteria:** one real working day (or a conference day) driving Claudesk from the phone, prompts entered by dictation, without a headset or physical keyboard.
 
@@ -68,7 +68,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 **Goal:** live status on the agent keys and direct prompt delivery, over a paired, authenticated link to Claudesk.
 **Deliverables:**
 - A `feature-request` to Claudesk's inbox for a companion listener: workspace list + live four-state status stream, focus-a-workspace, deliver-text-to-Prompt-panel, all behind explicit pairing and authentication, never on an open network.
-- Phone side: pairing flow; agent keys showing each open workspace's **name + status dot**, matching Claudesk's filmstrip; press to focus; dictation delivered over the link (HID typing as the fallback when the link is down).
+- Phone side: pairing flow; agent keys showing each open workspace's **name + status dot**, matching Claudesk's filmstrip; press to focus; dictation streamed over the link segment by segment (HID typing as the fallback when the link is down).
 - Transport for the local case (Bluetooth LE alongside HID vs. LAN/hotspot vs. Tailscale-even-locally) is a research/arch decision.
 **Exit Criteria:** a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, and a security check that an unpaired device on the same network cannot reach the listener.
 

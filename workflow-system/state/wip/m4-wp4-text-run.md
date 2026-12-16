@@ -19,8 +19,10 @@ drive_mode: autopilot
 
 The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and type `HidItem.TextRun` on it, at WP1's **0 ms** text pace. The stored-password path (`HidItem.Secret`) must behave exactly as before: same 40 ms pace, zeroing, result types and refusal, and M3's `SecretRunTest` passes without changes. No third-party dependency: the probe this feature depends on (WP1) is complete.
 
+[Updated 2026-12-16: the operator rejected the strip's progress line and Stop at Phase 2's verify-human ("I want a near-streaming experience"; they had said so on 2026-12-15, but it sat in the backlog). M4 dictation is now near-streaming across arch, the WBS, the roadmap, the vision and CLAUDE.md: each dictated **segment** is one short `TextRun`, the operator reads it on the Mac, and Dictate is the one control. So WP4 delivers the run (refusal, cancel for WP5's own use, the drop notice, the paced dry run) with **no progress or Stop UI**; the progress flow and `stopTextRun()` stay as API for WP5.]
+
 **Inputs carried in:**
-- **Backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (high; WP5 decides it).** WP5 may stream finished segments into the Prompt panel instead of delivering the draft once. Then text runs come back-to-back, and a second run arriving while one types is refused (the `visible-block-over-silent-buffer` rule). So WP4 keeps `sendTextRun` cheap and gives each run a result callback, which lets WP5 chain the next segment from the phone side when the previous one finishes. WP4 adds no HID-side queue of runs (no buffering).
+- **Near-streaming (decided; was backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT, resolved 2026-12-16).** Text runs come back-to-back, one per segment, and a second run arriving while one types is refused. So `sendTextRun` stays cheap and each run has a result callback: WP5 chains the next segment from the phone side when the previous one finishes. No HID-side queue of runs (no buffering).
 - **A deviation from WBS 4.3, disclosed here:** the WBS says Stop can only be unit-tested, "because the dry run doesn't type". This plan makes the dry-run text run **walk the same `KeyRun` loop at real timing against a link that sends nothing**, on its own thread. Progress, Stop and the refusal of other input then become observable on the phone with nothing reaching the Mac, so verify-self can drive them. The secret's dry run is unchanged (instant, `HID dry-run: secret: N keys`).
 
 ## Work Tree
@@ -65,60 +67,44 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     — evidence: the Phase 1 build already wrote the unit tests (KeyRunTest 7, TextRunTest 12, 11 HidHubTest cases), and they cover every outcome. Codify added the missing case "during a dry-run text run the trackpad and the password are refused too" (it failed, see Test Triage), fixed `openPointerSink`, and re-ran: `zsh -lc './scripts/verify-auto.sh'` → exit 0, HidHubTest 33/33
     — integration boundary: the hub's existing entry points (`send`, `sendSecret`, `openPointerSink`) are covered through HidHubTest, which calls them directly. HidService's `execTextRun` is Android-bound: no JVM test. Phase 2's on-device driver covers it in the dry run, and a real run comes with WP5's greenlit verify-human
 
-- [ ] Phase 2: progress + Stop in the strip, debug seed, on-device dry-run check  <!-- status: in-progress -->
-  **Relevance check (before Phase 2):**
-  - Requester still needs this: yes — WP5's Deliver builds on it
-  - Requirements unchanged: yes — WBS WP4 / arch unchanged this session
-  - Solution still feasible: yes — Phase 1 landed the hub side; the strip is a small addition
-  - No superior alternative discovered: yes
-  **Verdict:** proceed
+- [ ] Phase 2: run-end notices, debug seed, on-device dry-run check (no progress/Stop UI)  <!-- status: in-progress (back-loop F12 from verify-human, 2026-12-16) -->
+  **Relevance check (before Phase 2):** all four yes (WP5 builds on it; WBS/arch unchanged at the time; feasible; no better alternative). **Verdict:** proceed. **Re-check after the F12 back-loop:** requirements changed (near-streaming), solution still feasible, scope shrinks: proceed with the revised outcomes below.
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, and the new driver passes `scripts/check-adb-input-safety.sh`'s pins (sources `lib-adb-guard.sh`, `guard` before every touch, `dry_tap` only, no `input text` / `keyevent`).
-  - CLI (state-changing, phone: installs the debug APK and turns the debug dry run on, then off on exit): `bash probes/m4wp4/drive-textrun.sh dry` on the unlocked Pixel exits 0 and asserts all of the following.
-    - **Start:** after `am start -f 0x24000000 … --ez hidDryRun true --ei textRunDemo 1500`, `adb logcat -d -s 'Companion:*'` (marked by the phone's clock) shows `HID dry-run: text: 1500 keys`.
-    - **Progress:** a `uiautomator dump` taken mid-run shows a strip node matching `Typing the prompt — \d+/1500` and a clickable `Stop`. A second dump shows a higher count.
-    - **Refusal:** while the run types, a `dry_tap` on a Companion key logs `HID input refused (typing the prompt`, and no `HID dry-run: 1 items` line appears for it.
-    - **Stop:** `dry_tap` on `Stop` logs `HID dry-run: text: stopped n/1500` with 0 < n < 1500. The next dump has no `Typing the prompt` node and no `Stop`.
-    - **Full run:** a second seed of 200 runs to `HID dry-run: text: typed 200/200`.
-    - **Hygiene:** no logcat line contains the seeded text (the driver greps for a marker word that only the seed contains).
-  - CLI: `./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Typing the prompt"` passes, run while a seeded run is mid-way: the strip's progress row and Stop sit inside the safe area.
-  - CLI: `bash probes/test-check-probes.sh` passes, including a `probes/m4wp4/test-drive-textrun.sh` self-test (stub `adb`: refuses the release package, aborts when the start line is missing).
+  - CLI (state-changing, phone: installs the debug APK, turns the debug dry run on, then off on exit): `bash probes/m4wp4/drive-textrun.sh dry com.claudesk.companion.debug <out>` on the unlocked Pixel exits 0, asserting:
+    - **Start:** `HID dry-run: text: 600 keys` after the `--ez hidDryRun true --ei textRunDemo 600` start;
+    - **No progress UI:** mid-run, no `Typing the prompt — n/N` node and no `Stop` on screen;
+    - **Refusal:** a `dry_tap` on Workspace 1 mid-run logs `HID input refused (typing the prompt` and no dry-run send; the strip shows `Typing the prompt — nothing else sent`;
+    - **Ends by itself:** `HID dry-run: text: typed 600/600`, then the "typing" notice is gone;
+    - **Input flows again:** Workspace 1 then logs one dry-run send;
+    - **Hygiene:** no log line holds the seed's marker word.
+  - CLI: `bash probes/test-check-probes.sh` passes, including `probes/m4wp4/test-drive-textrun.sh` (release app refused before any adb call; every seed with the dry run on; no raw input; exit trap turns the dry run off).
+  - CLI: unit tests: StripViewTest (Off keeps a run's stop/drop notice, and only that) and HidHubTest (stop/drop notices with counts, cleared by the next key or gesture; a full run clears the typing notice).
   **Alignment questions:**
-  - Strip copy and placement in action: `Typing the prompt — 340/1500` with **Stop** on the strip's button slot (the screenshot is captured mid-run). Is this where you want progress and Stop while a prompt types?
-  - (decision) What a stopped run leaves on the strip. My default: a notice `Stopped after N of M keys — the rest wasn't sent`, cleared by the next input. A drop reads `Link dropped after N of M keys — the rest wasn't sent`. Build note: "keys", not "characters", because an Option-layer character (é) takes two keys, so a count of characters would be wrong.
-  - [x] P2.1 `ConnectionStrip`: while `HidHub.textRun` is non-null, show `Typing the prompt — n/N` and a **Stop** button (`HidHub.stopTextRun()`), in place of the contextual button. On finish, show the stopped / dropped notice. Repeat `HidHub.DRY_RUN_BANNER` as before.  <!-- status: done -->
-  - [x] P2.2 Debug seed `--ei textRunDemo N` in `src/debug` (`CompanionDebugExtras`; the release twin does nothing): builds N characters of generated ASCII text containing a marker word, and calls `HidHub.sendTextRun`.  <!-- status: done -->
-  - [x] P2.3 `probes/m4wp4/drive-textrun.sh dry`: debug app only, banner-gated, phone-clock log marks, mid-run assertions from `adb logcat -d`, `install_if_changed` with a timeout. Plus `test-drive-textrun.sh`, wired into `probes/test-check-probes.sh`, and the Stop / Companion labels in the input-safety pin list if they need it.  <!-- status: done -->
-  - [x] verify-auto  <!-- status: done -->
-    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, unit tests, assembleDebug, manifest guard OK, input-safety pins: 9 scripts, 7 HID-button scripts, OK, so the new driver passes the pins)
-    — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (includes the new `m4wp4: test-drive-textrun.sh`, 15/15: progress parser, release app refused before any adb call, every seed with `--ez hidDryRun true`, no raw input, exit trap turns the dry run off)
-    — evidence: StripViewTest 10/10 (new: count + Stop over every state, typing notice not repeated), HidHubTest 36/36 (new: 1 Hz count with the last key always shown, stop/drop notices with counts cleared by the next key or gesture, full run clears the typing notice, a newer notice left alone)
-    — evidence: `bash -n drive-textrun.sh`, `py_compile strip_text.py`, `compileReleaseKotlin` (the release twin of the debug extras) → all exit 0
-  - [x] verify-self  <!-- status: done (run 1: 3/4 PASS, the post-Stop notice missing in the Off state → in-place fix; run 2, fresh runner: all PASS) -->
-    - [x] gate + input-safety pins — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `check-adb-input-safety: 9 input-sending script(s) checked, 7 HID-button script(s) / OK`
-    - [x] device driver (state-changing, phone, dry run) — evidence: `bash probes/m4wp4/drive-textrun.sh dry com.claudesk.companion.debug …/textrun2` → exit 0, `0 failure(s)`. Start `HID dry-run: text: 1500 keys`; progress `Typing the prompt — 123/1500` → 484, with Stop; Workspace 1 mid-run → `HID input refused (typing the prompt, 1 items)` + `companion key=agent1 refused`, no dry-run send; Stop → `HID dry-run: text: stopped 1126/1500`; after Stop, no progress line and no Stop, and the notice `Stopped after 1126 of 1500 keys — the rest wasn't sent`; full run `typed 200/200`; the marker word appears in none of the 14 log lines
-    - [x] safe area mid-run — evidence: the driver's `check-ui-safe-area.sh` → `checked 94 node(s) … against safe area y 121-2337 (screen 1080x2400) / OK`
-    - [x] guard self-tests — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (includes m4wp4 15/15; the driver returns before any tap when the start line is missing, `dry()`'s seed check)
-    - [x] align: strip copy and placement mid-run — evidence: `/private/tmp/claude-501/s/544806880951/scratchpad/textrun2/strip-midrun.png` (`Typing the prompt — 203/1500` · Stop · Mac, in the strip under Dictate)
-    - [x] align (decision): stop notice — evidence: `/private/tmp/claude-501/s/544806880951/scratchpad/textrun2/strip-after-stop.png` (`Off — keyboard link stopped` / `Stopped after 1126 of 1500 keys — the rest wasn't sent` · Connect · Mac)
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - none (the visible behaviour is the existing refusal notice; WP5's verify-human judges the streaming feel)
+  - [x] P2.1 Strip: ~~progress line + Stop~~ **removed after the F12 back-loop** (operator, 2026-12-16: near-streaming). Kept: the run-end notices (`Stopped/Link dropped after N of M keys — the rest wasn't sent`), cleared by the next input, and kept in the Off state (`HidHub.isRunEndNotice`; a Disconnect mid-segment cuts the run).  <!-- status: done -->
+  - [x] P2.2 Debug seed `--ei textRunDemo N` in `src/debug` (`CompanionDebugExtras`; the release twin does nothing): N characters of generated ASCII with a marker word, dry run only (refused and logged otherwise), consumed from the intent.  <!-- status: done -->
+  - [x] P2.3 `probes/m4wp4/drive-textrun.sh dry` (revised for near-streaming) + `test-drive-textrun.sh`, wired into `probes/test-check-probes.sh`.  <!-- status: done -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED (re-run after the back-loop) -->
+  - [ ] verify-self  <!-- status: NOT-STARTED (re-run after the back-loop) -->
+  - [ ] verify-human  <!-- status: re-entry -->
+    - [x] P2.verify-human.1: strip copy + placement of progress and Stop — **rejected** (operator, 2026-12-16): no progress, no Stop; near-streaming. Resolved by removing them (P2.1) and revising arch/WBS/roadmap/vision/CLAUDE.md.
+    - [x] P2.verify-human.2: (decision) the stop/drop notice — superseded with .1. The drop notice stays (a link drop mid-segment is real); "Stopped …" fires only if WP5 cancels a run.
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  **History (first Phase 2 pass, before the back-loop):** verify-auto green (e8e25af); verify-self run 1 found the Off state hid the stop notice → in-place fix (aa677cd); run 2 all PASS, with screenshots of the progress line and Stop that the operator then rejected.
 
 **Out of scope:**
 - `ClaudeskActions.deliverText` and the Deliver key are WP5's, built on `sendTextRun`.
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
+- Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto (re-run after the F12 back-loop)
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-codify, then ship
+- **Unvisited:** Phase 2 verify-self → verify-human (re-entry) → verify-codify, then ship
 - **Open discoveries:** none
-- **Build notes (Phase 2):**
-  - The strip's count moves at most once a second (`HidHub.PROGRESS_EVERY_MS`) and always on the last key. At 40 updates a second the screen would never go idle for a `uiautomator dump`, and the operator gains nothing from it.
-  - The run-end notice is cleared by the next key or trackpad gesture, or by a new run; a newer notice is left alone.
-  - The driver doesn't install the APK itself, matching the m4wp3 driver: it needs the debug build installed (`./gradlew installDebug` ran first, as the outcome declares). The plan's `install_if_changed` was dropped.
-  - The safe-area check runs inside the driver, mid-run, with "Stop" as the expected text.
+- **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
 
 ## Test Triage — HidHubTest "during a dry-run text run the trackpad and the password are refused too"

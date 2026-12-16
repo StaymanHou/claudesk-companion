@@ -192,7 +192,7 @@ object HidHub {
 
     private val _textRun = MutableStateFlow<TextRunProgress?>(null)
 
-    /** The text run typing now, for the strip's progress and Stop (M4 WP4); null when none. */
+    /** The text run typing now and its count (M4 WP4), for Dictation's own use; null when none. No screen shows it. */
     val textRun: StateFlow<TextRunProgress?> = _textRun.asStateFlow()
 
     /** Debug dry run only: the dry-run text run's sleeps (real time on the phone); tests swap it. */
@@ -248,8 +248,8 @@ object HidHub {
             return
         }
         // Hooks go on only once the run owns the slot, so a refused run can't clear another run's progress.
-        // The strip's count moves at most once a second (and on the last key): a 40-per-second recomposition
-        // buys the operator nothing and keeps the screen from ever going idle for a UI dump.
+        // The count moves at most once a second (and on the last key): no screen shows it (near-streaming: the
+        // operator reads the text on the Mac), and a 40-per-second flow would keep any future view from idling.
         var shownAt = nowMs()
         run.onProgress = { n ->
             val now = nowMs()
@@ -325,7 +325,10 @@ object HidHub {
         runEndNotice = null
     }
 
-    /** Stop the text run typing now, before its next key (the strip's Stop). Does nothing when none types. */
+    /**
+     * Stop the text run typing now, before its next key. For Dictation's own use (there is no Stop button:
+     * near-streaming, operator 2026-12-16). Does nothing when none types.
+     */
     fun stopTextRun() {
         val run = busy() as? HidItem.TextRun ?: return
         log("HID text: stop requested")
@@ -541,9 +544,6 @@ object HidHub {
     const val TYPING_PASSWORD = "Typing the password — nothing else sent"
     const val TYPING_PROMPT = "Typing the prompt — nothing else sent"
 
-    /** The strip's line while a text run types: keys typed so far, of all (M4 WP4). */
-    fun typingProgress(p: TextRunProgress): String = "Typing the prompt — ${p.typed}/${p.total}"
-
     fun stoppedNotice(
         sent: Int,
         total: Int,
@@ -557,7 +557,7 @@ object HidHub {
     /** Whether [n] is a text run's stop/drop notice (the strip keeps it even when the link is Off). */
     fun isRunEndNotice(n: String): Boolean = n.startsWith("Stopped after ") || n.startsWith("Link dropped after ")
 
-    /** How often the strip's count may move while a text run types. */
+    /** How often [textRun]'s count may move while a text run types. */
     const val PROGRESS_EVERY_MS = 1_000L
 
     private const val SECRET_MS_PER_KEY = 200L

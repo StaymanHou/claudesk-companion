@@ -15,6 +15,7 @@
 - **Backlog resolved:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS — the adb guard now pauses heads-up pop-ups during a run (restored after) and refuses a tap point another app covers, pinned and self-tested.
 - **Backlog resolved:** SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS — Companion mode's shortcut row ships ⌘Tab, ⌘Space, Mission Control, ⌘C, ⌘V and ⌘Z as one-tap keys.
 - **Milestone:** WP3: Companion mode — keys and `HidClaudeskActions`
+- **Backlog resolved:** SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT — M4 dictation is now near-streaming in arch, the WBS, the roadmap, the vision and CLAUDE.md (each finished segment typed into the Prompt panel as the operator speaks; no phone draft, Deliver or Stop button).
 
 ## 2026-12-15
 
