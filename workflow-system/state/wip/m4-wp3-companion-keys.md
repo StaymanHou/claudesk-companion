@@ -320,6 +320,9 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - [x] P2.vs.8 (P2.5) swipe re-check: 150 dp → two one-chord sends (⌘↵, ⌘⇧K) + `companion key=send`; short / tap / tuned threshold as before  <!-- status: PASS -->
       — evidence: `bash probes/m4wp3/drive-companion.sh swipe com.claudesk.companion.debug tmp/m4wp3-p25v/drive` → exit 0, 0 failures; swipe-150.log two "HID dry-run: 1 items (keys=0 chords=1 …)" lines then "companion key=send"; HidClaudeskActionsTest "showDocs is cmd shift K", CompanionControllerTest calls [sendPrompt, showDocs, sendPrompt] (Docs skipped after a refused send); crash buffer empty; heads-up 1/1
     - [x] align: Send, then Docs — two chords per send in the dry run; the Docs tab on the real Mac is the operator's to see  <!-- status: CAPTURED -->
+    - [x] P2.vs.9 after F12 (strip off): `drive-companion.sh all` → exit 0, 41/41 (keys 29/29; swipe incl. two chords; scroll "skipped"; mode; disabled); no "Scroll strip" node; "Type 1" / "Arrow left" at x 42 px (16 dp padding); safe area 93 nodes OK; crash buffer empty; heads-up 1/1  <!-- status: PASS -->
+      — evidence: tmp/m4wp3-p2f/drive.log "drive-companion all: 0 failure(s)"; tmp/m4wp3-p2f/ui.xml; tmp/m4wp3-p2f/safe-area.log
+    - [x] align: the screen without the strip — tmp/m4wp3-p2f/companion.png (keys span 42–1038 px; no clipped text)  <!-- status: CAPTURED -->
     - [x] P2.vs.1 gate + SendSwipe / PointerHoming / scroll-session tests  <!-- status: PASS (plan text drift on the nudge target fixed: see the outcome) -->
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; SendSwipeTest 7/7, PointerHomingTest 9/9, HidClaudeskActionsTest 20/20, CompanionControllerTest 9/9; cancel sends nothing by construction (`SendSwipe` decides only in `release()`; `DictateSendKey` acts only on a non-null `end`)
     - [x] P2.vs.2 swipe: 150 dp → send + one chord; 75 dp → sendShort, nothing; tap → dictate unavailable; sendSwipeDp 60 → 75 dp sends  <!-- status: PASS -->
@@ -368,7 +371,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self (after the F12 back-loop)
+- **Path:** Feature > Phase 2 > verify-human (re-entry: P2.verify-human.2)
 - **Active scope:** strip hidden (`CompanionTuning.SCROLL_STRIP = false`), default inset 0, keys take the width; driver `scroll` skips while off; spec + backlog updated (deferred to M5). Next: verify-auto → verify-self (`drive-companion.sh all` + safe area + screenshot) → verify-human re-entry (P2.verify-human.2 only)
 - **Blocked:** none
 - **Unvisited:** Phase 2 verify-auto, verify-self, verify-human (re-entry: P2.verify-human.2 only), verify-codify; **PAUSE before Phase 3** (operator, 2026-12-16: "plz pause right before you'd start phase 3"); Phase 3 (usage record); ship, review-quality, finalize
