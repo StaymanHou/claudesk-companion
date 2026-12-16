@@ -309,7 +309,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [x] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: done -->
   - [x] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: done -->
   - [x] P2.4 Driver: `drive-companion.sh swipe|scroll` (`dry_drag`; durations asserted from app-logged values, never host sleeps)  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-16 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`; SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 20 incl. the scroll session, CompanionControllerTest 9, DriverKeyTableTest 2; manifest 8 permissions; pins OK)
+    — evidence: `zsh -lc './gradlew assembleRelease'` → BUILD SUCCESSFUL (the src/release no-op `CompanionDebugExtras` compiles)
+    — evidence: `bash probes/m4wp3/test-drive-companion.sh` → 37 passed (node_box incl. "a layout container is not the control"); `bash -n probes/m4wp3/drive-companion.sh` → ok
   - [ ] verify-self  <!-- status: NOT-STARTED -->
     - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -341,8 +344,8 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto (P2.1–P2.4 built; gate green; device: `drive-companion.sh swipe` 5/5 and `scroll` 5/5 in the dry run; the flush strip scrolled from inside the back-gesture zone with no back gesture)
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self (P2.1–P2.4 built; gate green; device: `drive-companion.sh swipe` 5/5 and `scroll` 5/5 in the dry run; the flush strip scrolled from inside the back-gesture zone with no back gesture)
 - **Blocked:** none
 - **Unvisited:** Phase 2 verify-self, verify-human, verify-codify; Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
