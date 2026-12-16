@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** spec
+**State:** plan (complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -187,13 +187,123 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 9. The haptic is played by the UI on the press (accepted vs refused), which needs to know the outcome. So `ClaudeskActions` calls report whether the press was sent or refused (e.g. a small sealed `Press` result). Plan's detail.
 
 ## Work Tree
-<!-- Written by /feature-plan. -->
+
+- [ ] Phase 1: Companion mode, `ClaudeskActions` and the keys  <!-- status: NOT-STARTED -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests pin `HidClaudeskActions`:
+    - ⌘⇧1–9 → Chord(GUI|SHIFT, 1–9); 0 and 10 → no item;
+    - ⌘⇧O; ⌘↵;
+    - each token's `KeyMapper` key (`A` = Shift+a);
+    - ⏎, the arrows, Esc;
+    - the six shortcut chords (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z);
+    - a refused press (secret typing) returns `Refused` and sends nothing.
+    
+    The merged-manifest guard passes (no `VIBRATE`).
+  - CLI (state-changing, debug app on the Pixel, dry run only): `probes/m4wp3/drive-companion.sh dry com.claudesk.companion.debug` exits 0. Through banner-gated `dry_tap`, every key logs its press, and the dry-run summary follows it:
+    - `companion key=agent1`…`agent9`, then `HID dry-run: 1 items (keys=0 chords=1 …)`;
+    - `tok1`…`tok5`, `tokA`…`tokC`, then `keys=1`;
+    - `enter`, `up` `down` `left` `right`, `esc`, then `keys=1`;
+    - each shortcut, then `chords=1`.
+    
+    Assertions read `adb logcat -d` from a clock-based mark.
+  - CLI (debug app, `--ez hidDryRun false --ez hidDisconnect true`): a `uiautomator dump` shows every Companion key `enabled="false"`.
+  - CLI: `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Companion"` exits 0 with Companion mode in front.
+  - CLI: after the driver selects Companion and `relaunch`es the app (clear-task), the dump shows the Companion segment selected (mode memory).
+  - Console: the run has no `AndroidRuntime` FATAL in logcat.
+  **Alignment questions:**
+  - The layout in your hand (v4 shape, minus the swipe and scroll, which come in Phase 2): key sizes, spacing, Esc up top. Still what you want?
+  - Agent tiles with no numbers, only position (v2 A) and the "last sent" outline: does the outline help, or is it noise?
+  - Shortcut set in action (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap?
+  - Haptics: does a press feel distinct from a refused press?
+  - [ ] P1.1 `Mode.Companion` + `CompanionSettings.lastMode` (DataStore; `CompanionApp` reads and writes it; `Mode.fromName`'s production caller)  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 `companion/ClaudeskActions` (interface) + `HidClaudeskActions` (pure item sequences) + a `Press` result (`Sent` / `Refused` / `NotReady`). `HidHub` gains a send that reports refusal (secret typing) instead of only setting the notice  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 `ui/companion/`:
+    - `CompanionMode`, the screen;
+    - `ShortcutRow` (Esc + 6 chords + ⋯ placeholder);
+    - `AgentTiles` (5 + 4, `contentDescription` "Workspace N", last-sent outline);
+    - `TypingKeys` (1–5 / A B C ⏎);
+    - `ArrowKeys` (← → two rows tall, `KeyRepeat.during` with its `finally`);
+    - the Dictate/Send key as a placeholder (a tap shows "Dictation comes in WP5"; no swipe yet);
+    - a scroll-strip placeholder slot.
+    
+    Gating via `controlsEnabled`. Haptics `VirtualKey` / `Reject`. Each press logs `companion key=<name>` (names only)  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 `probes/m4wp3/drive-companion.sh dry|disabled|mode` (sources `lib-adb-guard.sh`; `dry_tap` only; clock-based log marks) + its offline self-test; `check-adb-input-safety.sh` pins it  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+    - [ ] In `../claudesk-scratch`: agent tiles 1, 2, 3 promote the matching filmstrip tiles  <!-- status: NOT-STARTED -->
+    - [ ] Right after an agent tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`  <!-- status: NOT-STARTED -->
+    - [ ] Shortcuts do what they say (⌘Tab, ⌘Space, ⌃↑ at least)  <!-- status: NOT-STARTED -->
+    - [ ] Layout and haptics feel (Alignment questions above)  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0, with new unit tests:
+    - `SendSwipe` (pure):
+      - fill = travel / threshold, clamped;
+      - the threshold crossed once (the tick);
+      - release past it → `Send`, release short → `Short`;
+      - cancel → nothing;
+      - movement under touch slop → `Tap`.
+    - `PointerHoming` (pure):
+      - the home burst is enough −127/−127 reports to pin any display up to 8K in the top-left corner;
+      - the nudge is small paced steps summing to the target, aimed at (¼ w, 40 % h) of 1920×1080;
+      - no report has buttons.
+    - `HidClaudeskActions.scroll`: home + nudge happen once per gesture, before the first wheel report.
+  - CLI (state-changing, debug app on the Pixel, dry run only): `probes/m4wp3/drive-companion.sh swipe` exits 0, using `dry_drag` on the Dictate/Send key:
+    - a long swipe logs `companion key=send` then `HID dry-run: 1 items (keys=0 chords=1 …)`;
+    - a short swipe logs `companion key=sendShort` and no dry-run send;
+    - a tap logs the WP5 hint, not a send;
+    - after `--ei sendSwipeDp 60` (a debug extra in `src/debug`), a 70 dp swipe sends.
+  - CLI (state-changing, debug app, dry run only): `probes/m4wp3/drive-companion.sh scroll` exits 0. A `dry_drag` down the strip logs one `companion key=scroll` and one pointer-gesture summary whose first reports are the home burst, then the nudge, then non-zero wheel.
+  - CLI: the strip's bounds in the dump lie outside `dumpsys window` `systemGestures` (left), or the app logs that it sets `systemGestureExclusion` on it.
+  - CLI: `check-ui-safe-area.sh` still exits 0.
+  **Alignment questions:**
+  - Swipe-to-send threshold by feel: try `sendSwipeDp` 60 / 100 / 140 on the live Mac (a typed draft in `../claudesk-scratch`). Which feels right? It becomes the constant.
+  - The drag fill: clear enough while your eyes are on the Mac (with the threshold tick)?
+  - The scroll strip in action: the Mac pointer jumps to the left panel at each scroll start. OK, or distracting?
+  - (decision) Strip speed: one wheel notch per 16 dp (M2's two-finger scroll). Too fast or too slow for reading CC output?
+  - [ ] P2.1 `SendSwipe` (pure state machine) + the Dictate/Send key's drag fill, tick (`GestureThresholdActivate`), `Confirm` on send, spring-back, `finally` reset; usage names `send` / `sendShort`  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 Driver: `drive-companion.sh swipe|scroll` (`dry_drag`; durations asserted from app-logged values, never host sleeps)  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+    - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+    - [ ] Swipe-to-send on a typed draft in `../claudesk-scratch`: sends past the threshold, nothing when short, nothing with the thumb resting; pick the threshold  <!-- status: NOT-STARTED -->
+    - [ ] Scroll strip: with the caret in the Prompt editor and the pointer anywhere, the strip scrolls CC's output  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 3: The usage record  <!-- status: NOT-STARTED; depends on Phase 2 -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0, with new unit tests:
+    - `UsageCounts` (pure): increment, every name present with zeros, refused not counted;
+    - the Copy text: one `name count` line per key, in screen order, zeros included.
+  - CLI (state-changing, debug app, dry run only): `probes/m4wp3/drive-companion.sh usage` exits 0:
+    - it reads the Usage sheet's counts (⋯ → Usage; the sheet repeats `DRY_RUN_BANNER`);
+    - it taps `agent2` twice and `tokA` once;
+    - it reopens the sheet and asserts +2 / +1, others unchanged.
+  - CLI: after `relaunch`, the counts persist (DataStore).
+  - CLI: the debug app's Copy puts the table on the clipboard; the driver confirms the sheet logs `companion usage copied lines=N` (a count, never the content).
+  **Alignment questions:**
+  - The Usage sheet: does it show what you'll want to read after the dogfood day?
+  - Refused presses not counted (spec Assumed 1): still right now you see the counts?
+  - [ ] P3.1 `UsageCounts` (pure) + DataStore persistence in `CompanionSettings`, counted on every `Sent` press  <!-- status: NOT-STARTED -->
+  - [ ] P3.2 ⋯ menu → `UsageSheet` (counts, zeros included, Copy; repeats `DRY_RUN_BANNER`)  <!-- status: NOT-STARTED -->
+  - [ ] P3.3 Driver: `drive-companion.sh usage`  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+    - [ ] Open ⋯ → Usage after some real presses; Copy and paste it somewhere  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > spec
-- **Active scope:** spec complete → feature-plan
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (Mode.Companion + lastMode)
 - **Blocked:** none
-- **Unvisited:** feature-plan, build/verify phases, ship, review-quality, finalize
+- **Unvisited:** Phase 2 (swipe-to-send + scroll strip), Phase 3 (usage record), ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
