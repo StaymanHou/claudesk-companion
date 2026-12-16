@@ -260,11 +260,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
       — re-verify: screenshot tmp/m4wp3-p1/top-rev.png: "Esc ⌘Tab ⌘Space ⌃↑ ⌘C ⌘V ⌘Z ⋯", all whole (weights by label length, 12 sp)
     - [x] align: layout / last-sent outline / shortcut set — evidence: tmp/m4wp3-p1/companion.png (tile 9 outlined after pressing 1–9; ⌘Space clipped)  <!-- status: CAPTURED -->
     - [x] align: haptics — evidence: undrivable (feel in the hand); code path `feel(haptic, Press)`  <!-- status: CAPTURED -->
-  - [ ] verify-human  <!-- status: in-progress (presented 2026-12-16) -->
-    - [ ] P1.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app with the link): agent tiles 1–3 promote the matching filmstrip tiles; right after a tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`; ⌘Tab / ⌘Space / ⌃↑ do what they say; a press refused while no link is up feels different. (kind a + d: types on the shared Mac, haptics are feel)  <!-- status: NOT-STARTED -->
-    - [ ] P1.verify-human.2 Layout in the hand (evidence tmp/m4wp3-p1b/companion.png): key sizes, spacing, Esc up top, the Dictate placeholder ("Dictation comes with WP5" on tap, spec Assumed 6), the shortcut row's narrow keys (Esc ~40 dp wide; Compose widens its touch target to 48 dp). Still what you want? (kind a/b)  <!-- status: NOT-STARTED -->
-    - [ ] P1.verify-human.3 Agent tiles without numbers (v2 A) + the "last sent" outline (tile 9 in the screenshot): helps, or noise? (kind a)  <!-- status: NOT-STARTED -->
-    - [ ] P1.verify-human.4 Shortcut set (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap? (kind a)  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-16 (F13); operator asked why the scroll strip has a left margin: intentional (Android back-gesture zone, 30 dp), moved to Phase 2 as a decision -->
+    - [x] P1.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app with the link): agent tiles 1–3 promote the matching filmstrip tiles; right after a tile, `1` / `A` / ↑↓ + ⏎ answer an `AskUserQuestion`; ⌘Tab / ⌘Space / ⌃↑ do what they say; a press refused while no link is up feels different. (kind a + d: types on the shared Mac, haptics are feel)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
+    - [x] P1.verify-human.2 Layout in the hand (evidence tmp/m4wp3-p1b/companion.png): key sizes, spacing, Esc up top, the Dictate placeholder ("Dictation comes with WP5" on tap, spec Assumed 6), the shortcut row's narrow keys (Esc ~40 dp wide; Compose widens its touch target to 48 dp). Still what you want? (kind a/b)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
+    - [x] P1.verify-human.3 Agent tiles without numbers (v2 A) + the "last sent" outline (tile 9 in the screenshot): helps, or noise? (kind a)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
+    - [x] P1.verify-human.4 Shortcut set (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z): any to swap? (kind a)  <!-- status: ok (operator 2026-12-16: "all good for now") -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: NOT-STARTED; depends on Phase 1 -->
@@ -288,12 +288,14 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - after `--ei sendSwipeDp 60` (a debug extra in `src/debug`), a 70 dp swipe sends.
   - CLI (state-changing, debug app, dry run only): `probes/m4wp3/drive-companion.sh scroll` exits 0. A `dry_drag` down the strip logs one `companion key=scroll` and one pointer-gesture summary whose first reports are the home burst, then the nudge, then non-zero wheel.
   - CLI: the strip's bounds in the dump lie outside `dumpsys window` `systemGestures` (left), or the app logs that it sets `systemGestureExclusion` on it.
+  - CLI (state-changing, debug app, dry run only): a `dry_drag` down the strip starting inside the 30 dp edge zone (debug variant flush with the padding) and one starting outside it: each logs one `companion key=scroll`, and the app never leaves the front (no back navigation) — evidence for the margin decision.
   - CLI: `check-ui-safe-area.sh` still exits 0.
   **Alignment questions:**
   - Swipe-to-send threshold by feel: try `sendSwipeDp` 60 / 100 / 140 on the live Mac (a typed draft in `../claudesk-scratch`). Which feels right? It becomes the constant.
   - The drag fill: clear enough while your eyes are on the Mac (with the threshold tick)?
   - The scroll strip in action: the Mac pointer jumps to the left panel at each scroll start. OK, or distracting?
   - (decision) Strip speed: one wheel notch per 16 dp (M2's two-finger scroll). Too fast or too slow for reading CC output?
+  - (decision) The strip's left margin (operator, Phase 1 verify-human: "why the margin to the left of the scroll strip?"). It's the 30 dp back-gesture zone (16 dp padding + 14 dp inset). Options: keep the inset; or flush with the 16 dp padding + `systemGestureExclusion` on the strip (Android honours ≤ 200 dp per edge, the strip is ~380 dp tall). verify-self drags at both insets and logs any back gesture; the operator tries both by feel.
   - [ ] P2.1 `SendSwipe` (pure state machine) + the Dictate/Send key's drag fill, tick (`GestureThresholdActivate`), `Confirm` on send, spring-back, `finally` reset; usage names `send` / `sendShort`  <!-- status: NOT-STARTED -->
   - [ ] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: NOT-STARTED -->
   - [ ] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: NOT-STARTED -->
@@ -330,8 +332,8 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** Phase 1 verify-human (scratch-workspace checks + alignment questions)
+- **Path:** Feature > Phase 1 > verify-codify
+- **Active scope:** Phase 1 verify-codify
 - **Blocked:** none
 - **Unvisited:** Phase 1 verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh this back-loop; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
