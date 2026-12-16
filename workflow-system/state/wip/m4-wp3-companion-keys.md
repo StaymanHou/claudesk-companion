@@ -314,6 +314,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`; SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 20 incl. the scroll session, CompanionControllerTest 9, DriverKeyTableTest 2; manifest 8 permissions; pins OK)
     — evidence: `zsh -lc './gradlew assembleRelease'` → BUILD SUCCESSFUL (the src/release no-op `CompanionDebugExtras` compiles)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → 37 passed (node_box incl. "a layout container is not the control"); `bash -n probes/m4wp3/drive-companion.sh` → ok
+    — after the F12 back-loop (strip off, 2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0; `./gradlew assembleRelease` → BUILD SUCCESSFUL; `test-drive-companion.sh` → 40 passed; `bash -n drive-companion.sh` → ok; the strip renders only `if (CompanionTuning.SCROLL_STRIP)` (false)
     — after P2.5 (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (HidClaudeskActionsTest 21 incl. "showDocs is cmd shift K"; CompanionControllerTest 9 incl. Docs only after a sent prompt); `test-drive-companion.sh` → 40 passed (chord2); `test-check-adb-input-safety.sh` → 102 passed (relaunch focus must hold)
   - [x] verify-self  <!-- status: done 2026-12-16 (P2.1–P2.4 full run + P2.5 scoped re-check) -->
     - [x] P2.vs.8 (P2.5) swipe re-check: 150 dp → two one-chord sends (⌘↵, ⌘⇧K) + `companion key=send`; short / tap / tuned threshold as before  <!-- status: PASS -->
@@ -367,7 +368,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto (after the F12 back-loop)
+- **Path:** Feature > Phase 2 > verify-self (after the F12 back-loop)
 - **Active scope:** strip hidden (`CompanionTuning.SCROLL_STRIP = false`), default inset 0, keys take the width; driver `scroll` skips while off; spec + backlog updated (deferred to M5). Next: verify-auto → verify-self (`drive-companion.sh all` + safe area + screenshot) → verify-human re-entry (P2.verify-human.2 only)
 - **Blocked:** none
 - **Unvisited:** Phase 2 verify-auto, verify-self, verify-human (re-entry: P2.verify-human.2 only), verify-codify; **PAUSE before Phase 3** (operator, 2026-12-16: "plz pause right before you'd start phase 3"); Phase 3 (usage record); ship, review-quality, finalize
