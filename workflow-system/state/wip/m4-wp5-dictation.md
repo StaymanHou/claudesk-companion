@@ -243,7 +243,13 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     - [x] align: disabled keys while dictating — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/listening.png vs /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (Esc/⌘Tab/⌘Space/⌃↑ dimmed; agent tiles are blank, so their dimming is hard to see)
     - [x] align: Send refused until stop — evidence: drv/all.log "companion key=send refused", then "companion key=send" once idle
     - [x] align: show-not-retry after a drop — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/drop-keyfull.png (key) and /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (full screen, strip "Link dropped after 61 of 123 keys — the rest wasn't sent")
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: in-progress -->
+    - [ ] P2.verify-human.1 happy path on the real Mac in ../claudesk-scratch (first tap's mic dialog; long prompt with pauses; segments near-streaming, spacing; correct by dictating; `1` and ⏎ between sentences; stop; swipe up to send; haptics) — also WP4's greenlit real run  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.2 the key face while dictating readable at a glance (Assumed 7)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.3 focus-moving keys disabled while dictating — still what you want? (AC 8 / Assumed 1)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.4 swipe-to-send refused until you stop — still what you want? (AC 9 / Assumed 3)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.5 "Not typed — say it again:" after a drop, no retry — still what you want? (AC 10 / Assumed 2)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.6 (decision) accept the evidence gap: "N waiting" never caught on the face on the device (log + unit tests only)  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Build notes (Phase 1)
