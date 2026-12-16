@@ -12,6 +12,7 @@ enum class Mode(
     Companion("Companion"),
     ;
 
+    // Named, because an unnamed companion object is called `Companion` and would clash with the entry above.
     companion object Lookup {
         val DEFAULT: Mode = KeyboardMouse
 

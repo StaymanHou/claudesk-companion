@@ -561,3 +561,41 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
+
+# m4-wp3-companion-keys — 2026-12-16
+
+## SURFACE-2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER
+- **Source:** feature:review-quality (ship 246a76d)
+- **Severity:** MINOR
+- **Location:** scripts/lib-adb-guard.sh:54-80 (`_popups_hold` / `_popups_release`)
+- **Summary:** The heads-up pop-up restore is chained by `eval`-ing `trap -p EXIT`, and re-chained only on the next `guard` call. A driver that sets its own EXIT trap after its last `guard` overwrites the restore. Latent: every current driver sets its trap first.
+- **Why it matters:** the failure is silent and changes a global phone setting (heads-up notifications stay off); the self-test doesn't cover "trap set after the final guard".
+- **Suggested action:** restore from the lib's own trap helper that drivers call instead of `trap … EXIT`, or have the self-test pin "trap set after the last guard" as a refused shape.
+- **Priority:** low
+
+## SURFACE-2026-12-16-QUALITY-SENDOUTCOME-SENT-TEST-ONLY
+- **Source:** feature:review-quality (ship 246a76d)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidHub.kt:379
+- **Summary:** `SendOutcome.sent` is used only by `HidHubTest`; production (`HidClaudeskActions.sendOrNot`) maps each outcome explicitly.
+- **Why it matters:** a second definition of "sent" that can drift from `Press.sent`.
+- **Suggested action:** drop it and assert the outcome directly in `HidHubTest`, or use it in `sendOrNot`.
+- **Priority:** low
+
+## SURFACE-2026-12-16-QUALITY-WORKSPACE-FROM-ORDINAL
+- **Source:** feature:review-quality (ship 246a76d)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/companion/CompanionKeys.kt:58
+- **Summary:** `CompanionKey.workspace` is derived from `ordinal <= Agent9.ordinal`, so reordering the enum (e.g. shortcuts first, to match the screen) would silently change which ⌘⇧N each agent key sends.
+- **Why it matters:** an order-dependent mapping on the keys that switch workspaces; `DriverKeyTableTest` would catch a reorder only through keys.tsv's order.
+- **Suggested action:** an explicit `workspace` constructor field (0 for non-agent keys).
+- **Priority:** low
+
+## SURFACE-2026-12-16-QUALITY-COMPANION-TUNING-LOCATION
+- **Source:** feature:review-quality (ship 246a76d)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/companion/SendSwipe.kt:65
+- **Summary:** `CompanionTuning` (mode-wide tuning, incl. the `SCROLL_STRIP` switch and the strip inset) lives in the swipe file.
+- **Why it matters:** hard to find; someone looking for the strip's on/off switch (M5) won't look in `SendSwipe.kt`.
+- **Suggested action:** move it to its own `CompanionTuning.kt` when M5 touches the strip.
+- **Priority:** low

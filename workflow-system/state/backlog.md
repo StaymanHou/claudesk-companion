@@ -283,3 +283,9 @@
 - **Priority:** medium
 - **Status:** pending
 
+## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
+- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor):
+  - 4 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test; `CompanionKey.workspace` derived from the enum ordinal; `CompanionTuning` living in `SendSwipe.kt`.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** the ordinal and tuning-location items fit M5's touch of the strip and keys; the trap-order item fits the next guard-lib change; each is a few lines with its test.

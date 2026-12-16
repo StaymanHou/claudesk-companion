@@ -436,19 +436,19 @@ Reviewed 2026-12-16 by the code-quality-reviewer subagent, window `a9eb4d4^..246
 
 ### Issues
 **CRITICAL**
-- [probes/m4wp3/drive-companion.sh:168] `since "$m" | grep -qF "companion sendSwipeDp=60" && ok … || no …` pipes into `grep -q` under `set -uo pipefail`, which CLAUDE.md bans (the SIGPIPE race seen 2026-12-11). A positive check, so the risk is a false FAIL; one-line fix (`>/dev/null`). CRITICAL because it breaks a convention that exists to defend against a known failure, and no pin caught it.
+- [FIXED in refactor] [probes/m4wp3/drive-companion.sh:168] `since "$m" | grep -qF "companion sendSwipeDp=60" && ok … || no …` pipes into `grep -q` under `set -uo pipefail`, which CLAUDE.md bans (the SIGPIPE race seen 2026-12-11). A positive check, so the risk is a false FAIL; one-line fix (`>/dev/null`). CRITICAL because it breaks a convention that exists to defend against a known failure, and no pin caught it.
 
 **MAJOR**
-- [scripts/check-adb-input-safety.sh:41-44 / CompanionMode.kt:279,203] The rule-6 HID label list lacks `"Dictate"` (the Dictate/Send key: a swipe sends ⌘↵ then ⌘⇧K) and `"Scroll strip"`. A future driver that names only "Dictate" and uses a raw `input swipe` would pass the pin.
-- [CompanionControllerTest.kt:105] The "every description starts with a word the input-safety pin knows" test hard-codes its own copy of the prefixes instead of reading `HID_LABELS` from `check-adb-input-safety.sh`. Deleting a prefix from the shell list would leave the test green and the pin gone.
-- [probes/test-check-probes.sh:~217] `probes/m4wp3/test-drive-companion.sh` (55 checks) isn't in the aggregate "all guard self-tests" runner, though its sibling `m4wp1/test-drive-focus.sh` is.
+- [FIXED in refactor: `Dictate` + `Scroll strip` added to HID_LABELS] [scripts/check-adb-input-safety.sh:41-44 / CompanionMode.kt:279,203] The rule-6 HID label list lacks `"Dictate"` (the Dictate/Send key: a swipe sends ⌘↵ then ⌘⇧K) and `"Scroll strip"`. A future driver that names only "Dictate" and uses a raw `input swipe` would pass the pin.
+- [FIXED in refactor: the test reads HID_LABELS from the script, and checks Dictate / Scroll strip too] [CompanionControllerTest.kt:105] The "every description starts with a word the input-safety pin knows" test hard-codes its own copy of the prefixes instead of reading `HID_LABELS` from `check-adb-input-safety.sh`. Deleting a prefix from the shell list would leave the test green and the pin gone.
+- [FIXED in refactor: added; runner 82 passed] [probes/test-check-probes.sh:~217] `probes/m4wp3/test-drive-companion.sh` (55 checks) isn't in the aggregate "all guard self-tests" runner, though its sibling `m4wp1/test-drive-focus.sh` is.
 
 **MINOR**
-- [scripts/lib-adb-guard.sh:54-80] `_popups_hold` chains its restore by `eval`-ing `trap -p EXIT` and re-chains only on the next `guard`. A driver that sets its own EXIT trap after its last `guard` would drop the restore (latent: every current driver sets its trap first), leaving heads-up notifications off on the phone.
-- [hid/HidHub.kt:379] `SendOutcome.sent` is used only by `HidHubTest`. A second definition of "sent" that can drift from `Press.sent`.
-- [companion/CompanionKeys.kt:58] `workspace` is derived from `ordinal <= Agent9.ordinal`, so reordering the enum would silently change which chord each key sends. An explicit field would be order-independent.
-- [ui/Mode.kt:15] The companion object was renamed `Lookup` (to avoid a clash with the `Companion` enum entry) without a comment saying why.
-- [companion/SendSwipe.kt:65] `CompanionTuning` (mode-wide tuning incl. `SCROLL_STRIP`) lives in the swipe file, so it is hard to find.
+- [BACKLOGGED: backlog-quality-findings.md] [scripts/lib-adb-guard.sh:54-80] `_popups_hold` chains its restore by `eval`-ing `trap -p EXIT` and re-chains only on the next `guard`. A driver that sets its own EXIT trap after its last `guard` would drop the restore (latent: every current driver sets its trap first), leaving heads-up notifications off on the phone.
+- [BACKLOGGED: backlog-quality-findings.md] [hid/HidHub.kt:379] `SendOutcome.sent` is used only by `HidHubTest`. A second definition of "sent" that can drift from `Press.sent`.
+- [BACKLOGGED: backlog-quality-findings.md] [companion/CompanionKeys.kt:58] `workspace` is derived from `ordinal <= Agent9.ordinal`, so reordering the enum would silently change which chord each key sends. An explicit field would be order-independent.
+- [FIXED in refactor: comment added] [ui/Mode.kt:15] The companion object was renamed `Lookup` (to avoid a clash with the `Companion` enum entry) without a comment saying why.
+- [BACKLOGGED: backlog-quality-findings.md] [companion/SendSwipe.kt:65] `CompanionTuning` (mode-wide tuning incl. `SCROLL_STRIP`) lives in the swipe file, so it is hard to find.
 
 ### Assessment
 The implementation is well-built and moves the codebase forward. The seam, the pure state machines (`SendSwipe`, `PointerHoming`, `UsageCounts`) and the controller are small, unit-tested, and documented with the why behind each operator decision; the scroll strip is a disciplined deferral behind one constant tied to a backlog item. The weak spots are all in the tooling around the app: one banned `| grep -q` in the new driver, the input-safety label list missing the control that sends ⌘↵, the test meant to pin that list duplicating it, and the new self-test missing from the aggregate runner. Each fix is small; none needs a redesign.
@@ -457,10 +457,10 @@ The implementation is well-built and moves the codebase forward. The seam, the p
 Operator: mark any finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
 
 ## Current Node
-- **Path:** Feature > refactor (F40: 1 CRITICAL from review-quality)
-- **Active scope:** review-quality done; refactor the CRITICAL (drive-companion.sh:168 `| grep -q` under pipefail); MAJOR/MINOR as the refactor decides (see `## Code-Quality Review`). Shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
+- **Path:** Feature > finalize
+- **Active scope:** refactor done 2026-12-16: the CRITICAL, 3 MAJORs and 1 MINOR fixed (gate OK, CompanionControllerTest 13, input-safety 102, guard runner 82); 4 MINORs backlogged (`## Code-quality findings — m4-wp3-companion-keys`). Finalize next. Shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
 - **Blocked:** none
-- **Unvisited:** refactor, finalize
+- **Unvisited:** finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries

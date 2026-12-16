@@ -165,7 +165,7 @@ swipe() {
   m="$(mark)"
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 60 || { no "relaunch with sendSwipeDp 60 failed"; return; }
   wait_label "$BANNER" 16 || { no "no banner after the sendSwipeDp relaunch"; return; }
-  since "$m" | grep -qF "companion sendSwipeDp=60" && ok "debug extra: sendSwipeDp=60 logged" || no "no 'companion sendSwipeDp=60' line"
+  since "$m" | grep -F "companion sendSwipeDp=60" >/dev/null && ok "debug extra: sendSwipeDp=60 logged" || no "no 'companion sendSwipeDp=60' line"
   m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75-tuned
   if python3 -I "$here/logcheck.py" "$out/swipe-75-tuned.log" press send chord2 2>"$out/press.err"; then ok "threshold 60 dp: swipe up 75 dp → send"; else no "threshold 60 dp, 75 dp: $(cat "$out/press.err")"; fi
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 0 >/dev/null 2>&1

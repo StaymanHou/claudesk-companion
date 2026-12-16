@@ -42,6 +42,8 @@ HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Tra
 # M4 WP3: every Companion key (CompanionKey descriptions: "Workspace N", "Type 1" … "Type Return", "Arrow up" …,
 # "Esc key", "Shortcut ⌘Tab" …). A unit test pins that each description starts with one of these.
 HID_LABELS+=('Workspace ' 'Type ' 'Arrow ' 'Esc key' 'Shortcut ')
+# The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip (homing + wheel reports; off until M5).
+HID_LABELS+=('Dictate' 'Scroll strip')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 

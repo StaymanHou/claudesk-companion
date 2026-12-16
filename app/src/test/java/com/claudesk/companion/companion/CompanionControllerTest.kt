@@ -102,8 +102,17 @@ class CompanionControllerTest {
         val keys = CompanionKey.entries
         assertEquals(keys.size, keys.map { it.usageName }.toSet().size)
         assertEquals(keys.size, keys.map { it.description }.toSet().size)
-        val prefixes = listOf("Workspace ", "Type ", "Arrow ", "Shortcut ", "Esc key")
+        // The pin's own list, read from the script, so deleting a prefix there fails here (M4 WP3 review).
+        val prefixes =
+            java.io
+                .File("../scripts/check-adb-input-safety.sh")
+                .readLines()
+                .filter { it.trimStart().startsWith("HID_LABELS") }
+                .flatMap { line -> Regex("'([^']*)'").findAll(line).map { it.groupValues[1] } }
+        kotlin.test.assertTrue("Workspace " in prefixes && "Dictate" in prefixes, "HID_LABELS read from the script: $prefixes")
         for (k in keys) kotlin.test.assertTrue(prefixes.any { k.description.startsWith(it) }, k.description)
+        // The two non-key controls that send: the Dictate/Send key and the scroll strip (CompanionMode.kt).
+        for (d in listOf("Dictate", "Scroll strip")) kotlin.test.assertTrue(prefixes.any { d.startsWith(it) }, d)
     }
 
     @Test
