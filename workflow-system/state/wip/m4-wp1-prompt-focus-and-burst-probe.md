@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP1 — Probe: Prompt focus and long HID text runs on the Mac
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-15
 **WBS:** M4 WP1 (probe, size S)
 
@@ -79,7 +79,7 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
     — triaged: test-verify-auto.sh's WP2 "no HID code in src/debug" pin, obsolete (see ## Test Triage): narrowed to the speech probe + new "HID probe in the debug manifest only" pin → 31/31
     — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0 "81 passed, 0 failed" (196 s)
 
-- [ ] Phase 2: The greenlit Mac sitting (~5 min) and the verdicts  <!-- status: in-progress -->
+- [x] Phase 2: The greenlit Mac sitting (~5 min) and the verdicts
   **Relevance check (before Phase 2):**
   - Requester still needs this: yes — the operator said "start wp1" today; WP3's `focusPrompt()` and WP4's pace wait on it
   - Requirements unchanged: yes — WBS WP1's three questions
@@ -114,12 +114,15 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - [x] verify-human (both decisions resolved by Claudesk v0.11.3, re-checked 2026-12-16)
     - [x] P2.verify-human.1: (decision) the Diff-panel flash on every Deliver — moot. The operator first asked Claudesk to fix ⌘⇧O (2026-12-15, outbox `2026-12-15-claudesk-companion-cmd-shift-o-always-focuses-prompt.md`). Claudesk shipped v0.11.3, and the 2026-12-16 sitting found a bare ⌘⇧O focuses the Prompt editor from A, B and C in scratch-a → `focusPrompt()` = ⌘⇧O, no flash. The operator's design correction (spoken corrections; streaming into the Prompt box) went to backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT and design prior `spoken-corrections-over-manual-edits`.
     - [x] P2.verify-human.2: (decision) remote coverage — operator chose "test it" (2B) on a Docker ssh host. 2026-12-16: a bare ⌘⇧O in `scratch-remote` right after an agent key → Prompt editor, marker landed (active tile read back as scratch-remote). Covered; no Deliver caveat.
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify
+    Test scope: full — last phase
+    — added: 5 stub cases in test-drive-focus.sh for the sitting's driver fixes (newline: a relative line check passes, no new line fails, absent transcripts reported as proving nothing; clear: an empty CodeMirror (len 1) counts as cleared, leftover text fails), plus the earlier 3 diff cases (auto-correct accepted, a key lost or repeated in a word still FAIL) → 33/33. The device and Mac behaviour itself (bare ⌘⇧O focus on Claudesk ≥ 0.11.3, burst fidelity) is a probe result in probes.md, not CI-testable; the driver re-runs it.
+    — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0 "81 passed, 0 failed" (172 s)
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-codify
-- **Active scope:** Phase 2 verify-codify
-- **Blocked:** none (Claudesk v0.11.3 shipped and was re-checked 2026-12-16; the hold is lifted)
+- **Path:** Feature > ship
+- **Active scope:** ship
+- **Blocked:** none
 - **Unvisited:** ship, then finalize (finalize removes the Docker probe host and the `~/.ssh/config` block)
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (backlog)
 

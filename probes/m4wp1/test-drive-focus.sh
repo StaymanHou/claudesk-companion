@@ -34,7 +34,10 @@ cat >"$bin/osascript" <<'SH'
 #!/bin/sh
 echo "osascript $*" >>"$STUB_LOG"
 case "$*" in
-  *"-l JavaScript"*) cat "$AX_FIXTURE" ;;   # ax-dump.js: a recorded dump
+  *"-l JavaScript"*)                         # ax-dump.js: a recorded dump, or the next of a sequence
+    if [ -n "${AX_SEQ:-}" ] && n="$(ls "$AX_SEQ" 2>/dev/null | sort | head -1)" && [ -n "$n" ]; then
+      cat "$AX_SEQ/$n"; rm -f "$AX_SEQ/$n"
+    else cat "$AX_FIXTURE"; fi ;;
   *frontmost*) echo "$FRONT_APP" ;;          # _mac_front
 esac
 exit 0
@@ -81,6 +84,26 @@ guarded=$(awk '/osascript -l JavaScript/ { ax = 1 } /am start/ { if (!ax) bad = 
 expect "state C + O: exit 0, candidate and marker sent ($n_am am start), each after a guard read" 0 $rc "$( [[ $n_am == 2 && $guarded == 0 ]] && echo 0 || echo 1)"
 grep -q 'probeChords O' "$STUB_LOG" && grep -q 'probeMarker wp1-C-O-' "$STUB_LOG"; expect "the candidate and a marker without Return went out" 0 $?
 ! grep -q 'probeReturn' "$STUB_LOG"; expect "a focus step never sends a Return" 0 $?
+
+# --- Phase 2 sitting fixes (2026-12-16): CodeMirror's AX value doesn't count lines 1:1, and an empty editor is "\n"
+mk() { sed -e "s/len=21 lines=2 marker=1/$2/" "$fx/ax-prompt.txt" >"$1"; }   # <out> <len/lines/marker fields>
+seq() { rm -rf "$scratch/seq"; mkdir -p "$scratch/seq"; local i=0 f; for f in "$@"; do i=$((i + 1)); cp "$f" "$scratch/seq/$(printf %02d $i)"; done; }
+mk "$scratch/p1.txt" "len=60 lines=1 marker=0"
+mk "$scratch/p4.txt" "len=83 lines=4 marker=1"
+mk "$scratch/empty.txt" "len=1 lines=2 marker=0"
+seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p4.txt"   # a0, guard, guard, a1
+: >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun newline "$D" "$scratch/o" "$scratch/no-such-workspace"; rc=$?
+grep -q "Return is a line break" "$scratch/out" && grep -q "probeReturn true" "$STUB_LOG"; expect "newline: more lines than before with the marker kept → ok (relative check), Return sent once" 0 $rc $?
+grep -q "proves nothing" "$scratch/out"; expect "newline: no transcripts on disk is reported as proving nothing, not as a pass" 0 $?
+seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
+: >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun newline "$D" "$scratch/o" "$scratch/no-such-workspace"; rc=$?
+expect "newline: no new line (or the marker gone) → FAIL" 1 $rc
+seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/empty.txt"                    # a0, guard, a1
+: >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun clear "$D" "$scratch/o"; rc=$?
+grep -q "probeChords selall,bksp" "$STUB_LOG"; expect "clear: ⌘A ⌫ sent, an empty CodeMirror (len 1) counts as cleared" 0 $rc $?
+seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
+: >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun clear "$D" "$scratch/o"; rc=$?
+expect "clear: text still there → FAIL" 1 $rc
 
 # --- structural pins from the Phase 1 build (2026-12-15)
 # Log marks by the phone's clock: a line-count mark over `logcat -d` skips new lines once the ring buffer wraps.
