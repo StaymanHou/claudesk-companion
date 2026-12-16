@@ -172,7 +172,11 @@ class HidService :
     override fun enqueue(items: List<HidItem>): Boolean =
         items.all { item ->
             handler.post {
-                if (item is HidItem.Secret) execSecret(item) else exec(link.onInput(item, effectiveMac != null))
+                when (item) {
+                    is HidItem.Secret -> execSecret(item)
+                    is HidItem.TextRun -> execTextRun(item)
+                    else -> exec(link.onInput(item, effectiveMac != null))
+                }
             }
         }
 
@@ -567,13 +571,22 @@ class HidService :
      * counts only.
      */
     private fun execSecret(secret: HidItem.Secret) {
-        val r = SecretRun.dispatch(secret, link.onInput(secret, effectiveMac != null), ::exec) { SecretRun.run(it, secretLink) }
+        val r = SecretRun.dispatch(secret, link.onInput(secret, effectiveMac != null), ::exec) { SecretRun.run(it, keyLink) }
         if (r !is SecretResult.Refused) log("HID secret: sent ${r.sent}/${r.total}")
     }
 
-    /** [SecretRun]'s view of the link (HID thread only). A failed send drops the link as [sendItem] does. */
-    private val secretLink =
-        object : SecretLink {
+    /**
+     * A long text (M4 WP4): refused like any input when the link isn't ready, otherwise typed by
+     * [TextRunner] until done, Stop, or the first failed `sendReport`. Logs counts only.
+     */
+    private fun execTextRun(run: HidItem.TextRun) {
+        val r = TextRunner.dispatch(run, link.onInput(run, effectiveMac != null), ::exec) { TextRunner.run(it, keyLink) }
+        if (r !is TextResult.Refused) log("HID text: sent ${r.sent}/${r.total}")
+    }
+
+    /** [KeyRun]'s view of the link (HID thread only). A failed send drops the link as [sendItem] does. */
+    private val keyLink =
+        object : KeyLink {
             override fun send(
                 id: Int,
                 report: ByteArray,
@@ -598,6 +611,11 @@ class HidService :
             // Defensive: secrets come through execSecret only. Never expand one into steps.
             log("HID secret refused (wrong path)")
             return item.finish(SecretResult.Refused(item.size))
+        }
+        if (item is HidItem.TextRun) {
+            // Defensive, as for a secret: text runs come through execTextRun only.
+            log("HID text refused (wrong path)")
+            return item.finish(TextResult.Refused(item.size))
         }
         val h = hid
         val d = host

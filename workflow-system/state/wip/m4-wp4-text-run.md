@@ -25,7 +25,7 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 
 ## Work Tree
 
-- [ ] Phase 1: `KeyRun` loop, `HidItem.TextRun`, and `HidHub.sendTextRun` (no UI)  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: `KeyRun` loop, `HidItem.TextRun`, and `HidHub.sendTextRun` (no UI)  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0 (ktlint, lint, unit tests, assembleDebug, manifest guard, input-safety pins).
   - CLI: `git diff --stat <phase-base> -- app/src/test/java/com/claudesk/companion/hid/SecretRunTest.kt` is empty (M3's secret tests unchanged), and `zsh -lc './gradlew testDebugUnitTest --tests "*SecretRunTest"'` passes.
@@ -45,11 +45,11 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
   - CLI: the untypable check: `sendTextRun("ab🙂c")` runs 3 keys and sets the strip notice to `Not sent: 🙂` (TypeResult rule). No characters appear in any log line (unit test over the captured `HidHub.log`).
   **Alignment questions:**
   - none (no user-facing surface in this phase)
-  - [ ] P1.1 `KeyRun` (`hid/KeyRun.kt`): the shared loop. Per key: press, 12 ms, release, 12 ms, then the item's pace. It reports progress, checks a cancel flag between keys, and stops at the first failed send. After a stop it sends one all-up report if the last press may still be down. Each press report is zeroed once sent. `SecretRun.run` delegates to it, keeping its public API, `SecretResult` and 40 ms.  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `HidItem.TextRun`: not a data class; owns its packed keys (`usage | mods << 8`, from `KeyMapper`); has `size`, a `cancel()` flag, a progress `StateFlow`, `finish(TextResult)` exactly once, and a redacted `toString`. `TextResult` = `Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`, counts only. `steps()` errors on it; `reportCount()` counts it.  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `HidService.execTextRun`: refused through `LinkController` like any input when the link isn't ready, otherwise typed on the HID thread with `KeyRun` at `TEXT_PACE_MS = 0`. Logs `HID text: sent N/M` (counts only).  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `HidHub.sendTextRun(text, onResult): TypeResult`, plus `textRun: StateFlow<TextRunProgress?>` and `stopTextRun()`. The secret's in-flight / refusal / deadline logic becomes "one run at a time": the secret keeps `Typing the password …`, a text run uses `Typing the prompt — nothing else sent`, and the deadline is size × (24 ms + pace) × a margin + grace. **Dry run:** the same `KeyRun` on a background thread against a sending-nothing link at real timing, logging `HID dry-run: text: N keys` at the start and `HID dry-run: text: <typed|stopped> n/N` at the end. While a text run types (dry run included), `send` and the pointer refuse before they log a dry-run line.  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 Unit tests: `KeyRunTest`, `TextRunTest`, `HidHubTest` additions (the list in the outcomes above).  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `KeyRun` (`hid/KeyRun.kt`): the shared loop. Per key: press, 12 ms, release, 12 ms, then the item's pace. It reports progress, checks a cancel flag between keys, and stops at the first failed send. After a stop it sends one all-up report if the last press may still be down. Each press report is zeroed once sent. `SecretRun.run` delegates to it, keeping its public API, `SecretResult` and 40 ms.  <!-- status: done -->
+  - [x] P1.2 `HidItem.TextRun`: not a data class; owns its packed keys (`usage | mods << 8`, from `KeyMapper`); has `size`, a `cancel()` flag, a progress `StateFlow`, `finish(TextResult)` exactly once, and a redacted `toString`. `TextResult` = `Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`, counts only. `steps()` errors on it; `reportCount()` counts it.  <!-- status: done -->
+  - [x] P1.3 `HidService.execTextRun`: refused through `LinkController` like any input when the link isn't ready, otherwise typed on the HID thread with `KeyRun` at `TEXT_PACE_MS = 0`. Logs `HID text: sent N/M` (counts only).  <!-- status: done -->
+  - [x] P1.4 `HidHub.sendTextRun(text, onResult): TypeResult`, plus `textRun: StateFlow<TextRunProgress?>` and `stopTextRun()`. The secret's in-flight / refusal / deadline logic becomes "one run at a time": the secret keeps `Typing the password …`, a text run uses `Typing the prompt — nothing else sent`, and the deadline is size × (24 ms + pace) × a margin + grace. **Dry run:** the same `KeyRun` on a background thread against a sending-nothing link at real timing, logging `HID dry-run: text: N keys` at the start and `HID dry-run: text: <typed|stopped> n/N` at the end. While a text run types (dry run included), `send` and the pointer refuse before they log a dry-run line.  <!-- status: done -->
+  - [x] P1.5 Unit tests: `KeyRunTest`, `TextRunTest`, `HidHubTest` additions (the list in the outcomes above).  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -83,11 +83,12 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (`KeyRun` shared loop)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto
 - **Blocked:** none
-- **Unvisited:** Phase 1 (P1.1 → P1.5, then verify-auto → verify-self → verify-human → verify-codify), then Phase 2 (P2.1 → P2.3, then the verify group)
+- **Unvisited:** Phase 1 verify-self → verify-human → verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
 - **Open discoveries:** none
+- **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

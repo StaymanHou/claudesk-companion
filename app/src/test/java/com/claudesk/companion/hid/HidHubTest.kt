@@ -3,6 +3,8 @@ package com.claudesk.companion.hid
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -48,6 +50,7 @@ class HidHubTest {
         HidHub.setNotice(null)
         clock = 0L
         HidHub.nowMs = { clock }
+        HidHub.dryRunSleep = {}
     }
 
     private var clock = 0L
@@ -306,5 +309,190 @@ class HidHubTest {
         HidHub.sendSecret(secret(2))
         assertEquals(start + 4, HidHub.inputSeq.value, "the password is not the operator's input")
         (current.sent.last() as HidItem.Secret).finish(SecretResult.Typed(2))
+    }
+
+    // --- M4 WP4: text runs -------------------------------------------------------------------------------
+
+    private val textResults = mutableListOf<TextResult>()
+
+    private fun sendRun(text: CharSequence = "abc") = HidHub.sendTextRun(text) { textResults += it }
+
+    private fun queuedRun() = current.sent.last() as HidItem.TextRun
+
+    @Test
+    fun `a text run is queued as one item, shows its progress, and refuses other input until it reports`() {
+        HidHub.attach(current)
+        HidHub.setState(current, HidState.Connected)
+        sendRun("abc")
+        val run = queuedRun()
+        assertEquals(listOf<HidItem>(run), current.sent, "one item, not one per character")
+        assertEquals(3, run.size)
+        assertEquals(TextRunProgress(0, 3), HidHub.textRun.value)
+        assertTrue(HidHub.typingText())
+        assertFalse(HidHub.typingSecret())
+
+        run.onProgress?.invoke(2)
+        assertEquals(TextRunProgress(2, 3), HidHub.textRun.value)
+
+        assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)))
+        HidHub.sendText("x")
+        val sink = HidHub.openPointerSink()
+        assertFalse(sink.ready)
+        sink.send(HidItem.Pointer(dx = 3))
+        sink.close()
+        val s = secret()
+        HidHub.sendSecret(s)
+        assertEquals(listOf<SecretResult>(SecretResult.Refused(3)), results)
+        assertTrue(s.isZeroed)
+        assertEquals(listOf<HidItem>(run), current.sent, "nothing else reached the service")
+        assertEquals(HidHub.TYPING_PROMPT, HidHub.notice.value)
+        assertTrue(logged.contains("HID input refused (typing the prompt, 1 items)"))
+        assertTrue(logged.contains("HID secret refused (typing the prompt)"))
+
+        run.finish(TextResult.Typed(3)) // the HID thread's result
+        assertNull(HidHub.textRun.value)
+        assertFalse(HidHub.typingText())
+        assertEquals(SendOutcome.Queued, HidHub.send(HidItem.Key(Usage.ENTER)))
+        assertEquals(listOf<TextResult>(TextResult.Typed(3)), textResults)
+    }
+
+    @Test
+    fun `a second text run while one types is refused, and the first's progress is untouched`() {
+        HidHub.attach(current)
+        sendRun("abc")
+        val first = queuedRun()
+        sendRun("de")
+        assertEquals(listOf<TextResult>(TextResult.Refused(2)), textResults)
+        assertEquals(listOf<HidItem>(first), current.sent)
+        assertEquals(TextRunProgress(0, 3), HidHub.textRun.value)
+        assertTrue(logged.contains("HID text refused (another is still typing)"))
+        first.finish(TextResult.Typed(3))
+    }
+
+    @Test
+    fun `a text run while the password types is refused`() {
+        HidHub.attach(current)
+        val s = secret()
+        HidHub.sendSecret(s)
+        sendRun("abc")
+        assertEquals(listOf<TextResult>(TextResult.Refused(3)), textResults)
+        assertEquals(HidHub.TYPING_PASSWORD, HidHub.notice.value)
+        assertNull(HidHub.textRun.value)
+        assertTrue(HidHub.typingSecret(), "the refused run didn't free the secret's slot")
+        s.finish(SecretResult.Typed(3))
+    }
+
+    @Test
+    fun `a text run with no service running, or after its thread quit, is not sent and the strip says so`() {
+        sendRun("abc")
+        assertEquals(TextResult.NotRunning(3), textResults.single())
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        assertFalse(HidHub.typingText())
+        assertNull(HidHub.textRun.value)
+        HidHub.attach(quit)
+        sendRun("abc")
+        assertEquals(TextResult.NotRunning(3), textResults.last())
+        assertFalse(HidHub.typingText())
+    }
+
+    @Test
+    fun `Stop cancels the run typing now, and does nothing when none types`() {
+        HidHub.stopTextRun()
+        assertFalse(logged.contains("HID text: stop requested"))
+        HidHub.attach(current)
+        sendRun("abc")
+        val run = queuedRun()
+        HidHub.stopTextRun()
+        assertTrue(run.isCancelled)
+        assertTrue(logged.contains("HID text: stop requested"))
+        run.finish(TextResult.Stopped(0, 3))
+        assertEquals(listOf<TextResult>(TextResult.Stopped(0, 3)), textResults)
+    }
+
+    @Test
+    fun `a text run's result that never comes unblocks input at its own deadline and cancels the run`() {
+        HidHub.attach(current)
+        sendRun("abc")
+        val run = queuedRun()
+        clock += 3 * 100L + 10_000L
+        assertTrue(HidHub.typingText())
+        clock += 1
+        assertFalse(HidHub.typingText())
+        assertTrue(logged.contains("HID text: no result in time, input unblocked"))
+        assertTrue(run.isCancelled, "a loop still somehow typing stops at its next key")
+        assertNull(HidHub.textRun.value)
+        assertEquals(listOf<TextResult>(TextResult.NotRunning(3)), textResults)
+    }
+
+    @Test
+    fun `untypable characters are named on the strip and the typable rest runs`() {
+        HidHub.attach(current)
+        val r = sendRun("ab🙂c")
+        assertTrue(r is TypeResult.Untypable)
+        assertEquals(3, queuedRun().size)
+        assertEquals("Not sent: 🙂", HidHub.notice.value)
+        queuedRun().finish(TextResult.Typed(3))
+    }
+
+    @Test
+    fun `nothing typable sends nothing and reports typed zero at once`() {
+        HidHub.attach(current)
+        sendRun("🙂")
+        assertEquals(emptyList(), current.sent)
+        assertEquals(listOf<TextResult>(TextResult.Typed(0)), textResults)
+        assertFalse(HidHub.typingText())
+    }
+
+    @Test
+    fun `a dry-run text run walks the keys on its own thread, refuses other input meanwhile, and can be stopped`() {
+        HidHub.attach(current)
+        HidHub.debugDryRun = true
+        val inRun = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        HidHub.dryRunSleep = {
+            inRun.countDown()
+            resume.await(5, TimeUnit.SECONDS)
+        }
+        HidHub.sendTextRun("zebra") {
+            textResults += it
+            done.countDown()
+        }
+        assertTrue(inRun.await(5, TimeUnit.SECONDS), "the run started")
+        assertTrue(logged.contains("HID dry-run: text: 5 keys"))
+        assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)), "refused, not logged as a dry-run send")
+        assertFalse(logged.any { it.startsWith("HID dry-run: 1 items") })
+        HidHub.stopTextRun()
+        resume.countDown()
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf<TextResult>(TextResult.Stopped(1, 5)), textResults)
+        Thread.sleep(50) // the dry-run thread logs its summary just after the result
+        assertTrue(logged.contains("HID dry-run: text: stopped 1/5"))
+        assertEquals(emptyList(), current.sent, "nothing reached the service")
+        assertFalse(HidHub.typingText())
+    }
+
+    @Test
+    fun `a dry-run text run with nothing in its way runs to the end, and no log line spells the text`() {
+        HidHub.debugDryRun = true
+        val done = CountDownLatch(1)
+        HidHub.sendTextRun("zebra crossing") {
+            textResults += it
+            done.countDown()
+        }
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals(listOf<TextResult>(TextResult.Typed(14)), textResults)
+        assertTrue(logged.contains("HID dry-run: text: typed 14/14"))
+        assertFalse(logged.any { "zebra" in it || "crossing" in it })
+    }
+
+    @Test
+    fun `a text run counts as the operator's input`() {
+        HidHub.attach(current)
+        val start = HidHub.inputSeq.value
+        sendRun("ab")
+        assertEquals(start + 1, HidHub.inputSeq.value)
+        queuedRun().finish(TextResult.Typed(2))
     }
 }

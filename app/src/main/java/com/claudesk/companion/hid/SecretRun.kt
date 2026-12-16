@@ -1,27 +1,9 @@
 package com.claudesk.companion.hid
 
 /**
- * What [SecretRun] needs from the HID link: the service's on the HID thread, a fake in tests. There is no
- * "is the link ready?" call: a run blocks the HID thread, so nothing that would change the answer can land
- * until it ends (see [SecretRun]). [send] failing is the only drop a run can see.
- */
-interface SecretLink {
-    /**
-     * Send one report; false when the link failed (the service has already dropped it). On the device this
-     * is `BluetoothHidDevice.sendReport`, which the Bluetooth stack answers from its own connection state.
-     */
-    fun send(
-        id: Int,
-        report: ByteArray,
-    ): Boolean
-
-    fun sleep(ms: Long)
-}
-
-/**
- * Types a [HidItem.Secret] (arch → Unlocker): for each key, press (with Shift if the character needs it),
- * wait [KEY_GAP_MS], release, wait [KEY_GAP_MS], then [KEY_PACE_MS] before the next key. Each press report
- * is zeroed once sent. The secret is finished (keys zeroed, result reported) on every path, even if the
+ * Types a [HidItem.Secret] (arch → Unlocker) on the shared [KeyRun] loop: for each key, press (with Shift
+ * if the character needs it), wait [KEY_GAP_MS], release, wait [KEY_GAP_MS], then [KEY_PACE_MS] before the
+ * next key. Each press report is zeroed once sent. The secret is finished (keys zeroed, result reported) on every path, even if the
  * link throws. Runs on the HID thread, blocking it for the whole password (about 1.5 s for 20 characters).
  *
  * **What stops a dropped run: the first failed send**, and nothing else. It ends the run as
@@ -82,21 +64,12 @@ object SecretRun {
         progress: IntArray,
     ): SecretResult {
         val total = secret.size
-        for (i in 0 until total) {
-            val press = HidDescriptor.keyboardReport(secret.mods(i), listOf(secret.usage(i)))
-            val pressed =
-                try {
-                    link.send(HidDescriptor.KEYBOARD_ID, press)
-                } finally {
-                    press.fill(0)
-                }
-            if (!pressed) return SecretResult.Dropped(i, total)
-            progress[0] = i + 1
-            link.sleep(KEY_GAP_MS)
-            if (!link.send(HidDescriptor.KEYBOARD_ID, HidDescriptor.keyboardReport())) return SecretResult.Dropped(i + 1, total)
-            link.sleep(KEY_GAP_MS)
-            if (i < total - 1) link.sleep(KEY_PACE_MS)
+        val packed = { i: Int -> secret.usage(i) or (secret.mods(i) shl 8) }
+        return when (val o = KeyRun.type(total, packed, KEY_PACE_MS, link, progress = { progress[0] = it })) {
+            is KeyRun.Outcome.Completed -> SecretResult.Typed(total)
+            is KeyRun.Outcome.Dropped -> SecretResult.Dropped(o.sent, total)
+            // A secret is never cancelled: KeyRun's default never asks it to stop.
+            is KeyRun.Outcome.Cancelled -> SecretResult.Dropped(o.sent, total)
         }
-        return SecretResult.Typed(total)
     }
 }
