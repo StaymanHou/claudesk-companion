@@ -243,14 +243,14 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     - [x] align: disabled keys while dictating — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/listening.png vs /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (Esc/⌘Tab/⌘Space/⌃↑ dimmed; agent tiles are blank, so their dimming is hard to see)
     - [x] align: Send refused until stop — evidence: drv/all.log "companion key=send refused", then "companion key=send" once idle
     - [x] align: show-not-retry after a drop — evidence: /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/reverify2/drop-keyfull.png (key) and /private/tmp/claude-501/s/110859450081/scratchpad/wp5-p2/verify-self/cap/drop.png (full screen, strip "Link dropped after 61 of 123 keys — the rest wasn't sent")
-  - [ ] verify-human  <!-- status: in-progress -->
-    - [ ] P2.verify-human.1 happy path on the real Mac in ../claudesk-scratch (first tap's mic dialog; long prompt with pauses; segments near-streaming, spacing; correct by dictating; `1` and ⏎ between sentences; stop; swipe up to send; haptics) — also WP4's greenlit real run  <!-- status: in-progress -->
-      - evidence (2026-12-16): the operator dictated a test prompt from the debug app into this workspace's Prompt panel and sent it with the swipe: segments in order joined by single spaces; ⏎ + token + dictated words gave "1 As more…" / "A Abc…" lines; Claudesk's dictated wrap around it; a leading space on the first segment (Assumed 6). Verdicts on feel/latency/haptics pending.
-    - [ ] P2.verify-human.2 the key face while dictating readable at a glance (Assumed 7)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.3 focus-moving keys disabled while dictating — still what you want? (AC 8 / Assumed 1)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.4 swipe-to-send refused until you stop — still what you want? (AC 9 / Assumed 3)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.5 "Not typed — say it again:" after a drop, no retry — still what you want? (AC 10 / Assumed 2)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.6 (decision) accept the evidence gap: "N waiting" never caught on the face on the device (log + unit tests only)  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done --> — operator approved all 6 leaves ("all good", 2026-12-16)
+    - [x] P2.verify-human.1 happy path on the real Mac in ../claudesk-scratch (first tap's mic dialog; long prompt with pauses; segments near-streaming, spacing; correct by dictating; `1` and ⏎ between sentences; stop; swipe up to send; haptics) — also WP4's greenlit real run  <!-- status: done -->
+      - evidence (2026-12-16): the operator dictated a test prompt from the debug app into this workspace's Prompt panel and sent it with the swipe: segments in order joined by single spaces; ⏎ + token + dictated words gave "1 As more…" / "A Abc…" lines; Claudesk's dictated wrap around it; a leading space on the first segment (Assumed 6). Operator: "all good" (2026-12-16).
+    - [x] P2.verify-human.2 the key face while dictating readable at a glance (Assumed 7)  <!-- status: done -->
+    - [x] P2.verify-human.3 focus-moving keys disabled while dictating — still what you want? (AC 8 / Assumed 1)  <!-- status: done -->
+    - [x] P2.verify-human.4 swipe-to-send refused until you stop — still what you want? (AC 9 / Assumed 3)  <!-- status: done -->
+    - [x] P2.verify-human.5 "Not typed — say it again:" after a drop, no retry — still what you want? (AC 10 / Assumed 2)  <!-- status: done -->
+    - [x] P2.verify-human.6 (decision) accept the evidence gap: "N waiting" never caught on the face on the device (log + unit tests only)  <!-- status: done -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Build notes (Phase 1)
@@ -275,8 +275,8 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human
+- **Path:** Feature > Phase 2 > verify-codify
+- **Active scope:** Phase 2 verify-codify
 - **Blocked:** none
 - **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
