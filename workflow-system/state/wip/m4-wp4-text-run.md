@@ -1,0 +1,94 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M4 WP4 — `HidItem.TextRun`: long text as one stoppable item
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-16
+**WBS:** `workflow-system/product/wbs.md` → WP4 (size S). **Design:** `arch.md` → "Milestone 4 design detail" → `HidItem.TextRun`.
+
+## Problem Statement
+
+`HidHub.sendText` queues one `Key` item per character. That suits Gboard's per-keystroke commits, but WP5's dictated prompts run to thousands of characters (about 24 ms each at M2's timing: roughly 15 s for a median prompt, up to 3 min for the longest). Such a prompt must type as **one queue item**:
+- with progress and a **Stop**;
+- refusing other input while it types ("Typing the prompt — nothing else sent");
+- stopping at the first failed `sendReport`;
+- finishing exactly once.
+
+The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and type `HidItem.TextRun` on it, at WP1's **0 ms** text pace. The stored-password path (`HidItem.Secret`) must behave exactly as before: same 40 ms pace, zeroing, result types and refusal, and M3's `SecretRunTest` passes without changes. No third-party dependency: the probe this feature depends on (WP1) is complete.
+
+**Inputs carried in:**
+- **Backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (high; WP5 decides it).** WP5 may stream finished segments into the Prompt panel instead of delivering the draft once. Then text runs come back-to-back, and a second run arriving while one types is refused (the `visible-block-over-silent-buffer` rule). So WP4 keeps `sendTextRun` cheap and gives each run a result callback, which lets WP5 chain the next segment from the phone side when the previous one finishes. WP4 adds no HID-side queue of runs (no buffering).
+- **A deviation from WBS 4.3, disclosed here:** the WBS says Stop can only be unit-tested, "because the dry run doesn't type". This plan makes the dry-run text run **walk the same `KeyRun` loop at real timing against a link that sends nothing**, on its own thread. Progress, Stop and the refusal of other input then become observable on the phone with nothing reaching the Mac, so verify-self can drive them. The secret's dry run is unchanged (instant, `HID dry-run: secret: N keys`).
+
+## Work Tree
+
+- [ ] Phase 1: `KeyRun` loop, `HidItem.TextRun`, and `HidHub.sendTextRun` (no UI)  <!-- status: NOT-STARTED -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0 (ktlint, lint, unit tests, assembleDebug, manifest guard, input-safety pins).
+  - CLI: `git diff --stat <phase-base> -- app/src/test/java/com/claudesk/companion/hid/SecretRunTest.kt` is empty (M3's secret tests unchanged), and `zsh -lc './gradlew testDebugUnitTest --tests "*SecretRunTest"'` passes.
+  - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "*KeyRunTest" --tests "*TextRunTest" --tests "*HidHubTest"'` passes. The new tests cover:
+    - progress `typed/total` reported per key;
+    - cancel between keys → `Stopped(n)`, with nothing sent after the cancel and a final all-keys-up report;
+    - the first failed send → `Dropped(n)`, nothing sent after;
+    - a link that throws → `Dropped`, finished once;
+    - not ready → `Refused`;
+    - no service → `NotRunning`;
+    - a second run while one types → `Refused`;
+    - other `send` / pointer / secret input refused while a run types, with the notice `Typing the prompt — nothing else sent`;
+    - the safety deadline unblocks input;
+    - finish-once across every path;
+    - redacted `toString()` = `TextRun(N keys)`;
+    - text pace 0 ms, secret pace still 40 ms (a fake link's recorded sleeps).
+  - CLI: the untypable check: `sendTextRun("ab🙂c")` runs 3 keys and sets the strip notice to `Not sent: 🙂` (TypeResult rule). No characters appear in any log line (unit test over the captured `HidHub.log`).
+  **Alignment questions:**
+  - none (no user-facing surface in this phase)
+  - [ ] P1.1 `KeyRun` (`hid/KeyRun.kt`): the shared loop. Per key: press, 12 ms, release, 12 ms, then the item's pace. It reports progress, checks a cancel flag between keys, and stops at the first failed send. After a stop it sends one all-up report if the last press may still be down. Each press report is zeroed once sent. `SecretRun.run` delegates to it, keeping its public API, `SecretResult` and 40 ms.  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 `HidItem.TextRun`: not a data class; owns its packed keys (`usage | mods << 8`, from `KeyMapper`); has `size`, a `cancel()` flag, a progress `StateFlow`, `finish(TextResult)` exactly once, and a redacted `toString`. `TextResult` = `Typed` / `Stopped(n)` / `Dropped(n)` / `Refused` / `NotRunning`, counts only. `steps()` errors on it; `reportCount()` counts it.  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 `HidService.execTextRun`: refused through `LinkController` like any input when the link isn't ready, otherwise typed on the HID thread with `KeyRun` at `TEXT_PACE_MS = 0`. Logs `HID text: sent N/M` (counts only).  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 `HidHub.sendTextRun(text, onResult): TypeResult`, plus `textRun: StateFlow<TextRunProgress?>` and `stopTextRun()`. The secret's in-flight / refusal / deadline logic becomes "one run at a time": the secret keeps `Typing the password …`, a text run uses `Typing the prompt — nothing else sent`, and the deadline is size × (24 ms + pace) × a margin + grace. **Dry run:** the same `KeyRun` on a background thread against a sending-nothing link at real timing, logging `HID dry-run: text: N keys` at the start and `HID dry-run: text: <typed|stopped> n/N` at the end. While a text run types (dry run included), `send` and the pointer refuse before they log a dry-run line.  <!-- status: NOT-STARTED -->
+  - [ ] P1.5 Unit tests: `KeyRunTest`, `TextRunTest`, `HidHubTest` additions (the list in the outcomes above).  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: progress + Stop in the strip, debug seed, on-device dry-run check  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0, and the new driver passes `scripts/check-adb-input-safety.sh`'s pins (sources `lib-adb-guard.sh`, `guard` before every touch, `dry_tap` only, no `input text` / `keyevent`).
+  - CLI (state-changing, phone: installs the debug APK and turns the debug dry run on, then off on exit): `bash probes/m4wp4/drive-textrun.sh dry` on the unlocked Pixel exits 0 and asserts all of the following.
+    - **Start:** after `am start -f 0x24000000 … --ez hidDryRun true --ei textRunDemo 1500`, `adb logcat -d -s 'Companion:*'` (marked by the phone's clock) shows `HID dry-run: text: 1500 keys`.
+    - **Progress:** a `uiautomator dump` taken mid-run shows a strip node matching `Typing the prompt — \d+/1500` and a clickable `Stop`. A second dump shows a higher count.
+    - **Refusal:** while the run types, a `dry_tap` on a Companion key logs `HID input refused (typing the prompt`, and no `HID dry-run: 1 items` line appears for it.
+    - **Stop:** `dry_tap` on `Stop` logs `HID dry-run: text: stopped n/1500` with 0 < n < 1500. The next dump has no `Typing the prompt` node and no `Stop`.
+    - **Full run:** a second seed of 200 runs to `HID dry-run: text: typed 200/200`.
+    - **Hygiene:** no logcat line contains the seeded text (the driver greps for a marker word that only the seed contains).
+  - CLI: `./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Typing the prompt"` passes, run while a seeded run is mid-way: the strip's progress row and Stop sit inside the safe area.
+  - CLI: `bash probes/test-check-probes.sh` passes, including a `probes/m4wp4/test-drive-textrun.sh` self-test (stub `adb`: refuses the release package, aborts when the start line is missing).
+  **Alignment questions:**
+  - Strip copy and placement in action: `Typing the prompt — 340/1500` with **Stop** on the strip's button slot (the screenshot is captured mid-run). Is this where you want progress and Stop while a prompt types?
+  - (decision) What a stopped run leaves on the strip. My default: a notice `Stopped after N of M characters — the rest wasn't sent`, cleared by the next input. A drop reads `Link dropped after N of M characters`, the M3 secret copy for a dropped run.
+  - [ ] P2.1 `ConnectionStrip`: while `HidHub.textRun` is non-null, show `Typing the prompt — n/N` and a **Stop** button (`HidHub.stopTextRun()`), in place of the contextual button. On finish, show the stopped / dropped notice. Repeat `HidHub.DRY_RUN_BANNER` as before.  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 Debug seed `--ei textRunDemo N` in `src/debug` (`CompanionDebugExtras`; the release twin does nothing): builds N characters of generated ASCII text containing a marker word, and calls `HidHub.sendTextRun`.  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `probes/m4wp4/drive-textrun.sh dry`: debug app only, banner-gated, phone-clock log marks, mid-run assertions from `adb logcat -d`, `install_if_changed` with a timeout. Plus `test-drive-textrun.sh`, wired into `probes/test-check-probes.sh`, and the Stop / Companion labels in the input-safety pin list if they need it.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+**Out of scope:**
+- `ClaudeskActions.deliverText` and the Deliver key are WP5's, built on `sendTextRun`.
+- A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
+
+## Current Node
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (`KeyRun` shared loop)
+- **Blocked:** none
+- **Unvisited:** Phase 1 (P1.1 → P1.5, then verify-auto → verify-self → verify-human → verify-codify), then Phase 2 (P2.1 → P2.3, then the verify group)
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
