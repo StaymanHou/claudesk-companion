@@ -35,10 +35,14 @@ expect "the release app is refused with exit 2" 2 $?
 [[ ! -e "$scratch/adb-calls" ]]; expect "…before any adb call" 0 $?
 bash "$here/drive-textrun.sh" >/dev/null 2>&1; expect "no arguments: usage, exit 2" 2 $?
 d="$here/drive-textrun.sh"
-# Every seed goes out with the dry run on, in the same start (the app also refuses textRunDemo with it off).
-seeds="$(grep -E '^[^#]*--ei textRunDemo' "$d" | grep -c .)"
-dryseeds="$(grep -E '^[^#]*--ei textRunDemo' "$d" | grep -c -- '--ez hidDryRun true')"
-[[ "$seeds" -ge 1 && "$seeds" == "$dryseeds" ]]; expect "every textRunDemo start also passes --ez hidDryRun true ($dryseeds/$seeds)" 0 $?
+# Every seed goes out with the dry run on, or else with the HID service stopped in the same start (the
+# refusal check: even a broken guard couldn't reach the Mac). The app also refuses textRunDemo with the dry run off.
+seed_lines() { grep -E '^[^#]*--ei textRunDemo' "$1"; }
+unsafe_seeds() { seed_lines "$1" | grep -v -- '--ez hidDryRun true' | grep -cv -- '--ez hidDisconnect true'; }
+seeds="$(seed_lines "$d" | grep -c .)"
+[[ "$seeds" -ge 2 && "$(unsafe_seeds "$d")" == 0 ]]; expect "every textRunDemo start passes --ez hidDryRun true or --ez hidDisconnect true ($seeds starts)" 0 $?
+printf '%s\n' 'relaunch "$pkg" --ez hidDryRun false --ei textRunDemo 9' >"$scratch/bad.sh"
+[[ "$(unsafe_seeds "$scratch/bad.sh")" == 1 ]]; expect "a seed with neither the dry run nor a stopped service is caught" 0 $?
 ! grep -nE 'adb shell input (text|keyevent)' "$d" >/dev/null; expect "no input text / keyevent" 0 $?
 taps="$(grep -cE '^[^#]*adb shell input' "$d")"
 [[ "$taps" == 0 ]]; expect "no raw adb input: every touch goes through dry_tap" 0 $?

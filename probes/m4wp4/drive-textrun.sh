@@ -13,6 +13,7 @@
 #           send (the strip's notice isn't checked: the driver runs Off, which shows only a run's stop/drop notice);
 #         - the run ends by itself: `HID dry-run: text: typed 600/600`;
 #         - input flows again: Workspace 1 then logs one dry-run send;
+#         - seed guard: with the dry run off (and the HID service stopped), `textRunDemo` is refused, no run starts;
 #         - hygiene: no log line since the seed holds the seed's marker word.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
@@ -21,7 +22,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,21p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,22p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-textrun: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -116,6 +117,16 @@ dry() {
   dry_tap "$pkg" $xy
   if wait_log "$m" "HID dry-run: 1 items" 8; then ok "input flows again: Workspace 1 → one dry-run send"; else no "after the run: Workspace 1 logged no dry-run send (see $out/last.log)"; fi
 
+  # The seed's own guard: with the dry run off it must refuse (it would type on the Mac). The HID service is
+  # stopped in the same start, so even a broken guard couldn't reach the Mac (it would end NotRunning).
+  m="$(mark)"
+  relaunch "$pkg" --ez hidDryRun false --ez hidDisconnect true --ei textRunDemo 50 || { no "relaunch for the refusal check failed"; return; }
+  if wait_log "$m" "companion textRunDemo refused (dry run off)" 10; then
+    if grep -E 'HID (dry-run: )?text' "$out/last.log" >/dev/null; then no "seed guard: refused, but a text run line was logged too"; else ok "seed guard: with the dry run off, textRunDemo is refused and no run starts"; fi
+  else
+    no "seed guard: no 'companion textRunDemo refused (dry run off)' line (see $out/last.log)"
+  fi
+
   since "$first" >"$out/all.log"
   if grep -F "$MARKER" "$out/all.log" >/dev/null; then no "hygiene: a log line holds the seeded text's marker word"; else ok "hygiene: no log line since the seed holds the seeded text ($(wc -l <"$out/all.log" | tr -d ' ') lines read)"; fi
 }
@@ -123,7 +134,7 @@ dry() {
 trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
 case "$mode" in
   dry) dry ;;
-  *) sed -n '2,21p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,22p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-textrun $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP4 — `HidItem.TextRun`: long text as one stoppable item
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-16
 **WBS:** `workflow-system/product/wbs.md` → WP4 (size S). **Design:** `arch.md` → "Milestone 4 design detail" → `HidItem.TextRun`.
 
@@ -67,7 +67,7 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     — evidence: the Phase 1 build already wrote the unit tests (KeyRunTest 7, TextRunTest 12, 11 HidHubTest cases), and they cover every outcome. Codify added the missing case "during a dry-run text run the trackpad and the password are refused too" (it failed, see Test Triage), fixed `openPointerSink`, and re-ran: `zsh -lc './scripts/verify-auto.sh'` → exit 0, HidHubTest 33/33
     — integration boundary: the hub's existing entry points (`send`, `sendSecret`, `openPointerSink`) are covered through HidHubTest, which calls them directly. HidService's `execTextRun` is Android-bound: no JVM test. Phase 2's on-device driver covers it in the dry run, and a real run comes with WP5's greenlit verify-human
 
-- [ ] Phase 2: run-end notices, debug seed, on-device dry-run check (no progress/Stop UI)  <!-- status: in-progress (back-loop F12 from verify-human, 2026-12-16) -->
+- [x] Phase 2: run-end notices, debug seed, on-device dry-run check (no progress/Stop UI)  <!-- back-loop F12 from verify-human, 2026-12-16, resolved -->
   **Relevance check (before Phase 2):** all four yes (WP5 builds on it; WBS/arch unchanged at the time; feasible; no better alternative). **Verdict:** proceed. **Re-check after the F12 back-loop:** requirements changed (near-streaming), solution still feasible, scope shrinks: proceed with the revised outcomes below.
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, and the new driver passes `scripts/check-adb-input-safety.sh`'s pins (sources `lib-adb-guard.sh`, `guard` before every touch, `dry_tap` only, no `input text` / `keyevent`).
@@ -93,10 +93,14 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     - [x] device driver (state-changing, phone, dry run) — evidence: `bash probes/m4wp4/drive-textrun.sh dry com.claudesk.companion.debug …/textrun4` → exit 0, `0 failure(s)`. Start `text: 600 keys`; mid-run no `Typing the prompt — n/N` and no Stop; Workspace 1 mid-run → `HID input refused (typing the prompt, 1 items)`, no send; `typed 600/600`; then Workspace 1 → `HID dry-run: 1 items (… chords=1 …)`; the marker word appears in none of the 10 log lines; exit trap `hidDryRun=off`
     - [x] driver guards — evidence: `test-drive-textrun.sh` → 15/15; `check-adb-input-safety.sh` → 9 scripts OK; the full guard runner was green at verify-auto (83/83)
     - [x] unit tests — evidence: StripViewTest 11/11, including "with the link on, the strip shows the refusal while a text run types" and "Off keeps a text run's stop or drop notice, and only that"; HidHubTest 36/36 (stop/drop notices with counts cleared by the next input; a full run clears the typing notice)
-  - [ ] verify-human  <!-- status: re-entry -->
+  - [x] verify-human — re-entry: both earlier leaves resolved by the near-streaming revision; zero new admissible leaves (F11)  <!-- status: done; autopilot auto-advance, digest printed with the WP5 defaults as Assumed -->
     - [x] P2.verify-human.1: strip copy + placement of progress and Stop — **rejected** (operator, 2026-12-16): no progress, no Stop; near-streaming. Resolved by removing them (P2.1) and revising arch/WBS/roadmap/vision/CLAUDE.md.
     - [x] P2.verify-human.2: (decision) the stop/drop notice — superseded with .1. The drop notice stays (a link drop mid-segment is real); "Stopped …" fires only if WP5 cancels a run.
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — last phase
+    — evidence: the gap was the debug seed's own guard (`textRunDemo` refused with the dry run off), which has no JVM path (src/debug, Android `Intent`). The device driver now checks it with the HID service stopped in the same start: `drive-textrun.sh dry … textrun5` → exit 0, 7/7 incl. "seed guard: with the dry run off, textRunDemo is refused and no run starts". The self-test pin was updated (see Test Triage): 16/16, incl. a negative case
+    — evidence (full): `zsh -lc './scripts/verify-auto.sh'` → exit 0, 4 s, 706 unit tests; `bash probes/test-check-probes.sh` → exit 0, `83 passed, 0 failed`, 232 s (runtimes.md updated)
+    — integration boundary: the strip (`ConnectionStrip` / `stripView`) is covered by StripViewTest (11, incl. the Off state and the refusal with the link on); the hub's existing entry points by HidHubTest (36); the device path by the driver
   **History (first Phase 2 pass, before the back-loop):** verify-auto green (e8e25af); verify-self run 1 found the Off state hid the stop notice → in-place fix (aa677cd); run 2 all PASS, with screenshots of the progress line and Stop that the operator then rejected.
 
 **Out of scope:**
@@ -105,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human (re-entry)
+- **Path:** Feature > ship
+- **Active scope:** ship
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-codify, then ship
+- **Unvisited:** ship → review-quality → finalize
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
@@ -118,6 +122,12 @@ Classification: code regression against the plan (the new test is correct; Phase
 Confidence: high
 Evidence: `HubPointerSink.ready = dryRun || linkReady()`, and `HidHub.openPointerSink` passed `dryRun = debugDryRun` regardless of a run in flight
 Action: auto-fixed in codify: `dryRun = debugDryRun && busy() == null`, so a gesture that starts during a run takes the real path and is refused (log + `Typing the prompt` notice); re-ran the tests
+
+## Test Triage — test-drive-textrun.sh "every textRunDemo start also passes --ez hidDryRun true"
+Classification: obsolete test, superseded on purpose (not a failure: changed ahead of a deliberate new driver check)
+Confidence: high
+Evidence: codify adds a driver check that the seed is refused with the dry run off (`--ez hidDryRun false --ez hidDisconnect true --ei textRunDemo 50` → `companion textRunDemo refused (dry run off)`); the old pin forbade any seed without the dry run
+Action: the pin now allows a seed with the dry run off only when the same start stops the HID service (`--ez hidDisconnect true`), so even a broken guard couldn't reach the Mac; added a negative case (a seed with neither flag is caught)
 
 ## Discoveries
 [SHORTCUT-2026-12-16] P2.3 (verify-self, after the back-loop) — the driver checked the strip's "Typing the prompt — nothing else sent" mid-run, but it runs with the HID service stopped (Off), and Off shows only a run's stop/drop notice. In real use a run needs the link on, so this was a test artifact, not a product bug. The two strip-notice checks were dropped from the driver (the refusal is asserted by its log line; the notice by HidHubTest/StripViewTest), the outcome text was updated, and a freshly spawned runner re-verified.
