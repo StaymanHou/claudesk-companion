@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP5 — Dictation, near-streaming into the Prompt panel
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP5 (size M). Design: `arch.md` → "Milestone 4 design detail" → Dictation.
@@ -189,7 +189,7 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     — evidence: `probes/test-check-probes.sh` now runs `m4wp5/test-drive-dictation.sh`; full run → exit 0, "84 passed, 0 failed" (246 s)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"
 
-- [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: in-progress -->
+- [x] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: done -->
   Spec AC 7–13, 15–18.
   **Relevance check (before Phase 2):**
   - Requester still needs this: yes — WP5 is on M4's critical path to the dogfood day (WP6)
@@ -251,7 +251,11 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     - [x] P2.verify-human.4 swipe-to-send refused until you stop — still what you want? (AC 9 / Assumed 3)  <!-- status: done -->
     - [x] P2.verify-human.5 "Not typed — say it again:" after a drop, no retry — still what you want? (AC 10 / Assumed 2)  <!-- status: done -->
     - [x] P2.verify-human.6 (decision) accept the evidence gap: "N waiting" never caught on the face on the device (log + unit tests only)  <!-- status: done -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — last phase
+    — evidence: `CompanionDictationFlowTest` grown to 6 (the consuming surface, the Companion screen's keys and Dictate key, through the real CompanionController → DictationController → DictationSession → HidClaudeskActions): while dictating an agent key and ⌘Tab queue nothing, arrows still go, Send is refused, the agent key works again once idle; a link drop ends it, keeps "there waiting words", types nothing more, and the next tap sends one fresh ⌘⇧O; leaving the mode stops listening and what was said still types. 6/6 pass
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; 769 unit tests, 0 failures
+    — evidence: `bash probes/test-check-probes.sh` → exit 0, "84 passed, 0 failed" (236 s; runs `m4wp5/test-drive-dictation.sh`, now 23 checks incl. face.py)
 
 ## Build notes (Phase 1)
 - P1.4: `checkRecognitionSupport` is not called. WP2's dictate runs never needed it; `isOnDeviceRecognitionAvailable` picks on-device vs default. `EXTRA_AUDIO_SOURCE` needs API 33, so below that the port reports `ANDROID_TOO_OLD` (minSdk stays 31; the Pixel is API 37).
@@ -275,10 +279,10 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-codify
-- **Active scope:** Phase 2 verify-codify
+- **Path:** Feature > ship
+- **Active scope:** ship
 - **Blocked:** none
-- **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
+- **Unvisited:** ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Discoveries

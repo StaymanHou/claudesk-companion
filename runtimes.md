@@ -28,9 +28,10 @@ updated: 2026-12-16
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 246s (2026-12-16), all guard self-tests (84), M4 WP5 Phase 1 codify.
-- **Use timeout:** 429000
+- **Last:** 236s (2026-12-16), all guard self-tests (84), M4 WP5 Phase 2 codify.
+- **Use timeout:** 414000
 - **History:**
+  - 236s — 2026-12-16
   - 246s — 2026-12-16
   - 232s — 2026-12-16
   - 220s — 2026-12-16

@@ -126,4 +126,48 @@ class CompanionDictationFlowTest {
         assertEquals(before, queued.size)
         assertTrue("companion key=dictate refused" in logged)
     }
+
+    @Test
+    fun `while dictating, an agent key and cmd-Tab send nothing, arrows still go, and Send is refused`() {
+        controller.dictate()
+        val before = queued.size
+        assertEquals(Press.Refused, controller.press(CompanionKey.Agent3))
+        assertEquals(Press.Refused, controller.press(CompanionKey.CmdTab))
+        assertEquals(Press.Refused, controller.swipeSend())
+        assertEquals(before, queued.size, "no chord: the caret stays in the Prompt editor, nothing sent")
+        assertEquals(Press.Sent, controller.press(CompanionKey.Left))
+        assertFalse(controller.enabled(CompanionKey.Agent3, session.view.value.active))
+        controller.dictate()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        assertTrue(controller.enabled(CompanionKey.Agent3, session.view.value.active))
+        assertEquals(Press.Sent, controller.press(CompanionKey.Agent3), "idle again: the agent key works")
+    }
+
+    @Test
+    fun `a link drop mid-dictation ends it, keeps the untyped words, and the next tap starts fresh with one cmd-shift-O`() {
+        controller.dictate()
+        port.say("hello there")
+        port.say("waiting words")
+        controller.dictation.linkUsable(false)
+        val (t, r) = pending.removeFirst()
+        r(TextResult.Dropped(6, t.length)) // " hello" went out
+        assertEquals("there waiting words", session.view.value.unsent)
+        assertFalse(session.view.value.active)
+        assertEquals(listOf(" hello there"), runs, "nothing typed or retried after the drop")
+        controller.dictate()
+        assertEquals(null, session.view.value.unsent)
+        assertEquals(2, queued.count { it == focusPrompt })
+    }
+
+    @Test
+    fun `leaving the mode stops listening, and what was already said still types`() {
+        controller.dictate()
+        controller.dictation.leave()
+        assertTrue("dictation: stop reason=left" in logged)
+        port.say("said before leaving")
+        port.onEvent?.invoke(RecognizerEvent.End)
+        typeNext()
+        assertEquals(listOf(" said before leaving"), runs)
+        assertFalse(session.view.value.active)
+    }
 }
