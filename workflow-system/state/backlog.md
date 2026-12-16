@@ -226,3 +226,12 @@
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the HostPolicy pairing gap is a small task with tests before anyone switches Macs; the MINORs fit any later HidService touch.
+
+## SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD
+- **Source:** feature:spec (M4 WP3)
+- **Target level:** product:arch (next `/product-finalize` resync)
+- **Type:** debt
+- **Summary:** `arch.md` is 478 lines, over the 300-line eager-read guard: spec reads truncate it to 100 lines, which would miss the milestone design-detail sections a WP spec needs. The bulk is closed milestones' design detail (M2, M3) and nine dated Revision blocks.
+- **Suggested action:** at M4's `/product-finalize`, move the M2/M3 design detail and the Revision log to `workflow-system/product/archive/` (or `arch/` sub-docs, as Claudesk does), keeping arch.md to the durable design plus the active milestone.
+- **Priority:** low
+- **Status:** pending
