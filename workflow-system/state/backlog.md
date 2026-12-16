@@ -266,3 +266,12 @@
 - **Priority:** low (all)
 - **Status:** pending
 - **Pickup shape:** fits WP5's touch of the strip notices; a few lines with its StripViewTest case.
+
+## SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD
+- **Source:** feature:spec (M4 WP5)
+- **Target level:** product:finalize (M4 cycle close)
+- **Type:** debt
+- **Summary:** `workflow-system/product/arch.md` is 479 lines, over the entry skills' ~300-line size guard, so feature-spec reads only its first 100 lines plus headings (WP5's spec read the "Milestone 4 design detail" section on purpose). The bulk is M2/M3 design detail and nine revision logs.
+- **Suggested action:** at the M4 `/product-finalize` resync, move the closed milestones' design detail and the revision log into `workflow-system/product/archive/` (or `docs/lessons/`), keeping arch.md's durable decisions under ~300 lines.
+- **Priority:** low
+- **Status:** pending
