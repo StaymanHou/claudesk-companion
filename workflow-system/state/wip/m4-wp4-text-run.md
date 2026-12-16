@@ -109,10 +109,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (ship baseline: a32b77e..HEAD)
+- **Path:** Feature > refactor (F40: CRITICAL from review-quality)
+- **Active scope:** the CRITICAL (dry-run pointer sink), the MAJOR (unused progress flow) and the cheap MINORs
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** refactor → finalize
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
@@ -128,6 +128,36 @@ Classification: obsolete test, superseded on purpose (not a failure: changed ahe
 Confidence: high
 Evidence: codify adds a driver check that the seed is refused with the dry run off (`--ez hidDryRun false --ez hidDisconnect true --ei textRunDemo 50` → `companion textRunDemo refused (dry run off)`); the old pin forbade any seed without the dry run
 Action: the pin now allows a seed with the dry run off only when the same start stops the HID service (`--ez hidDisconnect true`), so even a broken guard couldn't reach the Mac; added a negative case (a seed with neither flag is caught)
+
+## Code-Quality Review — m4-wp4-text-run (2026-12-16, a32b77e..0b5d015)
+
+### Strengths
+- `KeyRun` is a real extraction: the secret path is unchanged (zeroing, stop at the first failed send, 40 ms, masking), and `SecretRunTest` passes untouched.
+- `HidItem.TextRun` copies `Secret`'s guarantees (compared by identity, redacted, finishes once, a `finally` backstop). The `onProgress` guard stops an expired run's loop from overwriting a later run.
+- One `runInFlight` slot under one lock; callbacks fire outside it; the refusal says which run.
+- No text in logs, checked by a marker word (`zebrafinch`) in both the driver and HidHubTest.
+- The driver follows the shell and adb rules (no `grep -q` pipe, phone-clock marks, `logcat -d`, `dry_tap` only, the release app refused before any adb call).
+
+### Issues
+**CRITICAL**
+- [hid/HidHub.kt `openPointerSink`] `dryRun = debugDryRun && busy() == null` is decided once, at the gesture's start. A gesture that starts during a dry-run text run takes the real path. If the run ends while the finger is still down, `linkReady()` turns true and `deliver()` queues **real** pointer reports (`deliver()` never checks `debugDryRun`), so pointer motion can reach the shared Mac during a dry run. The HidHubTest case closes the sink before the run ends. — breaks the dry run's "nothing reaches the Mac" guarantee.
+
+**MAJOR**
+- [hid/HidHub.kt `textRun` / `TextRunProgress` / 1 Hz throttle] The progress `StateFlow` has no consumer and none planned under near-streaming (Dictation chains from `onResult`). Keeping `stopTextRun()` is sound (arch names its callers); the progress flow is speculative machinery in the hub. — adds code to maintain for a rejected UI.
+
+**MINOR**
+- [TextRunner.kt / HidItem.kt / HidHub.kt KDoc] Comments still describe the removed Stop/progress UI.
+- [probes/m4wp4/strip_text.py + `progress()`] The parser only checks that a line no code can produce is absent: a check that can't fail.
+- [HidHub.kt `isRunEndNotice`] Recognises a notice by its wording (prefix), so the Off-state rule depends on that wording.
+- [HidHub.kt `sendTextRun`] `noteUntypable` runs before the refusal, so a refused run still logs and sets the untypable notice.
+- [HidHub.kt expiry] An expired text run reports `NotRunning(total)` (sent = 0) even if some keys were typed; the contract should say "unknown progress" so WP5 doesn't resend.
+- [HidHubTest dry-run tests] An unsynchronized `logged` list is read across threads, waiting on `Thread.sleep(50)`: could be flaky.
+
+### Assessment
+The core is well built; the flaw is where the dry run meets a text run (the 2bb614a fix switched the sink to the real path). Refactor before WP5 adds more dry-run checks. Keep the cancel API; drop the unused progress flow; clean up the stale Stop/progress wording and the parser that can't fail.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
 
 ## Ship (2026-12-16)
 - Cleanup: no scratch files in the repo, no TODO/FIXME/debug logging added (`git diff a32b77e -- app probes`).
