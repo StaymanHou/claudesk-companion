@@ -335,9 +335,12 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - [x] align (decision): margin — default strip at 30 dp (x 79), flush at 16 dp (x 42) inside the zone (ends 78): an in-zone drag scrolled, no back gesture  <!-- status: CAPTURED -->
     - [ ] P2.vs.7 (optional, greenlit) `drive-homing.sh` landing on the Mac  <!-- status: UNVERIFIED: undrivable — needs the operator's Mac greenlight; covered at verify-human instead -->
     - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-    - [ ] Swipe-to-send on a typed draft in `../claudesk-scratch`: sends past the threshold, nothing when short, nothing with the thumb resting; pick the threshold  <!-- status: NOT-STARTED -->
-    - [ ] Scroll strip: with the caret in the Prompt editor and the pointer anywhere, the strip scrolls CC's output  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: in-progress (presented 2026-12-16) -->
+    - [ ] P2.verify-human.1 Happy path on the real Mac (`../claudesk-scratch`, debug app linked): a typed draft, swipe up → it sends and the Docs tab shows (P2.5); a short swipe and a resting thumb send nothing; the drag fill + tick readable with eyes on the Mac; threshold by feel (60 / 100 / 140 dp via `sendSwipeDp`, agent relaunches on request). (kind a + d: feel, the shared Mac)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.2 Scroll strip on the real Mac: pointer anywhere, caret in the Prompt editor → the strip scrolls CC's output; where the pointer lands after the jump (P2.vs.7, the greenlit landing check not run); the jump itself OK or distracting? (kind a + d)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.3 (decision) Strip speed: ~17 dp of drag per wheel notch (206 dp → 12 notches) — keep, faster, slower?  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.4 (decision) Strip margin: keep the 30 dp inset, or flush with the 16 dp padding (evidence: a flush strip scrolled from inside the back-gesture zone with no back navigation; exclusion is honoured for ≤ 200 dp of the ~344 dp strip)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.5 (decision) Right-panel scrolling (backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): build in WP3 now, or later; and which shape  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 3: The usage record  <!-- status: NOT-STARTED; depends on Phase 2 -->
