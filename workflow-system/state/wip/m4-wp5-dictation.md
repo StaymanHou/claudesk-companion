@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP5 — Dictation, near-streaming into the Prompt panel
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP5 (size M). Design: `arch.md` → "Milestone 4 design detail" → Dictation.
@@ -153,7 +153,7 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 
 ## Work Tree
 
-- [ ] Phase 1: Engine and streaming delivery on the Dictate tap  <!-- status: in-progress -->
+- [x] Phase 1: Engine and streaming delivery on the Dictate tap  <!-- status: done -->
   Spec AC 1–6, 14, 15, 16 (engine half), 17 (delivery half). The key face is minimal here ("Listening" / idle); the full view, gating, drop and lifecycle are Phase 2.
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, and `zsh -lc './gradlew testDebugUnitTest --tests "*DictationSession*" --tests "*VocabularyFixups*" --tests "*HidClaudeskActions*"'` reports the new tests passing: segments in order behind a typing run, the final segment after stop, spacing (one space; none after ⏎, none after the companion's own Send), stop while listening, an error ends listening, a dropped run exposes the unsent text and clears the waiting segments, the stop timeout destroys the recognizer; every fixup in the starting list, whole-word only ("tail scales" untouched), sentence-initial capitalized; `deliverText` → one `HidItem.TextRun`, never followed by ⌘↵.
@@ -183,7 +183,11 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     - [x] O3 input-safety pins — evidence: `bash scripts/check-adb-input-safety.sh` → exit 0, "10 input-sending script(s) checked … OK"; the driver sources lib-adb-guard.sh and taps only via dry_tap (lines 92, 102)
     - [x] align: none
   - [x] verify-human  <!-- status: done --> — zero admissible leaves (F11); advanced per drive_mode=autopilot (the Mac-side flow is Phase 2's verify-human)
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — suite not long (runtimes.md: gate 4–53 s + `bash probes/test-check-probes.sh` 232 s < 300 s)
+    — evidence: new `CompanionDictationFlowTest` (the consuming surface: the Dictate key through the real CompanionController → DictationController → DictationSession → HidClaudeskActions, faking only the HID queue, the run slot and the recognizer): one ⌘⇧O per dictation, segments typed in order with fixups and spacing (after ⏎, after a token, after Send), never a ⌘↵, a tap during the final run refused; 3/3 pass
+    — evidence: `probes/test-check-probes.sh` now runs `m4wp5/test-drive-dictation.sh`; full run → exit 0, "84 passed, 0 failed" (246 s)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"
 
 - [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: NOT-STARTED; depends on Phase 1 -->
   Spec AC 7–13, 15–18.
@@ -222,10 +226,10 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-codify
-- **Active scope:** Phase 1 verify-codify
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (gating)
 - **Blocked:** none
-- **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
+- **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Discoveries
