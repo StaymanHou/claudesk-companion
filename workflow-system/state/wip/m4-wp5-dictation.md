@@ -284,11 +284,41 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - Release: committed on `main`; the repo is local with no remote (private/local per CLAUDE.md), so there is no push.
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality
+- **Path:** Feature > refactor (F40: 1 CRITICAL)
+- **Active scope:** the end-timeout generation fix + back-to-back test; MINORs fixed where cheap, rest backlogged
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** refactor → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
+
+## Code-Quality Review — m4-wp5-dictation (2026-12-16, ship 154d1c3)
+
+### Strengths
+- `DictationSession` is pure and well documented: single-thread contract, re-entrant `pump()` (tested with a synchronous sink), the `typing !== text` stale-result guard, and "destroyed once per dictation" pinned by tests.
+- Log hygiene holds end to end: counts/states/error names only; a unit test and the device driver both check it.
+- Seams respected: `deliverText` → `HidHub.sendTextRun`; key gating enforced on screen and in `CompanionController.blocked`; Send refused while dictating keeps never-auto-send.
+- The device driver follows the shell rules (release refused before any adb call, banner-gated touches, no `| grep -q`, clock-marked logs) and is wired into `probes/test-check-probes.sh`.
+- `RecognizerErrors` shared with the probe; the WP3 driver's stale Dictate checks removed.
+
+### Issues
+**CRITICAL**
+- [Dictation.kt:141-144, DictationSession.kt:84-90] An earlier dictation's end-timeout timer (8 s, `main.postDelayed`) is never cancelled and isn't tied to its dictation; `endTimeout()` only checks `phase == Finishing`. A quick second dictation stopped within 8 s of the first stop has its recognizer destroyed before its final segment arrives, silently losing the last words. No test covers back-to-back dictations. Fix: a generation token (or a cancel handle) + a back-to-back test.
+
+**MAJOR**
+- (none)
+
+**MINOR**
+- [MainActivity.kt:87-88] `onDestroy` nulls `DictationHub.askMic` without an ownership check; a clear-task relaunch can run the new `onCreate` before the old `onDestroy`, so a first Dictate tap shows "Microphone permission needed" instead of the dialog.
+- [Dictation.kt:181-211] `DictationHub.controller()` is public and each call builds a session and an uncancelled `HidHub.state` collector; only `CompanionHub`'s `lazy` keeps it single.
+- [AndroidRecognizer.kt:58] `ParcelFileDescriptor.createPipe()` can throw `IOException`, uncaught on the main thread; every other failure becomes `RecognizerEvent.Error`.
+- [DictationSession.kt:207-218] `rest()`'s comment says keys map one-to-one to characters, but `KeyMapper` types dead-key accents as two keys; the unsent cut can shift for accented words.
+- [HidHub.kt:196-202, Dictation.kt:165-167] Two more debug-only public vars in main (`debugDropNextTextRun` + `droppingLink`, `DictationHub.audioOverride`), following the `debugDryRun` pattern; erodes "debug extras in src/debug".
+- [HidHub.kt:343-351, HidItem.kt:85-86] `stopTextRun()` / `TextRun.cancel` documented "for Dictation's own use", but WP5 never calls them.
+
+### Assessment
+Well built: a pure core cleanly split from the Android adapter, segment chaining/drop/destroy easy to follow and well tested; it mostly adds durable structure (`deliverText`, controller gating, `RecognizerErrors`). One real defect: the uncorrelated end timeout can silently lose a later dictation's last words; needs a generation token and a back-to-back test. The rest is lifecycle hygiene on the process-wide hubs and doc drift.
+
+### If you disagree
+Mark a finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
 
 ## Discoveries
 - [SHORTCUT-2026-12-16] P2.2 (verify-self O5) — the Dictate key face clipped its hint under two body lines: tightened the face Column written in P2.2 (title 14 sp, body 13/16 sp with `weight(1f, fill = false)`, hint 11 sp, untyped-words box 36 dp); re-verified by two fresh verify-self subagents with phone screenshots (listening + drop view) and a full `drive-dictation.sh all` run (0 failures).
