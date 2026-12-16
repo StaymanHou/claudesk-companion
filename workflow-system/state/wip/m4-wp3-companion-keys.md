@@ -15,14 +15,23 @@ drive_mode: autopilot
 The app has one mode, Keyboard & mouse. To drive Claudesk from the phone without a keyboard (the M4 exit: a working day driving Claudesk from the phone), the operator needs a **Companion** mode. It is a control surface of big, separate keys that send Claudesk's existing hotkeys over the M2 HID link:
 - agent keys 1–9 (⌘⇧1–9: promote filmstrip tile N; Claudesk then focuses that workspace's CC terminal);
 - the nav keys (arrows, Enter, Esc) that answer CC's `AskUserQuestion` menus;
-- Prompt (⌘⇧O focuses the Prompt editor, WP1) and Send (⌘↵).
+- Send (⌘↵). Focusing the Prompt editor (⌘⇧O, WP1) folds into Dictate (WP5).
 
 WP3 builds this surface **without dictation**: Dictate is a disabled placeholder until WP5. It also builds the M4 deliverable "which buttons were used": a per-key **usage record**.
 
+**Revised at spec review (operator, 2026-12-16):**
+- no trackpad; a **scroll strip** instead;
+- agent keys **not** labelled with plain numbers (plain numbers are for typing numbers);
+- the **token keys** (1–5, A–C, vh; agreed 2026-12-08) and a hard-coded **shortcut row** join WP3;
+- **no Prompt key**: Dictate will focus the Prompt editor itself (prior `no-setup-only-keys`);
+- Usage moves off the main screen.
+
 ## User Stories
 - As the operator, travelling with only the Mac mini, a monitor and the phone, I want to switch to the workspace whose agent needs me with one tap on the phone, so that I don't need a keyboard to move between agents.
-- As the operator, I want to answer a CC menu (↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
-- As the operator, I want Prompt and Send keys, so that the WP5 dictation flow has its two ends and I can send a draft I've already typed.
+- As the operator, I want to answer a CC menu (a number, a letter, `vh1`, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
+- As the operator, I want to scroll Claude Code's output from the phone while I dictate, so that I can read long agent messages and talk at the same time.
+- As the operator, I want one-tap macOS shortcuts (⌘Tab and a few more), so that common moves don't need Keyboard & mouse mode.
+- As the operator, I want a Send key, so that the WP5 dictation flow has its end, and I can send a draft I've already typed.
 - As the operator, I want the app to reopen in the mode I last used, so that Companion mode is one launch away on a working day.
 - As the operator (tuning the button set for M5), I want a count of every key press with Copy, so that the dogfood day says which keys earned their place and which were never touched.
 
@@ -34,31 +43,52 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 **Keys and actions**
 3. Companion mode shows:
-   - nine agent keys labelled 1–9;
+   - **nine agent keys**, identified by **position, mirroring Claudesk's filmstrip** (left to right = ⌘⇧1…⌘⇧9; the index is stable while Claudesk runs, `filmstripTiles.ts`). They have **no plain-number labels**; the form is picked in the v2 mockup (Open Questions). The key last pressed is marked as "last sent". That's the phone's own memory, not Claudesk's state.
+   - **token keys** `1` `2` `3` `4` `5` `A` `B` `C` `vh`: each types its text on the Mac, wherever focus is (CC's terminal answers a menu; the Prompt editor gets the text).
+     - Measured set from backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (6).
+     - No newline key: Enter in the Prompt editor already inserts a newline (WP1).
    - ↑ ↓ ← →, Enter (⏎) and Esc;
-   - Prompt and Send (⌘↵);
-   - a **Dictate** placeholder: disabled, and visibly "coming" (not a dead control mistaken for a broken one).
+   - **Dictate** (the largest key): a disabled placeholder, visibly "coming". In WP5 it will focus the Prompt editor itself, then listen;
+   - **Send** (⌘↵);
+   - a **shortcut row**, hard-coded: ⌘Tab, ⌘Space, Mission Control (⌃↑), ⌘C, ⌘V, ⌘Z;
+   - a **scroll strip** (AC 10c);
+   - a small **⋯** menu holding Usage (AC 12).
+4. `companion/ClaudeskActions` (interface) has:
+   - `focusWorkspace(n)`, `focusPrompt()` (kept for WP5's Dictate; no key of its own), `sendPrompt()`;
+   - `arrow(dir)`, `enter()`, `escape()`;
+   - `typeToken(token)`, `shortcut(s)`, `scroll(lines)`.
    
-   The arrangement is the one the operator picks in the layout mockup (Open Questions).
-4. `companion/ClaudeskActions` (interface) has `focusWorkspace(n)`, `focusPrompt()`, `sendPrompt()`, `arrow(dir)`, `enter()`, `escape()`. `deliverText` is declared for WP5 but not implemented in WP3 (see Out of Scope).
+   `deliverText` is WP5's.
 5. `HidClaudeskActions` maps them to pure `HidItem` sequences, unit-tested:
    - `focusWorkspace(n)` = Chord(⌘⇧, n) for 1–9; any other n is rejected (no item sent);
    - `focusPrompt()` = one Chord(⌘⇧, O) (WP1);
    - `sendPrompt()` = Chord(⌘, Return);
-   - arrows, Enter and Esc = bare keys.
+   - arrows, Enter and Esc = bare keys;
+   - each token = its `KeyMapper` keys (`vh` = two keys);
+   - each shortcut = its chord (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z);
+   - `scroll(n)` = `HidItem.Pointer(wheel = n)` reports, no movement and no buttons.
 6. Companion UI calls only `ClaudeskActions`, never `HidHub` or `HidService` directly (the stable seam for M5).
 
 **Gating and feedback**
-7. Every Companion key is disabled until the link is ready (`HidState.Connected`), exactly like Keyboard & mouse mode, or enabled in the debug dry run (`controlsEnabled`).
+7. Every Companion control is disabled until the link is ready (`HidState.Connected`), exactly like Keyboard & mouse mode, or enabled in the debug dry run (`controlsEnabled`).
 8. While the stored password is being typed (`HidHub.typingSecret()`), a press is refused: nothing is sent, and the strip says why (M3's notice). WP4 extends this to text runs.
 9. Haptics through `LocalHapticFeedback`: `VirtualKey` on an accepted press, `Reject` on a refused one. The merged manifest gains no permission (no `VIBRATE`): the manifest guard passes unchanged.
-10. Arrows repeat while held, through `KeyRepeat.during` (cancelled in its `finally`). If a key is disabled mid-hold (the link drops), the repeat stops. Agent keys, Enter, Esc, Prompt and Send never repeat.
+10. Arrows repeat while held, through `KeyRepeat.during` (cancelled in its `finally`). If a key is disabled mid-hold (the link drops), the repeat stops. No other key repeats.
+
+**Scroll strip** (operator, 2026-12-16: "a scroll bar that can let me scroll the left panel up and down without having to switch back to the keyboard and mouse mode … I'm talking while reading")
+10c. A vertical strip: one finger dragging along it sends mouse-wheel reports (up = scroll up, as on a trackpad), sized like M2's two-finger scroll (`ScrollMapper`).
+   - The Mac scrolls **whatever is under its pointer**, whatever has focus. So it scrolls Claude Code's output while the caret stays in the Prompt editor, provided the pointer rests over the CC panel. The operator parks it there once; typing doesn't move it.
+   - The gesture loop cancels in a `finally` (M2 rule).
+   - The strip stays clear of Android's back-gesture edge: about 30 dp on each side, measured from `dumpsys window` `systemGestures`. If it can't, it uses `systemGestureExclusion`.
+   - A drag counts once in the usage record as `scroll`.
 
 **Usage record**
-11. Each accepted press increments a per-key count in DataStore. The keys are `agent1`…`agent9`, `prompt`, `send`, `up`, `down`, `left`, `right`, `enter`, `esc`, plus `dictate` reserved for WP5. Each press logs one line, `companion key=<name>`: names only, never text.
-    - A refused press (secret typing) is **not** counted as used. It logs `companion key=<name> refused`.
-    - The counting is pure and unit-tested.
-12. A **Usage** view, reached from Companion mode, lists every key with its count, including the zeros ("never touched" is the point). It offers **Copy**, which puts a plain-text table on the clipboard.
+11. Each accepted press increments a per-key count in DataStore:
+    - the keys are `agent1`…`agent9`, `tok1`…`tok5`, `tokA` `tokB` `tokC` `tokVh`, `up` `down` `left` `right` `enter` `esc`, `send`, each shortcut (`cmdTab` …), and `scroll`, plus `dictate`, reserved for WP5;
+    - each press logs one line, `companion key=<name>`: names only, never text;
+    - a refused press (secret typing) is **not** counted as used; it logs `companion key=<name> refused`;
+    - the counting is pure and unit-tested.
+12. A **Usage** view, reached from the ⋯ menu, lists every key with its count, including the zeros ("never touched" is the point). It offers **Copy**, which puts a plain-text table on the clipboard.
 
 **Device checks**
 13. `probes/m4wp3/drive-companion.sh dry` (sources `lib-adb-guard.sh`; every tap is a banner-gated `dry_tap`) checks:
@@ -72,13 +102,17 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 16. **verify-human** in `../claudesk-scratch` (operator):
     - the agent keys promote the right tiles;
     - right after an agent key, ↑/↓ + Enter answer an `AskUserQuestion`;
-    - Prompt puts the caret in the Prompt editor, and Send sends it;
+    - a token key answers a numbered / lettered question, and `vh` lands in the Prompt editor;
+    - the scroll strip scrolls CC's output with the caret in the Prompt editor (pointer parked over the CC panel);
+    - the shortcuts do what they say, and Send sends a typed draft;
     - a quick feel check: key size, spacing, haptics.
 
 ## Out of Scope
-- **Dictation** (WP5): the Dictate key stays a disabled placeholder; no `RECORD_AUDIO` request, no draft panel, no token keys, no Deliver.
+- **Dictation** (WP5): the Dictate key stays a disabled placeholder; no `RECORD_AUDIO` request, no draft panel, no Deliver. (Token keys are no longer WP5's: they type straight to the Mac from WP3.)
 - **`HidItem.TextRun` / `deliverText`** (WP4/WP5). `deliverText` exists on the interface only once WP5 needs it, or as a declared member WP3 doesn't call. Plan's choice; WP3 sends no text.
-- **Workspace status on the agent keys** (M5: needs Claudesk's listener).
+- **Workspace names and status on the agent keys** (M5: needs Claudesk's listener). No phone-side names either (operator: "I don't want to set names").
+- A trackpad in Companion mode (operator: the top switcher is enough for pointing).
+- A customizable shortcut row: hard-coded for now (operator: "hardcoded might be also fine").
 - Additional Claudesk keys (Stage ⇧⌘↵, New workspace ⌘⇧N, an Approve key): candidates that WP6's dogfood feedback decides for M5.
 - Resetting the usage counts (the release and debug apps keep separate counts, so dry-run presses never pollute the release record).
 - Landscape layout. Portrait only, like the rest of the app.
@@ -106,18 +140,24 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - `[PRIOR: visible-block-over-silent-buffer]` agrees: keys stay disabled until the link is ready, and a press during a secret run is refused with a reason, never queued.
 - `[PRIOR: input-device-first]` agrees: the screen shows only controls (no workspace content, no status until M5).
 - `[PRIOR: confirm-destructive-actions]` does **not** govern Enter, Esc or an agent key: the next keystroke undoes them (over-infer guard), so they get no dialog. It would govern a usage-count reset, which is out of scope.
+- `[PRIOR: no-setup-only-keys]` (new, 2026-12-16) agrees: no Prompt key; Dictate focuses the Prompt editor itself (WP5).
 
 ## Open Questions
-- [ ] **Layout (operator's choice, spatial → `/util-option-mockup`):** how the 3×3 agent grid, the nav cluster (arrows + Enter + Esc) and the Prompt / Dictate / Send row are arranged in portrait for one thumb, and where the Usage view's entry sits. Decided with a side-by-side mockup before `/feature-plan`. No research needed.
+- [ ] **Layout v2 (operator's choice, `/util-option-mockup`):** how the agent keys show their position without plain numbers, and how the screen holds the agent keys, token keys, nav keys, Dictate + Send, the shortcut row and the scroll strip. The v1 mockup's pointer question is settled (no trackpad).
 
 ## Elicitation record
-**Asked:** none at spec entry. The one operator-owned, expensive-to-reverse decision (the layout) goes to the mockup instead of prose.
+**Asked:**
+- At spec review the operator first asked for pointer access. After the v1 mockup they settled it as no trackpad, plus a scroll strip.
+- **Agent-key labels.** Q: numbers, names the operator sets, or names pulled into M4? A: none of those. Plain numbers are reserved for typing numbers, and no hand-set names. So the keys mirror the filmstrip by position (v2 mockup).
+- **Prior.** Q: record `no-setup-only-keys`? A: "Record it as written" (design-priors.md).
 
 **Assumed** (defaults taken without asking; flag any that are wrong):
 1. A refused press (secret typing) isn't counted as "used". It logs `refused` instead.
+1b. Shortcut set (hard-coded): ⌘Tab, ⌘Space, ⌃↑ (Mission Control), ⌘C, ⌘V, ⌘Z. Swapping one is a one-line change; the usage counts guide it. It resolves backlog SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS at WP3's finalize.
+1c. Token keys type immediately (no draft). That is consistent with the streaming direction of backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT, which WP5's spec still settles.
 2. Usage counts are cumulative since install, with no Reset in WP3. Debug and release are separate apps, so their counts are separate too.
-3. The Usage view is a sheet (its own window). Like `PointerSpeedSheet`, it repeats `HidHub.DRY_RUN_BANNER` while the dry run is on, so the driver's `dry_tap` can work inside it.
-4. Arrows repeat with the M2 timing (400 ms, then every 50 ms). Enter, Esc, agent keys, Prompt and Send fire once per tap.
+3. The Usage view (from the ⋯ menu) is a sheet (its own window). Like `PointerSpeedSheet`, it repeats `HidHub.DRY_RUN_BANNER` while the dry run is on, so the driver's `dry_tap` can work inside it.
+4. Arrows repeat with the M2 timing (400 ms, then every 50 ms). Every other key fires once per tap.
 5. `focusWorkspace(n)` outside 1–9 sends nothing (a programming error, caught by a test), not a clamp.
 6. The Dictate placeholder is rendered disabled with a "WP5" / "soon" cue. It isn't hidden, so the layout the operator picks is the layout WP5 fills.
 7. Mode memory is written on every switch. A first launch (nothing saved) opens Keyboard & mouse.
@@ -129,7 +169,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 ## Current Node
 - **Path:** Feature > spec
-- **Active scope:** spec review + layout mockup
+- **Active scope:** spec review + layout mockup v2 (agent-key form, whole-screen arrangement)
 - **Blocked:** feature-plan waits on the layout choice
 - **Unvisited:** layout mockup (util-option-mockup), feature-plan, build/verify phases, ship, review-quality, finalize
 - **Open discoveries:** none

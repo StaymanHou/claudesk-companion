@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Design Priors — Claudesk Companion
@@ -65,3 +65,10 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **corrected-why:** there are two use cases. **Travelling without a keyboard:** the operator dictates the correction. **At the office or home office:** they can still fall back to the keyboard if they really want to. The design serves the first and doesn't block the second.
 - **source:** operator, M4 WP1 Phase 2 verify-human (2026-12-15): "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered"; on the proposed prior: "largely good … two use cases" (above). Backlog SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT carries its first consequence (WP5).
 - **date:** 2026-12-15
+
+## no-setup-only-keys
+- **axis:** a control that only prepares another control's action vs. folding that preparation into the action
+- **lean:** fold it in. A key whose only job is to set up another key's action (focus a field, open a panel, arm a mode) doesn't get its own key: the action does its own setup. E.g. Dictate focuses the Prompt editor itself, then listens; there is no separate Prompt key.
+- **inferred-why:** on the phone every tap should finish something; a setup tap is friction and a step to forget.
+- **source:** operator, M4 WP3 feature-spec review (2026-12-16): "what is that prompt button for? Shouldn't it just fold into dictation … why else would I press the prompt button?" The operator confirmed recording it with the inferred why as written.
+- **date:** 2026-12-16
