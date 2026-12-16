@@ -51,6 +51,7 @@ class HidHubTest {
     fun reset() {
         HidHub.log = { logged += it }
         HidHub.debugDryRun = false
+        HidHub.debugDropNextTextRun = false
         HidHub.detach(old)
         HidHub.detach(current)
         HidHub.detach(quit)
@@ -485,6 +486,29 @@ class HidHubTest {
         assertEquals(listOf<TextResult>(TextResult.Typed(14)), textResults)
         assertTrue(logged.contains("HID dry-run: text: typed 14/14"))
         assertFalse(logged.any { "zebra" in it || "crossing" in it })
+    }
+
+    @Test
+    fun `the debug drop hook ends the next dry-run text run Dropped after half its keys, once`() {
+        HidHub.debugDryRun = true
+        HidHub.debugDropNextTextRun = true
+        val first = CountDownLatch(1)
+        HidHub.sendTextRun("abcdefghij") {
+            textResults += it
+            first.countDown()
+        }
+        assertTrue(first.await(5, TimeUnit.SECONDS))
+        awaitLogged("HID dry-run: text: dropped 5/10")
+        assertEquals(listOf<TextResult>(TextResult.Dropped(5, 10)), textResults)
+        assertTrue(HidHub.notice.value!!.startsWith("Link dropped after 5 of 10 keys"))
+        assertFalse(HidHub.debugDropNextTextRun, "consumed by that run")
+        val second = CountDownLatch(1)
+        HidHub.sendTextRun("abcd") {
+            textResults += it
+            second.countDown()
+        }
+        assertTrue(second.await(5, TimeUnit.SECONDS))
+        assertEquals(TextResult.Typed(4), textResults.last())
     }
 
     @Test

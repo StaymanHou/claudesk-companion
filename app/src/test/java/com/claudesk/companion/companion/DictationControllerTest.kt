@@ -138,6 +138,27 @@ class DictationControllerTest {
         assertEquals(1, scheduled.size)
     }
 
+    @Test
+    fun `the link going down ends a dictation at once, and the untyped words stay to be shown`() {
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("first part"))
+        port.onEvent?.invoke(RecognizerEvent.Segment("second part"))
+        dictation.linkUsable(false)
+        assertTrue("destroy" in calls)
+        runs.single()(TextResult.Dropped(7, 11)) // " first " went out (the joining space counts)
+        assertEquals("part second part", dictation.view.value.unsent)
+        assertFalse(dictation.view.value.active)
+        assertEquals(1, runs.size, "nothing more typed, nothing retried")
+    }
+
+    @Test
+    fun `the link coming up, or going down while idle, does nothing`() {
+        dictation.linkUsable(true)
+        dictation.linkUsable(false)
+        assertEquals(emptyList(), calls)
+        assertFalse(dictation.view.value.active)
+    }
+
     private fun stubActions(): ClaudeskActions =
         object : ClaudeskActions {
             override fun focusWorkspace(n: Int) = Press.Sent

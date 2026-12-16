@@ -1,8 +1,11 @@
 package com.claudesk.companion.companion
 
 import com.claudesk.companion.hid.TextResult
+import com.claudesk.companion.speech.DictationView
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CompanionControllerTest {
     private val calls = mutableListOf<String>()
@@ -63,17 +66,15 @@ class CompanionControllerTest {
             val notes = mutableListOf<String>()
             var tapResult: Press = Press.Sent
 
-            override val view =
-                kotlinx.coroutines.flow.MutableStateFlow(
-                    com.claudesk.companion.speech
-                        .DictationView(),
-                )
+            override val view = MutableStateFlow(DictationView())
 
             override fun tap() = tapResult
 
             override fun onMicResult(granted: Boolean) = Unit
 
             override fun leave() = Unit
+
+            override fun linkUsable(usable: Boolean) = Unit
 
             override fun notePromptSent() {
                 notes += "sent"
@@ -176,6 +177,76 @@ class CompanionControllerTest {
         controller.press(CompanionKey.Enter)
         controller.swipeSend()
         assertEquals(listOf("newline", "typed", "typed", "sent"), dictation.notes, "only presses that went out, a hold once")
+    }
+
+    private fun dictating(v: DictationView) {
+        dictation.view.value = v
+    }
+
+    @Test
+    fun `while dictation is active, focus-moving keys are refused and send nothing`() {
+        dictating(DictationView(listening = true))
+        for (k in CompanionKey.FOCUS_MOVING) assertEquals(Press.Refused, controller.press(k), k.name)
+        assertEquals(emptyList(), calls)
+        assertTrue(logged.all { it.endsWith(" refused") })
+        assertEquals(emptyList(), counted)
+        dictating(DictationView(finishing = true))
+        assertEquals(Press.Refused, controller.press(CompanionKey.Agent1))
+        dictating(DictationView(typing = true))
+        assertEquals(Press.Refused, controller.press(CompanionKey.CmdTab))
+    }
+
+    @Test
+    fun `the focus-moving set is the agent keys, cmd-Tab, cmd-Space, Mission Control and Esc`() {
+        assertEquals(
+            CompanionKey.AGENTS.toSet() + setOf(CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
+            CompanionKey.FOCUS_MOVING,
+        )
+    }
+
+    @Test
+    fun `arrows and cmd-C, cmd-V, cmd-Z still send while listening, they act inside the Prompt editor`() {
+        dictating(DictationView(listening = true))
+        for (k in listOf(CompanionKey.Up, CompanionKey.Left, CompanionKey.CmdC, CompanionKey.CmdV, CompanionKey.CmdZ)) {
+            assertEquals(Press.Sent, controller.press(k), k.name)
+        }
+        assertEquals(5, calls.size)
+    }
+
+    @Test
+    fun `tokens and Return are refused while a segment types or waits, and send while only listening`() {
+        dictating(DictationView(listening = true))
+        assertEquals(Press.Sent, controller.press(CompanionKey.Tok1))
+        assertEquals(Press.Sent, controller.press(CompanionKey.Enter))
+        dictating(DictationView(listening = true, typing = true))
+        assertEquals(Press.Refused, controller.press(CompanionKey.TokA))
+        dictating(DictationView(listening = true, waiting = 1))
+        assertEquals(Press.Refused, controller.press(CompanionKey.Enter))
+        assertEquals(listOf("token 1", "enter"), calls)
+    }
+
+    @Test
+    fun `the screen disables only the focus-moving keys while dictation is active`() {
+        for (k in CompanionKey.entries) {
+            assertTrue(controller.enabled(k, active = false), k.name)
+            assertEquals(k !in CompanionKey.FOCUS_MOVING, controller.enabled(k, active = true), k.name)
+        }
+    }
+
+    @Test
+    fun `Send is refused while dictation is active, so the final words are seen first`() {
+        for (v in listOf(
+            DictationView(listening = true),
+            DictationView(finishing = true),
+            DictationView(typing = true),
+            DictationView(waiting = 2),
+        )) {
+            dictating(v)
+            assertEquals(Press.Refused, controller.swipeSend(), v.toString())
+        }
+        assertEquals(emptyList(), calls, "no cmd-return, no Docs chord")
+        dictating(DictationView())
+        assertEquals(Press.Sent, controller.swipeSend())
     }
 
     @Test

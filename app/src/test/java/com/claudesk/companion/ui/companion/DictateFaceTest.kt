@@ -1,0 +1,71 @@
+package com.claudesk.companion.ui.companion
+
+import com.claudesk.companion.speech.DictationView
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DictateFaceTest {
+    private fun face(
+        v: DictationView,
+        armed: Boolean = false,
+    ) = dictateFace(v, armed)
+
+    @Test
+    fun `idle shows the two gestures`() {
+        assertEquals(DictateFace("Dictate", detail = "tap: dictate · swipe up: send ⌘↵"), face(DictationView()))
+    }
+
+    @Test
+    fun `listening shows the recognizer, the partial and the stop gesture`() {
+        val f = face(DictationView(listening = true, recognizer = "ondevice", partial = "open the panel"))
+        assertEquals("Listening · on-device", f.title)
+        assertEquals("open the panel", f.body)
+        assertEquals("tap: stop", f.detail)
+        assertEquals("Listening · default recognizer", face(DictationView(listening = true, recognizer = "default")).title)
+        assertEquals("Listening", face(DictationView(listening = true)).title, "before the recognizer is ready")
+    }
+
+    @Test
+    fun `segments waiting behind a typing run are counted`() {
+        assertEquals("2 waiting · tap: stop", face(DictationView(listening = true, typing = true, waiting = 2)).detail)
+        assertEquals("1 waiting", face(DictationView(finishing = true, typing = true, waiting = 1)).detail)
+    }
+
+    @Test
+    fun `after the stop tap, while the last words type, it says so`() {
+        assertEquals(DictateFace("Typing…", detail = "the last words"), face(DictationView(finishing = true)))
+        assertEquals("Typing…", face(DictationView(typing = true)).title)
+    }
+
+    @Test
+    fun `a link drop shows the untyped words until the next tap`() {
+        val f = face(DictationView(unsent = "world second part"))
+        assertEquals(NOT_TYPED, f.title)
+        assertEquals("world second part", f.body)
+        assertTrue(f.unsent)
+        assertEquals("tap: dictate", f.detail)
+    }
+
+    @Test
+    fun `a recognizer error is named`() {
+        assertEquals("Recognizer error: NO_MATCH · tap: dictate", face(DictationView(error = "NO_MATCH")).detail)
+    }
+
+    @Test
+    fun `an armed swipe says releasing sends`() {
+        assertEquals("release to send ⌘↵", face(DictationView(), armed = true).detail)
+    }
+
+    @Test
+    fun `the partial is bounded to its tail, about two lines`() {
+        val long = (1..40).joinToString(" ") { "word$it" }
+        val t = partialTail(long)!!
+        assertTrue(t.startsWith("…"))
+        assertTrue(t.length <= PARTIAL_TAIL_CHARS)
+        assertTrue(t.endsWith("word40"), "the words just said stay visible")
+        assertNull(partialTail("   "))
+        assertEquals("short", partialTail(" short "))
+    }
+}

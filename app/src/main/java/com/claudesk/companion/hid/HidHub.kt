@@ -193,6 +193,14 @@ object HidHub {
         }
     }
 
+    /**
+     * Debug dry run only (M4 WP5, `--ez dictationDropNext true`): the next dry-run text run ends `Dropped` after
+     * half its keys, as a link drop mid-segment would, so a device check can see dictation's drop path without
+     * breaking the real link. Consumed by that run; ignored outside the dry run.
+     */
+    @Volatile
+    var debugDropNextTextRun: Boolean = false
+
     /** Debug dry run only: the dry-run text run's sleeps (real time on the phone); tests swap it. */
     internal var dryRunSleep: (Long) -> Unit = { Thread.sleep(it) }
 
@@ -254,8 +262,10 @@ object HidHub {
         clearRunEndNotice()
         if (debugDryRun) {
             log("HID dry-run: text: ${run.size} keys")
+            val link = if (debugDropNextTextRun) droppingLink(run.size / 2) else dryRunLink
+            debugDropNextTextRun = false
             Thread({
-                val res = TextRunner.run(run, dryRunLink)
+                val res = TextRunner.run(run, link)
                 log("HID dry-run: text: ${outcomeWord(res)} ${res.sent}/${res.total}")
             }, "hid-dry-run-text").apply { isDaemon = true }.start()
             return true
@@ -267,6 +277,23 @@ object HidHub {
         }
         return true
     }
+
+    /** A dry-run link whose sends fail from key [after] on: a link drop mid-run, for the debug drop hook. */
+    private fun droppingLink(after: Int) =
+        object : KeyLink {
+            private var presses = 0
+
+            override fun send(
+                id: Int,
+                report: ByteArray,
+            ): Boolean {
+                // A key is a press report then a release report; count presses (any non-empty report).
+                if (report.any { it != 0.toByte() }) presses++
+                return presses <= after
+            }
+
+            override fun sleep(ms: Long) = dryRunSleep(ms)
+        }
 
     private val dryRunLink =
         object : KeyLink {

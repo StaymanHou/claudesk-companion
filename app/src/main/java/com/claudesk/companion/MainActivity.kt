@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // M4 WP5 AC 12: the mic runs only while Companion mode is in front; what was said still types.
+        CompanionHub.controller.dictation.leave()
         HidHub.uiStopped()
         super.onStop()
     }

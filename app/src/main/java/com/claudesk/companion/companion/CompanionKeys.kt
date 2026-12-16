@@ -65,6 +65,16 @@ enum class CompanionKey(
         val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
         val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
         val SHORTCUTS: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
+
+        /**
+         * Keys that would move the Mac's focus out of the Prompt editor: off while dictation is active (M4 WP5
+         * spec AC 8), so a segment can never land in a CC terminal or another app, and no segment needs another
+         * ⌘⇧O.
+         */
+        val FOCUS_MOVING: Set<CompanionKey> = AGENTS.toSet() + setOf(CmdTab, CmdSpace, MissionControl, Esc)
+
+        /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
+        val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter).toSet()
     }
 }
 
@@ -94,7 +104,7 @@ class CompanionController(
         key: CompanionKey,
         repeat: Boolean = false,
     ): Press {
-        val result = act(key)
+        val result = if (blocked(key)) Press.Refused else act(key)
         if (!repeat) record(key.usageName, result)
         if (result.sent && key.workspace > 0) _lastAgent.value = key.workspace
         // Dictation joins its next segment with a space, unless the caret is known to follow a line break.
@@ -107,6 +117,22 @@ class CompanionController(
         }
         return result
     }
+
+    /**
+     * Whether [key] is available given dictation (spec AC 7–8): focus-moving keys are off while it is active;
+     * the typing keys are off while a segment types or waits, so they never jump ahead of recognized speech.
+     * The screen disables the focus-moving ones ([enabled]); a press that arrives anyway is refused here.
+     */
+    private fun blocked(key: CompanionKey): Boolean {
+        val v = dictation.view.value
+        return (key in CompanionKey.FOCUS_MOVING && v.active) || (key in CompanionKey.TYPING && (v.typing || v.waiting > 0))
+    }
+
+    /** Whether the screen shows [key] enabled while dictation is in [active] (link readiness is the screen's own). */
+    fun enabled(
+        key: CompanionKey,
+        active: Boolean,
+    ): Boolean = !(active && key in CompanionKey.FOCUS_MOVING)
 
     /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */
     fun dictate(): Press {
@@ -121,7 +147,8 @@ class CompanionController(
      * sends the draft inside the ⌘↵ keydown, so the panel switch right after can't lose it.
      */
     fun swipeSend(): Press {
-        val r = actions.sendPrompt()
+        // Never while dictating (spec AC 9): the final segment is seen on the Mac before a Send.
+        val r = if (dictation.view.value.active) Press.Refused else actions.sendPrompt()
         if (r.sent) {
             actions.showDocs()
             dictation.notePromptSent()

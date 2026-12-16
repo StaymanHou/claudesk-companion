@@ -189,8 +189,14 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     — evidence: `probes/test-check-probes.sh` now runs `m4wp5/test-drive-dictation.sh`; full run → exit 0, "84 passed, 0 failed" (246 s)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"
 
-- [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: in-progress -->
   Spec AC 7–13, 15–18.
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — WP5 is on M4's critical path to the dogfood day (WP6)
+  - Requirements unchanged: yes — the spec's AC 7–13 stand; Phase 1 changed nothing they rely on
+  - Solution still feasible: yes — Phase 1 proved the pipeline on the Pixel (5 segments, on-device, fixups, final after stop)
+  - No superior alternative discovered: yes — none
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, with new `CompanionController` tests: while dictation is active, agent keys / ⌘Tab / ⌘Space / ⌃↑ / Esc report disabled and a press is refused without a send; tokens and ⏎ are refused while a segment types or waits; `swipeSend()` is refused while active; arrows and ⌘C/⌘V/⌘Z still send between segments.
   - CLI (state-changing, phone: as Phase 1): `bash probes/m4wp5/drive-dictation.sh all com.claudesk.companion.debug <out>` exits 0 and adds:
@@ -209,12 +215,12 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
   - Disabled agent keys and shortcuts while dictating, now that you see it: still what you want, or should an agent key stop dictation instead? (spec AC 8 / Assumed 1)
   - Swipe-to-send refused until you stop: still what you want? (AC 9 / Assumed 3)
   - The "Not typed — say it again:" words after a link drop (shown from the debug drop screenshot, no real drop needed): still show-not-retry? (AC 10 / Assumed 2)
-  - [ ] P2.1 Gating in `CompanionController` (pure, tested) + the screen: `dictationActive` flow from `DictationHub`; focus-moving keys disabled (visibly) and refused; tokens/⏎ refused while typing or waiting (`Reject`); the swipe not armed and the accessibility Send returning false while active.  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 The key face: "Listening · on-device|default", the partial (last 2 lines, auto-scrolled, bounded to the 88 dp key), "N waiting", errors by name, "Not typed — say it again:" + the unsent words (read-only, scrollable, cleared by the next tap); `VirtualKey` haptic at start and stop.  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 Link drop and errors end-to-end: a link-not-ready transition while active stops the session (`HidHub.state`); `Dropped`/`Refused`/`NotRunning` from a segment → `Dropped(unsent)`; the WP4 strip notice stays; recognizer errors end listening with the name shown. Debug `--ez dictationDropNext true` (src/debug, dry run only, refused and logged otherwise) makes the next dry-run text run end `Dropped` after half its keys.  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Lifecycle: `ON_STOP` or leaving Companion mode = stop (remaining segments still type); the end-of-session timeout destroys the recognizer; the mic never runs with Companion out of front.  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 Driver `all`: the view, gating, send-refused, drop, lifecycle and safe-area checks above; self-test updated.  <!-- status: NOT-STARTED -->
-  - [ ] P2.6 Close the loop on SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: note per input (1)–(7) built or overridden, with reasons, ready for finalize's `**Backlog resolved:**` line.  <!-- status: NOT-STARTED -->
+  - [x] P2.1 Gating in `CompanionController` (pure, tested) + the screen: `dictationActive` flow from `DictationHub`; focus-moving keys disabled (visibly) and refused; tokens/⏎ refused while typing or waiting (`Reject`); the swipe not armed and the accessibility Send returning false while active.  <!-- status: done -->
+  - [x] P2.2 The key face: "Listening · on-device|default", the partial (last 2 lines, auto-scrolled, bounded to the 88 dp key), "N waiting", errors by name, "Not typed — say it again:" + the unsent words (read-only, scrollable, cleared by the next tap); `VirtualKey` haptic at start and stop.  <!-- status: done -->
+  - [x] P2.3 Link drop and errors end-to-end: a link-not-ready transition while active stops the session (`HidHub.state`); `Dropped`/`Refused`/`NotRunning` from a segment → `Dropped(unsent)`; the WP4 strip notice stays; recognizer errors end listening with the name shown. Debug `--ez dictationDropNext true` (src/debug, dry run only, refused and logged otherwise) makes the next dry-run text run end `Dropped` after half its keys.  <!-- status: done -->
+  - [x] P2.4 Lifecycle: `ON_STOP` or leaving Companion mode = stop (remaining segments still type); the end-of-session timeout destroys the recognizer; the mic never runs with Companion out of front.  <!-- status: done -->
+  - [x] P2.5 Driver `all`: the view, gating, send-refused, drop, lifecycle and safe-area checks above; self-test updated.  <!-- status: done -->
+  - [x] P2.6 Close the loop on SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS: note per input (1)–(7) built or overridden, with reasons, ready for finalize's `**Backlog resolved:**` line.  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -225,9 +231,25 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - P1.7: the driver needs the debug build installed (as WP4's does) instead of installing a changed APK itself. The WP3 driver no longer taps Dictate (a tap now starts dictation and could open the microphone dialog); its Dictate coverage moved here. A `uiautomator` dump once came back with every text attribute empty mid-dictation, so `tap_dictate` waits for a dump that shows the banner before `dry_tap`. The tap's `companion key=dictate` line follows its ⌘⇧O chord (the controller records a press after it returns).
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
+## Build notes (Phase 2)
+- P2.1: gating lives in `CompanionController` (`FOCUS_MOVING`, `TYPING`, `enabled(key, active)`); the screen disables the focus-moving keys and the agent tiles while dictation is active; a press that arrives anyway is refused (logged, not counted). The swipe neither fills nor arms while dictating, and `swipeSend()` refuses.
+- P2.2: the face is a pure `dictateFace(view, armed)` (unit-tested): the partial is its tail (≤ 80 chars, about two lines), untyped words scroll inside the key (≤ 36 dp).
+- P2.3: `DictationHub` watches `HidState.Connected || dryRun`; going false calls `session.linkLost()`. Debug `--ez dictationDropNext true` sets `HidHub.debugDropNextTextRun` (dry run only): the next dry-run run fails its sends from half its presses on.
+- P2.4: `MainActivity.onStop` and Companion mode leaving composition (`DisposableEffect`) both call `dictation.leave()`.
+- P2.5: driver modes `dry` (now with the listening/idle checks), `drop`, `left`, `all`; `face.py` reads the key's texts. `all` passes 28/28 on the Pixel in 175 s.
+
+## Backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS — disposition (for finalize)
+1. **Continuous capture** — built: our own `AudioRecord` piped in as `EXTRA_AUDIO_SOURCE`, one segmented session ended by its audio source (WP2's choice), not restart-per-segment (kept as a seam only).
+2. **Fix-up map + biasing** — map built (`VocabularyFixups`, WP2's list); `EXTRA_BIASING_STRINGS` overridden (WP2: no effect on-device, worse on the default recognizer).
+3. **Editable draft before a separate Send** — overridden by near-streaming (operator, 2026-12-15/16: corrections are spoken while watching the Mac). The safety half stands: never auto-sent; Send is refused while dictating and is its own swipe.
+4. **"Offline: unavailable" state** — overridden: the recognizer's name and its errors by name (`ACCESS_NETWORK_STATE` isn't on the allow-list; the recognizer's own error says the same).
+5. **Re-measure on the Pixel** — done in WP2 (on-device 1.8 % vs default 6.4 % WER on TTS).
+6. **Token keys** — built in WP3: `1`–`5`, `A`–`C`, ⏎ (a newline in the Prompt editor, never Send); `vh` dropped by the operator (2026-12-16: a bare "1" is read as vh1 in context).
+7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
+
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (gating)
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto
 - **Blocked:** none
 - **Unvisited:** Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)

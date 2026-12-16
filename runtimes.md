@@ -65,3 +65,9 @@ updated: 2026-12-16
 - **Use timeout:** 153000
 - **History:**
   - 62s — 2026-12-16
+
+## bash probes/m4wp5/drive-dictation.sh all com.claudesk.companion.debug <out>
+- **Last:** 175s (2026-12-16), Pixel 8a, dry run: dry (with the listening/idle checks) + drop + left.
+- **Use timeout:** 323000
+- **History:**
+  - 175s — 2026-12-16

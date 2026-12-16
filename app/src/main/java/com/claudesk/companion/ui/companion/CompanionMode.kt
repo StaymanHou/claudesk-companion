@@ -16,13 +16,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +53,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,6 +91,13 @@ fun CompanionMode(
     val ready = HidHub.state.collectAsState().value == HidState.Connected
     val enabled = controlsEnabled(ready, dryRun)
     val lastAgent by controller.lastAgent.collectAsState()
+    // While dictation is active, the keys that would move the Mac's focus out of the Prompt editor are off (WP5 AC 8).
+    val dictating =
+        controller.dictation.view
+            .collectAsState()
+            .value.active
+    // Leaving Companion mode (another mode, or the screen going away) stops listening (WP5 AC 12).
+    DisposableEffect(controller) { onDispose { controller.dictation.leave() } }
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
@@ -96,12 +108,18 @@ fun CompanionMode(
         }
         Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (k in CompanionKey.SHORTCUTS) {
-                Key(k, enabled, press, Modifier.weight(shortcutWeight(k)).fillMaxHeight(), fontSize = 12)
+                Key(
+                    k,
+                    enabled && controller.enabled(k, dictating),
+                    press,
+                    Modifier.weight(shortcutWeight(k)).fillMaxHeight(),
+                    fontSize = 12,
+                )
             }
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        AgentTiles(enabled, lastAgent, press)
+        AgentTiles(enabled && !dictating, lastAgent, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (CompanionTuning.SCROLL_STRIP) {
                 val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
@@ -254,6 +272,8 @@ private fun DictateSendKey(
     modifier: Modifier,
 ) {
     val dictation by controller.dictation.view.collectAsState()
+    // Read inside the gesture: while dictating, a swipe neither fills nor arms (Send is refused, WP5 AC 9).
+    val active = rememberUpdatedState(dictation.active)
     val fill = remember { mutableFloatStateOf(0f) }
     val armed = remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -293,9 +313,12 @@ private fun DictateSendKey(
                                 break
                             }
                             val d = change.position - down.position
-                            if (swipe.move(d.x, d.y)) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                            fill.floatValue = swipe.fill
-                            armed.value = swipe.armed
+                            val crossed = swipe.move(d.x, d.y)
+                            if (!active.value) {
+                                if (crossed) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                fill.floatValue = swipe.fill
+                                armed.value = swipe.armed
+                            }
                             change.consume()
                         }
                     } finally {
@@ -323,25 +346,32 @@ private fun DictateSendKey(
                 .fillMaxHeight(fill.floatValue)
                 .background(if (armed.value) colors.primary.copy(alpha = 0.35f) else colors.surfaceVariant, KEY_SHAPE),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val face = dictateFace(dictation, armed.value)
+        val alpha = if (enabled) 1f else 0.38f
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
-                when {
-                    dictation.listening -> "Listening"
-                    dictation.active -> "Typing…"
-                    else -> "Dictate"
-                },
-                color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
-                fontSize = 20.sp,
+                face.title,
+                color = (if (face.unsent) colors.error else colors.onSurface).copy(alpha = alpha),
+                fontSize = if (face.body == null) 20.sp else 15.sp,
+                maxLines = 1,
             )
-            Text(
-                when {
-                    armed.value -> "release to send ⌘↵"
-                    dictation.listening -> "tap: stop"
-                    else -> "tap: dictate · swipe up: send ⌘↵"
-                },
-                color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
-                fontSize = 12.sp,
-            )
+            face.body?.let { body ->
+                // Bounded to the key: the partial is already its tail; untyped words scroll.
+                Text(
+                    body,
+                    color = colors.onSurface.copy(alpha = alpha),
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    maxLines = if (face.unsent) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = if (face.unsent) Modifier.heightIn(max = 36.dp).verticalScroll(rememberScrollState()) else Modifier,
+                )
+            }
+            Text(face.detail, color = colors.onSurfaceVariant.copy(alpha = alpha), fontSize = 12.sp, maxLines = 1)
         }
     }
 }

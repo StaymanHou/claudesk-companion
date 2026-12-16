@@ -66,6 +66,20 @@ lc "$scratch/notap.log"; expect "logcheck: no Dictate tap line fails" 1 $?
 
 python3 -I "$here/logcheck.py" >/dev/null 2>&1; expect "logcheck: no argument is usage, exit 2" 2 $?
 
+# ---------- face.py ----------
+P=com.claudesk.companion.debug
+cat >"$scratch/face.xml" <<EOF
+<hierarchy><window><node package="$P" content-desc="" text="Dry run — nothing reaches the Mac" bounds="[42,331][720,393]"/>
+<node package="$P" content-desc="Dictate" text="" bounds="[42,1906][1038,2137]">
+<node package="$P" content-desc="" text="tap: stop" bounds="[463,2096][618,2126]"/>
+<node package="$P" content-desc="" text="Listening · on-device" bounds="[320,1917][761,1990]"/>
+<node package="$P" content-desc="" text="words in flight" bounds="[74,1990][1006,2096]"/></node>
+<node package="$P" content-desc="" text="Off — keyboard link stopped" bounds="[42,2227][594,2289]"/></window></hierarchy>
+EOF
+got="$(python3 -I "$here/face.py" "$scratch/face.xml" "$P")"
+[[ "$got" == "$(printf 'Listening · on-device\nwords in flight\ntap: stop')" ]]; expect "face.py: the key's texts top to bottom, nothing outside the key" 0 $?
+python3 -I "$here/face.py" "$scratch/face.xml" other.pkg >/dev/null; expect "face.py: no Dictate node of the package, exit 1" 1 $?
+
 # ---------- the driver's safety shape ----------
 mkdir -p "$scratch/bin"
 printf '#!/bin/sh\necho called >>"%s/adb-calls"\nexit 0\n' "$scratch" >"$scratch/bin/adb"
@@ -83,7 +97,10 @@ taps="$(grep -cE '^[^#]*adb shell input' "$d")"
 [[ "$taps" == 0 ]]; expect "no raw adb input: every touch goes through dry_tap" 0 $?
 grep -E "^trap 'relaunch \"\\\$pkg\" --ez hidDryRun false --es dictationAudio" "$d" >/dev/null; expect "the exit trap turns the dry run off and the microphone back" 0 $?
 grep -F 'adb logcat -d' "$d" >/dev/null; expect "assertions read the phone's buffer (logcat -d)" 0 $?
-! grep -vE '^[[:space:]]*#' "$d" | grep -wE 'say|afplay' >/dev/null; expect "nothing is played aloud (no say / afplay)" 0 $?
+played() { grep -vE '^[[:space:]]*#' "$1" | grep -E '(^|[;&|(]|then|do)[[:space:]]*(say|afplay)[[:space:]]' >/dev/null; }  # as a command, not in a string
+! played "$d"; expect "nothing is played aloud (no say / afplay command)" 0 $?
+printf '%s\n' 'x=1; say -v Samantha hello' >"$scratch/loud.sh"
+played "$scratch/loud.sh"; expect "a say command is caught" 0 $?
 
 echo "test-drive-dictation: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

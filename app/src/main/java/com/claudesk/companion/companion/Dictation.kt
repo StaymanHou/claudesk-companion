@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.hid.KeyMapper
 import com.claudesk.companion.speech.AndroidRecognizer
 import com.claudesk.companion.speech.AudioSource
@@ -16,8 +17,14 @@ import com.claudesk.companion.speech.DictationSession
 import com.claudesk.companion.speech.DictationView
 import com.claudesk.companion.speech.MicSource
 import com.claudesk.companion.speech.TextSink
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** The Dictate key's half of Companion mode (M4 WP5), as [CompanionController] sees it. */
 interface Dictation {
@@ -31,6 +38,9 @@ interface Dictation {
 
     /** Companion mode or the app left the front: stop listening; what was said still types. */
     fun leave()
+
+    /** Whether the HID link can take input now (ready, or the debug dry run). Going false ends a dictation. */
+    fun linkUsable(usable: Boolean)
 
     fun notePromptSent()
 
@@ -48,6 +58,8 @@ object NoDictation : Dictation {
     override fun onMicResult(granted: Boolean) = Unit
 
     override fun leave() = Unit
+
+    override fun linkUsable(usable: Boolean) = Unit
 
     override fun notePromptSent() = Unit
 
@@ -103,6 +115,11 @@ class DictationController(
 
     override fun leave() {
         if (session.view.value.listening) stop("left")
+    }
+
+    /** The link went down mid-dictation (spec AC 10): end now, nothing queued or retried, the untyped words shown. */
+    override fun linkUsable(usable: Boolean) {
+        if (!usable) session.linkLost()
     }
 
     override fun notePromptSent() = session.notePromptSent()
@@ -167,22 +184,30 @@ object DictationHub {
             AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
         val sink = TextSink { text, onResult -> actions.deliverText(text) { r -> main.post { onResult(r) } } }
         val session = DictationSession(recognizer, sink, log = ::log, keyCount = { KeyMapper.type(it).keys.size })
-        return DictationController(
-            actions = actions,
-            session = session,
-            micGranted = {
-                audioOverride != null ||
-                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            },
-            askMic = {
-                askMic?.let {
-                    it()
-                    true
-                } ?: false
-            },
-            notice = { HidHub.setNotice(it) },
-            schedule = { ms, f -> main.postDelayed(f, ms) },
-            log = ::log,
-        )
+        val controller =
+            DictationController(
+                actions = actions,
+                session = session,
+                micGranted = {
+                    audioOverride != null ||
+                        ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                },
+                askMic = {
+                    askMic?.let {
+                        it()
+                        true
+                    } ?: false
+                },
+                notice = { HidHub.setNotice(it) },
+                schedule = { ms, f -> main.postDelayed(f, ms) },
+                log = ::log,
+            )
+        // The link as the keys see it (ready, or the debug dry run): a drop mid-dictation ends it at once.
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            combine(HidHub.state, HidHub.dryRun) { s, dry -> s == HidState.Connected || dry }
+                .distinctUntilChanged()
+                .collect { controller.linkUsable(it) }
+        }
+        return controller
     }
 }

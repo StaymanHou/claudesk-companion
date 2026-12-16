@@ -23,6 +23,8 @@ import java.io.File
  *                                    `probes/m4wp2/make-audio.sh`) in real time instead of the microphone, then
  *                                    silence until the stop tap. `"''"` goes back to the microphone. A missing
  *                                    file is refused and logged. Nothing is played aloud.
+ *   am start … --ez dictationDropNext true  M4 WP5: the next dry-run text run ends Dropped after half its keys (a
+ *                                    link drop mid-segment), **dry run only** (refused, and logged, otherwise).
  *
  * The operator tries values by feel at verify-human; the chosen one goes into `CompanionTuning`'s default.
  */
@@ -32,6 +34,16 @@ object CompanionDebugExtras {
         intent: Intent?,
     ) {
         if (intent == null) return
+        if (intent.hasExtra(DICTATION_DROP_NEXT)) {
+            val on = intent.getBooleanExtra(DICTATION_DROP_NEXT, false)
+            intent.removeExtra(DICTATION_DROP_NEXT)
+            if (on && !HidHub.debugDryRun) {
+                Log.i(AppInfo.LOG_TAG, "dictation: dropNext refused (dry run off)")
+            } else {
+                HidHub.debugDropNextTextRun = on
+                Log.i(AppInfo.LOG_TAG, "dictation: dropNext=$on")
+            }
+        }
         if (intent.hasExtra(DICTATION_AUDIO)) {
             val name = intent.getStringExtra(DICTATION_AUDIO)?.takeIf { it.isNotBlank() }
             val file = name?.let { File(File(context.filesDir, "speech"), it) }
@@ -89,6 +101,7 @@ object CompanionDebugExtras {
 
     private const val TEXT_RUN_DEMO = "textRunDemo"
     private const val DICTATION_AUDIO = "dictationAudio"
+    private const val DICTATION_DROP_NEXT = "dictationDropNext"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
     private const val STRIP_INSET_DP = "stripInsetDp"
 }

@@ -14,6 +14,19 @@
 #           after it (the final words), then `dictation: idle` and no text run for 10 s after it;
 #         - fixups: at least one segment counted `fixups>=1` ("file vault" → FileVault);
 #         - hygiene: no log line holds a word of the prompt.
+#       And while it listens (Phase 2): the Dictate key's face reads "Listening · on-device" over a non-empty
+#       partial and "tap: stop"; Workspace 1 and Shortcut ⌘Tab are disabled (focus-moving keys), and enabled
+#       again once idle; a swipe up (dry_drag, 150 dp) is refused (`companion key=send refused`, no chord), and
+#       sends once idle; `scripts/check-ui-safe-area.sh` passes.
+#   probes/m4wp5/drive-dictation.sh drop <package> <out-dir>
+#       With `--ez dictationDropNext true` the first segment's dry-run run ends Dropped after half its keys: the
+#       log shows `dictation: dropped unsent=K keys` (K > 0) and idle with no later text run; the key reads
+#       "Not typed — say it again:" over the words, still there 3 s later; the next tap starts a new dictation
+#       and clears them (then a tap stops it).
+#   probes/m4wp5/drive-dictation.sh left <package> <out-dir>
+#       While listening, the "Keyboard & mouse" mode tab (dry_tap) stops dictation: `dictation: stop reason=left`,
+#       then `dictation: recognizer destroyed` and idle. Ends back in Companion mode.
+#   probes/m4wp5/drive-dictation.sh all <package> <out-dir>      dry, then drop, then left.
 # Every run ends by relaunching the app with the dry run off and the microphone back (its HID service stays
 # stopped until Connect). The audio file stays in the app's files/speech/ (as WP2's do).
 #
@@ -23,7 +36,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,24p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,40p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-dictation: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -93,6 +106,54 @@ to_companion() { # select Companion mode (a mode tab sends nothing, but dry_tap 
   wait_label "Workspace 1" 8 || { no "Companion mode didn't show its keys after tapping the tab"; return 1; }
 }
 
+face() { ui; python3 -I "$here/face.py" "$out/ui.xml" "$pkg" 2>/dev/null; }  # the Dictate key's lines (never saved)
+px() { echo $(( $1 * $(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }') / 160 )); }
+gate_tsv() { printf 'agent1\tWorkspace 1\tchord\ncmdTab\tShortcut ⌘Tab\tchord\n' >"$out/gate.tsv"; }
+keys_state() { python3 -I "$root/probes/m4wp3/companion_nodes.py" "$out/ui.xml" "$pkg" "$out/gate.tsv" "$1" 1 >/dev/null 2>&1; }  # enabled|disabled
+
+swipe_up() { # 150 dp drag up from the Dictate key's centre (dry_drag: banner-gated)
+  local b x1 y1 x2 y2 cx cy
+  ui
+  b="$(python3 -I "$root/probes/m4wp3/node_box.py" "$out/ui.xml" "$pkg" Dictate)" || { no "no Dictate/Send key box"; return 1; }
+  read -r x1 y1 x2 y2 <<<"$b"
+  cx=$(( (x1 + x2) / 2 )) cy=$(( (y1 + y2) / 2 ))
+  wait_label "$BANNER" 10 || { no "no dry-run banner before the swipe"; return 1; }
+  dry_drag "$pkg" "$cx" "$cy" "$cx" $(( cy - $(px 150) )) 400 10
+}
+
+listening_checks() { # while listening: the face, the disabled keys, a refused Send, the safe area
+  local lines m
+  lines="$(face)"
+  if [[ "$(head -1 <<<"$lines")" == "Listening · on-device" ]] && [[ "$(wc -l <<<"$lines" | tr -d ' ')" -ge 3 ]] && grep -qx "tap: stop" <<<"$lines"; then
+    ok "face while listening: 'Listening · on-device', a partial line, 'tap: stop'"
+  else
+    no "face while listening: want 'Listening · on-device' / partial / 'tap: stop', got $(wc -l <<<"$lines" | tr -d ' ') line(s) titled '$(head -1 <<<"$lines")'"
+  fi
+  gate_tsv
+  if keys_state disabled; then ok "focus-moving keys disabled while listening (Workspace 1, Shortcut ⌘Tab)"; else no "Workspace 1 / Shortcut ⌘Tab not disabled while listening"; fi
+  m="$(mark)"
+  swipe_up || return
+  if wait_log "$m" "companion key=send refused" 8; then
+    if grep -E 'HID dry-run: [0-9]+ items \(keys=0 chords=[1-9]' "$out/last.log" >/dev/null; then no "swipe while listening: refused but a chord was sent too"; else ok "swipe up while listening → 'companion key=send refused', no chord"; fi
+  else
+    no "swipe while listening: no 'companion key=send refused' (see $out/last.log)"
+  fi
+  if bash "$root/scripts/check-ui-safe-area.sh" "$pkg" "tap: stop" >"$out/safe-area.txt" 2>&1; then ok "safe area while dictating (check-ui-safe-area.sh)"; else no "safe area while dictating: $(tail -1 "$out/safe-area.txt")"; fi
+}
+
+idle_checks() { # once idle: the keys come back, and Send works
+  local m
+  ui
+  if keys_state enabled; then ok "focus-moving keys enabled again once idle"; else no "Workspace 1 / Shortcut ⌘Tab still disabled after idle"; fi
+  m="$(mark)"
+  swipe_up || return
+  if wait_log "$m" "companion key=send" 8 && grep -E 'HID dry-run: 1 items \(keys=0 chords=1' "$out/last.log" >/dev/null && ! grep -F "companion key=send refused" "$out/last.log" >/dev/null; then
+    ok "swipe up once idle → Send goes out (dry-run chords)"
+  else
+    no "swipe once idle: no clean send (see $out/last.log)"
+  fi
+}
+
 tap_dictate() {
   local xy
   # A uiautomator dump now and then comes back with every text attribute empty (seen once mid-dictation), and
@@ -119,11 +180,17 @@ dry() {
   fi
   grep -F "dictation: start recognizer=ondevice" "$out/last.log" >/dev/null && ok "the on-device recognizer runs" || no "not the on-device recognizer"
   # Wall-clock pacing here is fine: it only decides *when* to stop (mid-speech), and the app logs what happened.
-  sleep "$stop_after"
+  local t0
+  t0=$(date +%s)
+  sleep 6  # a partial on the face
+  listening_checks
+  local left=$(( stop_after - ($(date +%s) - t0) ))
+  [[ $left -gt 0 ]] && sleep "$left"
   tap_dictate || return
   if wait_log "$first" "dictation: idle" 40; then ok "stop tap → the last segments type, then idle"; else no "no 'dictation: idle' within 20 s of the stop tap (see $out/last.log)"; fi
   sleep 10
   since "$first" >"$out/all.log"
+  idle_checks
   local summary rc
   summary="$(python3 -I "$here/logcheck.py" "$out/all.log")"; rc=$?
   echo "     $(head -1 <<<"$summary")"
@@ -140,10 +207,68 @@ dry() {
   [[ -z "$leaked" ]] && ok "hygiene: no prompt word in the log ($(wc -l <"$out/all.log" | tr -d ' ') lines read)" || no "hygiene: prompt word(s) in the log:$leaked"
 }
 
+drop() {
+  push_audio
+  local m first lines
+  m="$(mark)"
+  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --es dictationAudio p07.pcm --ez dictationDropNext true || { echo "cannot start $pkg" >&2; exit 2; }
+  wait_label "$BANNER" 16 || { no "drop: no dry-run banner"; return; }
+  if wait_log "$m" "dictation: dropNext=true" 10; then ok "drop: the next dry-run text run will drop (debug hook on)"; else no "drop: no 'dictation: dropNext=true' (see $out/last.log)"; return; fi
+  to_companion || return
+  first="$(mark)"
+  tap_dictate || return
+  if wait_log "$first" "dictation: dropped unsent=" 60; then
+    line="$(grep -F "dictation: dropped unsent=" "$out/last.log" | head -1)"
+    ok "drop: '${line##*Companion: }'"
+  else
+    no "drop: no 'dictation: dropped unsent=' within 30 s (see $out/last.log)"; return
+  fi
+  grep -E 'dictation: dropped unsent=[1-9]' "$out/last.log" >/dev/null && ok "drop: untyped keys counted (> 0)" || no "drop: unsent count is 0"
+  grep -F "HID dry-run: text: dropped" "$out/last.log" >/dev/null && ok "drop: the run ended Dropped (the strip's 'Link dropped after …' notice)" || no "drop: no 'HID dry-run: text: dropped' line"
+  wait_log "$first" "dictation: idle" 10 && ok "drop: listening ended at once (idle)" || no "drop: no idle after the drop"
+  lines="$(face)"
+  if [[ "$(head -1 <<<"$lines")" == "Not typed — say it again:" && "$(wc -l <<<"$lines" | tr -d ' ')" -ge 3 ]]; then ok "drop: the key reads 'Not typed — say it again:' over the words"; else no "drop: face titled '$(head -1 <<<"$lines")', want 'Not typed — say it again:'"; fi
+  sleep 3
+  [[ "$(face | head -1)" == "Not typed — say it again:" ]] && ok "drop: still shown 3 s later" || no "drop: the untyped words went away by themselves"
+  local runs
+  since "$first" >"$out/drop.log"
+  runs="$(grep -c 'HID dry-run: text: [0-9]* keys' "$out/drop.log")"
+  [[ "$runs" == 1 ]] && ok "drop: nothing typed or retried after the drop (1 run)" || no "drop: $runs text runs (want 1: nothing after the drop)"
+  m="$(mark)"
+  tap_dictate || return
+  if wait_log "$m" "dictation: start recognizer=" 20 && [[ "$(face | head -1)" == Listening* ]]; then ok "drop: the next tap starts a new dictation and clears the words"; else no "drop: the next tap didn't start listening (see $out/last.log)"; fi
+  tap_dictate || return
+  wait_log "$m" "dictation: idle" 40 || no "drop: the cleanup dictation didn't end"
+  local w leaked=""
+  since "$first" >"$out/drop.log"
+  for w in $prompt_words; do grep -iwF "$w" "$out/drop.log" >/dev/null && leaked="$leaked $w"; done
+  [[ -z "$leaked" ]] && ok "drop: hygiene, no prompt word in the log" || no "drop: prompt word(s) in the log:$leaked"
+}
+
+left() {
+  push_audio
+  start_dry || return
+  to_companion || return
+  local m xy
+  m="$(mark)"
+  tap_dictate || return
+  wait_log "$m" "dictation: start recognizer=" 20 || { no "left: dictation didn't start (see $out/last.log)"; return; }
+  sleep 4
+  ui
+  xy="$(at "Keyboard & mouse")" || { no "left: no 'Keyboard & mouse' mode tab"; return; }
+  dry_tap "$pkg" $xy
+  if wait_log "$m" "dictation: stop reason=left" 10; then ok "left: leaving Companion mode stops listening ('dictation: stop reason=left')"; else no "left: no 'dictation: stop reason=left' (see $out/last.log)"; fi
+  if wait_log "$m" "dictation: idle" 40 && grep -F "dictation: recognizer destroyed" "$out/last.log" >/dev/null; then ok "left: the recognizer is destroyed and dictation is idle"; else no "left: no 'recognizer destroyed' + idle (see $out/last.log)"; fi
+  to_companion || return
+}
+
 trap 'relaunch "$pkg" --ez hidDryRun false --es dictationAudio "'"''"'" >/dev/null 2>&1' EXIT
 case "$mode" in
   dry) dry ;;
-  *) sed -n '2,24p' "$0" >&2; exit 2 ;;
+  drop) drop ;;
+  left) left ;;
+  all) dry; drop; left ;;
+  *) sed -n '2,40p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-dictation $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]
