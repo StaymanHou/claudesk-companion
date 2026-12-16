@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP5 — Dictation, near-streaming into the Prompt panel
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **WBS:** `workflow-system/product/wbs.md` → WP5 (size M). Design: `arch.md` → "Milestone 4 design detail" → Dictation.
@@ -278,11 +278,16 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 6. **Token keys** — built in WP3: `1`–`5`, `A`–`C`, ⏎ (a newline in the Prompt editor, never Send); `vh` dropped by the operator (2026-12-16: a bare "1" is read as vh1 in context).
 7. **Streaming in a bounded view** — built: segments stream into the Prompt panel as they commit; the live partial shows on the Dictate key, bounded to its tail (two lines), so nothing grows the layout.
 
+## Ship (2026-12-16)
+- Cleanup: tree clean, no TODO/FIXME in the new files, no scratch files tracked (device captures live in the session scratchpad).
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`: 769 unit tests, 0 failures; `bash probes/test-check-probes.sh` 84 passed, 0 failed). Linters re-run at ship: `./scripts/verify-auto.sh` → "verify-auto: OK"; input-safety pins OK.
+- Release: committed on `main`; the repo is local with no remote (private/local per CLAUDE.md), so there is no push.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Discoveries
