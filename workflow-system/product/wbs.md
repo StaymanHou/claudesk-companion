@@ -108,7 +108,7 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **As shipped:** the on-device recognizer is primary (1.8 % vs 6.4 % WER on TTS; Reed 7.4 % vs 17.5 %). Capture is our own `AudioRecord` piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session. Biasing is off, and the fixups list is in `probes.md` §M4 WP2. Re-scoped: offline was measured as on-device + `preferOffline`, not airplane mode on the operator's main phone (operator accepted). Restart and silence-ended modes can't be measured with file audio. The silent `dictationAudio` path works for WP5's verify-self. The driver was hardened after a Play Protect dialog blocked `adb install` (the operator turned *Verify apps over USB* off until the final milestone).
 
 
-### WP3: Companion mode — keys and `HidClaudeskActions`
+### WP3: Companion mode — keys and `HidClaudeskActions` ✅ SHIPPED 2026-12-16 (commit 246a76d)
 **Description:** the control surface with no dictation yet:
 - `Mode.Companion` with a remembered last mode (`CompanionSettings.lastMode`, giving `Mode.fromName` its production caller);
 - the 3×3 agent-key grid, the nav cluster (arrows with repeat, Enter, Esc), and the Prompt / Send row (Dictate a disabled placeholder until WP5);
@@ -119,15 +119,15 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **Dependencies:** WP1 for `focusPrompt()` only (built last in this WP; everything else can start at once).
 **Size:** M
 **Tasks:**
-- [ ] 3.1 The layout: decide the arrangement of the grid, nav cluster and Prompt row with the operator. If the options are spatial, use `/util-option-mockup` at feature-spec (a decision tool, not a WP). Then `Mode.Companion`, the mode memory and the frame. `check-ui-safe-area.sh` passes for Companion.
-- [ ] 3.2 `ClaudeskActions` (the M2 seam) + `HidClaudeskActions`: pure key sequences, unit-tested (⌘⇧1–9, ⌘↵, arrows, Enter, Esc, `focusPrompt()`). Companion UI calls only `ClaudeskActions`.
-- [ ] 3.3 Gating and feedback:
+- [x] 3.1 The layout: decide the arrangement of the grid, nav cluster and Prompt row with the operator. If the options are spatial, use `/util-option-mockup` at feature-spec (a decision tool, not a WP). Then `Mode.Companion`, the mode memory and the frame. `check-ui-safe-area.sh` passes for Companion.
+- [x] 3.2 `ClaudeskActions` (the M2 seam) + `HidClaudeskActions`: pure key sequences, unit-tested (⌘⇧1–9, ⌘↵, arrows, Enter, Esc, `focusPrompt()`). Companion UI calls only `ClaudeskActions`.
+- [x] 3.3 Gating and feedback:
   - keys disabled until ready and refused while a secret runs (and, after WP4, while a text run types);
   - `LocalHapticFeedback` (`VirtualKey` / `Reject`);
   - arrows repeat via `KeyRepeat.during`, cancelled in a `finally`;
   - the merged-manifest guard shows no `VIBRATE`.
-- [ ] 3.4 The usage record: per-key counts in DataStore, `companion key=<name>` log lines, and a Usage view with Copy. Unit-tested counting.
-- [ ] 3.5 Device checks:
+- [x] 3.4 The usage record: per-key counts in DataStore, `companion key=<name>` log lines, and a Usage view with Copy. Unit-tested counting.
+- [x] 3.5 Device checks:
   - `probes/m4wp3/drive-companion.sh dry` (banner-gated `dry_tap`): every key's dry-run summary, the disabled state with the link down, the counts;
   - safe-area check;
   - **verify-human** in `../claudesk-scratch`: agent keys promote the right tiles, and the nav keys answer an `AskUserQuestion` right after an agent key.

@@ -49,7 +49,7 @@ claudesk-companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
 │       ├── settings/   CompanionSettings (DataStore: pairedMac, autoAdopt, connect timeout, idle stop, pointerSpeed)
 │       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
-│       ├── companion/  ClaudeskActions (interface), HidClaudeskActions, KeyUsage  (M4 WP3)
+│       ├── companion/  ClaudeskActions (interface, `Press`), HidClaudeskActions, CompanionKeys (key table, controller, hub), SendSwipe + CompanionTuning, PointerHoming, UsageCounts  (M4 WP3)
 │       ├── speech/     DictationSession (pure), RecognizerPort, AndroidRecognizer, VocabularyFixups (pure)  (M4 WP5)
 │       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots, sealed results), VaultHub (the one vault), VaultKey (Keystore), KeystoreFailures, FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2), BiometricGate / GatePort / PromptOutcome  (M3 WP3), PromptFlow (begin → prompt → use, pure) / SetSteps / VaultThreads  (M3 WP4)
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure), UnlockSteps  (M3 WP4); hid/ gained SecretRun + HidItem.Secret
@@ -150,7 +150,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **WPs:**
   - WP1: ✅ shipped 2026-12-16 (commit d2738ce). **`focusPrompt()` = a bare ⌘⇧O** (Claudesk ≥ v0.11.3), Return in the Prompt editor is a newline, and the text-run pace is **0 ms**. Tooling in `probes/m4wp1/`: `drive-focus.sh` (greenlit; reads focus from Claudesk's accessibility tree, read-only, via `ax-focus.sh`), debug `HidProbeActivity`, `diff_burst.py`, and `remote-scratch/` (a Docker ssh host for a throwaway remote workspace: `up.sh` prints the `~/.ssh/config` alias; `down.sh`).
   - WP2: ✅ shipped 2026-12-13 (commit 63b5b13). The Pixel's recognizer, probed silently on `say -o` files through `EXTRA_AUDIO_SOURCE` (`probes/m4wp2/`). **WP5 builds on its choices:** the on-device recognizer; our own `AudioRecord` piped in as `EXTRA_AUDIO_SOURCE` in an audio-ended segmented session; no biasing; the fixups list in `probes.md` §M4 WP2; `<queries>` for `RecognitionService` (already in the main manifest). Debug probe: `bash probes/m4wp2/run-probe.sh caps|dictate …` (installs only a changed APK; aborts on a Play Protect dialog or a probe that never starts).
-  - WP3: Companion keys + `HidClaudeskActions` + usage record.
+  - WP3: ✅ shipped 2026-12-16 (commit 246a76d). Companion mode: 29 keys via `ClaudeskActions`; swipe up on Dictate = ⌘↵ then ⌘⇧K (Docs), 100 dp; ⋯ → Usage sheet (counts + Copy). Scroll strip built, off until M5 (`CompanionTuning.SCROLL_STRIP`). Driver: `probes/m4wp3/drive-companion.sh dry|swipe|scroll|usage|mode|disabled|all` (dry run only, ~5 min for `all`).
   - WP4: `HidItem.TextRun` (long text as one stoppable item, sharing `SecretRun`'s loop).
   - WP5: Dictation.
   - WP6: acceptance by dogfood day.

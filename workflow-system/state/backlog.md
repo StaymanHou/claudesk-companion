@@ -41,22 +41,12 @@
 - **Priority:** medium
 - **Status:** pending
 
-## SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS
-- **Source:** operator (2026-12-15, session restore)
-- **Target level:** product:roadmap (a later milestone, or a small feature after M4)
-- **Type:** feature-idea
-- **Summary:** add common macOS shortcuts to the app as one-tap keys (e.g. ⌘Tab, ⌘Space, ⌘C/⌘V, ⌘W, Mission Control). Operator: "I'd love to add some common MacOS shortcuts down the line, but not urgent."
-- **Context:** Keyboard & mouse mode has sticky ⌘ ⌥ ⌃ ⇧ and a Launch Claudesk macro, so any chord is already typeable in several taps. This is about one-tap convenience. Which shortcuts, and where they live (Keyboard & mouse mode or Companion), is open.
-- **Suggested action:** after M4, ask the operator which shortcuts they reach for, then plan a small feature. The keys go through `HidService`'s single queue like Launch Claudesk.
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN
 - **Source:** feature:refactor (M4 WP2 review CRITICAL)
 - **Target level:** product:wbs (a small guard task, any milestone)
 - **Type:** tech-debt
 - **Summary:** CLAUDE.md bans piping into `grep -q` / `grep -m` under `pipefail`, but nothing enforces it. M4 WP2 shipped two negated pins in `scripts/test-verify-auto.sh` that falsely passed (8/8 on a 109 KB input), and the pre-existing "dark only" pin had the same shape over all of `src/main`. All were fixed in the F40 refactor. One pre-existing hit remains: `probes/wp4b/biometric-sitting.sh:27` (`printf … | grep -qE`, an M1 driver).
-- **Context:** the reviewer's assessment: "the pattern keeps recurring, so a mechanical pin is worth considering".
+- **Context:** the reviewer's assessment: "the pattern keeps recurring, so a mechanical pin is worth considering". It recurred in M4 WP3 (`drive-companion.sh`, review CRITICAL, fixed in its refactor 2026-12-16).
 - **Suggested action:** extend `scripts/check-adb-input-safety.sh` (or add `scripts/check-shell-pitfalls.sh`, run by the gate) to flag `| grep -q…` and `| grep -m…` in non-comment lines of `scripts/` and `probes/` `*.sh`, with an allow-list for reviewed exceptions; fix `biometric-sitting.sh:27`; self-test it.
 - **Priority:** medium
 - **Status:** pending
@@ -234,16 +224,6 @@
 - **Summary:** `arch.md` is 478 lines, over the 300-line eager-read guard: spec reads truncate it to 100 lines, which would miss the milestone design-detail sections a WP spec needs. The bulk is closed milestones' design detail (M2, M3) and nine dated Revision blocks.
 - **Suggested action:** at M4's `/product-finalize`, move the M2/M3 design detail and the Revision log to `workflow-system/product/archive/` (or `arch/` sub-docs, as Claudesk does), keeping arch.md to the durable design plus the active milestone.
 - **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS
-- **Source:** feature:build (M4 WP3 Phase 1, F9b re-verify)
-- **Target level:** product:wbs (a tooling fix, before any further device driver run)
-- **Type:** bug
-- **Summary:** `scripts/lib-adb-guard.sh`'s `guard` (and so `dry_tap` / `dry_hold` / `dry_drag`) checks only that the app's window has focus. A heads-up notification draws over the top of the screen without taking focus, so a guarded tap in the top ~300 px can land on another app's notification. 2026-12-16: `probes/m4wp3/drive-companion.sh dry`'s ⌘Z tap opened a chat app from its notification (a tap only; nothing typed).
-- **Context:** the CLAUDE.md rule "injected adb input goes to whatever window has focus … it never routes input through another app" assumed focus covers it. Every driver that taps near the top edge is exposed (M2 modifier row is lower; Companion's shortcut row and agent tiles are high).
-- **Suggested action:** (a) during a driver run, keep heads-up notifications from appearing (operator's choice of mechanism, restored at exit); (b) in the lib, check from a fresh `uiautomator dump --windows` that no other package's node covers the tap point, right before the tap; (c) a pin in `check-adb-input-safety.sh` + self-test.
-- **Priority:** high
 - **Status:** pending
 
 ## SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS

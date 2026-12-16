@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-16 (shipped 246a76d; review-quality → refactor d2c9c03; finalized)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -457,10 +457,10 @@ The implementation is well-built and moves the codebase forward. The seam, the p
 Operator: mark any finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
 
 ## Current Node
-- **Path:** Feature > finalize
+- **Path:** Feature > done (finalized 2026-12-16)
 - **Active scope:** refactor done 2026-12-16: the CRITICAL, 3 MAJORs and 1 MINOR fixed (gate OK, CompanionControllerTest 13, input-safety 102, guard runner 82); 4 MINORs backlogged (`## Code-quality findings — m4-wp3-companion-keys`). Finalize next. Shipped 2026-12-16 (local main; no remote). Full suite reused from the Phase 3 codify run (`Test scope: full — last phase`, 670/0 + guard self-tests 81); gate re-run → `verify-auto: OK`; `assembleRelease` → signed by the pinned key (`check-release-signing.sh` OK). Review-quality next
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
@@ -468,3 +468,23 @@ Operator: mark any finding `[DISMISSED]` in this section before `feature-finaliz
 - [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — **a guarded dry_tap landed on another app's heads-up notification.** During `drive-companion.sh dry`, the ⌘Z tap (top row, y≈488 px) opened a chat app: the next UI dump showed that app in front. Nothing was typed (a single tap). `guard` checks `mCurrentFocus`, and a heads-up notification draws over the top of the screen without taking focus, so the guard passed. No phone taps until the guard covers overlays. Backlog SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS.
 - [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — a quick ↑ tap sent nothing: `KeyRepeat.during`'s first send is async and a fast lift cancels it. Companion arrows now send on touch-down; M2's ModifierRow has the same shape: backlog SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS.
 - [SURFACED-2026-12-16] Phase 2 — operator: the right panel (Docs) needs scrolling too. Backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO; decide WP3-or-later at Phase 2 verify-human.
+
+## Retrospect
+- **What changed in our understanding:**
+  - Compose 1.13's `uiautomator dump` puts a key's label on a child node and its click/enabled state on the parent. A neighbour's widened 48 dp touch area can clip that parent's reported bounds, so driver parsers must match control to label by overlap, not containment (Phase 1 and Phase 3 both back-looped on this).
+  - `adb` guards keyed on window focus miss overlays: a heads-up notification took a guarded tap. The guard now pauses pop-ups and refuses a covered tap point.
+  - `KeyRepeat.during`'s async first send loses quick taps (backlog for M2's row).
+- **Assumptions that held:** the `ClaudeskActions` seam with a `Press` result; pure state machines (`SendSwipe`, `PointerHoming`, `UsageCounts`) carrying the logic; the dry run as the only path for device checks (no Mac focus needed all WP); DataStore for the counts.
+- **Assumptions that were wrong:**
+  - The scroll strip's pointer homing: built and tested to spec, but the pointer jump before each scroll was rejected in the hand. It is off until M5, where Claudesk can scroll its own panel.
+  - A layout drawn up front was not final: the operator folded Send into Dictate (swipe), dropped the Prompt key, and added send-then-Docs while dogfooding.
+- **Approach delta:**
+  - Phase 2 gained P2.5 (⌘⇧K after a send) from a mid-phase change request, and the strip was switched off at verify-human (F12).
+  - Phase 3's ⋯ opens the Usage sheet directly rather than a one-item menu.
+  - Review-quality's CRITICAL was another `| grep -q` under pipefail (backlog SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN still wants a mechanical pin).
+  - The refactor after F40 had no modeled edge back to finalize; finalize ran anyway, as review-quality's text asks.
+
+## Closure
+> **Feature complete:** M4 WP3 Companion mode has shipped. The phone now has a Companion mode that drives Claudesk with one-tap keys (agent tiles, answer tokens, arrows, Esc, macOS shortcuts), a swipe-up Send that then shows the Docs tab, and a per-key usage record with Copy under ⋯. Try it from the mode switcher; the dogfood day (WP6) is where the counts matter.
+
+Requester = operator — closure notice for self-record.

@@ -11,6 +11,10 @@
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-SPEECH-PROBE-PIN-FILE-LIST — the speech-probe pin scans everything under `debugprobe/` except the HID probe's own files.
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-TEST-HELPER-SHADOWS-SEQ — the self-test's helper is renamed `ax_seq`.
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-DRIVER-START-RETRY-DUPLICATED — the two-attempt start lives in one `probe_start` helper.
+- **Feature shipped:** M4 WP3 Companion mode: one-tap keys that drive Claudesk over the Bluetooth link (agent tiles ⌘⇧1–9, answer tokens 1–5/A–C, ⏎, arrows, Esc, six macOS shortcuts), swipe up on Dictate to send ⌘↵ then show Docs, and a per-key usage record with Copy; the scroll strip is built but off until M5.
+- **Backlog resolved:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS — the adb guard now pauses heads-up pop-ups during a run (restored after) and refuses a tap point another app covers, pinned and self-tested.
+- **Backlog resolved:** SURFACE-2026-12-15-COMMON-MACOS-SHORTCUTS — Companion mode's shortcut row ships ⌘Tab, ⌘Space, Mission Control, ⌘C, ⌘V and ⌘Z as one-tap keys.
+- **Milestone:** WP3: Companion mode — keys and `HidClaudeskActions`
 
 ## 2026-12-15
 
