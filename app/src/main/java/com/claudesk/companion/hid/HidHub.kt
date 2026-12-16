@@ -341,8 +341,9 @@ object HidHub {
     }
 
     /**
-     * Stop the text run typing now, before its next key. For Dictation's own use (there is no Stop button:
-     * near-streaming, operator 2026-12-16). Does nothing when none types.
+     * Stop the text run typing now, before its next key. Reserved: no caller since M4 WP5 (dictation lets a
+     * segment finish on stop or leave, and a drop ends the run by itself; there is no Stop button). Does nothing
+     * when none types.
      */
     fun stopTextRun() {
         val run = busy() as? HidItem.TextRun ?: return

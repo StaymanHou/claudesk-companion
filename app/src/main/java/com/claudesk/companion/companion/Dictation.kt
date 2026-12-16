@@ -140,7 +140,9 @@ class DictationController(
 
     private fun stop(reason: String) {
         session.stop(reason)
-        schedule(endTimeoutMs) { session.endTimeout() }
+        // Tied to this dictation: a later one started within the timeout keeps its own recognizer.
+        val gen = session.generation
+        schedule(endTimeoutMs) { session.endTimeout(gen) }
     }
 
     companion object {
@@ -178,7 +180,17 @@ object DictationHub {
         Log.i(AppInfo.LOG_TAG, s)
     }
 
+    @Volatile
+    private var built = false
+
+    /**
+     * Build the one dictation (call once: [CompanionHub.controller]). Each call would make a second recognizer,
+     * session and link watcher, so a second call is refused.
+     */
+    @Synchronized
     fun controller(actions: ClaudeskActions): DictationController {
+        check(!built) { "DictationHub.controller is built once" }
+        built = true
         val ctx = checkNotNull(appContext) { "DictationHub.attach first" }
         val recognizer =
             AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)

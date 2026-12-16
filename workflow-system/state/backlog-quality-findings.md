@@ -611,3 +611,14 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** give the hub a typed notice (e.g. a `Notice(text, kind)`), or have the strip compare against the hub's stored `runEndNotice`, when WP5 touches the strip or the notices.
 - **Priority:** low
 
+# m4-wp5-dictation — 2026-12-16
+
+## SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN
+- **Source:** feature:review-quality (ship 154d1c3)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/hid/HidHub.kt (`debugDropNextTextRun`, `droppingLink`), companion/Dictation.kt (`DictationHub.audioOverride`)
+- **Summary:** Two more debug-only switches live as public mutable vars in the main source set (only `src/debug` writes them; release has no writer), following the existing `debugDryRun` / `debugFakePairedMac` pattern.
+- **Why it matters:** each one erodes the "debug extras go in src/debug" rule a little; a release-build writer could appear by accident.
+- **Suggested action:** gather the debug switches into one `internal` debug-hook object whose setters only `src/debug` calls (or a build-config-gated holder), across HidHub and DictationHub at once.
+- **Priority:** low
+

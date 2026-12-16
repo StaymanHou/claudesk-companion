@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private val askMic =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> CompanionHub.controller.dictation.onMicResult(ok) }
 
+    private val micHook: () -> Unit = { askMic.launch(Manifest.permission.RECORD_AUDIO) }
+
     private val discoverable =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
             // The result code is the granted duration in seconds, or RESULT_CANCELED.
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         CompanionHub.attach(this)
-        DictationHub.askMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) }
+        DictationHub.askMic = micHook
         setContent { CompanionTheme { CompanionApp(stripActions) } }
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)
@@ -85,7 +87,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        DictationHub.askMic = null
+        // A clear-task relaunch can create the new activity before this one is destroyed: clear only our own hook.
+        if (DictationHub.askMic === micHook) DictationHub.askMic = null
         super.onDestroy()
     }
 

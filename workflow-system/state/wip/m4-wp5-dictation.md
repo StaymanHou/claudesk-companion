@@ -284,10 +284,10 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - Release: committed on `main`; the repo is local with no remote (private/local per CLAUDE.md), so there is no push.
 
 ## Current Node
-- **Path:** Feature > refactor (F40: 1 CRITICAL)
-- **Active scope:** the end-timeout generation fix + back-to-back test; MINORs fixed where cheap, rest backlogged
+- **Path:** Feature > finalize
+- **Active scope:** finalize
 - **Blocked:** none
-- **Unvisited:** refactor → finalize
+- **Unvisited:** finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
 
 ## Code-Quality Review — m4-wp5-dictation (2026-12-16, ship 154d1c3)
@@ -313,6 +313,16 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - [DictationSession.kt:207-218] `rest()`'s comment says keys map one-to-one to characters, but `KeyMapper` types dead-key accents as two keys; the unsent cut can shift for accented words.
 - [HidHub.kt:196-202, Dictation.kt:165-167] Two more debug-only public vars in main (`debugDropNextTextRun` + `droppingLink`, `DictationHub.audioOverride`), following the `debugDryRun` pattern; erodes "debug extras in src/debug".
 - [HidHub.kt:343-351, HidItem.kt:85-86] `stopTextRun()` / `TextRun.cancel` documented "for Dictation's own use", but WP5 never calls them.
+
+### Refactor (F40, 2026-12-16)
+- **CRITICAL — fixed:** `DictationSession.generation` (bumped by `start()`); `endTimeout(generation)` ignores a stale timer; the controller schedules `endTimeout(gen)` with the stopped dictation's generation. New tests: "an earlier dictation's end timeout doesn't end a later one" (session) and "back to back - the first stop's timer, firing during the second stop, loses none of the second's words" (controller).
+- **MINOR askMic — fixed:** `MainActivity.onDestroy` clears `DictationHub.askMic` only if it still holds its own `micHook`.
+- **MINOR controller() — fixed:** `DictationHub.controller` is `@Synchronized` and refuses a second call (`check(!built)`).
+- **MINOR createPipe — fixed:** an `IOException` destroys the recognizer and emits `Error("PIPE")`.
+- **MINOR rest() — fixed:** the untyped rest is cut by `keyCount` per character (a two-key accent or a skipped character no longer shifts it); comment corrected; test added.
+- **MINOR stopTextRun docs — fixed:** reworded as a reserved API (no caller since WP5).
+- **MINOR debug hooks in main — backlogged:** SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN (pointer in backlog.md).
+- **Driver hardening:** a post-refactor `drive-dictation.sh all` run had 1 failure whose line wasn't kept; its saved logs show every logged step correct, so it was a stdout-only check, most likely the face check landing on the partial's empty moment at a segment commit (inferred, not observed). That check now retries up to 5 dumps. Then: `all` → 0 failures; `dry` → 0 failures; gate OK; 23/23 self-test.
 
 ### Assessment
 Well built: a pure core cleanly split from the Android adapter, segment chaining/drop/destroy easy to follow and well tested; it mostly adds durable structure (`deliverText`, controller gating, `RecognizerErrors`). One real defect: the uncorrelated end timeout can silently lose a later dictation's last words; needs a generation token and a back-to-back test. The rest is lifecycle hygiene on the process-wide hubs and doc drift.

@@ -82,8 +82,8 @@ sealed interface HidItem {
      * it. Each key is packed as `usage | mods << 8` ([KeyRun.pack]); it takes ownership of [keys].
      *
      * Not a data class: compared by identity, and a redacted [toString] (`TextRun(N keys)`), so a log line
-     * can never spell the prompt. [cancel] asks the run to stop between keys (`HidHub.stopTextRun`, for Dictation's
-     * own use: there is no Stop button). [finish] reports the
+     * can never spell the prompt. [cancel] asks the run to stop between keys (`HidHub.stopTextRun`, reserved: WP5's
+     * dictation lets a segment finish, and there is no Stop button). [finish] reports the
      * result exactly once, on every path (typed, stopped, dropped, refused, not running).
      */
     class TextRun(

@@ -96,6 +96,24 @@ class DictationControllerTest {
     }
 
     @Test
+    fun `back to back - the first stop's timer, firing during the second stop, loses none of the second's words`() {
+        dictation.tap()
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        dictation.tap()
+        dictation.tap()
+        assertEquals(2, scheduled.size)
+        calls.clear()
+        scheduled[0].second() // the first dictation's 8 s timer fires while the second is finishing
+        assertTrue(dictation.view.value.finishing)
+        assertFalse("destroy" in calls, "the second recognizer is kept for its last segment")
+        port.onEvent?.invoke(RecognizerEvent.Segment("quick fix"))
+        port.onEvent?.invoke(RecognizerEvent.End)
+        assertTrue(calls.contains("deliver 10"), "the correction still types")
+        scheduled[1].second() // and the second's own timer, after its end, does nothing
+    }
+
+    @Test
     fun `a tap while the last segments still type is refused`() {
         dictation.tap()
         port.onEvent?.invoke(RecognizerEvent.Segment("still typing"))

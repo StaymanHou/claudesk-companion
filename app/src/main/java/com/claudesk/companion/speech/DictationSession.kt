@@ -46,6 +46,13 @@ class DictationSession(
     private val waiting = ArrayDeque<Pair<String, Int>>()
     private var typing: String? = null
     private var segments = 0
+
+    /**
+     * Which dictation this is: bumped by every [start]. A timer that belongs to an earlier dictation (its
+     * [endTimeout]) must not end a later one (review CRITICAL, 2026-12-16).
+     */
+    var generation = 0
+        private set
     private var portLive = false
     private var pumping = false
     private var wasActive = false
@@ -58,6 +65,7 @@ class DictationSession(
     /** Start listening. False (and nothing happens) while a dictation is still active. */
     fun start(): Boolean {
         if (_view.value.active) return false
+        generation++
         phase = Phase.Listening
         recognizer = null
         partial = ""
@@ -80,9 +88,12 @@ class DictationSession(
         port.stop()
     }
 
-    /** The session didn't end in time after [stop]: release the recognizer; segments already received still type. */
-    fun endTimeout() {
-        if (phase != Phase.Finishing) return
+    /**
+     * The dictation [generation] didn't end in time after [stop]: release the recognizer; segments already
+     * received still type. Ignored when a later dictation has started since (its own timer covers it).
+     */
+    fun endTimeout(generation: Int) {
+        if (generation != this.generation || phase != Phase.Finishing) return
         log("dictation: end timeout")
         phase = Phase.Done
         destroyPort()
@@ -204,17 +215,25 @@ class DictationSession(
         publish()
     }
 
-    // The part of a short run that wasn't typed: from the first unsent key on. Keys map to characters one to
-    // one for typable text; with untypable characters skipped by the run this is approximate, which is fine
-    // for text that is only shown. NotRunning's sent count is unknown, so the whole segment is shown.
+    // The part of a short run that wasn't typed: from the character whose keys weren't all sent. [sent] counts
+    // keys, and a character can take two (a dead-key accent) or none (untypable, skipped by the run), so walk
+    // the text by [keyCount]; a character cut halfway is shown whole. NotRunning's sent count is unknown, so
+    // the whole segment is shown.
     private fun rest(
         text: String,
         r: TextResult,
     ): String {
         val sent = if (r is TextResult.NotRunning) 0 else r.sent
-        val cps = text.codePointCount(0, text.length)
-        val from = text.offsetByCodePoints(0, sent.coerceIn(0, cps))
-        return text.substring(from)
+        var keys = 0
+        var i = 0
+        while (i < text.length) {
+            val end = text.offsetByCodePoints(i, 1)
+            val k = keyCount(text.substring(i, end))
+            if (keys + k > sent) break
+            keys += k
+            i = end
+        }
+        return text.substring(i)
     }
 
     private fun destroyPort() {

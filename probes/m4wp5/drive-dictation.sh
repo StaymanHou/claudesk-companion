@@ -122,8 +122,14 @@ swipe_up() { # 150 dp drag up from the Dictate key's centre (dry_drag: banner-ga
 }
 
 listening_checks() { # while listening: the face, the disabled keys, a refused Send, the safe area
-  local lines m
-  lines="$(face)"
+  local lines m _
+  # The partial is empty for a moment each time a segment commits, so a single dump can catch the face with no
+  # partial line (once in a refactor run): take up to 5 dumps until it shows one.
+  for _ in 1 2 3 4 5; do
+    lines="$(face)"
+    [[ "$(wc -l <<<"$lines" | tr -d ' ')" -ge 3 ]] && break
+    sleep 0.5
+  done
   if [[ "$(head -1 <<<"$lines")" == "Listening · on-device" ]] && [[ "$(wc -l <<<"$lines" | tr -d ' ')" -ge 3 ]] && grep -qx "tap: stop" <<<"$lines"; then
     ok "face while listening: 'Listening · on-device', a partial line, 'tap: stop'"
   else

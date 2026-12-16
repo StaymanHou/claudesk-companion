@@ -196,12 +196,61 @@ class DictationSessionTest {
         startReady()
         port.segment("said")
         session.stop()
-        session.endTimeout()
+        session.endTimeout(session.generation)
         assertEquals(1, port.destroys)
         port.segment("too late")
         sink.typeNext()
         assertEquals(listOf(" said"), sink.delivered)
         assertFalse(session.view.value.active)
+    }
+
+    @Test
+    fun `an earlier dictation's end timeout doesn't end a later one`() {
+        startReady()
+        session.stop()
+        val first = session.generation
+        port.emit(RecognizerEvent.End)
+        startReady()
+        session.stop()
+        session.endTimeout(first)
+        assertTrue(session.view.value.finishing, "the second dictation still waits for its last segment")
+        assertEquals(1, port.destroys, "only the first recognizer was released")
+        port.segment("last words")
+        port.emit(RecognizerEvent.End)
+        sink.typeNext()
+        assertEquals(listOf(" last words"), sink.delivered)
+    }
+
+    @Test
+    fun `the untyped rest is cut by keys, so a two-key accent or a skipped character doesn't shift it`() {
+        // é is a dead-key accent (2 keys); 🙂 is untypable (0 keys, skipped by the run).
+        val count = { t: String ->
+            t
+                .codePoints()
+                .map {
+                    if (it == 'é'.code) {
+                        2
+                    } else if (it == 0x1F642) {
+                        0
+                    } else {
+                        1
+                    }
+                }.sum()
+        }
+        val keys = DictationSession(port, sink, keyCount = count)
+        keys.start()
+        port.segment("café 🙂 ok")
+        // " café" is 1 + 3 + 2 = 6 keys; the run sent 6, so the rest starts at the space after it.
+        sink.answerNext { TextResult.Dropped(6, 10) }
+        assertEquals("🙂 ok", keys.view.value.unsent)
+        val p2 = FakePort()
+        val k2 = FakeSink()
+        val cut = DictationSession(p2, k2, keyCount = count)
+        cut.start()
+        p2.segment("café")
+        // 4 keys sent: " caf" (4) — the é (2 keys) wasn't, so it shows whole.
+        k2.answerNext { TextResult.Dropped(4, 6) }
+        assertEquals("é", cut.view.value.unsent)
     }
 
     @Test
@@ -333,7 +382,7 @@ class DictationSessionTest {
         startReady()
         port.emit(RecognizerEvent.Error("CLIENT"))
         session.linkLost()
-        session.endTimeout()
+        session.endTimeout(session.generation)
         assertEquals(1, port.destroys)
     }
 

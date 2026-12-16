@@ -55,7 +55,14 @@ class AndroidRecognizer(
                 }
             }
         val name = if (onDevice) "ondevice" else "default"
-        val pipe = ParcelFileDescriptor.createPipe()
+        val pipe =
+            try {
+                ParcelFileDescriptor.createPipe()
+            } catch (_: java.io.IOException) {
+                rec.destroy()
+                emit(RecognizerEvent.Error("PIPE"))
+                return
+            }
         val source = audioSource()
         recognizer = rec
         audio = source
