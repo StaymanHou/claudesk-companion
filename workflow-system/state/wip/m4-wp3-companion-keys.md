@@ -387,7 +387,13 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0, 52 passed (usage_counts.py sheet/store/diff, incl. a multi-byte varint and a truncated file)
     — evidence: `bash -n probes/m4wp3/drive-companion.sh` → ok; `python3 -I -m py_compile probes/m4wp3/usage_counts.py` → ok
     — re-run after F9b (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`); `bash probes/m4wp3/test-drive-companion.sh` → 55 passed (+3 clipped-control cases); `python3 -I -m py_compile probes/m4wp3/companion_nodes.py` → ok
-  - [ ] verify-self  <!-- status: FAILED leaves fixed in F9b and re-verified 2026-12-16; full re-run pending after verify-auto -->
+  - [x] verify-self  <!-- status: done 2026-12-16 (full re-run after F9b: 4/4 PASS, 2 CAPTURED) -->
+    — full re-run (fresh subagent, 2026-12-16, after F9b; installed build current, no app/ change since e549284):
+      — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 667 tests / 0 failures (UsageCountsTest 7, CompanionControllerTest 13)
+      — evidence: `bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug tmp/m4wp3-p3v2/all` → exit 0 in 316 s, "drive-companion all: 0 failure(s)": Usage sheet 32 rows; agent2 7→9, tokA 5→6, the other 30 unchanged; Copy "companion usage copied lines=32"; DataStore file = the sheet's 31 non-zero counts (counts carried over from earlier runs and relaunches); Phase 1/2 regression (29 keys incl. ⌘Z, swipe, scroll skipped, mode, disabled) all ok
+      — evidence: `test-drive-companion.sh` → 55 passed; `check-ui-safe-area.sh … "Companion"` → exit 0, 63 nodes; crash buffer since 14:00:35.951 → 0 lines; no Companion log line is a `name count` row (21 post-run buffer lines + 68 driver-captured lines; the buffer wrapped, the captures cover the earlier steps)
+      — align evidence: tmp/m4wp3-p3/usage-sheet.png (same build); CompanionControllerTest's four counting tests
+    — first run (before F9b):
     — run: fresh subagent, 2026-12-16; outputs tmp/m4wp3-p3/; phone unlocked throughout, nothing reached the Mac
     - [x] P3.vs.1 gate + UsageCountsTest 7 / CompanionControllerTest 13  <!-- status: PASS -->
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK", 667 tests / 0 failures
@@ -413,10 +419,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-self (after F9b)
-- **Active scope:** verify-auto green after F9b; verify-self full re-run next
+- **Path:** Feature > Phase 3 > verify-human
+- **Active scope:** verify-self done (full re-run after F9b); verify-human next (the Usage sheet in the hand; refused-not-counted)
 - **Blocked:** none
-- **Unvisited:** Phase 3 verify-self, verify-human, verify-codify; then ship, review-quality, finalize
+- **Unvisited:** Phase 3 verify-human, verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
