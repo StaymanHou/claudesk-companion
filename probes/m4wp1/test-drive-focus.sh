@@ -87,23 +87,30 @@ grep -q 'probeChords O' "$STUB_LOG" && grep -q 'probeMarker wp1-C-O-' "$STUB_LOG
 
 # --- Phase 2 sitting fixes (2026-12-16): CodeMirror's AX value doesn't count lines 1:1, and an empty editor is "\n"
 mk() { sed -e "s/len=21 lines=2 marker=1/$2/" "$fx/ax-prompt.txt" >"$1"; }   # <out> <len/lines/marker fields>
-seq() { rm -rf "$scratch/seq"; mkdir -p "$scratch/seq"; local i=0 f; for f in "$@"; do i=$((i + 1)); cp "$f" "$scratch/seq/$(printf %02d $i)"; done; }
+ax_seq() { rm -rf "$scratch/seq"; mkdir -p "$scratch/seq"; local i=0 f; for f in "$@"; do i=$((i + 1)); cp "$f" "$scratch/seq/$(printf %02d $i)"; done; }
 mk "$scratch/p1.txt" "len=60 lines=1 marker=0"
 mk "$scratch/p4.txt" "len=83 lines=4 marker=1"
 mk "$scratch/empty.txt" "len=1 lines=2 marker=0"
-seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p4.txt"   # a0, guard, guard, a1
+ax_seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p4.txt"   # a0, guard, guard, a1
 : >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun newline "$D" "$scratch/o" "$scratch/no-such-workspace"; rc=$?
 grep -q "Return is a line break" "$scratch/out" && grep -q "probeReturn true" "$STUB_LOG"; expect "newline: more lines than before with the marker kept → ok (relative check), Return sent once" 0 $rc $?
 grep -q "proves nothing" "$scratch/out"; expect "newline: no transcripts on disk is reported as proving nothing, not as a pass" 0 $?
-seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
+ax_seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
 : >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun newline "$D" "$scratch/o" "$scratch/no-such-workspace"; rc=$?
 expect "newline: no new line (or the marker gone) → FAIL" 1 $rc
-seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/empty.txt"                    # a0, guard, a1
+ax_seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/empty.txt"                    # a0, guard, a1
 : >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun clear "$D" "$scratch/o"; rc=$?
 grep -q "probeChords selall,bksp" "$STUB_LOG"; expect "clear: ⌘A ⌫ sent, an empty CodeMirror (len 1) counts as cleared" 0 $rc $?
-seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
+ax_seq "$scratch/p1.txt" "$scratch/p1.txt" "$scratch/p1.txt"
 : >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun clear "$D" "$scratch/o"; rc=$?
 expect "clear: text still there → FAIL" 1 $rc
+
+# Review MINOR (2026-12-16): every marker send re-checks that the Prompt editor still has the focus.
+ax_seq "$scratch/p1.txt" "$fx/ax-prompt-front-cc-focused.txt"                    # a0 (prompt), guard (CC focused)
+: >"$STUB_LOG"; AX_SEQ="$scratch/seq" FRONT_APP=claudesk glrun newline "$D" "$scratch/o" "$scratch/no-such-workspace"; rc=$?
+! grep -q 'probeMarker' "$STUB_LOG"; expect "a marker send with the focus gone from the Prompt editor: exit 3, no marker sent" 3 $rc $?
+
+grep -q 'am start -f 0x24000000 -n "$PROBE"' "$drv"; expect "probe_am brings the probe to the top (CLEAR_TOP|SINGLE_TOP), so another debug activity can't take its intent" 0 $?
 
 # --- structural pins from the Phase 1 build (2026-12-15)
 # Log marks by the phone's clock: a line-count mark over `logcat -d` skips new lines once the ring buffer wraps.

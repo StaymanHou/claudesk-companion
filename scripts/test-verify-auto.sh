@@ -58,9 +58,17 @@ done
 # own files: since M4 WP1, src/debug also holds the HID probe (HidProbeActivity, ProbeChordSpec), which sends
 # HID input on purpose, only from probes/m4wp1/drive-focus.sh.
 dbg=app/src/debug/java/com/claudesk/companion/debugprobe
-dbgcode="$(cat "$dbg"/SpeechProbe*.kt "$dbg"/AudioFeeder.kt "$dbg"/ProbeLog.kt | grep -vE '^\s*(//|/?\*)')"
+# Everything under debugprobe/ except the HID probe's own files, so a new speech-probe file is covered by default.
+dbgcode="$(find "$dbg" -name '*.kt' ! -name 'HidProbe*' ! -name 'ProbeChordSpec*' -exec cat {} + | grep -vE '^\s*(//|/?\*)')"
 [[ -n "$dbgcode" ]] && ! grep -Eq 'companion\.hid|HidHub|HidService' <<<"$dbgcode"; ok "debug speech probe: no HID code (a speech probe run never touches the Mac link)" $?
 grep -q 'HidProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'HidProbe' "$m"; ok "debug HID probe (M4 WP1): declared in the debug manifest only" $?
+python3 -I - app/src/debug/AndroidManifest.xml <<'PY'; ok "debug probes: every exported activity requires android.permission.DUMP (the adb shell has it, a third-party app can't)" $?
+import sys, xml.etree.ElementTree as ET
+A = "{http://schemas.android.com/apk/res/android}"
+acts = list(ET.parse(sys.argv[1]).iter("activity"))
+bad = [a.get(A + "name") for a in acts if a.get(A + "exported") == "true" and a.get(A + "permission") != "android.permission.DUMP"]
+sys.exit(0 if acts and not bad else 1)
+PY
 ! grep -rq 'debugprobe' app/src/main; ok "debug probe: nothing in src/main references it (release never ships it)" $?
 grep -q 'SpeechProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'SpeechProbe' "$m"; ok "debug probe: declared in the debug manifest only" $?
 queries="$(awk '/<queries>/,/<\/queries>/' "$m")"

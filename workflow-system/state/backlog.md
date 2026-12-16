@@ -1,14 +1,5 @@
 # Backlog
 
-## Code-quality findings — m4-wp1-prompt-focus-and-burst-probe (2026-12-16)
-- **Pointer:** 2 MAJOR + 4 MINOR findings from the WP1 code-quality review (auto-backlogged per drive_mode=autopilot), see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp1-prompt-focus-and-burst-probe — 2026-12-16`.
-  - **MAJOR (high): the debug `HidProbeActivity` is exported with no permission**, so any app on the phone could type on the Mac while the debug build is installed. Fix: `android:permission="android.permission.DUMP"` (or uninstall debug between sittings).
-  - MAJOR: `ProbeChordSpec`'s KDoc wrongly says the marker is the probe's only Return (the text path sends one per newline).
-  - 4 MINOR: the newline's second marker skips a focus re-check; the speech-probe pin uses a file list; `seq()` shadows `/usr/bin/seq` in the self-test; the start-retry loop is duplicated.
-- **Priority:** high (the exported activity), the rest medium/low
-- **Status:** pending
-- **Pickup shape:** one small task before WP4/WP5 reuse the probe activity: the manifest permission + the KDoc/text-path Return rule; fold the driver MINORs into the same task.
-
 ## Code-quality findings — m4-wp2-recognizer-probe (2026-12-13)
 - **Pointer:** 5 open MINOR findings from the WP2 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp2-recognizer-probe — 2026-12-13`. Its CRITICAL (a negated pipe-into-`grep -q` pin that passed when it should fail) and MAJOR (the same pattern in `run-probe.sh`) were fixed in the F40 refactor.
   - 5 MINOR: `fail()` logs no start line; caps recognizers can leak; `score-all.sh` dies on an error line; the guard caches partial output and its row regex is narrow; prose figures unguarded.

@@ -76,7 +76,10 @@ release_hid_running() { # the release app's HidService has a live process
   grep -A3 "ServiceRecord.*$RELEASE/.hid.HidService" <<<"$s" | grep 'app=ProcessRecord' >/dev/null
 }
 
-probe_am() { adb shell am start -n "$PROBE" "$@" </dev/null >/dev/null 2>&1; }
+# CLEAR_TOP|SINGLE_TOP (0x24000000): bring the probe to the top of the debug app's task and hand it the intent.
+# Without it, another debug activity on top of that task (e.g. the speech probe) silently takes the intent:
+# am says "delivered to currently running top-most instance" and the probe never sees it (2026-12-16).
+probe_am() { adb shell am start -f 0x24000000 -n "$PROBE" "$@" </dev/null >/dev/null 2>&1; }
 
 # Log marks are the phone's clock, not line counts: a busy phone's ring buffer drops old lines within minutes,
 # so a line-count mark skips new lines once it wraps (it did, on this driver's first dry run).
@@ -98,7 +101,8 @@ wait_for() { # <mark> <pattern> <secs>: a log line since <mark> matching <patter
 ax() { "$here/ax-focus.sh" "$@"; }   # [marker] → "front=… tile=… focus=… slot=… prompt_len=… prompt_lines=… marker=…"
 field() { sed -n "s/.* $1=\([^ ]*\).*/\1/p" <<<" $2"; }  # <key> <ax line>
 
-claudesk_guard() { # before every send to Claudesk; exits 3 (nothing sent) unless the scratch workspace is in front
+claudesk_guard() { # [focus] — before every send to Claudesk; exits 3 (nothing sent) unless the scratch workspace
+  # is in front and, when [focus] is given (e.g. prompt), the keyboard focus is there too
   _mac_greenlit
   mac_guard_app claudesk
   local a
@@ -107,12 +111,17 @@ claudesk_guard() { # before every send to Claudesk; exits 3 (nothing sent) unles
     echo "ABORT: Claudesk's center-stage workspace isn't a scratch one ($a); the phone sent nothing" >&2
     exit 3
   fi
+  if [[ -n "${1:-}" && "$(field focus "$a")" != "$1" ]]; then
+    echo "ABORT: the focus isn't in the $1 ($a); the phone sent nothing" >&2
+    exit 3
+  fi
 }
 
-send_claudesk() { # <what> <extras…>: guard, send, wait for the probe's line; fails on a refusal
+send_claudesk() { # <what> <extras…>: guard, send, wait for the probe's line; fails on a refusal.
+  # NEED_FOCUS=prompt send_claudesk … also requires the Prompt editor focused at the guard (every marker send).
   local what="$1" m l
   shift
-  claudesk_guard
+  claudesk_guard "${NEED_FOCUS:-}"
   m="$(mark)"
   probe_am "$@"
   l="$(wait_for "$m" "PROBE $what " 12)" || { no "no 'PROBE $what' line within 12 s"; return 1; }
@@ -120,20 +129,25 @@ send_claudesk() { # <what> <extras…>: guard, send, wait for the probe's line; 
   return 0
 }
 
+# Start the probe in the dry run (true) or live (false); print the log mark of the start that took.
+# Twice at most: the first intent after an install can be lost while the system relaunches the activity without
+# its extras (seen 2026-12-15; CLAUDE.md, M4 WP2 / WP1).
+probe_start() { # <true|false>
+  local try m
+  for try in 1 2; do
+    m="$(mark)"
+    probe_am --ez hidDryRun "$1"
+    wait_for "$m" "PROBE hiddry on=$1" 8 >/dev/null && { echo "$m"; return 0; }
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------- modes
 dry() {
   phone_ready
   local was m l spec b64
   was="$(front_pkg)"
-  # Twice at most: the first intent after an install can be lost while the system relaunches the activity
-  # without its extras (seen 2026-12-15; CLAUDE.md, M4 WP2).
-  local try
-  for try in 1 2; do
-    m="$(mark)"
-    probe_am --ez hidDryRun true
-    wait_for "$m" 'PROBE hiddry on=true' 8 >/dev/null && break
-    [[ $try == 2 ]] && { no "dry run not confirmed (twice)"; return; }
-  done
+  probe_start true >/dev/null || { no "dry run not confirmed (twice)"; return; }
   ok "probe started in the dry run"
   for spec in O D,O T,O D,w150,O T,w150,O agent3 selall,bksp; do
     m="$(mark)"
@@ -182,13 +196,7 @@ setup() {
     exit 2
   fi
   local m l
-  local try
-  for try in 1 2; do  # twice at most, as in dry
-    m="$(mark)"
-    probe_am --ez hidDryRun false
-    wait_for "$m" 'PROBE hiddry on=false' 8 >/dev/null && break
-    [[ $try == 2 ]] && { no "the probe didn't confirm the live mode (twice)"; return; }
-  done
+  m="$(probe_start false)" || { no "the probe didn't confirm the live mode (twice)"; return; }
   l="$(wait_for "$m" 'ready in [0-9]+ ms|HID link ready' 20)" || { no "the debug link didn't become ready within 20 s"; return; }
   ok "debug link ready ($l)"
   record "setup	ready"
@@ -229,7 +237,7 @@ focus() {
     return
   fi
   marker="wp1-$st-$(tr -cd 'A-Za-z0-9' <<<"$cand")-$(date +%H%M%S)"
-  send_claudesk hidmarker --es probeMarker "$marker" || return
+  NEED_FOCUS=prompt send_claudesk hidmarker --es probeMarker "$marker" || return
   sleep 1
   a2="$(ax "$marker")"
   if [[ "$(field marker "$a2")" == 1 ]]; then
@@ -258,8 +266,8 @@ newline() {
   l0="$(field prompt_lines "$a0")"
   [[ "$l0" =~ ^[0-9]+$ ]] || l0=0
   t0="$(transcript_lines "$ws")"
-  send_claudesk hidmarker --es probeMarker wp1-nl-one --ez probeReturn true || return
-  send_claudesk hidmarker --es probeMarker wp1-nl-two || return
+  NEED_FOCUS=prompt send_claudesk hidmarker --es probeMarker wp1-nl-one --ez probeReturn true || return
+  NEED_FOCUS=prompt send_claudesk hidmarker --es probeMarker wp1-nl-two || return
   sleep 3
   a1="$(ax wp1-nl-two)"
   t1="$(transcript_lines "$ws")"
@@ -280,7 +288,7 @@ clear_prompt() {
   phone_ready
   a0="$(ax)"
   [[ "$(field focus "$a0")" == prompt ]] || { no "focus isn't in the Prompt editor ($a0): not clearing"; return; }
-  send_claudesk hidchords --es probeChords selall,bksp || return
+  NEED_FOCUS=prompt send_claudesk hidchords --es probeChords selall,bksp || return
   sleep 1.5
   a1="$(ax)"
   # An empty CodeMirror editor's AX value is "\n" (length 1), seen 2026-12-15.

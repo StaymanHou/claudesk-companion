@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only; the release APK contains neither activity. Exported so `adb shell am start` can reach them.
+<!-- Debug builds only; the release APK contains neither activity. Exported so `adb shell am start` can reach them,
+     but only callers holding android.permission.DUMP may start them: the adb shell has it, while a third-party app
+     can't be granted it (signature|privileged). Without it, any app on the operator's phone could make the debug
+     build type on the Mac or open the mic while it stays installed (M4 WP1 review MAJOR, 2026-12-16).
      M4 WP2's speech probe: its own activity, so a probe run never starts the debug app's HID service (MainActivity
      does), and the release app keeps the Mac link. API 33+ only (tools:targetApi): it only runs on the Pixel.
      M4 WP1's HID probe (probes/m4wp1/drive-focus.sh): sends allow-listed chords, a marker and a burst through
@@ -11,10 +14,12 @@
         <activity
             android:name=".debugprobe.SpeechProbeActivity"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             tools:targetApi="tiramisu" />
         <activity
             android:name=".debugprobe.HidProbeActivity"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             android:launchMode="singleTop" />
     </application>
 </manifest>

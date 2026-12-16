@@ -15,8 +15,11 @@ import com.claudesk.companion.hid.Usage
  *   accessibility tree shows the Prompt editor has focus.
  *
  * Anything else is refused, the whole spec with it: above all ⌘↵ and ⇧⌘↵ (they send a staged prompt to
- * Claude Code) and Return. The probe's only Return is the marker's, sent by [HidProbeActivity] after the
- * driver has confirmed the Prompt editor has focus.
+ * Claude Code) and Return. This allow-list covers **chords only**. [HidProbeActivity] still sends Return in two
+ * other places: the marker's optional Return (`probeReturn`), which the driver sends only after the
+ * accessibility tree shows the Prompt editor focused; and one Return per newline of a `probeTextB64` burst
+ * (KeyMapper maps `\n` to Enter), which the driver sends only into a scratch TextEdit document behind
+ * `mac_guard`. The activity itself doesn't refuse either one; the driver's guards do.
  */
 object ProbeChordSpec {
     const val MAX_WAIT_MS = 2_000L

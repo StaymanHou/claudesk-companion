@@ -4,6 +4,13 @@
 
 - **Feature shipped:** M4 WP1 Prompt-focus and long-text probe: a bare ⌘⇧O now puts the caret in Claudesk's Prompt editor from every state, local and remote (Claudesk v0.11.3 shipped the fix the companion asked for), Return there is a newline, and a 1,749-key burst arrives intact with no pace, all recorded in `probes.md` §M4 WP1 with a greenlight-gated driver that reads focus from Claudesk's accessibility tree.
 - **Milestone:** WP1: Probe — Prompt focus and long HID text runs on the Mac
+- **Task closed:** M4 WP1 review clean-up: the debug app's probe screens now refuse any caller without `android.permission.DUMP` (the adb shell has it, other apps can't), so no app on the phone can make the debug build type on the Mac; the probe driver re-checks the Prompt focus before every marker and brings its screen to the top before each intent.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-EXPORTED-HID-PROBE-NO-PERMISSION — both debug probe activities require `android.permission.DUMP`, pinned in `scripts/test-verify-auto.sh`.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-PROBE-CHORDSPEC-ONLY-RETURN-DOC-FALSE — `ProbeChordSpec`'s KDoc now says the allow-list covers chords only and names the activity's two Return paths and the driver guards that keep them out of Claudesk.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-NEWLINE-SECOND-MARKER-NO-FOCUS-RECHECK — every marker and clear send now requires the Prompt editor focused at the guard (`NEED_FOCUS=prompt`), with a self-test.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-SPEECH-PROBE-PIN-FILE-LIST — the speech-probe pin scans everything under `debugprobe/` except the HID probe's own files.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-TEST-HELPER-SHADOWS-SEQ — the self-test's helper is renamed `ax_seq`.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-DRIVER-START-RETRY-DUPLICATED — the two-attempt start lives in one `probe_start` helper.
 
 ## 2026-12-15
 

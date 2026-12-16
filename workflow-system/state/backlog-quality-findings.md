@@ -2,68 +2,6 @@
 
 Full bodies of findings auto-backlogged by `feature-review-quality`. Each feature gets a `# <feature> — <date>` section; `backlog.md` carries one pointer per feature. On resolve, delete the body here **and** its pointer stub in `backlog.md`, in the same commit as the `**Backlog resolved:**` CHANGELOG line.
 
-# m4-wp1-prompt-focus-and-burst-probe — 2026-12-16
-
-## SURFACE-2026-12-16-QUALITY-EXPORTED-HID-PROBE-NO-PERMISSION
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MAJOR
-- **Location:** app/src/debug/AndroidManifest.xml:15-18
-- **Summary:** `HidProbeActivity` is `android:exported="true"` with no `android:permission`. While the debug build is installed on the operator's daily phone, any installed app can start it with `hidDryRun=false` + `probeTextB64`, which starts the debug HID service and types arbitrary text, including Return (KeyMapper maps `\n` to Enter), on the paired Mac.
-- **Why it matters:** Keystroke injection into the Mac from an unprivileged app goes against prior `never-trade-mac-security-for-convenience`. All the Return and focus safeguards live in the bash driver, not the activity.
-- **Suggested action:** Gate it with a permission only the shell UID holds (e.g. `android:permission="android.permission.DUMP"`; check `am start` from adb still reaches it), or uninstall the debug build between probe sittings. Do it before WP4/WP5 reuse the activity. The WP2 speech probe has the same exported shape (mic only).
-- **Priority:** high
-- **Status:** pending
-
-## SURFACE-2026-12-16-QUALITY-PROBE-CHORDSPEC-ONLY-RETURN-DOC-FALSE
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MAJOR
-- **Location:** app/src/debug/java/com/claudesk/companion/debugprobe/ProbeChordSpec.kt:17-19
-- **Summary:** The KDoc says "The probe's only Return is the marker's", but `HidProbeActivity`'s `probeTextB64` path sends one Return per newline (the burst corpus has 15 lines).
-- **Why it matters:** This false statement sits in the code that carries the "never Return into Claudesk" invariant. Someone reusing the activity for WP4/WP5 would think it refuses Return, when only the driver's TextEdit-only `mac_guard` keeps the burst away from Claudesk.
-- **Suggested action:** Correct the KDoc, and/or make the text path refuse newlines unless an explicit `probeAllowReturn` extra is set.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-16-QUALITY-NEWLINE-SECOND-MARKER-NO-FOCUS-RECHECK
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MINOR
-- **Location:** probes/m4wp1/drive-focus.sh:261-262
-- **Summary:** In `newline`, the second marker is sent after `claudesk_guard`, which checks the front app and tile but not `focus=prompt`. Prompt focus was confirmed only once, before the Return-bearing send.
-- **Why it matters:** This breaks the plan's "markers only after AX confirms Prompt focus" promise.
-- **Suggested action:** Give `claudesk_guard` an optional required focus (`prompt`) and use it for every marker send.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-16-QUALITY-SPEECH-PROBE-PIN-FILE-LIST
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MINOR
-- **Location:** scripts/test-verify-auto.sh:61
-- **Summary:** The "no HID code in the speech probe" pin now covers an explicit file list instead of the directory.
-- **Why it matters:** A new speech-probe file added later isn't covered, and nothing reports the gap.
-- **Suggested action:** Scan everything under `debugprobe/` except `HidProbe*`/`ProbeChordSpec*` (an exclusion list keeps "default covered").
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-16-QUALITY-TEST-HELPER-SHADOWS-SEQ
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MINOR
-- **Location:** probes/m4wp1/test-drive-focus.sh:90
-- **Summary:** The helper `seq()` shadows `/usr/bin/seq` for the rest of the self-test.
-- **Why it matters:** Any later `seq 1 N` loop in this file would silently call the fixture helper.
-- **Suggested action:** Rename it (e.g. `ax_seq`).
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-16-QUALITY-DRIVER-START-RETRY-DUPLICATED
-- **Source:** feature:review-quality (ship d2738ce)
-- **Severity:** MINOR
-- **Location:** probes/m4wp1/drive-focus.sh:207-213
-- **Summary:** The dry run's two-attempt start loop is copied into `setup`.
-- **Why it matters:** Small duplication in a script that later drivers will likely copy.
-- **Suggested action:** Extract `probe_start <on|off>` so the retry rule and its reason live in one place.
-- **Priority:** low
-- **Status:** pending
-
 # wp1-phone-bt-keyboard-probe — 2026-12-07
 
 ## SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE
