@@ -72,3 +72,10 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** on the phone every tap should finish something; a setup tap is friction and a step to forget.
 - **source:** operator, M4 WP3 feature-spec review (2026-12-16): "what is that prompt button for? Shouldn't it just fold into dictation … why else would I press the prompt button?" The operator confirmed recording it with the inferred why as written.
 - **date:** 2026-12-16
+
+## group-keys-by-effect
+- **axis:** how keys are arranged on a control surface: by what they do vs. by frequency or convention alone
+- **lean:** keys that put characters into the text (token keys `1`–`5` `A`–`C`, ⏎) sit together; function keys (navigation, chords, Esc) sit apart; rarely used keys go out of the way, even if that leaves a gap.
+- **inferred-why:** the hand learns one zone for "writing" and one for "steering", so a reach never lands on the other kind.
+- **source:** operator, M4 WP3 feature-spec review (2026-12-16): "I'd like to have [Enter] sitting in the two rows where the number keys and alphabet keys sit, because they perform the same group of actions … adding characters into the prompt text box … unlike other things where they are functional keys"; Esc "doesn't have to be that prominent". The operator confirmed recording it with the inferred why as written.
+- **date:** 2026-12-16

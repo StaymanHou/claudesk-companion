@@ -150,6 +150,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - `[PRIOR: input-device-first]` agrees: the screen shows only controls (no workspace content, no status until M5).
 - `[PRIOR: confirm-destructive-actions]` does **not** govern Enter, Esc or an agent key: the next keystroke undoes them (over-infer guard), so they get no dialog. It would govern a usage-count reset, which is out of scope.
 - `[PRIOR: no-setup-only-keys]` (new, 2026-12-16) agrees: no Prompt key; Dictate focuses the Prompt editor itself (WP5).
+- `[PRIOR: group-keys-by-effect]` (new, 2026-12-16) agrees: ⏎ beside A B C with the token keys; arrows apart; Esc in the top row.
 
 ## Open Questions
 - [ ] **The Send gesture on the one Dictate/Send key** (v4 mockup page: A hold ~1 s with a fill / B swipe up ~100 dp / C slide-to-send track). The v3 placements were all rejected: A and B sat Send next to the scroll strip (misfires), and C put it far from Dictate.
