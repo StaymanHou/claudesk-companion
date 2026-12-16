@@ -8,7 +8,8 @@
 #         - all 29 keys (keys.tsv) are on screen, clickable, enabled, at least 48 dp tall;
 #         - each key, tapped with `dry_tap` (banner-gated), logs `companion key=<name>` and exactly one
 #           dry-run line of its kind (an agent key or shortcut: one chord; a token, ⏎, an arrow, Esc: one key);
-#         - a tap on Dictate sends nothing and logs `companion key=dictate unavailable` (its 2.5 s hint).
+#         - Dictate isn't tapped here: since M4 WP5 a tap starts dictation (⌘⇧O, then the microphone), so it
+#           is checked by probes/m4wp5/drive-dictation.sh with file audio in place of the microphone.
 #   probes/m4wp3/drive-companion.sh mode <package> <out-dir>
 #       Mode memory: select Keyboard & mouse, relaunch → it opens there; select Companion, relaunch → it
 #       opens in Companion. Ends in Companion.
@@ -18,8 +19,8 @@
 #   probes/m4wp3/drive-companion.sh swipe <package> <out-dir>
 #       (Phase 2) The Dictate/Send key, with `dry_drag` (banner-gated): a swipe up of 150 dp logs
 #       `companion key=send` and two chords (⌘↵, then ⌘⇧K for the Docs tab: P2.5); 75 dp at the default 100 dp threshold logs `sendShort` and
-#       sends nothing; a tap logs `dictate unavailable` and sends nothing; after `--ei sendSwipeDp 60`, the
-#       same 75 dp sends. Ends with the default threshold.
+#       sends nothing; after `--ei sendSwipeDp 60`, the same 75 dp sends. Ends with the default threshold.
+#       (A tap starts dictation since M4 WP5: probes/m4wp5/drive-dictation.sh checks it.)
 #   probes/m4wp3/drive-companion.sh scroll <package> <out-dir>
 #       (Phase 2) The scroll strip: a drag down it logs `companion key=scroll`, then the homing batch
 #       (185 items: 64 + 60 pointer moves, 61 waits) and one pointer gesture of wheel reports only. Then the
@@ -126,15 +127,6 @@ dry() {
       *) no "$desc: $(cat "$out/press.err")" ;;
     esac
   done <"$KEYS"
-
-  ui
-  local xy
-  xy="$(at "Dictate")" || { no "no Dictate key"; return; }
-  m="$(mark)"; dry_tap "$pkg" $xy; sleep 1.5
-  since "$m" >"$out/dictate.log"
-  python3 -I "$here/logcheck.py" "$out/dictate.log" quiet && ok "Dictate tap sends nothing" || no "Dictate tap sent something"
-  # The on-screen hint lasts 2.5 s, less than a UI dump takes, so the check reads the app's log line instead.
-  grep -qF "companion key=dictate unavailable" "$out/dictate.log" && ok "Dictate tap → 'companion key=dictate unavailable' (the WP5 hint)" || no "Dictate tap: no 'dictate unavailable' line"
 }
 
 # ---------------------------------------------------------------- swipe: the Dictate/Send key
@@ -153,15 +145,11 @@ swipe_up() { # <dp> → a 400 ms drag up from the key's centre
 swipe() {
   start_dry || return
   to_companion || return
-  local m b x1 y1 x2 y2
+  local m
   m="$(mark)"; swipe_up 150 || return; settle_log "$m" swipe-150
   if python3 -I "$here/logcheck.py" "$out/swipe-150.log" press send chord2 2>"$out/press.err"; then ok "swipe up 150 dp → companion key=send + two chords (⌘↵, then ⌘⇧K Docs)"; else no "swipe up 150 dp: $(cat "$out/press.err")"; fi
   m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75
   if grep -qF "companion key=sendShort" "$out/swipe-75.log" && python3 -I "$here/logcheck.py" "$out/swipe-75.log" quiet; then ok "swipe up 75 dp (threshold 100) → sendShort, nothing sent"; else no "swipe up 75 dp: not a clean sendShort (see $out/swipe-75.log)"; fi
-  b="$(control Dictate)" || { no "no Dictate/Send key"; return; }
-  read -r x1 y1 x2 y2 <<<"$b"
-  m="$(mark)"; dry_tap "$pkg" $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); settle_log "$m" swipe-tap
-  if grep -qF "companion key=dictate unavailable" "$out/swipe-tap.log" && python3 -I "$here/logcheck.py" "$out/swipe-tap.log" quiet; then ok "tap → dictate unavailable, nothing sent"; else no "tap on Dictate/Send: not a clean 'dictate unavailable'"; fi
   m="$(mark)"
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 60 || { no "relaunch with sendSwipeDp 60 failed"; return; }
   wait_label "$BANNER" 16 || { no "no banner after the sendSwipeDp relaunch"; return; }

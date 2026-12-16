@@ -172,7 +172,7 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
   - [x] P1.4 `speech/AndroidRecognizer` (main thread): on-device (`createOnDeviceSpeechRecognizer`, availability via `isOnDeviceRecognitionAvailable`), else the default one; segmented session ended by the audio source; partials on; no biasing; first `ok` from `checkRecognitionSupport`; `destroy()` on every exit. An `AudioSource` interface writes 16 kHz mono PCM into the pipe's write end on its own thread: `MicSource` (`AudioRecord`, `VOICE_RECOGNITION`) in main. Error names reuse the probe's `errorName` mapping (moved to main).  <!-- status: done -->
   - [x] P1.5 Wiring: a `DictationHub` (process-wide, like `CompanionHub`) owning one session; the Dictate tap (`CompanionController.dictate()`): first tap ever asks `RECORD_AUDIO` through an activity-result launcher (denied → strip notice "Microphone permission needed for Dictate", nothing sent); granted → `focusPrompt()` once (not sent → `Reject`, no listening), then start; a tap while active → stop. The swipe's Send calls `notePromptSent()`; ⏎ calls `noteNewline()`. Usage count `dictate` per tap. Replace `DICTATE_LATER`. Minimal key face: "Listening" while active.  <!-- status: done -->
   - [x] P1.6 Debug `--es dictationAudio <name>` (src/debug, `CompanionDebugExtras`): the next Dictate tap uses a `FileSource` reading `<filesDir>/<name>` (raw 16 kHz s16le) in real time instead of the mic, then silence until stop (a quiet mic), not end-of-stream. Logged as `dictation: audio=file`. Release twin ignores it.  <!-- status: done -->
-  - [ ] P1.7 `probes/m4wp5/drive-dictation.sh dry <pkg> <out>` (+ `test-drive-dictation.sh` self-test of its parsers and refusals): installs only a changed APK with a timeout, aborts on a missing start line within ~20 s, relaunches with `hidDryRun true` + `hidDisconnect true`, pushes the audio (reusing `probes/m4wp2/make-audio.sh` output; generated audio stays gitignored), marks by the phone's clock, taps via `dry_tap`, asserts from `adb logcat -d`, streams the full log to `<out>` as the record.  <!-- status: NOT-STARTED -->
+  - [x] P1.7 `probes/m4wp5/drive-dictation.sh dry <pkg> <out>` (+ `test-drive-dictation.sh` self-test of its parsers and refusals): installs only a changed APK with a timeout, aborts on a missing start line within ~20 s, relaunches with `hidDryRun true` + `hidDisconnect true`, pushes the audio (reusing `probes/m4wp2/make-audio.sh` output; generated audio stays gitignored), marks by the phone's clock, taps via `dry_tap`, asserts from `adb logcat -d`, streams the full log to `<out>` as the record.  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -211,11 +211,12 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 
 ## Build notes (Phase 1)
 - P1.4: `checkRecognitionSupport` is not called. WP2's dictate runs never needed it; `isOnDeviceRecognitionAvailable` picks on-device vs default. `EXTRA_AUDIO_SOURCE` needs API 33, so below that the port reports `ANDROID_TOO_OLD` (minSdk stays 31; the Pixel is API 37).
+- P1.7: the driver needs the debug build installed (as WP4's does) instead of installing a changed APK itself. The WP3 driver no longer taps Dictate (a tap now starts dictation and could open the microphone dialog); its Dictate coverage moved here. A `uiautomator` dump once came back with every text attribute empty mid-dictation, so `tap_dictate` waits for a dump that shows the banner before `dry_tap`. The tap's `companion key=dictate` line follows its ⌘⇧O chord (the controller records a press after it returns).
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.7
-- **Active scope:** P1.7 (the driver)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto
 - **Blocked:** none
 - **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
