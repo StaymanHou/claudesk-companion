@@ -50,7 +50,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
   - [x] P1.3 `HidService.execTextRun`: refused through `LinkController` like any input when the link isn't ready, otherwise typed on the HID thread with `KeyRun` at `TEXT_PACE_MS = 0`. Logs `HID text: sent N/M` (counts only).  <!-- status: done -->
   - [x] P1.4 `HidHub.sendTextRun(text, onResult): TypeResult`, plus `textRun: StateFlow<TextRunProgress?>` and `stopTextRun()`. The secret's in-flight / refusal / deadline logic becomes "one run at a time": the secret keeps `Typing the password …`, a text run uses `Typing the prompt — nothing else sent`, and the deadline is size × (24 ms + pace) × a margin + grace. **Dry run:** the same `KeyRun` on a background thread against a sending-nothing link at real timing, logging `HID dry-run: text: N keys` at the start and `HID dry-run: text: <typed|stopped> n/N` at the end. While a text run types (dry run included), `send` and the pointer refuse before they log a dry-run line.  <!-- status: done -->
   - [x] P1.5 Unit tests: `KeyRunTest`, `TextRunTest`, `HidHubTest` additions (the list in the outcomes above).  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, 700 unit tests, assembleDebug, merged-manifest guard: 8 permissions OK, input-safety pins: 8 scripts OK)
+    — evidence: `git diff --stat a32b77e -- …/hid/SecretRunTest.kt` → empty (M3's secret tests unchanged); SecretRunTest 11/11 pass
+    — evidence: KeyRunTest 7/7, TextRunTest 12/12, HidHubTest 32/32 (11 new text-run cases: one item + progress + refusal of keys/text/pointer/secret with `Typing the prompt — nothing else sent`, second run refused, text refused while the password types, NotRunning ×2, Stop, deadline 3×100 ms + 10 s → cancelled + NotRunning, `ab🙂c` → 3 keys + `Not sent: 🙂`, nothing typable → Typed(0), paced dry run refuses input and stops at `stopped 1/5`, no log line spells the text, input count)
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -83,10 +86,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto
+- **Path:** Feature > Phase 1 > verify-self
+- **Active scope:** Phase 1 verify-self
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-self → verify-human → verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
+- **Unvisited:** Phase 1 verify-human → verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
 - **Open discoveries:** none
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
 
