@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,9 +37,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -49,9 +55,12 @@ import androidx.compose.ui.unit.sp
 import com.claudesk.companion.companion.CompanionController
 import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionKey
+import com.claudesk.companion.companion.CompanionTuning
 import com.claudesk.companion.companion.Press
+import com.claudesk.companion.companion.SendSwipe
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.pointer.ScrollMapper
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
 import kotlinx.coroutines.coroutineScope
@@ -93,7 +102,7 @@ fun CompanionMode(
         }
         AgentTiles(enabled, lastAgent, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScrollStripSlot(Modifier.padding(start = STRIP_EDGE_INSET).width(STRIP_WIDTH).fillMaxHeight())
+            ScrollStrip(enabled, controller, Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TypingKeys(enabled, press)
                 ArrowKeys(enabled, press)
@@ -151,25 +160,88 @@ private fun ColumnScope.ArrowKeys(
     }
 }
 
-/** The scroll strip's place (left thumb, inset from the back-gesture edge). It scrolls from Phase 2. */
+/**
+ * The scroll strip (spec AC 10c; left thumb). Each drag homes the Mac's pointer into the Claude Code panel
+ * first ([ClaudeskActions.scrollSession] → `PointerHoming`), then sends wheel reports, M2's two-finger scroll
+ * mapping (one notch per 16 dp, finger up = positive). The session is closed in a `finally`, so a drag cut
+ * short (the link drops, the key is disabled) sends nothing more. Inset from the 16 dp padding by
+ * [CompanionTuning.stripInsetDp] (30 dp in all: Android's back-gesture edge), and excluded from that gesture.
+ */
 @Composable
-private fun ScrollStripSlot(modifier: Modifier) {
+private fun ScrollStrip(
+    enabled: Boolean,
+    controller: CompanionController,
+    modifier: Modifier,
+) {
     val colors = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current.density
+    val active = remember { mutableStateOf(false) }
     Box(
         modifier
-            .background(colors.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
-            .border(1.dp, colors.outline.copy(alpha = 0.38f), RoundedCornerShape(28.dp))
-            .semantics { contentDescription = "Scroll strip" },
+            .systemGestureExclusion()
+            .background(
+                colors.surfaceVariant.copy(
+                    alpha =
+                        if (active.value) {
+                            0.8f
+                        } else if (enabled) {
+                            0.35f
+                        } else {
+                            0.12f
+                        },
+                ),
+                STRIP_SHAPE,
+            ).border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), STRIP_SHAPE)
+            .semantics {
+                contentDescription = "Scroll strip"
+                if (!enabled) disabled()
+            }.pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    val session = controller.beginScroll()
+                    if (session == null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                        waitForUpOrCancellation()
+                        return@awaitEachGesture
+                    }
+                    val mapper = ScrollMapper()
+                    var last = down.position
+                    active.value = true
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            val d = change.position - last
+                            last = change.position
+                            mapper.drag(change.uptimeMillis * NANOS_PER_MS, 0f, d.y / density)?.let { session.wheel(it.wheel) }
+                            change.consume()
+                        }
+                    } finally {
+                        active.value = false
+                        session.close()
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Text("▲\n\n\n▼", color = colors.onSurfaceVariant.copy(alpha = 0.38f), textAlign = TextAlign.Center)
+        Text(
+            "▲\n\nscroll\n\n▼",
+            color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
+            textAlign = TextAlign.Center,
+            fontSize = 13.sp,
+        )
     }
 }
 
 /**
- * The one Dictate/Send key (spec "Layout decisions"). Phase 1 shows only its place: dictation comes in WP5
- * and swipe-to-send in Phase 2, so a tap says that (on screen and as `companion key=dictate unavailable`)
- * and sends nothing.
+ * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate: WP5 builds dictation, so for now it says
+ * so (on screen and as `companion key=dictate unavailable`) and sends nothing. A swipe up is Send ⌘↵
+ * (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
+ * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). Released short, it springs
+ * back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
  */
 @Composable
 private fun DictateSendKey(
@@ -184,22 +256,83 @@ private fun DictateSendKey(
             hint = false
         }
     }
-    val pressed = remember { mutableStateOf(false) }
+    val fill = remember { mutableFloatStateOf(0f) }
+    val armed = remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current.density
+    val slop = LocalViewConfiguration.current.touchSlop
     val colors = MaterialTheme.colorScheme
+    val onTap = {
+        controller.dictateUnavailable()
+        hint = true
+    }
     Box(
         modifier
-            .background(if (pressed.value) colors.surfaceVariant else Color.Transparent, KEY_SHAPE)
             .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
-            .keyInput("Dictate", enabled, repeats = false, pressed) {
-                controller.dictateUnavailable()
-                hint = true
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Dictate"
+                role = Role.Button
+                if (enabled) {
+                    onClick {
+                        onTap()
+                        true
+                    }
+                    customActions = listOf(CustomAccessibilityAction("Send ⌘↵") { controller.swipeSend().sent })
+                } else {
+                    disabled()
+                }
+            }.pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val swipe = SendSwipe(CompanionTuning.sendSwipeDp * density, slop)
+                    var end: SendSwipe.End? = null
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                end = swipe.release()
+                                break
+                            }
+                            val d = change.position - down.position
+                            if (swipe.move(d.x, d.y)) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            fill.floatValue = swipe.fill
+                            armed.value = swipe.armed
+                            change.consume()
+                        }
+                    } finally {
+                        fill.floatValue = 0f
+                        armed.value = false
+                    }
+                    when (end) {
+                        SendSwipe.End.Tap -> onTap()
+                        SendSwipe.End.Send -> {
+                            val r = controller.swipeSend()
+                            haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+                        }
+                        SendSwipe.End.Short -> controller.swipeShort()
+                        null -> Unit // cancelled: nothing sent
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
+        // The fill rises from the bottom as the thumb travels up; it brightens once releasing would send.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(fill.floatValue)
+                .background(if (armed.value) colors.primary.copy(alpha = 0.35f) else colors.surfaceVariant, KEY_SHAPE),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Dictate", color = colors.onSurface.copy(alpha = if (enabled) 1f else 0.38f), fontSize = 20.sp)
             Text(
-                if (hint) DICTATE_LATER else "tap: dictate · swipe up: send ⌘↵",
+                when {
+                    hint -> DICTATE_LATER
+                    armed.value -> "release to send ⌘↵"
+                    else -> "tap: dictate · swipe up: send ⌘↵"
+                },
                 color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
                 fontSize = 12.sp,
             )
@@ -369,9 +502,9 @@ private val TILE_HEIGHT = 64.dp
 private const val TILES_PER_ROW = 5
 private const val ARROWS_WEIGHT = 1.1f
 
-/** Android's back gesture claims ~30 dp at each edge (`dumpsys window` systemGestures); 16 dp padding + this clears it. */
-private val STRIP_EDGE_INSET = 14.dp
 private val STRIP_WIDTH = 60.dp
+private val STRIP_SHAPE = RoundedCornerShape(28.dp)
+private const val NANOS_PER_MS = 1_000_000L
 private const val HINT_MS = 2_500L
 
 /** What a tap on the Dictate/Send key says until dictation exists (WP5). */

@@ -32,8 +32,11 @@ def box(n):
     return tuple(map(int, m.groups())) if m else None
 
 
-def contains(outer, inner):  # a key narrower than 48 dp gets its touch target widened: the control's box holds the label's
-    return outer is not None and inner is not None and outer[0] <= inner[0] and outer[1] <= inner[1] and outer[2] >= inner[2] and outer[3] >= inner[3]
+def contains(outer, inner):  # the control's box holds the label's: equal, or up to 40 px wider a side (Compose widens a
+    # key under 48 dp to 48 dp); a layout container around a non-merged node is far bigger and doesn't count
+    if outer is None or inner is None:
+        return False
+    return all(0 <= d <= 40 for d in (inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3]))
 
 bad = 0
 for usage, desc, _kind in keys:

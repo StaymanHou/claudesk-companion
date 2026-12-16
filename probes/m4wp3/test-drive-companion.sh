@@ -60,6 +60,15 @@ nodes enabled 126; expect "Compose shape: a control wider than its label (touch 
 grep -q 'bounds="\[0,' "$scratch/ui.xml"; expect "(fixture: the controls really are wider)" 0 $?
 python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" sideways 1 >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
 
+# ---------- node_box.py ----------
+printf '<?xml version="1.0"?><hierarchy><node package="%s" content-desc="" bounds="[0,100][300,400]"><node package="%s" content-desc="Dictate" bounds="[10,110][290,390]"/></node><node package="%s" content-desc="Scroll strip" bounds="[5,5][9,9]"/></hierarchy>\n' "$P" "$P" "$P" >"$scratch/ui.xml"
+[[ "$(python3 -I "$here/node_box.py" "$scratch/ui.xml" "$P" Dictate)" == "0 100 300 400" ]]; expect "node_box: the control (unlabelled parent holding the label) is reported" 0 $?
+[[ "$(python3 -I "$here/node_box.py" "$scratch/ui.xml" "$P" "Scroll strip")" == "5 5 9 9" ]]; expect "node_box: a node with no such parent reports itself" 0 $?
+python3 -I "$here/node_box.py" "$scratch/ui.xml" "$P" Nothing >/dev/null; expect "node_box: no such node exits 1" 1 $?
+printf '<?xml version="1.0"?><hierarchy><node package="%s" content-desc="" bounds="[0,0][1080,2000]"><node package="%s" content-desc="Scroll strip" bounds="[79,900][236,1800]"/></node></hierarchy>\n' "$P" "$P" >"$scratch/ui.xml"
+[[ "$(python3 -I "$here/node_box.py" "$scratch/ui.xml" "$P" "Scroll strip")" == "79 900 236 1800" ]]; expect "node_box: a big layout container around the label is not the control" 0 $?
+python3 -I "$here/node_box.py" "$scratch/ui.xml" other.app Dictate >/dev/null; expect "node_box: another package's node doesn't count" 1 $?
+
 # ---------- logcheck.py ----------
 C='I Companion: HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)'
 K='I Companion: HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)'

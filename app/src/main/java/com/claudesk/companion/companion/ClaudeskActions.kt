@@ -28,6 +28,23 @@ interface ClaudeskActions {
 
     /** One of the hard-coded macOS shortcuts (spec Assumed 1b). */
     fun shortcut(s: Shortcut): Press
+
+    /** One scroll-strip gesture (spec AC 10c): call [ScrollSession.begin] first, then wheel, then close. */
+    fun scrollSession(): ScrollSession
+}
+
+/**
+ * One scroll-strip gesture. The Mac scrolls whatever is under its pointer, so [begin] first puts the pointer
+ * over the Claude Code panel ([PointerHoming]); [wheel] then scrolls; [close] ends the gesture (always call it,
+ * from a `finally`).
+ */
+interface ScrollSession {
+    fun begin(): Press
+
+    /** Wheel notches: positive scrolls as a finger moving up does on the trackpad (M2 `ScrollMapper`). */
+    fun wheel(notches: Int)
+
+    fun close()
 }
 
 /** What became of one action. */

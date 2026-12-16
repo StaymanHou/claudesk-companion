@@ -96,6 +96,27 @@ class CompanionController(
      */
     fun dictateUnavailable() = log("companion key=dictate unavailable")
 
+    /** A swipe up past the threshold on the Dictate/Send key: ⌘↵ (spec "Layout decisions"). */
+    fun swipeSend(): Press {
+        val r = actions.sendPrompt()
+        log(if (r.sent) "companion key=send" else "companion key=send ${r.word}")
+        return r
+    }
+
+    /** A swipe released short of the threshold: nothing sent; logged, so the usage record shows a too-long threshold. */
+    fun swipeShort() = log("companion key=sendShort")
+
+    /**
+     * A scroll-strip gesture starts: the pointer is put over the CC panel, and the session is returned for the
+     * wheel reports, or null when that was refused or not sent (nothing more is sent this gesture).
+     */
+    fun beginScroll(): ScrollSession? {
+        val s = actions.scrollSession()
+        val r = s.begin()
+        log(if (r.sent) "companion key=scroll" else "companion key=scroll ${r.word}")
+        return if (r.sent) s else null
+    }
+
     private fun act(key: CompanionKey): Press =
         when (key) {
             CompanionKey.Agent1, CompanionKey.Agent2, CompanionKey.Agent3, CompanionKey.Agent4, CompanionKey.Agent5,

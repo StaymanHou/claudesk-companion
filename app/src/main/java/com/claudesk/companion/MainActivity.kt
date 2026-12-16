@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
         setContent { CompanionTheme { CompanionApp(stripActions) } }
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)
+        CompanionDebugExtras.handle(intent)
         if (wanted().any { !granted(it) }) askBluetooth()
     }
 
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         ProbeClip.handle(this, intent)
         DebugOverrides.handle(this, intent)
+        CompanionDebugExtras.handle(intent)
     }
 
     /** POST_NOTIFICATIONS (API 33+) is asked for but not required: a denial only hides the notification. */

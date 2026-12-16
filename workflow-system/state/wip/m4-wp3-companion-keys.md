@@ -270,7 +270,13 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — new: `DriverKeyTableTest` (2): probes/m4wp3/keys.tsv lists every CompanionKey once, in order, with its usage name and description, and each row's kind (chord / key) is what the key sends. Existing coverage kept: HidClaudeskActionsTest 18, CompanionControllerTest 7, ModeTest 4, HidHubTest send-outcome; drive-companion self-test 32; guard/pin self-test 102. The consuming surface (the app's Companion mode on the Pixel) is driven end to end by `probes/m4wp3/drive-companion.sh all` (verify-self evidence above), incl. quick arrow taps.
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (DriverKeyTableTest tests=2 failures=0); `bash probes/m4wp3/test-drive-companion.sh` → 32 passed; `bash scripts/test-check-adb-input-safety.sh` → 102 passed
 
-- [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: in-progress -->
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — the operator chose swipe-to-send (B + drag fill) and the scroll strip at spec review, and approved Phase 1 with the strip's margin left to Phase 2.
+  - Requirements unchanged: yes — plus the strip-margin decision added at Phase 1 verify-human.
+  - Solution still feasible: yes — the pointer sink, ScrollMapper and KeyRepeat patterns exist; the homing nudge is an estimate verified on the Mac later.
+  - No superior alternative discovered: yes — none (Claudesk-side scroll is M5).
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, with new unit tests:
     - `SendSwipe` (pure):
@@ -299,10 +305,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - The scroll strip in action: the Mac pointer jumps to the left panel at each scroll start. OK, or distracting?
   - (decision) Strip speed: one wheel notch per 16 dp (M2's two-finger scroll). Too fast or too slow for reading CC output?
   - (decision) The strip's left margin (operator, Phase 1 verify-human: "why the margin to the left of the scroll strip?"). It's the 30 dp back-gesture zone (16 dp padding + 14 dp inset). Options: keep the inset; or flush with the 16 dp padding + `systemGestureExclusion` on the strip (Android honours ≤ 200 dp per edge, the strip is ~380 dp tall). verify-self drags at both insets and logs any back gesture; the operator tries both by feel.
-  - [ ] P2.1 `SendSwipe` (pure state machine) + the Dictate/Send key's drag fill, tick (`GestureThresholdActivate`), `Confirm` on send, spring-back, `finally` reset; usage names `send` / `sendShort`  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Driver: `drive-companion.sh swipe|scroll` (`dry_drag`; durations asserted from app-logged values, never host sleeps)  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `SendSwipe` (pure state machine) + the Dictate/Send key's drag fill, tick (`GestureThresholdActivate`), `Confirm` on send, spring-back, `finally` reset; usage names `send` / `sendShort`  <!-- status: done -->
+  - [x] P2.2 Debug tuning hook in `src/debug` (`--ei sendSwipeDp N`, logged as `companion sendSwipeDp=N`), with a release no-op; the threshold is one named constant  <!-- status: done -->
+  - [x] P2.3 `PointerHoming` (pure) + `ClaudeskActions.scroll` session (home + nudge once, then `ScrollMapper` wheel reports through `HidHub.openPointerSink`, closed in a `finally`); the strip UI clear of the back-gesture edge  <!-- status: done -->
+  - [x] P2.4 Driver: `drive-companion.sh swipe|scroll` (`dry_drag`; durations asserted from app-logged values, never host sleeps)  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
     - [ ] (optional, needs the operator's greenlight, ~1 min) `MAC_GREENLIGHT=1 probes/m4wp3/drive-homing.sh`: the real app (link up) scrolls once, the Mac cursor's landing point is read with Quartz `NSEvent.mouseLocation` (read-only), and the driver asserts it lies in the left half and between 15 % and 85 % height. Without the greenlight, it moves to verify-human  <!-- status: NOT-STARTED -->
@@ -335,10 +341,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (SendSwipe + the Dictate/Send key's swipe-to-send)
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto (P2.1–P2.4 built; gate green; device: `drive-companion.sh swipe` 5/5 and `scroll` 5/5 in the dry run; the flush strip scrolled from inside the back-gesture zone with no back gesture)
 - **Blocked:** none
-- **Unvisited:** Phase 3 (usage record), ship, review-quality, finalize
+- **Unvisited:** Phase 2 verify-self, verify-human, verify-codify; Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
 
 ## Discoveries

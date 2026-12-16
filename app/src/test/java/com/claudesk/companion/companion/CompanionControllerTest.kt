@@ -30,6 +30,19 @@ class CompanionControllerTest {
             override fun escape() = r("escape")
 
             override fun shortcut(s: Shortcut) = r("shortcut $s")
+
+            override fun scrollSession(): ScrollSession =
+                object : ScrollSession {
+                    override fun begin() = r("scroll begin")
+
+                    override fun wheel(notches: Int) {
+                        calls += "wheel $notches"
+                    }
+
+                    override fun close() {
+                        calls += "scroll close"
+                    }
+                }
         }
     private val controller = CompanionController(actions, log = { logged += it })
 
@@ -95,6 +108,28 @@ class CompanionControllerTest {
         controller.dictateUnavailable()
         assertEquals(emptyList(), calls)
         assertEquals(listOf("companion key=dictate unavailable"), logged)
+    }
+
+    @Test
+    fun `a swipe past the threshold sends cmd return and logs send, a short one sends nothing`() {
+        assertEquals(Press.Sent, controller.swipeSend())
+        controller.swipeShort()
+        result = Press.Refused
+        assertEquals(Press.Refused, controller.swipeSend())
+        assertEquals(listOf("sendPrompt", "sendPrompt"), calls)
+        assertEquals(listOf("companion key=send", "companion key=sendShort", "companion key=send refused"), logged)
+    }
+
+    @Test
+    fun `a scroll gesture homes first and logs once, and a refused one returns no session`() {
+        val s = controller.beginScroll()
+        kotlin.test.assertNotNull(s)
+        s.wheel(2)
+        s.close()
+        result = Press.Refused
+        kotlin.test.assertNull(controller.beginScroll())
+        assertEquals(listOf("scroll begin", "wheel 2", "scroll close", "scroll begin"), calls)
+        assertEquals(listOf("companion key=scroll", "companion key=scroll refused"), logged)
     }
 
     @Test

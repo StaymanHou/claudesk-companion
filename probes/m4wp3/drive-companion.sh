@@ -15,15 +15,26 @@
 #   probes/m4wp3/drive-companion.sh disabled <package> <out-dir>
 #       With the dry run off and the HID service stopped (no link), Companion's 29 keys are all disabled.
 #       Taps nothing.
+#   probes/m4wp3/drive-companion.sh swipe <package> <out-dir>
+#       (Phase 2) The Dictate/Send key, with `dry_drag` (banner-gated): a swipe up of 150 dp logs
+#       `companion key=send` and one chord (⌘↵); 75 dp at the default 100 dp threshold logs `sendShort` and
+#       sends nothing; a tap logs `dictate unavailable` and sends nothing; after `--ei sendSwipeDp 60`, the
+#       same 75 dp sends. Ends with the default threshold.
+#   probes/m4wp3/drive-companion.sh scroll <package> <out-dir>
+#       (Phase 2) The scroll strip: a drag down it logs `companion key=scroll`, then the homing batch
+#       (185 items: 64 + 60 pointer moves, 61 waits) and one pointer gesture of wheel reports only. Then the
+#       margin decision's evidence: the same drag starting inside Android's back-gesture edge (strip flush with
+#       the padding, `--ei stripInsetDp 0`) and outside it (default inset): each must scroll, and the app must
+#       stay in front (no back navigation). Ends with the default inset.
 #   probes/m4wp3/drive-companion.sh all <package> <out-dir>
-#       dry, then mode, then disabled.
+#       dry, swipe, scroll, then mode, then disabled.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
 # Needs one adb device (ANDROID_SERIAL honoured), unlocked, the debug build installed. bash 3.2 compatible.
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,23p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,36p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -118,6 +129,81 @@ dry() {
   grep -qF "companion key=dictate unavailable" "$out/dictate.log" && ok "Dictate tap → 'companion key=dictate unavailable' (the WP5 hint)" || no "Dictate tap: no 'dictate unavailable' line"
 }
 
+# ---------------------------------------------------------------- swipe: the Dictate/Send key
+px() { echo $(( $1 * $(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }') / 160 )); }
+control() { ui; python3 -I "$here/node_box.py" "$out/ui.xml" "$pkg" "$1"; }  # <desc> → "x1 y1 x2 y2"
+settle_log() { sleep 1.5; since "$1" >"$out/$2.log"; }  # <mark> <name>
+
+swipe_up() { # <dp> → a 400 ms drag up from the key's centre
+  local b x1 y1 x2 y2 cx cy
+  b="$(control Dictate)" || { no "no Dictate/Send key"; return 1; }
+  read -r x1 y1 x2 y2 <<<"$b"
+  cx=$(( (x1 + x2) / 2 )) cy=$(( (y1 + y2) / 2 ))
+  dry_drag "$pkg" "$cx" "$cy" "$cx" $(( cy - $(px "$1") )) 400 10
+}
+
+swipe() {
+  start_dry || return
+  to_companion || return
+  local m b x1 y1 x2 y2
+  m="$(mark)"; swipe_up 150 || return; settle_log "$m" swipe-150
+  if python3 -I "$here/logcheck.py" "$out/swipe-150.log" press send chord 2>"$out/press.err"; then ok "swipe up 150 dp → companion key=send + one chord (⌘↵)"; else no "swipe up 150 dp: $(cat "$out/press.err")"; fi
+  m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75
+  if grep -qF "companion key=sendShort" "$out/swipe-75.log" && python3 -I "$here/logcheck.py" "$out/swipe-75.log" quiet; then ok "swipe up 75 dp (threshold 100) → sendShort, nothing sent"; else no "swipe up 75 dp: not a clean sendShort (see $out/swipe-75.log)"; fi
+  b="$(control Dictate)" || { no "no Dictate/Send key"; return; }
+  read -r x1 y1 x2 y2 <<<"$b"
+  m="$(mark)"; dry_tap "$pkg" $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); settle_log "$m" swipe-tap
+  if grep -qF "companion key=dictate unavailable" "$out/swipe-tap.log" && python3 -I "$here/logcheck.py" "$out/swipe-tap.log" quiet; then ok "tap → dictate unavailable, nothing sent"; else no "tap on Dictate/Send: not a clean 'dictate unavailable'"; fi
+  m="$(mark)"
+  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 60 || { no "relaunch with sendSwipeDp 60 failed"; return; }
+  wait_label "$BANNER" 16 || { no "no banner after the sendSwipeDp relaunch"; return; }
+  since "$m" | grep -qF "companion sendSwipeDp=60" && ok "debug extra: sendSwipeDp=60 logged" || no "no 'companion sendSwipeDp=60' line"
+  m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75-tuned
+  if python3 -I "$here/logcheck.py" "$out/swipe-75-tuned.log" press send chord 2>"$out/press.err"; then ok "threshold 60 dp: swipe up 75 dp → send"; else no "threshold 60 dp, 75 dp: $(cat "$out/press.err")"; fi
+  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 0 >/dev/null 2>&1
+}
+
+# ---------------------------------------------------------------- scroll: the scroll strip
+HOMING='HID dry-run: 185 items (keys=0 chords=0 waits=61 pointers=124)'  # PointerHoming.items(): 64 + 1 + 2 × 60
+scroll_drag() { # <name> <x-offset px from the strip's left edge>: a drag down the strip, 800 ms
+  local b x1 y1 x2 y2 x m g
+  b="$(control "Scroll strip")" || { no "$1: no scroll strip"; return 1; }
+  read -r x1 y1 x2 y2 <<<"$b"
+  x=$(( x1 + $2 ))
+  m="$(mark)"
+  dry_drag "$pkg" "$x" $(( y1 + (y2 - y1) / 5 )) "$x" $(( y2 - (y2 - y1) / 5 )) 800 16
+  settle_log "$m" "$1"
+  g="$(grep -o 'HID dry-run: pointer gesture [0-9]* reports (buttons=[0-9]* motion=[0-9]* scroll=[0-9]*' "$out/$1.log" | head -n 1)"
+  if grep -qF "companion key=scroll" "$out/$1.log" && grep -qF "$HOMING" "$out/$1.log" \
+     && [[ "$g" =~ buttons=0\ motion=0\ scroll=([1-9][0-9]*) ]]; then
+    ok "$1 (x=$x px): scroll logged, homing batch (185 items), wheel-only gesture (scroll=${BASH_REMATCH[1]})"
+  else
+    no "$1 (x=$x px): want companion key=scroll + '$HOMING' + a wheel-only gesture; got '${g:-no gesture line}'"
+  fi
+  if _main_focused "$pkg"; then ok "$1: the app stayed in front (no back gesture)"; else no "$1: the app left the front (back gesture?)"; relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true >/dev/null 2>&1; fi
+}
+
+scroll() {
+  start_dry || return
+  to_companion || return
+  local zone edge
+  zone="$(adb shell dumpsys window </dev/null | grep -m1 -E 'type=systemGestures .*sideHint=LEFT' | grep -oE 'frame=\[[0-9]+,[0-9]+\]\[[0-9]+,' | grep -oE '\]\[[0-9]+' | tr -d '][')"
+  edge="${zone:-78}"
+  echo "note: the left back-gesture zone ends at x=$edge px (dumpsys window systemGestures)"
+  scroll_drag scroll-default 30 || return
+  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei stripInsetDp 0 || { no "relaunch with stripInsetDp 0 failed"; return; }
+  wait_label "$BANNER" 16 || { no "no banner after the stripInsetDp relaunch"; return; }
+  local b x1
+  b="$(control "Scroll strip")" && read -r x1 _ <<<"$b"
+  if [[ -n "${x1:-}" && "$x1" -lt "$edge" ]]; then
+    ok "stripInsetDp 0: the strip starts at x=$x1 px, inside the back-gesture zone (< $edge)"
+    scroll_drag scroll-flush-in-zone $(( (edge - x1) / 2 ))
+  else
+    no "stripInsetDp 0: strip at x=${x1:-?} px, not inside the zone (< $edge)"
+  fi
+  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei stripInsetDp -1 >/dev/null 2>&1
+}
+
 # ---------------------------------------------------------------- mode: the mode is remembered
 modecheck() {
   start_dry || return
@@ -152,8 +238,10 @@ case "$mode" in
   dry) dry ;;
   mode) modecheck ;;
   disabled) disabled ;;
-  all) dry; modecheck; disabled ;;
-  *) sed -n '2,23p' "$0" >&2; exit 2 ;;
+  swipe) swipe ;;
+  scroll) scroll ;;
+  all) dry; swipe; scroll; modecheck; disabled ;;
+  *) sed -n '2,36p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-companion $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]
