@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP1 — Probe: Prompt focus and long HID text runs on the Mac
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-15
 **WBS:** M4 WP1 (probe, size S)
 
@@ -120,11 +120,16 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
     — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0 "81 passed, 0 failed" (172 s)
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality (against the ship commit)
 - **Blocked:** none
-- **Unvisited:** ship, then finalize (finalize removes the Docker probe host and the `~/.ssh/config` block)
+- **Unvisited:** review-quality, then finalize (finalize removes the Docker probe host and the `~/.ssh/config` block)
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT (backlog)
+
+## Ship
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`; `verify-auto.sh` → OK, `test-check-probes.sh` → 81 passed, 0 failed). Nothing changed since 559eb00.
+- Cleanup: working tree clean; no TODO/FIXME in WP1's files; captures live in gitignored `tmp/` (m4wp1-sitting, m4wp1-sitting2, m4wp1-remote).
+- Release: local repo, no remote; commits go straight to `main`, no push (the adb serial in df59a1f is still to be scrubbed before any first push). The deliverable is probe evidence + debug-only tooling; the release APK is unchanged (the probe activity is debug-only).
 
 ## Test Triage — test-verify-auto.sh: "debug probe: no HID code (a probe run never touches the Mac link)"
 Classification: Obsolete test — the new feature intentionally supersedes what the test checked. The M4 WP2 pin greps all of `app/src/debug/java` for `companion.hid|HidHub|HidService`; its intent (its own comment: "the debug speech probe stays isolated") is that the *speech* probe never touches the Mac link. M4 WP1 deliberately adds a debug HID probe (`HidProbeActivity`, `ProbeChordSpec`) to the same source set.
