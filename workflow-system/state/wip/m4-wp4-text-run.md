@@ -85,7 +85,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
   - [x] P2.1 Strip: ~~progress line + Stop~~ **removed after the F12 back-loop** (operator, 2026-12-16: near-streaming). Kept: the run-end notices (`Stopped/Link dropped after N of M keys — the rest wasn't sent`), cleared by the next input, and kept in the Off state (`HidHub.isRunEndNotice`; a Disconnect mid-segment cuts the run).  <!-- status: done -->
   - [x] P2.2 Debug seed `--ei textRunDemo N` in `src/debug` (`CompanionDebugExtras`; the release twin does nothing): N characters of generated ASCII with a marker word, dry run only (refused and logged otherwise), consumed from the intent.  <!-- status: done -->
   - [x] P2.3 `probes/m4wp4/drive-textrun.sh dry` (revised for near-streaming) + `test-drive-textrun.sh`, wired into `probes/test-check-probes.sh`.  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED (re-run after the back-loop) -->
+  - [x] verify-auto  <!-- status: done (after the back-loop) -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, unit tests incl. StripViewTest 10/10 and HidHubTest 36/36, assembleDebug, manifest guard OK, input-safety pins 9 scripts OK)
+    — evidence: `bash probes/test-check-probes.sh` → `83 passed, 0 failed` (m4wp4 self-test 15/15 on the revised driver)
+    — evidence: `grep -rn "StripAction.Stop|typingProgress" app/src` → no matches (progress/Stop UI fully removed)
   - [ ] verify-self  <!-- status: NOT-STARTED (re-run after the back-loop) -->
   - [ ] verify-human  <!-- status: re-entry -->
     - [x] P2.verify-human.1: strip copy + placement of progress and Stop — **rejected** (operator, 2026-12-16): no progress, no Stop; near-streaming. Resolved by removing them (P2.1) and revising arch/WBS/roadmap/vision/CLAUDE.md.
@@ -99,10 +102,10 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - Any progress or Stop UI (operator, 2026-12-16: near-streaming; Dictate is the one control).
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto (re-run after the F12 back-loop)
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self (needs the Pixel connected + unlocked)
 - **Blocked:** none
-- **Unvisited:** Phase 2 verify-self → verify-human (re-entry) → verify-codify, then ship
+- **Unvisited:** Phase 2 verify-human (re-entry) → verify-codify, then ship
 - **Open discoveries:** none
 - **Build notes (Phase 2):** `textRun`'s count moves at most once a second (no screen shows it now). The run-end notice clears on the next key, gesture or run, and a newer notice is left alone. The driver needs the debug build installed (`./gradlew installDebug`); it doesn't install anything itself.
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
