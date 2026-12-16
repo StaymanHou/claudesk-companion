@@ -9,6 +9,7 @@ updated: 2026-12-16
 - **Last:** 53s (2026-12-09), cold: the first product build on this host (Gradle 9.9.3 wrapper already cached by the M1 harness; the ktlint-gradle and JUnit downloads included). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
 - **Use timeout:** 140000
 - **History:**
+  - 5s — 2026-12-16 (warm, M4 WP3 Phase 2 codify, 656 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 1 codify, 633 tests; timeout kept at the cold figure)
   - 26s — 2026-12-13
   - 20s — 2026-12-12 (after `gradlew clean`, M2 WP6 last-phase codify)

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -270,7 +270,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — new: `DriverKeyTableTest` (2): probes/m4wp3/keys.tsv lists every CompanionKey once, in order, with its usage name and description, and each row's kind (chord / key) is what the key sends. Existing coverage kept: HidClaudeskActionsTest 18, CompanionControllerTest 7, ModeTest 4, HidHubTest send-outcome; drive-companion self-test 32; guard/pin self-test 102. The consuming surface (the app's Companion mode on the Pixel) is driven end to end by `probes/m4wp3/drive-companion.sh all` (verify-self evidence above), incl. quick arrow taps.
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (DriverKeyTableTest tests=2 failures=0); `bash probes/m4wp3/test-drive-companion.sh` → 32 passed; `bash scripts/test-check-adb-input-safety.sh` → 102 passed
 
-- [ ] Phase 2: Swipe-to-send and the scroll strip  <!-- status: in-progress -->
+- [x] Phase 2: Swipe-to-send and the scroll strip  <!-- status: done 2026-12-16 (send-then-Docs added; scroll strip built, then switched off until M5 at verify-human) -->
   **Relevance check (before Phase 2):**
   - Requester still needs this: yes — the operator chose swipe-to-send (B + drag fill) and the scroll strip at spec review, and approved Phase 1 with the strip's margin left to Phase 2.
   - Requirements unchanged: yes — plus the strip-margin decision added at Phase 1 verify-human.
@@ -345,7 +345,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     - [x] P2.verify-human.3 (decision) Strip speed: ~17 dp of drag per wheel notch (206 dp → 12 notches) — keep, faster, slower?  <!-- status: decided: tune later, with the strip (operator: "should feel similar to the two-finger scroll in trackpad mode") -->
     - [x] P2.verify-human.4 (decision) Strip margin: keep the 30 dp inset, or flush with the 16 dp padding (evidence: a flush strip scrolled from inside the back-gesture zone with no back navigation; exclusion is honoured for ≤ 200 dp of the ~344 dp strip)  <!-- status: decided: flush (operator: "remove the margin"); default inset 0 when the strip returns -->
     - [x] P2.verify-human.5 (decision) Right-panel scrolling (backlog SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): build in WP3 now, or later; and which shape  <!-- status: decided: later, with the strip (M5) -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-16 -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last 5s; this run ~5s)
+    — new: `CompanionTuningTest` (2) pins the operator's verify-human decisions (send threshold 100 dp; strip off until M5; flush inset). Existing coverage kept: SendSwipeTest 7, PointerHomingTest 9, HidClaudeskActionsTest 21 (scroll session, showDocs), CompanionControllerTest 9 (Docs only after a sent prompt), DriverKeyTableTest 2. The consuming surface (Companion mode on the Pixel) is driven end to end by `drive-companion.sh all` (41/41, verify-self).
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 656 unit tests / 0 failures; `test-drive-companion.sh` → 40 passed; `test-check-adb-input-safety.sh` → 102 passed
 
 - [ ] Phase 3: The usage record  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -371,11 +374,11 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-codify
-- **Active scope:** strip hidden (`CompanionTuning.SCROLL_STRIP = false`), default inset 0, keys take the width; driver `scroll` skips while off; spec + backlog updated (deferred to M5). Next: verify-auto → verify-self (`drive-companion.sh all` + safe area + screenshot) → verify-human re-entry (P2.verify-human.2 only)
-- **Blocked:** none
-- **Unvisited:** Phase 2 verify-auto, verify-self, verify-human (re-entry: P2.verify-human.2 only), verify-codify; **PAUSE before Phase 3** (operator, 2026-12-16: "plz pause right before you'd start phase 3"); Phase 3 (usage record); ship, review-quality, finalize
-- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5 with the strip)
+- **Path:** Feature > Phase 3 > P3.1 (not started)
+- **Active scope:** **PAUSED before Phase 3** at the operator's request (2026-12-16: "plz pause right before you'd start phase 3"). On resume: Phase 3's relevance check, then P3.1 `UsageCounts` + DataStore.
+- **Blocked:** waiting for the operator's go
+- **Unvisited:** Phase 3 (usage record: P3.1, P3.2, P3.3, verify loop), ship, review-quality, finalize
+- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
