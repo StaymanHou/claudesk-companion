@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP4 — `HidItem.TextRun`: long text as one stoppable item
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-16
 **WBS:** `workflow-system/product/wbs.md` → WP4 (size S). **Design:** `arch.md` → "Milestone 4 design detail" → `HidItem.TextRun`.
 
@@ -25,7 +25,7 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 
 ## Work Tree
 
-- [ ] Phase 1: `KeyRun` loop, `HidItem.TextRun`, and `HidHub.sendTextRun` (no UI)  <!-- status: in-progress -->
+- [x] Phase 1: `KeyRun` loop, `HidItem.TextRun`, and `HidHub.sendTextRun` (no UI)
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0 (ktlint, lint, unit tests, assembleDebug, manifest guard, input-safety pins).
   - CLI: `git diff --stat <phase-base> -- app/src/test/java/com/claudesk/companion/hid/SecretRunTest.kt` is empty (M3's secret tests unchanged), and `zsh -lc './gradlew testDebugUnitTest --tests "*SecretRunTest"'` passes.
@@ -59,8 +59,11 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     - [x] secret path unchanged — evidence: `git diff --stat a32b77e -- …/SecretRunTest.kt` → empty; `--tests "*SecretRunTest"` → 11/11 pass
     - [x] new tests cover every listed case — evidence: `--tests "*KeyRunTest" --tests "*TextRunTest" --tests "*HidHubTest"` → 7 + 12 + 32 pass; each case mapped to a named test. Cancel ends on a release report, so no key is left held. The HidHubTest diff only adds lines: the existing send/secret/pointer tests (the integration boundary) are untouched and pass
     - [x] untypable + log hygiene — evidence: `ab🙂c` → 3 keys + `Not sent: 🙂`. The 10 log() calls added since a32b77e interpolate only counts and kind words; the dry-run test asserts no log line contains the text
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human — zero admissible leaves (F11)  <!-- status: done; autopilot auto-advance, digest printed -->
+  - [x] verify-codify  <!-- status: done -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh`: last warm run 5s)
+    — evidence: the Phase 1 build already wrote the unit tests (KeyRunTest 7, TextRunTest 12, 11 HidHubTest cases), and they cover every outcome. Codify added the missing case "during a dry-run text run the trackpad and the password are refused too" (it failed, see Test Triage), fixed `openPointerSink`, and re-ran: `zsh -lc './scripts/verify-auto.sh'` → exit 0, HidHubTest 33/33
+    — integration boundary: the hub's existing entry points (`send`, `sendSecret`, `openPointerSink`) are covered through HidHubTest, which calls them directly. HidService's `execTextRun` is Android-bound: no JVM test. Phase 2's on-device driver covers it in the dry run, and a real run comes with WP5's greenlit verify-human
 
 - [ ] Phase 2: progress + Stop in the strip, debug seed, on-device dry-run check  <!-- status: NOT-STARTED; depends on Phase 1 -->
   **Observable outcomes:**
@@ -90,13 +93,20 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
 - A greenlit real run on the Mac is optional and rides with WP5's verify-human (WBS 4.3).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** Phase 1 verify-human
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (strip progress + Stop)
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-codify, then Phase 2 (P2.1 → P2.3, then the verify group)
+- **Unvisited:** Phase 2 (P2.1 → P2.2 → P2.3, then verify-auto → verify-self → verify-human → verify-codify)
 - **Open discoveries:** none
 - **Build notes (Phase 1):** `KeyLink` replaces `SecretLink`, which stays as a typealias, so M3's code and tests read unchanged. A cancel is checked before each key's press (after the previous release), so no key is ever left held and no extra all-up report is needed (the plan's P1.1 allowed for one). `HidHub`'s one in-flight slot holds either kind of run. Input refusal now comes before the dry-run log for both kinds (the secret's dry run is instant, so it can't be in flight then). `TextResult.Typed(0)` is reported at once when nothing is typable.
 
+## Test Triage — HidHubTest "during a dry-run text run the trackpad and the password are refused too"
+Classification: code regression against the plan (the new test is correct; Phase 1 code missed a case): P1.4 says the pointer refuses while a text run types "dry run included", but `openPointerSink` built a dry-run sink that always reported ready, so a gesture during a dry-run text run logged as a dry-run send
+Confidence: high
+Evidence: `HubPointerSink.ready = dryRun || linkReady()`, and `HidHub.openPointerSink` passed `dryRun = debugDryRun` regardless of a run in flight
+Action: auto-fixed in codify: `dryRun = debugDryRun && busy() == null`, so a gesture that starts during a run takes the real path and is refused (log + `Typing the prompt` notice); re-ran the tests
+
 ## Discoveries
+[CODIFY-FIX-2026-12-16] Phase 1 — the dry-run pointer sink ignored an in-flight text run (found while codifying; fixed in place, test added). Not a verify-human item: zero leaves, and the fix only brings the code in line with P1.4's stated behaviour.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

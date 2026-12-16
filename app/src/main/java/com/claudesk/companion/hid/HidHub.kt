@@ -358,7 +358,9 @@ object HidHub {
     fun openPointerSink(): PointerSink {
         _inputSeq.update { it + 1 }
         return HubPointerSink(
-            dryRun = debugDryRun,
+            // A gesture that starts while a run types takes the real path, so it is refused like any input,
+            // dry run included (M4 WP4).
+            dryRun = debugDryRun && busy() == null,
             linkReady = { _state.value == HidState.Connected && busy() == null },
             deliver = { deliver(listOf(it)) }, // its outcome isn't needed: a gesture logs one summary
             log = { log(it) },

@@ -495,4 +495,32 @@ class HidHubTest {
         assertEquals(start + 1, HidHub.inputSeq.value)
         queuedRun().finish(TextResult.Typed(2))
     }
+
+    @Test
+    fun `during a dry-run text run the trackpad and the password are refused too`() {
+        HidHub.debugDryRun = true
+        val inRun = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val done = CountDownLatch(1)
+        HidHub.dryRunSleep = {
+            inRun.countDown()
+            resume.await(5, TimeUnit.SECONDS)
+        }
+        HidHub.sendTextRun("abc") {
+            textResults += it
+            done.countDown()
+        }
+        assertTrue(inRun.await(5, TimeUnit.SECONDS))
+        val sink = HidHub.openPointerSink()
+        assertFalse(sink.ready, "a gesture during the run is refused, not counted as a dry-run send")
+        sink.send(HidItem.Pointer(dx = 3))
+        sink.close()
+        assertFalse(logged.any { it.startsWith("HID dry-run: pointer") })
+        val s = secret()
+        HidHub.sendSecret(s)
+        assertEquals(listOf<SecretResult>(SecretResult.Refused(3)), results)
+        HidHub.stopTextRun()
+        resume.countDown()
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+    }
 }
