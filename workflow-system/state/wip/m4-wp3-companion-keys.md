@@ -235,7 +235,14 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0 (`25 passed, 0 failed`: companion_nodes.py, logcheck.py, driver shape)
     — evidence: `bash scripts/test-check-adb-input-safety.sh` → exit 0 (`87 passed, 0 failed`, incl. the 5 Companion-label cases)
     — re-run after F9b (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (631 unit tests / 0 failures, incl. the new `dictateUnavailable` case; manifest guard 8 permissions; pins OK); `bash probes/m4wp3/test-drive-companion.sh` → 32 passed (Compose control-node shapes incl. the widened touch target); `bash scripts/test-check-adb-input-safety.sh` → 102 passed (pop-ups held/restored ×6, covered tap point ×6, relaunch MainActivity retry ×2); `bash -n` on lib-adb-guard.sh and drive-companion.sh → ok
-  - [ ] verify-self  <!-- status: FAILED (2026-12-16, back-loop F9b) -->
+  - [x] verify-self  <!-- status: done 2026-12-16 (full re-run after F9b: 6/6 PASS) -->
+    — full re-run (fresh subagent, 2026-12-16, after F9b):
+      — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; HidClaudeskActionsTest 18/18, CompanionControllerTest 7/7; manifest 8 permissions, no VIBRATE
+      — evidence: `bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug tmp/m4wp3-p1b/drive` → exit 0 in 177 s, 35 ok, "drive-companion all: 0 failure(s)": 29 keys clickable/enabled/≥ 48 dp; each press = `companion key=<name>` + exactly one dry-run item (15 chords, 14 keys); Dictate sends nothing; mode memory both ways; no link → all 29 disabled; heads-up pop-up setting 1 before and after
+      — evidence: `bash scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Companion"` → exit 0, 95 nodes inside y 121–2337
+      — evidence: `adb logcat -d -T <mark>` → 0 AndroidRuntime E/F, crash buffer empty
+      — align evidence: tmp/m4wp3-p1b/companion.png (layout; tile 9 outlined; ⌘Space whole; ⋯ dim placeholder, whole)
+    — first run (before F9b):
     - [x] P1.vs.1 verify-auto gate + unit tests + manifest (no VIBRATE)  <!-- status: PASS -->
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; HidClaudeskActionsTest 18 / CompanionControllerTest 6 pass; merged manifest VIBRATE count 0
     - [x] P1.vs.2 drive-companion.sh dry: every key's press + dry-run summary  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
@@ -323,10 +330,10 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self (full re-run after the F9b back-loop)
-- **Active scope:** Phase 1 verify-self (full re-run: drive-companion.sh all, safe-area, FATAL check, screenshot)
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** Phase 1 verify-human (scratch-workspace checks + alignment questions)
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-self (full re-run), verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
+- **Unvisited:** Phase 1 verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh this back-loop; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
 
 ## Discoveries
