@@ -386,6 +386,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`: ktlint, lint, 667 unit tests / 0 failures incl. UsageCountsTest 7, CompanionControllerTest 13; merged-manifest guard 8 permissions; input-safety pins OK)
     — evidence: `bash probes/m4wp3/test-drive-companion.sh` → exit 0, 52 passed (usage_counts.py sheet/store/diff, incl. a multi-byte varint and a truncated file)
     — evidence: `bash -n probes/m4wp3/drive-companion.sh` → ok; `python3 -I -m py_compile probes/m4wp3/usage_counts.py` → ok
+    — re-run after F9b (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`); `bash probes/m4wp3/test-drive-companion.sh` → 55 passed (+3 clipped-control cases); `python3 -I -m py_compile probes/m4wp3/companion_nodes.py` → ok
   - [ ] verify-self  <!-- status: FAILED leaves fixed in F9b and re-verified 2026-12-16; full re-run pending after verify-auto -->
     — run: fresh subagent, 2026-12-16; outputs tmp/m4wp3-p3/; phone unlocked throughout, nothing reached the Mac
     - [x] P3.vs.1 gate + UsageCountsTest 7 / CompanionControllerTest 13  <!-- status: PASS -->
@@ -412,8 +413,8 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-auto (after F9b)
-- **Active scope:** P3.vs.2, P3.vs.5 fixed (parser) and re-verified on the phone; verify-auto re-run, then verify-self
+- **Path:** Feature > Phase 3 > verify-self (after F9b)
+- **Active scope:** verify-auto green after F9b; verify-self full re-run next
 - **Blocked:** none
 - **Unvisited:** Phase 3 verify-self, verify-human, verify-codify; then ship, review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2, open), SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 + SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO (→ M5)
