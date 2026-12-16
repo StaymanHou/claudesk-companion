@@ -22,13 +22,13 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 **Revised at spec review (operator, 2026-12-16):**
 - no trackpad; a **scroll strip** instead;
 - agent keys **not** labelled with plain numbers (plain numbers are for typing numbers);
-- the **token keys** (1–5, A–C, vh; agreed 2026-12-08) and a hard-coded **shortcut row** join WP3;
+- the **token keys** (1–5, A–C; agreed 2026-12-08, `vh` dropped 2026-12-16) and a hard-coded **shortcut row** join WP3;
 - **no Prompt key**: Dictate will focus the Prompt editor itself (prior `no-setup-only-keys`);
 - Usage moves off the main screen.
 
 ## User Stories
 - As the operator, travelling with only the Mac mini, a monitor and the phone, I want to switch to the workspace whose agent needs me with one tap on the phone, so that I don't need a keyboard to move between agents.
-- As the operator, I want to answer a CC menu (a number, a letter, `vh1`, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
+- As the operator, I want to answer a CC menu (a number, a letter, ↑/↓, Enter, Esc) right after an agent key, so that I can unblock an agent from the phone.
 - As the operator, I want to scroll Claude Code's output from the phone while I dictate, so that I can read long agent messages and talk at the same time.
 - As the operator, I want one-tap macOS shortcuts (⌘Tab and a few more), so that common moves don't need Keyboard & mouse mode.
 - As the operator, I want a Send key, so that the WP5 dictation flow has its end, and I can send a draft I've already typed.
@@ -44,9 +44,10 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 **Keys and actions**
 3. Companion mode shows:
    - **nine agent keys**, identified by **position, mirroring Claudesk's filmstrip** (left to right = ⌘⇧1…⌘⇧9; the index is stable while Claudesk runs, `filmstripTiles.ts`). They have **no plain-number labels**; the form is picked in the v2 mockup (Open Questions). The key last pressed is marked as "last sent". That's the phone's own memory, not Claudesk's state.
-   - **token keys** `1` `2` `3` `4` `5` `A` `B` `C` `vh`: each types its text on the Mac, wherever focus is (CC's terminal answers a menu; the Prompt editor gets the text).
+   - **token keys** `1` `2` `3` `4` `5` `A` `B` `C`: each types its text on the Mac, wherever focus is (CC's terminal answers a menu; the Prompt editor gets the text).
      - Measured set from backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (6).
      - No newline key: Enter in the Prompt editor already inserts a newline (WP1).
+     - No `vh` key (operator, 2026-12-16): Claude reads a bare "1 … 2 …" as vh1/vh2 in context, so typing `1` is enough.
    - ↑ ↓ ← →, Enter (⏎) and Esc;
    - **Dictate** (the largest key): a disabled placeholder, visibly "coming". In WP5 it will focus the Prompt editor itself, then listen;
    - **Send** (⌘↵);
@@ -64,7 +65,7 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
    - `focusPrompt()` = one Chord(⌘⇧, O) (WP1);
    - `sendPrompt()` = Chord(⌘, Return);
    - arrows, Enter and Esc = bare keys;
-   - each token = its `KeyMapper` keys (`vh` = two keys);
+   - each token = its one `KeyMapper` key;
    - each shortcut = its chord (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z);
    - `scroll(n)` = `HidItem.Pointer(wheel = n)` reports, no movement and no buttons.
 6. Companion UI calls only `ClaudeskActions`, never `HidHub` or `HidService` directly (the stable seam for M5).
@@ -77,14 +78,22 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 
 **Scroll strip** (operator, 2026-12-16: "a scroll bar that can let me scroll the left panel up and down without having to switch back to the keyboard and mouse mode … I'm talking while reading")
 10c. A vertical strip: one finger dragging along it sends mouse-wheel reports (up = scroll up, as on a trackpad), sized like M2's two-finger scroll (`ScrollMapper`).
-   - The Mac scrolls **whatever is under its pointer**, whatever has focus. So it scrolls Claude Code's output while the caret stays in the Prompt editor, provided the pointer rests over the CC panel. The operator parks it there once; typing doesn't move it.
+   - The Mac scrolls **whatever is under its pointer**, whatever has focus. So it scrolls Claude Code's output while the caret stays in the Prompt editor.
+   - **The phone puts the pointer there itself** (operator, 2026-12-16: "I don't want to have to always remember to park the pointer"). At the start of each scroll gesture, before the first wheel report:
+     - it **homes** the pointer with a large up-left move, which pins it in the **top-left corner** whatever its start;
+     - it **nudges** the pointer to the left panel's middle in small paced steps, aimed at about (¼ width, 40 % height) of the 1920×1080 display. That's about (480, 430) in the operator's day-to-day layout: Claudesk near full screen, 50/50 split.
+     - The nudge is an estimate. macOS speeds up fast pointer moves, so small steps keep the distance close to linear, and the target allows about ±200 px. verify-human confirms it lands in the CC panel.
+     - It is pure: `HidClaudeskActions.scroll` = home + nudge + wheel reports, unit-tested.
+     - The whole sequence goes through the one HID queue, so nothing interleaves.
+   - **Why the top-left:** the operator's hot corners (read 2026-12-16): top-left and top-right do nothing, bottom-left = Launchpad, bottom-right = Mission Control. Homing must never touch a bottom corner. If the operator ever sets a top-left hot corner, homing would trigger it.
+   - **M5 refinement:** with the network link, Claudesk can scroll its CC panel on command, which is exact and needs no pointer.
    - The gesture loop cancels in a `finally` (M2 rule).
    - The strip stays clear of Android's back-gesture edge: about 30 dp on each side, measured from `dumpsys window` `systemGestures`. If it can't, it uses `systemGestureExclusion`.
    - A drag counts once in the usage record as `scroll`.
 
 **Usage record**
 11. Each accepted press increments a per-key count in DataStore:
-    - the keys are `agent1`…`agent9`, `tok1`…`tok5`, `tokA` `tokB` `tokC` `tokVh`, `up` `down` `left` `right` `enter` `esc`, `send`, each shortcut (`cmdTab` …), and `scroll`, plus `dictate`, reserved for WP5;
+    - the keys are `agent1`…`agent9`, `tok1`…`tok5`, `tokA` `tokB` `tokC`, `up` `down` `left` `right` `enter` `esc`, `send`, each shortcut (`cmdTab` …), and `scroll`, plus `dictate`, reserved for WP5;
     - each press logs one line, `companion key=<name>`: names only, never text;
     - a refused press (secret typing) is **not** counted as used; it logs `companion key=<name> refused`;
     - the counting is pure and unit-tested.
@@ -102,8 +111,8 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 16. **verify-human** in `../claudesk-scratch` (operator):
     - the agent keys promote the right tiles;
     - right after an agent key, ↑/↓ + Enter answer an `AskUserQuestion`;
-    - a token key answers a numbered / lettered question, and `vh` lands in the Prompt editor;
-    - the scroll strip scrolls CC's output with the caret in the Prompt editor (pointer parked over the CC panel);
+    - a token key answers a numbered / lettered question in CC, and types into the Prompt editor when that has focus;
+    - the scroll strip scrolls CC's output with the caret in the Prompt editor, the pointer having started anywhere (homing + nudge land in the CC panel on the operator's monitor);
     - the shortcuts do what they say, and Send sends a typed draft;
     - a quick feel check: key size, spacing, haptics.
 
