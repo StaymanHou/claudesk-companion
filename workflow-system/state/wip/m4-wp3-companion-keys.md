@@ -152,7 +152,13 @@ WP3 builds this surface **without dictation**: Dictate is a disabled placeholder
 - `[PRIOR: no-setup-only-keys]` (new, 2026-12-16) agrees: no Prompt key; Dictate focuses the Prompt editor itself (WP5).
 
 ## Open Questions
-- [ ] **Layout v2 (operator's choice, `/util-option-mockup`):** how the agent keys show their position without plain numbers, and how the screen holds the agent keys, token keys, nav keys, Dictate + Send, the shortcut row and the scroll strip. The v1 mockup's pointer question is settled (no trackpad).
+- [ ] **Where Send ⌘↵ sits** (v3 mockup page: A split row with Send at the left / B Send under the scroll strip / C Send in the top row).
+
+## Layout decisions (operator, 2026-12-16; mockups in `docs/reference/m4-wp3-companion-layout/`; the verdict below governs, not the drawings)
+- **Agent keys = v2 A:** blank tiles in two rows (5 + 4), read left to right like Claudesk's filmstrip wrapped after the 5th (⌘⇧1…⌘⇧9). No numbers or names. The last tile the phone sent is outlined.
+- **Top:** the shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯ → Usage), then the agent tiles.
+- **Middle:** the **scroll strip on the left**, for the left thumb, inset ~30 dp from the edge, clear of Android's back gesture. Right of it are the token keys (`1`–`5` on one row, `A` `B` `C` on the next) and the nav keys (Esc ↑ ⏎ / ← ↓ →).
+- **Bottom:** **Dictate bottom-right**, for the right thumb, as in chat apps (operator: "the dictation button is almost always located in the lower right corner"). Send's place is the open question above.
 
 ## Elicitation record
 **Asked:**
