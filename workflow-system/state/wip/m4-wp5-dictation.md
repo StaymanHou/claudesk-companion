@@ -182,7 +182,7 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
     - [x] O2 the Dictate key on the Companion screen (integration boundary) — evidence: `bash probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` → exit 0 in 61 s, "recognizer=ondevice segments=5 fixups=1 after_stop=1 stop=yes idle=yes"; the runner's own read of all.log: one ⌘⇧O chord, then 5 segments (keys=123/98/142/95/14), each followed by its own "text: N keys" and typed N/N, segment 5 after the stop, then idle, nothing in the next 10 s; none of prompt 7's 33 distinct 5+-letter words in the log. Refinements accepted (fixups≥1 is a little weaker than key-count arithmetic; the spelling is unit-tested)
     - [x] O3 input-safety pins — evidence: `bash scripts/check-adb-input-safety.sh` → exit 0, "10 input-sending script(s) checked … OK"; the driver sources lib-adb-guard.sh and taps only via dry_tap (lines 92, 102)
     - [x] align: none
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done --> — zero admissible leaves (F11); advanced per drive_mode=autopilot (the Mac-side flow is Phase 2's verify-human)
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 2: The phone view, key gating, link drop and lifecycle  <!-- status: NOT-STARTED; depends on Phase 1 -->
@@ -222,8 +222,8 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 - P1.6/P1.7: the driver can't see the recognized text, so instead of key-count arithmetic each segment logs a counts-only `fixups=N` (`dictation: segment 3 keys=87 fixups=1`), and the driver asserts ≥ 1 fixup on a prompt whose TTS audio is known to come out as "file vault" (p07).
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** Phase 1 verify-human
+- **Path:** Feature > Phase 1 > verify-codify
+- **Active scope:** Phase 1 verify-codify
 - **Blocked:** none
 - **Unvisited:** Phase 1 (P1.1–P1.7 → verify-auto → verify-self → verify-human → verify-codify) → Phase 2 (P2.1–P2.6 → verify-auto → verify-self → verify-human → verify-codify) → ship → review-quality → finalize
 - **Open discoveries:** 1 (arch.md size guard, backlogged)
