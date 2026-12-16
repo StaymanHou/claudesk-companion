@@ -21,6 +21,16 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
+## SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT
+- **Source:** feature:verify-human (M4 WP1 Phase 2)
+- **Target level:** product:arch (M4 WP5 design, settle at WP5's spec)
+- **Type:** gap
+- **Summary:** arch's M4 Dictation design drafts on the phone and types the whole draft into the Prompt panel only on **Deliver**, on the assumption that the operator fixes misrecognitions by editing the phone draft. The operator corrected that assumption (2026-12-15): "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered". They expect the text to stream into Claudesk's Prompt box while they speak, and to read it on the Mac.
+- **Context:** the phone-draft design was chosen because recognizer *partials* revise themselves, which over HID would mean backspace rewrites, and a mid-stream link drop leaves half a prompt. Streaming only **finished segments** (partials shown on the phone) avoids the rewrites, and a dropped link leaves only a draft in the Prompt box (Send stays a separate press, so nothing is sent). The prior `input-device-first` (the phone is the input device when the Mac's screen is in view) also leans toward streaming. WP1 found the focus grab (⌘⇧D,⌘⇧O) is needed once, before the first text, in either design.
+- **Suggested action:** at WP5's `/feature-spec`, decide between phone draft + Deliver and streaming finished segments into the Prompt box (with partials on the phone, a Stop, and Send a separate press). Update arch → "Milestone 4 design detail" (Dictation, `deliverText`, `TextRun` use) and CLAUDE.md's Key Decision "M4 dictation drafts on the phone and delivers once" to match.
+- **Priority:** high
+- **Status:** pending
+
 ## SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS
 - **Source:** feature:build (M4 WP1 Phase 1)
 - **Target level:** product:wbs (a small paydown task)

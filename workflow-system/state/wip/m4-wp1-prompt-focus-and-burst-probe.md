@@ -100,14 +100,25 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - [x] P2.2 Run the focus matrix (most likely winner first in A, B, C; fall back to the other candidates only where it fails), then the newline check, then the burst (and pace retries if needed). — 18:57–19:02: ⌘⇧D,⌘⇧O → Prompt in A, B, C; bare ⌘⇧O from A → stays in CC; Return = line break, draft kept; burst pace 0 → PASS-AUTOCORRECT (no key lost). The guard first refused scratch-a: the tile's title is "Switch to scratch-a"; the name is AXHelp → ax-dump.js fixed in-sitting
   - [x] P2.3 Clean up (TextEdit scratch closed, Prompt draft cleared, debug HID stopped, release app in front). — draft cleared (AX len 1 = empty CodeMirror), no TextEdit document open, `finish` → "debug HID service stopped", "release app in front, link ready"
   - [x] P2.4 Record `probes.md` §M4 WP1. Fill in arch's `focusPrompt()` row only as "chosen by WP1: <sequence>" (WP3 and WP4 put the values into code, per WBS 1.4). Mark WP1 shipped in `wbs.md` at finalize. — probes.md §M4 WP1 written; arch rows: focusPrompt() = ⌘⇧D,⌘⇧O, TextRun pace 0 ms
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" (after adc53f8)
+    — evidence: `bash probes/m4wp1/test-drive-focus.sh` → "28 passed, 0 failed" (+3 auto-correct diff cases); `bash -n drive-focus.sh` → 0; `py_compile` diff_burst.py, ax_focus.py → 0; `ax-dump.js` runs read-only → 0
+    — evidence: `bash probes/check-probes.sh` → exit 0 (probes.md §M4 WP1 has no real names)
+  - [x] verify-self (subagent, 5/5 PASS from the sitting's recorded evidence + read-only re-checks; the Mac wasn't re-driven after the greenlight ended)
+    - [x] focus — evidence: results.tsv: ⌘⇧D,⌘⇧O → focus=prompt, marker=1 in A (18:58:30), B (Docs in front, 18:57:55), C (18:59:02); marker lengths 15/30/45/60 add up; control bare ⌘⇧O from A → focus=cc, nothing typed (18:59:26); D (remote) recorded "not covered"
+    - [x] newline — evidence: driver output: len 60 → 83 (+21 typed, +2 CodeMirror separators), lines 1 → 4, second marker in the draft (a Send empties it); ProbeChordSpec can't send ⌘↵/⇧⌘↵. The transcript check had nothing to compare (0 → 0), and the newline result never reached results.tsv (the set -u bug, since fixed)
+    - [x] burst — evidence: `diff_burst.py corpus tmp/m4wp1-sitting/burst-typed-0.txt` → exit 0 "PASS-AUTOCORRECT chars=1708 words=7"; independent check: 315/315 words, only the 7 swaps differ; all 150 non-ASCII/Option chars match in order; non-letter diffs only Claude's apostrophe + osascript's trailing newline → pace 0 clean
+    - [x] records — evidence: probes.md §M4 WP1 complete (sequence, states, D uncovered + Deliver copy, newline, burst, pace 0); arch.md lines 84, 282, 292 agree; `check-probes.sh` → exit 0
+    - [x] cleanup — evidence: TextEdit has no documents; recorded clear `prompt_len=1 marker=0`; debug app has no services ("HID unregistered and proxy closed" 19:02:05); release HidService foreground, MainActivity focused, "ready in 1055 ms" 19:02:07
+    - [x] align: (decision) Diff-panel flash on every Deliver — evidence: it arises. ⌘⇧D,⌘⇧O was the only sequence that worked from A, and bare ⌘⇧O failed. The flash is inferred from the chords, not observed (no Screen Recording). A workspace with no Diff panel (remote) keeps its panel on ⌘⇧D (panelHost.ts selectPanel), so it never flashes but isn't covered either
+  - [ ] verify-human  <!-- status: in-progress -->
+    - [ ] P2.verify-human.1: (decision) ⌘⇧D,⌘⇧O shows the Diff panel for a moment on every Deliver: accept it, or Deliver uses a bare ⌘⇧O + copy "click into the Prompt panel first"?  <!-- status: in-progress: operator 2026-12-15 asked what Deliver means, then corrected the design's assumption: "when dictating, I don't fix anything by typing, I only fix by dictating the correction, when I see the wrong text being entered". They expect text to stream into the Prompt box. The focus grab happens once per dictation either way; one-flash acceptance to be confirmed. WP5 design change → SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT -->
+    - [ ] P2.verify-human.2: (decision) a remote Prompt-only workspace is not covered: accept Deliver's copy naming the assumption, or ask for a later sitting on a scratch remote workspace?  <!-- status: in-progress: operator chose B (test it), 2026-12-15. Localhost needs the Mac's Remote Login (rejected); a scratch folder on a real remote host was rejected by the operator ("unexpected side effect, or blocking probe/tests when the host is gone"). Operator proposed a Docker container as the ssh host: an sshd container on 127.0.0.1 with tmux/perl/zsh, a stub `claude` that passes Claudesk's preflight (`claude auth status --json` → loggedIn true), a dummy token file, a throwaway key and a ~/.ssh/config alias for the port. Pending the operator's OK for the alias. -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** Phase 2 verify-human
 - **Blocked:** none (the Mac sitting is done; the Mac was released at 19:02)
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS (backlog)

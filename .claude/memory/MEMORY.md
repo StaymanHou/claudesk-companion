@@ -1,6 +1,6 @@
 - [Bash tool is zsh](bash-tool-is-zsh.md) — unquoted $var doesn't split, no PIPESTATUS, unmatched glob kills the whole line; use `bash <<'EOF'`; /bin/bash is 3.2
 - [Lead with agent evidence](operator-time-lead-with-agent-evidence.md) — operator is time-constrained; physical steps only when nothing else answers; acceptance = passive capture + dogfood feedback
-- [Dictates long prompts](operator-dictates-long-prompts.md) — median ~100 words; transcripts label dictated blocks; size dictation tests for long paused speech
+- [Dictates long prompts](operator-dictates-long-prompts.md) — median ~100 words; corrects by dictating, never typing; transcripts label dictated blocks; size dictation tests for long paused speech
 - [No Mac focus or typing without a greenlight](no-mac-focus-or-hid-without-go.md) — avoid taking Mac focus / typing onto it; if needed, pause, ask, say how long
 - [Bounded slices for scripted WIP edits](scripted-wip-edits-bounded-slices.md) — slice a section from its heading to the next "## " and assert non-empty; replace("", x) corrupts the file
 - [git grep -E has no \b](git-grep-e-no-word-boundary.md) — `git grep -E '\b…'` matches nothing on this Mac; scrub with /usr/bin/grep -rn or git grep -P/-w
