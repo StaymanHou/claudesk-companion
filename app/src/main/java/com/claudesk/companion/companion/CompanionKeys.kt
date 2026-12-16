@@ -90,6 +90,12 @@ class CompanionController(
         return result
     }
 
+    /**
+     * A tap on the Dictate/Send key before dictation exists (WP5): nothing is sent; one log line, so the
+     * device check (and the operator's usage record later) sees the tap the screen's 2.5 s hint shows.
+     */
+    fun dictateUnavailable() = log("companion key=dictate unavailable")
+
     private fun act(key: CompanionKey): Press =
         when (key) {
             CompanionKey.Agent1, CompanionKey.Agent2, CompanionKey.Agent3, CompanionKey.Agent4, CompanionKey.Agent5,

@@ -8,7 +8,7 @@
 #         - all 29 keys (keys.tsv) are on screen, clickable, enabled, at least 48 dp tall;
 #         - each key, tapped with `dry_tap` (banner-gated), logs `companion key=<name>` and exactly one
 #           dry-run line of its kind (an agent key or shortcut: one chord; a token, ⏎, an arrow, Esc: one key);
-#         - a tap on Dictate sends nothing and shows "Dictation comes with WP5".
+#         - a tap on Dictate sends nothing and logs `companion key=dictate unavailable` (its 2.5 s hint).
 #   probes/m4wp3/drive-companion.sh mode <package> <out-dir>
 #       Mode memory: select Keyboard & mouse, relaunch → it opens there; select Companion, relaunch → it
 #       opens in Companion. Ends in Companion.
@@ -114,7 +114,8 @@ dry() {
   m="$(mark)"; dry_tap "$pkg" $xy; sleep 1.5
   since "$m" >"$out/dictate.log"
   python3 -I "$here/logcheck.py" "$out/dictate.log" quiet && ok "Dictate tap sends nothing" || no "Dictate tap sent something"
-  ui; has "Dictation comes with WP5" && ok "Dictate tap shows 'Dictation comes with WP5'" || no "Dictate tap: no WP5 hint on screen"
+  # The on-screen hint lasts 2.5 s, less than a UI dump takes, so the check reads the app's log line instead.
+  grep -qF "companion key=dictate unavailable" "$out/dictate.log" && ok "Dictate tap → 'companion key=dictate unavailable' (the WP5 hint)" || no "Dictate tap: no 'dictate unavailable' line"
 }
 
 # ---------------------------------------------------------------- mode: the mode is remembered

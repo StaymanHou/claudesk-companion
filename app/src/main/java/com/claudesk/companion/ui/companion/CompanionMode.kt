@@ -2,7 +2,6 @@ package com.claudesk.companion.ui.companion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -23,15 +22,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,6 +54,7 @@ import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
 /**
@@ -85,7 +86,7 @@ fun CompanionMode(
         }
         Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (k in CompanionKey.SHORTCUTS) {
-                Key(k, enabled, press, Modifier.weight(if (k == CompanionKey.CmdSpace) 1.3f else 1f).fillMaxHeight(), fontSize = 13)
+                Key(k, enabled, press, Modifier.weight(shortcutWeight(k)).fillMaxHeight(), fontSize = 12)
             }
             // The usage record's menu (Phase 3).
             Cap("⋯", "More", enabled = false, Modifier.weight(0.7f).fillMaxHeight())
@@ -98,7 +99,7 @@ fun CompanionMode(
                 ArrowKeys(enabled, press)
             }
         }
-        DictateSendKey(enabled, Modifier.fillMaxWidth().height(88.dp))
+        DictateSendKey(enabled, controller, Modifier.fillMaxWidth().height(88.dp))
     }
 }
 
@@ -167,11 +168,13 @@ private fun ScrollStripSlot(modifier: Modifier) {
 
 /**
  * The one Dictate/Send key (spec "Layout decisions"). Phase 1 shows only its place: dictation comes in WP5
- * and swipe-to-send in Phase 2, so a tap says that and sends nothing.
+ * and swipe-to-send in Phase 2, so a tap says that (on screen and as `companion key=dictate unavailable`)
+ * and sends nothing.
  */
 @Composable
 private fun DictateSendKey(
     enabled: Boolean,
+    controller: CompanionController,
     modifier: Modifier,
 ) {
     var hint by remember { mutableStateOf(false) }
@@ -181,12 +184,16 @@ private fun DictateSendKey(
             hint = false
         }
     }
+    val pressed = remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
+            .background(if (pressed.value) colors.surfaceVariant else Color.Transparent, KEY_SHAPE)
             .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
-            .clickable(enabled = enabled, role = Role.Button) { hint = true }
-            .semantics(mergeDescendants = true) { contentDescription = "Dictate" },
+            .keyInput("Dictate", enabled, repeats = false, pressed) {
+                controller.dictateUnavailable()
+                hint = true
+            },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -200,7 +207,7 @@ private fun DictateSendKey(
     }
 }
 
-/** One Companion key: the press (arrows repeat while held, cancelled in a `finally`), its haptic, its description. */
+/** One Companion key: its press (arrows repeat while held), its haptic, its description, all on one node. */
 @Composable
 private fun Key(
     key: CompanionKey,
@@ -211,37 +218,20 @@ private fun Key(
 ) {
     val haptic = LocalHapticFeedback.current
     val onPress = rememberUpdatedState(press)
-    val scope = rememberCoroutineScope()
-    val gesture =
-        if (key.repeats) {
-            Modifier
-                .semantics {
-                    role = Role.Button
-                    if (enabled) {
-                        onClick {
-                            feel(haptic, onPress.value(key, false))
-                            true
-                        }
-                    } else {
-                        disabled()
-                    }
-                }.pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        var first = true
-                        // The first send is the press (logged, felt); KeyRepeat's later ones are its repeats.
-                        KeyRepeat.during(scope, {
-                            val r = onPress.value(key, !first)
-                            if (first) feel(haptic, r)
-                            first = false
-                        }) { waitForUpOrCancellation() }
-                    }
-                }
-        } else {
-            Modifier.clickable(enabled = enabled, role = Role.Button) { feel(haptic, onPress.value(key, false)) }
-        }
-    Cap(key.cap, key.description, enabled, modifier.then(gesture), fontSize = fontSize)
+    val pressed = remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .background(if (pressed.value) colors.surfaceVariant else Color.Transparent, KEY_SHAPE)
+            .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
+            .keyInput(key.description, enabled, key.repeats, pressed) { repeat ->
+                val r = onPress.value(key, repeat)
+                if (!repeat) feel(haptic, r)
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(key.cap, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
+    }
 }
 
 @Composable
@@ -253,6 +243,8 @@ private fun Tile(
     modifier: Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val onPress = rememberUpdatedState(press)
+    val pressed = remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val edge =
         when {
@@ -262,16 +254,26 @@ private fun Tile(
         }
     Column(
         modifier
-            .background(colors.surfaceVariant.copy(alpha = if (enabled) 0.35f else 0.12f), TILE_SHAPE)
+            .background(colors.surfaceVariant.copy(alpha = tileAlpha(pressed.value, enabled)), TILE_SHAPE)
             .border(if (outlined && enabled) 2.dp else 1.dp, edge, TILE_SHAPE)
-            .clickable(enabled = enabled, role = Role.Button) { feel(haptic, press(key, false)) }
-            .semantics(mergeDescendants = true) { contentDescription = key.description },
+            .keyInput(key.description, enabled, repeats = false, pressed) { feel(haptic, onPress.value(key, false)) },
     ) {
         // A window's title bar: the tile reads as a screen, like a filmstrip thumbnail, with no number on it.
         Box(Modifier.fillMaxWidth().height(8.dp).border(Dp.Hairline, edge.copy(alpha = 0.5f)))
     }
 }
 
+private fun tileAlpha(
+    pressed: Boolean,
+    enabled: Boolean,
+): Float =
+    when {
+        pressed -> 0.8f
+        enabled -> 0.35f
+        else -> 0.12f
+    }
+
+/** A key cap that takes no input (the ⋯ menu until Phase 3): its description on its one node. */
 @Composable
 private fun Cap(
     text: String,
@@ -284,18 +286,82 @@ private fun Cap(
     Box(
         modifier
             .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
-            .semantics(mergeDescendants = true) { contentDescription = description },
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                if (!enabled) disabled()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
     }
 }
 
+/**
+ * A key's input and its semantics: the description, the button role, the click action and the disabled
+ * state in one merging `semantics` (a `uiautomator dump` still shows the description on a child of the
+ * enabled/clickable node, as for Material's own buttons; `probes/m4wp3/companion_nodes.py` reads both).
+ * A tap fires [onPress] on release inside the key (`repeat = false`); a key that [repeats] fires on
+ * touch-down, synchronously, and then on `KeyRepeat`'s schedule (`repeat = true`) until the finger lifts,
+ * the gesture is cancelled, or the key is disabled. [pressed] shows the press, and is reset in a `finally` (M2 WP4 rule).
+ */
+private fun Modifier.keyInput(
+    description: String,
+    enabled: Boolean,
+    repeats: Boolean,
+    pressed: MutableState<Boolean>,
+    onPress: (repeat: Boolean) -> Unit,
+): Modifier =
+    semantics(mergeDescendants = true) {
+        contentDescription = description
+        role = Role.Button
+        if (enabled) {
+            onClick {
+                onPress(false)
+                true
+            }
+        } else {
+            disabled()
+        }
+    }.pointerInput(enabled, repeats) {
+        if (!enabled) return@pointerInput
+        coroutineScope {
+            awaitEachGesture {
+                awaitFirstDown()
+                pressed.value = true
+                try {
+                    if (repeats) {
+                        // The press goes out on touch-down, here. KeyRepeat's own first send runs in a coroutine it
+                        // has just launched, and a quick tap can lift (cancelling it) before that runs: M4 WP3
+                        // verify-self lost an ↑ tap that way. So its first send is skipped, and only its repeats (from
+                        // FIRST_MS, then every EVERY_MS) go out as `repeat = true`.
+                        onPress(false)
+                        var skipFirst = true
+                        KeyRepeat.during(this@coroutineScope, {
+                            if (skipFirst) skipFirst = false else onPress(true)
+                        }) { waitForUpOrCancellation() }
+                    } else if (waitForUpOrCancellation() != null) {
+                        onPress(false)
+                    }
+                } finally {
+                    pressed.value = false
+                }
+            }
+        }
+    }
+
 /** A press that went out feels like a key; one that didn't (refused, no link) feels like a refusal. */
 private fun feel(
     haptic: HapticFeedback,
     r: Press,
 ) = haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.VirtualKey else HapticFeedbackType.Reject)
+
+/** Room by label length, so "⌘Space" fits on the narrowest row (M4 WP3 verify-self: it showed "⌘Spac" at 1.3). */
+private fun shortcutWeight(k: CompanionKey): Float =
+    when (k) {
+        CompanionKey.CmdSpace -> 1.55f
+        CompanionKey.CmdTab -> 1.2f
+        else -> 1f
+    }
 
 private val KEY_SHAPE = RoundedCornerShape(12.dp)
 private val TILE_SHAPE = RoundedCornerShape(6.dp)

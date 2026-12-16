@@ -237,15 +237,19 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-self  <!-- status: FAILED (2026-12-16, back-loop F9b) -->
     - [x] P1.vs.1 verify-auto gate + unit tests + manifest (no VIBRATE)  <!-- status: PASS -->
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0; HidClaudeskActionsTest 18 / CompanionControllerTest 6 pass; merged manifest VIBRATE count 0
-    - [ ] P1.vs.2 drive-companion.sh dry: every key's press + dry-run summary  <!-- status: FAILED: the 29 presses all passed (one chord / one key each), but the node check read the label node, not the control: Compose puts each key's content-desc on a CHILD node (clickable=false) while its parent with the same bounds holds clickable/enabled; arrows' parent isn't clickable even when enabled. Also "no WP5 hint on screen": the 2.5 s hint expires before the post-tap dump (~3 s) -->
-    - [ ] P1.vs.3 no link → every key disabled  <!-- status: FAILED: same node split: the labelled child reads enabled=true while the control parent reads enabled=false (the keys ARE disabled where they act) -->
+    - [x] P1.vs.2 drive-companion.sh dry: every key's press + dry-run summary  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
+      — fixes: `companion_nodes.py` reads the control (the unlabelled parent whose bounds hold the label node: Compose 1.13's dump shape, as for Material's own buttons; wider for keys under 48 dp); the Dictate hint is asserted from its log line (`companion key=dictate unavailable`); arrows send on touch-down (a quick ↑ tap was lost to KeyRepeat's async first send); `lib-adb-guard.sh`: pop-ups paused during a run + restored, a covered tap point refused, `relaunch` waits for MainActivity and re-sends a swallowed first intent (an install left the HID probe activity in front)
+      — re-verify: `bash probes/m4wp3/drive-companion.sh dry com.claudesk.companion.debug tmp/m4wp3-p1/rev` → exit 0, 32 ok lines, "drive-companion dry: 0 failure(s)"; heads-up setting 1 before and after
+    - [x] P1.vs.3 no link → every key disabled  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
+      — re-verify: `bash probes/m4wp3/drive-companion.sh disabled com.claudesk.companion.debug tmp/m4wp3-p1/rev2` → exit 0, "ok - no link: all 29 Companion keys disabled"
     - [x] P1.vs.4 check-ui-safe-area "Companion"  <!-- status: PASS -->
       — evidence: `bash scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Companion"` → exit 0, "checked 95 node(s) … y 121-2337 … OK"
     - [x] P1.vs.5 mode memory across relaunch  <!-- status: PASS -->
       — evidence: drive.log "ok - Keyboard & mouse selected → a relaunch opens Keyboard & mouse", "ok - Companion selected → a relaunch opens Companion"
     - [x] P1.vs.6 no AndroidRuntime FATAL  <!-- status: PASS -->
       — evidence: `adb logcat -d -T <mark>` → 0 E/F AndroidRuntime lines; crash buffer 0 lines
-    - [ ] P1.vs.7 "⌘Space" clipped to "⌘Spac" in the shortcut row  <!-- status: FAILED-cosmetic -->
+    - [x] P1.vs.7 "⌘Space" clipped to "⌘Spac" in the shortcut row  <!-- status: fixed in F9b, re-verified 2026-12-16 -->
+      — re-verify: screenshot tmp/m4wp3-p1/top-rev.png: "Esc ⌘Tab ⌘Space ⌃↑ ⌘C ⌘V ⌘Z ⋯", all whole (weights by label length, 12 sp)
     - [x] align: layout / last-sent outline / shortcut set — evidence: tmp/m4wp3-p1/companion.png (tile 9 outlined after pressing 1–9; ⌘Space clipped)  <!-- status: CAPTURED -->
     - [x] align: haptics — evidence: undrivable (feel in the hand); code path `feel(haptic, Press)`  <!-- status: CAPTURED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -318,12 +322,13 @@ Problem statement unchanged (2026-12-16, F9b from Phase 1 verify-self): the fail
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > build (F9b back-loop from verify-self)
-- **Active scope:** P1.vs.2, P1.vs.3, P1.vs.7. Fix: put each key's content-desc on its control node (one semantics node with the click action and description; arrows' node clickable when enabled); log the Dictate hint (`companion dictate hint`) and have the driver assert the log instead of the 2.5 s on-screen hint; widen the shortcut row so ⌘Space fits.
+- **Path:** Feature > Phase 1 > verify-auto (re-run after the F9b back-loop)
+- **Active scope:** Phase 1 verify-auto → verify-self (re-run in full)
 - **Blocked:** none
-- **Unvisited:** Phase 1 verify-auto (re-run), verify-self (re-run), verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
-- **Open discoveries:** none
+- **Unvisited:** Phase 1 verify-self (full re-run), verify-human, verify-codify; Phase 2 (swipe-to-send + scroll strip); Phase 3 (usage record); ship, review-quality, finalize
+- **Open discoveries:** SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS (fixed in lib-adb-guard.sh this back-loop; closes at finalize), SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS (M2 ModifierRow, open)
 
 ## Discoveries
 - [SURFACED-2026-12-16] feature-spec — arch.md exceeds size guard (478 lines); read headings plus the System Design and "Milestone 4 design detail" sections in full instead of the first 100 lines, since WP3's design lives there. Consider summarizing.
 - [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — **a guarded dry_tap landed on another app's heads-up notification.** During `drive-companion.sh dry`, the ⌘Z tap (top row, y≈488 px) opened a chat app: the next UI dump showed that app in front. Nothing was typed (a single tap). `guard` checks `mCurrentFocus`, and a heads-up notification draws over the top of the screen without taking focus, so the guard passed. No phone taps until the guard covers overlays. Backlog SURFACE-2026-12-16-ADB-GUARD-MISSES-HEADS-UP-NOTIFICATIONS.
+- [SURFACED-2026-12-16] Phase 1 re-verify (F9b) — a quick ↑ tap sent nothing: `KeyRepeat.during`'s first send is async and a fast lift cancels it. Companion arrows now send on touch-down; M2's ModifierRow has the same shape: backlog SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS.

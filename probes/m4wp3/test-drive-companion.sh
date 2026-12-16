@@ -13,7 +13,7 @@ expect() { # <name> <want-exit> <got-exit>
 P=com.claudesk.companion.debug
 
 # ---------- companion_nodes.py ----------
-ui() { # <enabled> <height> [skip-usage]: a dump with every key of keys.tsv as a clickable node
+ui() { # <enabled> <height> [skip-usage]: a dump with every key of keys.tsv as a clickable node (flat)
   local y=0
   {
     echo '<?xml version="1.0"?><hierarchy rotation="0">'
@@ -27,6 +27,18 @@ ui() { # <enabled> <height> [skip-usage]: a dump with every key of keys.tsv as a
   } >"$scratch/ui.xml"
 }
 nodes() { python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" "$@" >"$scratch/out" 2>"$scratch/err"; }
+nested() { # <parent-enabled> <parent-clickable>: Compose 1.13's shape: an unlabelled control (same bounds) around the labelled node
+  local y=0
+  {
+    echo '<?xml version="1.0"?><hierarchy rotation="0">'
+    while IFS=$'\t' read -r usage desc _; do
+      y=$((y + 200))
+      printf '<node package="%s" content-desc="" clickable="%s" enabled="%s" bounds="[10,%d][110,%d]">' "$P" "$2" "$1" "$y" $((y + 140))
+      printf '<node package="%s" content-desc="%s" clickable="false" enabled="true" bounds="[10,%d][110,%d]"/></node>\n' "$P" "$desc" "$y" $((y + 140))
+    done <"$here/keys.tsv"
+    echo '</hierarchy>'
+  } >"$scratch/ui.xml"
+}
 
 ui true 140; nodes enabled 126; expect "every key enabled and tall enough passes" 0 $?
 [[ $(wc -l <"$scratch/out") -eq 29 ]]; expect "it prints one centre per key (29)" 0 $?
@@ -37,6 +49,15 @@ ui false 140; nodes disabled 1; expect "all disabled passes the no-link check" 0
 ui true 140; nodes disabled 1; expect "an enabled key caught when disabled is wanted" 1 $?
 ui true 140 tokB; nodes enabled 126; expect "a missing key caught" 1 $?
 grep -q "tokB: no node described 'Type B'" "$scratch/err"; expect "the missing key is named" 0 $?
+nested true true; nodes enabled 126; expect "Compose shape: label child + enabled clickable parent passes enabled" 0 $?
+nested false false; nodes disabled 1; expect "Compose shape: parent disabled passes disabled (the label child's enabled=true is ignored)" 0 $?
+nested false true; nodes enabled 126; expect "Compose shape: a disabled parent caught when enabled is wanted" 1 $?
+nested true true; nodes disabled 1; expect "Compose shape: an enabled parent caught when disabled is wanted" 1 $?
+nested true false; nodes enabled 126; expect "Compose shape: an enabled but unclickable control caught" 1 $?
+nested true true
+sed -i '' 's/<node package="com.claudesk.companion.debug" content-desc="" clickable="true" enabled="true" bounds="\[10,/<node package="com.claudesk.companion.debug" content-desc="" clickable="true" enabled="true" bounds="[0,/' "$scratch/ui.xml"
+nodes enabled 126; expect "Compose shape: a control wider than its label (touch target widened under 48 dp) passes" 0 $?
+grep -q 'bounds="\[0,' "$scratch/ui.xml"; expect "(fixture: the controls really are wider)" 0 $?
 python3 -I "$here/companion_nodes.py" "$scratch/ui.xml" "$P" "$here/keys.tsv" sideways 1 >/dev/null 2>&1; expect "bad usage exits 2" 2 $?
 
 # ---------- logcheck.py ----------

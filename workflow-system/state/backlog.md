@@ -246,3 +246,13 @@
 - **Priority:** high
 - **Status:** pending
 
+## SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS
+- **Source:** feature:build (M4 WP3 Phase 1, F9b re-verify)
+- **Target level:** product:wbs (a small fix to Keyboard & mouse mode)
+- **Type:** bug
+- **Summary:** `KeyRepeat.during` sends a repeating key's first press from a coroutine it has just launched. A quick tap can lift the finger, which cancels that coroutine, before it runs, so the press is lost. M4 WP3's Companion arrows hit it on the Pixel (an adb ↑ tap logged nothing) and now send on touch-down. M2's `ModifierRow` (← ↑ ↓ → ⌫) still uses the old shape (`ModifierRow.kt` `RowKeyCap`).
+- **Context:** M2's driver only tests a 1 s hold (`drive-keyboard.sh dry`), never a quick tap, so this was never exercised. On the operator's thumb, an occasional dead arrow / backspace tap would look like a missed touch.
+- **Suggested action:** make `KeyRepeat.during` (or `RowKeyCap`) send the first press synchronously on touch-down and schedule only the repeats; add a quick-tap case to `drive-keyboard.sh dry`; a unit test on the schedule.
+- **Priority:** medium
+- **Status:** pending
+

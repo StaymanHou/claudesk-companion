@@ -91,6 +91,13 @@ class CompanionControllerTest {
     }
 
     @Test
+    fun `a Dictate tap before WP5 sends nothing and logs that it was unavailable`() {
+        controller.dictateUnavailable()
+        assertEquals(emptyList(), calls)
+        assertEquals(listOf("companion key=dictate unavailable"), logged)
+    }
+
+    @Test
     fun `only the arrows repeat`() {
         assertEquals(
             setOf(CompanionKey.Up, CompanionKey.Down, CompanionKey.Left, CompanionKey.Right),

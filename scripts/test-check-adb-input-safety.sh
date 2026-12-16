@@ -133,7 +133,10 @@ cat >"$bin/adb" <<'S'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_LOG"
 case "$*" in
-  "shell dumpsys window") cat "$STUB_WINDOW" ;;
+  "shell dumpsys window")
+    # STUB_WINDOW2 (if set) is what shows once a second `am start` was sent (a swallowed first intent).
+    if [[ -n "${STUB_WINDOW2:-}" && $(grep -c 'am start' "$STUB_LOG") -ge 2 ]]; then cat "$STUB_WINDOW2"; else cat "$STUB_WINDOW"; fi ;;
+  "shell settings get global heads_up_notifications_enabled") echo "${STUB_HUN:-1}" ;;
 esac
 [[ "$1" == pull ]] && cp "${STUB_DUMP:-/dev/null}" "$3"
 exit 0
@@ -176,6 +179,13 @@ win com.example.chat false; dump "$banner" $P; lib "dry_tap $P 7 8"; rc=$?; grep
 expect "dry_tap: banner but another window focused -> exit 3, no tap" 3 $rc $((r == 0))
 lib "dry_tap $P 7"; expect "dry_tap: missing coordinates is a usage error (exit 2)" 2 $?
 win com.example.chat false; lib "relaunch $P || exit 9"; expect "relaunch: focus never arrives -> non-zero" 9 $?
+# M4 WP3: a probe activity of the same package holding focus isn't MainActivity; the start is re-sent once.
+printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.debugprobe.HidProbeActivity}\n  isKeyguardShowing=false\n' $P >"$STUB_WINDOW"; : >"$STUB_LOG"
+lib "relaunch $P || exit 9"; rc=$?; n=$(grep -c 'am start' "$STUB_LOG")
+expect "relaunch: our probe activity in front isn't MainActivity -> two starts, then non-zero" 9 $rc $(( n == 2 ? 0 : 1 ))
+printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.MainActivity}\n  isKeyguardShowing=false\n' $P >"$scratch/window2.txt"
+printf '  mCurrentFocus=Window{abc u0 %s/com.claudesk.companion.debugprobe.HidProbeActivity}\n  isKeyguardShowing=false\n' $P >"$STUB_WINDOW"; : >"$STUB_LOG"
+STUB_WINDOW2="$scratch/window2.txt" lib "relaunch $P"; expect "relaunch: a swallowed first intent -> the second start brings MainActivity -> 0" 0 $?
 # dry_drag (WP5): a guarded touch stream, only with the banner
 win $P false; dump "$banner" $P; lib "dry_drag $P 10 20 50 20 80 4"; rc=$?
 grep -q 'shell input motionevent DOWN 10 20' "$STUB_LOG" && grep -q 'shell input motionevent MOVE 30 20' "$STUB_LOG" && grep -q 'shell input motionevent UP 50 20' "$STUB_LOG"
@@ -185,6 +195,39 @@ grep -q 'input swipe' "$STUB_LOG"; r=$?; expect "dry_drag never swipes" 0 $((r =
 win $P false; dump "Type here" $P; lib "dry_drag $P 10 20 50 20 80"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
 expect "dry_drag: no banner -> exit 3, nothing sent" 3 $rc $((r == 0))
 lib "dry_drag $P 1 2 3"; expect "dry_drag: missing arguments is a usage error (exit 2)" 2 $?
+# M4 WP3 (operator 2026-12-16): a heads-up pop-up drew over the app without taking focus, and a guarded
+# tap opened it. guard pauses pop-ups for the script and restores the operator's value at exit; the dry_*
+# taps refuse a point another app's node covers.
+H=heads_up_notifications_enabled
+win $P false; lib "guard $P"; grep -n "settings put global $H" "$STUB_LOG" >"$scratch/hun"
+[[ "$(sed -n 1p "$scratch/hun")" == *"$H 0" && "$(sed -n 2p "$scratch/hun")" == *"$H 1" ]]
+expect "guard: pop-ups off (0), then the operator's value (1) restored at exit" 0 $?
+win $P false; lib "trap 'echo mytrap' EXIT; guard $P"; grep -q mytrap "$scratch/out"; r1=$?; grep -q "$H 1" "$STUB_LOG"; r2=$?
+expect "guard: the script's own EXIT trap still runs, and the restore too" 0 $((r1 + r2))
+win $P false; lib "guard $P; trap 'echo late' EXIT; guard $P"; grep -q late "$scratch/out"; r1=$?; grep -q "$H 1" "$STUB_LOG"; r2=$?
+expect "guard: a trap set after the first guard is re-chained (restore + the late trap)" 0 $((r1 + r2))
+win $P false; lib "guard $P; guard $P"; n=$(grep -c "settings put global $H 0" "$STUB_LOG"); [[ $n -eq 1 ]]
+expect "guard: pop-ups paused once per script" 0 $?
+win $P false; STUB_HUN=0 lib "guard $P"; grep -q "settings put" "$STUB_LOG"; r=$?
+expect "guard: pop-ups already off -> no setting written" 0 $((r == 0))
+win $P false; STUB_HUN=null lib "guard $P"; grep -q "settings delete global $H" "$STUB_LOG"
+expect "guard: an unset value is restored by deleting it" 0 $?
+cover() { # <overlay package>: our banner, plus a node of <pkg> over (7,8)
+  printf '<hierarchy><node text="%s" package="%s" bounds="[0,0][1,1]" /><node text="" package="%s" bounds="[0,0][100,300]" /></hierarchy>\n' "$banner" $P "$1" >"$scratch/dump.xml"
+}
+win $P false; cover com.example.chat; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input tap' "$STUB_LOG"; r=$?
+expect "dry_tap: another app's node over the point -> exit 3, no tap" 3 $rc $((r == 0))
+grep -q 'com.example.chat' "$scratch/out"; expect "dry_tap: the abort names the covering app" 0 $?
+win $P false; cover com.android.systemui; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input tap' "$STUB_LOG"; r=$?
+expect "dry_tap: a system-UI pop-up over the point -> exit 3, no tap" 3 $rc $((r == 0))
+win $P false; cover com.google.android.inputmethod.latin; lib "dry_tap $P 7 8"; rc=$?; grep -q 'input tap 7 8' "$STUB_LOG"
+expect "dry_tap: Gboard over the point is allowed (drivers tap its keys)" 0 $rc $?
+win $P false; cover com.example.chat; lib "dry_tap $P 150 8"; rc=$?; grep -q 'input tap 150 8' "$STUB_LOG"
+expect "dry_tap: another app's node elsewhere doesn't block" 0 $rc $?
+win $P false; cover com.example.chat; lib "dry_drag $P 7 8 50 8 80"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "dry_drag: a covered start point -> exit 3, nothing sent" 3 $rc $((r == 0))
+win $P false; cover com.example.chat; lib "dry_hold $P 7 8 100"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
+expect "dry_hold: a covered point -> exit 3, nothing sent" 3 $rc $((r == 0))
 
 # ---------- the Mac-side focus library, against stub osascript + adb ----------
 cat >"$bin/osascript" <<'S'
