@@ -43,14 +43,28 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
   - [x] P1.2 `ImeTranslatorTest`: the config-B / voice-typing shapes above (fix `ImeTranslator` only if one fails); `ImeTranslator`'s KDoc no longer says Gboard never composes — 7 new cases, all green with no translator change (21 tests)
   - [x] P1.3 `check-ime-bridge.sh` `INPUT_TYPE=0x80001` + its self-test fixtures; add the voice-key check (content-desc found live) — pins `0x80001`/`0x10000001`; fails unless Gboard's exact "Use voice typing" key (enabled) is present; selects the Keyboard & mouse tab if the app reopens in Companion; self-test 20/0 (old visible-password flags and incognito options fail)
   - [x] P1.4 Device: launcher intent → wait for the release idle stop → `installDebug` → `check-ime-bridge.sh` (dry run) + voice key + safe area — the operator stopped the release service themselves (17:56:46 "HID unregistered and proxy closed"); debug installed (guarded); first run: mic still **disabled** under `0x80001`/`0x11000001` → probe with new debug extras `--ei imeInputType/imeOptions` (probes.md §M4 WP7): `NO_PERSONALIZED_LEARNING` (incognito) disables the mic in every field type, visible-password disables it too → operator chose "drop it, get the mic" → `IME_OPTIONS` `0x10000001`; final `check-ime-bridge.sh` exit 0 (`inputType=0x80001 imeOptions=0x10000001`, one dry-run key, "Use voice typing" enabled); `check-ui-safe-area.sh … "Keyboard & mouse"` 17 nodes OK. ⚠️ check-ime-bridge's exit trap relaunches the debug app with the dry run **off**, so the debug HID service is live afterwards (nothing typed): disconnect it before the release app is used again
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-auto — evidence:
+    - `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint, lint, unit tests, assembleDebug, manifest + input-safety pins)
+    - `ImeTranslatorTest` 21/0 (7 new plain-text / voice-typing cases); `EditorFlagsTest` 3/0 (`0x80001`, `0x10000001`, no-override default)
+    - `bash scripts/test-check-ime-bridge.sh` → 20 passed, 0 failed (old visible-password and incognito flags fail)
+  - [x] verify-self (subagent; one dry-run check-ime-bridge run, no other input). Integration boundary: the existing "Type here" session — driven by `check-ime-bridge.sh` on the debug app.
+    - [x] gate + flags pinned — evidence: `verify-auto.sh` exit 0; `EditorFlagsTest` 3/0 (0x80001, variation 0, 0x10000001, no-learning bit clear)
+    - [x] plain-text / voice shapes — evidence: `ImeTranslatorTest` 21/0, the 7 named cases at lines 120–189 assert exact HID action lists
+    - [x] bridge-check self-test — evidence: `test-check-ime-bridge.sh` 20/0; pinned `0x80001 / 0x10000001`; old `0x80091` fails and is named; incognito options fail
+    - [x] one HID service, debug build current — evidence: release unregistered 17:56:46 (operator's "user disconnect", not idle stop) before the debug app's first line 17:58:02; release pidof empty; phone debug base.apk SHA-256 a164cddb… == built
+    - [x] consuming surface: "Type here" session — evidence: `check-ime-bridge.sh com.claudesk.companion.debug` exit 0; `IME session start inputType=0x80001 imeOptions=0x10000001`; `commitText(len=1, 1)` → `HID dry-run: 1 items (keys=1 …)`; no typed text in the log
+    - [x] Gboard's mic key — evidence: "Gboard voice key: 'Use voice typing' (enabled)" (exact enabled label; the disabled one reads "…, Voice input not supported here", probes.md §M4 WP7)
+    - [x] safe area — evidence: `check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"` 17 nodes OK
+    - [x] align: voice typing on the Mac — evidence: mic key live; partial-stays-on-phone tests green; nothing typed on the Mac by the agent
+    - [x] align: auto-correct + glide back — evidence: the two unit tests; probes.md §M2 WP2 config B (auto-correct, glide, no number row, long-press digits)
+  - [ ] verify-human  <!-- status: in-progress -->
+    - [ ] P1.verify-human.1 Voice typing in Keyboard & mouse mode on your Mac (debug app "Companion DEBUG", link live): Type here → Gboard mic → speak; arrives as said, finished words once? (kind a)  <!-- status: NOT-STARTED -->
+    - [ ] P1.verify-human.2 Auto-correct + glide back (accepted cost): try a shell-like line and some glide; still what you want? (kind a)  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** P1.verify-auto
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** P1.verify-human.1–2 (awaiting the operator)
 - **Blocked:** none
 - **Unvisited:** verify-self → verify-human → verify-codify; then ship → review-quality → finalize; next WBS WP8
 - **Open discoveries:** none
