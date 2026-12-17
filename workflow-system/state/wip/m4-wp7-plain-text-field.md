@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP7 — Keyboard & mouse: the plain text field (Gboard's mic)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -64,11 +64,16 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
     Test scope: full — last phase → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK" (782 unit tests, 59 suites, 0 failures)
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality (ship baseline: the commit before 8032ab2's code, i.e. e228d93^..HEAD app/ + scripts/)
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize; next WBS WP8
+- **Unvisited:** review-quality → finalize; next WBS WP8
 - **Open discoveries:** none
+
+## Ship
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `verify-auto.sh` exit 0, 782 unit tests, 0 failures); nothing changed after it.
+- Cleanup: tree clean, no TODOs in the touched files. Local repo, no remote: nothing to push.
+- Phone left with the **debug** app's HID service live (dry run off, after the operator's verify-human typing); the release app (b43c124, pre-WP7) is stopped. WP6 rebuilds and reinstalls release after WP9.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
