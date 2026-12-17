@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # WBS — Milestone 4: Companion mode over Bluetooth
@@ -19,6 +19,11 @@ updated: 2026-12-16
 **Inputs:** `research.md` (M4, 2026-12-13) and `arch.md` → "Milestone 4 design detail". Backlog SURFACE-2026-12-08-M4-DICTATION-DESIGN-INPUTS (token keys, streaming, fix-up map, never auto-send) is folded into WP2 and WP5 and resolved when WP5 ships.
 
 **Revised 2026-12-16 (operator): dictation is near-streaming.** The operator's 2026-12-15 correction (they fix dictation by speaking while watching the Mac) was first parked in the backlog for WP5's spec; it is now applied here and in arch. WP4 loses its on-screen progress and Stop, and WP5 loses the draft panel, Deliver, Discard and the 60 s Send offer, and shrinks from L to M.
+
+**Revised 2026-12-17 (operator, WP6's first release run): three follow-up WPs before M4 closes.** After the first real use of the release app the operator asked for four changes and chose to build them in M4 ("before M4 closes, replan the wbs"), with WP6 held open so the dogfood day runs on the fixed build:
+- Keyboard & mouse mode uses the plain text field, so Gboard's mic (voice typing) and glide work; auto-correct and the missing number row are accepted (WP7; reverses M2 WP2's visible-password choice).
+- A **New workspace** key (⌘⇧N) in Companion (WP8). Arrow-key picking in Claudesk's project picker waits for M5, so Claudesk isn't changed for it alone.
+- The Dictate key shows listening vs idle by colour; a **swipe up while dictating stops and sends** (tap still stops without sending); dictated text gets **punctuation** (WP9; the swipe reverses WP5's "Send refused while dictating").
 
 **Design priors consulted:**
 - `[PRIOR: one-interface-no-app-switching]` agrees with Companion as a mode of the one app (WP3) and Dictate inside it rather than Gboard's voice typing (WP5).
@@ -186,8 +191,9 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 ### WP6: Acceptance — a working day from the phone (release build)
 **Description:** the M4 exit criterion in normal use: the release build on the phone, then one real working (or conference) day driving Claudesk with prompts by dictation, no headset or physical keyboard. Like M2, the verdict comes from **dogfood feedback** plus passive evidence (the usage record and logs), not a scheduled session.
 **Milestone:** 4
-**Dependencies:** WP5
+**Dependencies:** WP5; since 2026-12-17 also WP7, WP8, WP9 (held open by the operator; the first release run on 2026-12-17 produced their findings)
 **Size:** S
+**Progress (2026-12-17):** the release build of b43c124 is installed and live, `probes.md` §M4 acceptance has the day's instructions, and the M5 and dogfood-day backlog items are seeded (WIP `m4-wp6-acceptance.md`). After WP7–WP9 ship, 6.1 is re-run on the new release build before the day.
 **Tasks:**
 - [ ] 6.1 Release build: `check-release-signing.sh`, the merged-manifest guard (still the M2–M4 allow-list, no `INTERNET`), install over adb. The release app keeps the bonded Mac and the stored password (same key, so no uninstall).
 - [ ] 6.2 Tell the operator what to do and what to report: use it for a day; afterwards, Copy the Usage view (or let the agent read the `companion key=` counts) and say what was missed or awkward.
@@ -201,6 +207,40 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 ---
 
+### WP7: Keyboard & mouse — the plain text field (Gboard's mic)
+**Description:** the "Type here" surface drops `TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, so Gboard shows its mic (voice typing) and glide typing. Operator, 2026-12-17: "since now we have the unlock feature … I prefer the other mode … because [it] offers the dictation feature". Accepted costs (M2 WP2 config B): Gboard auto-corrects (it sends `deleteSurroundingText` + `commitCorrection` + `commitText`, which the bridge already turns into Backspaces + text), the number row goes, and long-press `e` gives a digit.
+**Milestone:** 4
+**Dependencies:** none
+**Size:** S
+**Tasks:**
+- [ ] 7.1 `EditorFlags.INPUT_TYPE` = `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS` (no visible-password); update the flags' unit test.
+- [ ] 7.2 Check the bridge against the new call shapes: `ImeTranslator` handles `commitCorrection` (ignored; the following `commitText` carries the text), `finishComposingText` with nothing composing, glide's leading-space `commitText`, and voice typing's `setComposingText` → `commitText` (only committed text is sent). Unit tests for each.
+- [ ] 7.3 Device check in the dry run with `probes/m2wp2`-style Gboard taps (debug app, banner-gated): the `session start` line shows the new flags; typed letters and a typo + space produce the expected HID summary. Voice typing itself needs the operator's voice (verify-human).
+
+### WP8: Companion — a New workspace key (⌘⇧N)
+**Description:** a key that opens Claudesk's project picker for a new workspace (⌘⇧N, verified in `../claudesk` `newWorkspaceChord.ts`; gated there on an open workspace). It counts in the usage record. Choosing the project still happens on the Mac; arrow-key picking in the picker is an M5 request to Claudesk (backlog SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS).
+**Milestone:** 4
+**Dependencies:** none
+**Size:** S
+**Tasks:**
+- [ ] 8.1 `ClaudeskActions.newWorkspace()` = ⌘⇧N in `HidClaudeskActions` (unit-tested sequence); a `CompanionKey` with its usage name; a focus-moving key, so disabled while dictating.
+- [ ] 8.2 Placement with the function keys (prior `group-keys-by-effect`); `drive-companion.sh` and the safe-area guard updated.
+
+### WP9: Dictate — state colour, swipe up stops and sends, punctuation
+**Description:** three changes to the Dictate key from the first release run (operator, 2026-12-17):
+- **Colour:** listening vs idle is clear at a glance ("currently it's not as easy to tell").
+- **Swipe up while dictating = stop, then send:** listening stops, the last words still type, and ⌘↵ (+ ⌘⇧K, as today) goes out only after every segment has typed in full. A link drop or an untyped rest cancels the send. A tap still stops without sending ("in case I'm just in the middle and going somewhere"). It's still never automatic: the swipe is the deliberate Send gesture (prior `next-step-under-the-thumb`). This reverses WP5's "Send refused while dictating".
+- **Punctuation:** periods and commas in dictated text. First a silent probe on WP2's `say -o` files of the on-device recognizer's `EXTRA_ENABLE_FORMATTING` (API 33+); if it isn't honoured, spoken "period" / "comma" as `VocabularyFixups` entries, with the operator's OK.
+**Milestone:** 4
+**Dependencies:** none (after WP8, since both touch the Companion keys)
+**Size:** M
+**Tasks:**
+- [ ] 9.1 Punctuation probe (silent, `probes/m4wp2`-style): formatting on/off × the WP2 files; result in `probes.md`; then apply the winner in `AndroidRecognizer` / `VocabularyFixups`, with segment joining that keeps the spacing right around punctuation.
+- [ ] 9.2 Swipe up while dictating: `DictationController` stop-then-send (send after the last `TextRun` succeeds; cancelled on a drop or an untyped rest); unit tests; `drive-dictation.sh` covers it in the dry run.
+- [ ] 9.3 The key's colour by state (idle / listening / typing); a screenshot checked; the safe-area guard.
+
+---
+
 ## Dependency map
 
 ```
@@ -209,6 +249,7 @@ WP1 (probe: focus + burst, one greenlit Mac sitting) ──┬──→ WP3 (Com
 WP2 (probe: Pixel recognizer, silent TTS files) ───────────────────────────────────────────────────┴→ WP5 (Dictation) → WP6 (acceptance, dogfood day)
 ```
 
+- **Since 2026-12-17:** WP7, WP8 and WP9 come before WP6's day; WP6 re-runs 6.1 on their release build. Order: WP7 → WP8 → WP9 → WP6 (WP7 is independent; WP8 before WP9 because both touch the Companion keys).
 - **Critical path:** WP2 → WP5 → WP6. WP2 is the longest probe, and WP5 is the largest build.
 - **Parallel:** WP1 and WP2 start together. WP3 starts at once (only its `focusPrompt()` waits on WP1). WP4 starts once WP1 sets the pace.
 - **Operator touch points:**

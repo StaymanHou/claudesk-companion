@@ -297,7 +297,8 @@
 - **Known so far:**
   - **The key set (WP3, 29 keys):** shortcut row Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z; agent tiles 1–9 (⌘⇧1–9); tokens 1–5, A, B, C; ⏎; arrows ← ↑ ↓ →; Dictate; Send (swipe up on Dictate = ⌘↵ then ⌘⇧K), `sendShort`. The operator kept the shortcut set and the tile style "for now" (WP3 verify-human, 2026-12-16).
   - **Scrolling** was built and turned off (SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): M5's listener can scroll a panel with no pointer.
-  - **Candidates to check against the day:** Stage (⇧⌘↵), New workspace (⌘⇧N), hold-to-talk on Dictate, an Approve key.
+  - **Candidates to check against the day:** Stage (⇧⌘↵), hold-to-talk on Dictate, an Approve key. (New workspace ⌘⇧N moved into M4 as WBS WP8: the operator asked for it after the first release run, 2026-12-17.)
+  - **For M5 from the first release run (operator, 2026-12-17):** after New workspace opens Claudesk's project picker, **pick the project with the phone's ↑/↓ keys and ⏎**. That needs a Claudesk change, so it waits for M5's `feature-request` rather than changing Claudesk for this alone.
   - **Pending from the day:** used / never touched (from the Usage Copy), the missed list.
 - **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
 - **Priority:** medium

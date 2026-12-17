@@ -84,16 +84,22 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
     - [x] align: M5 item as drafted — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS ("Known so far" / "Pending from the day")
     - [x] align: (decision) close as go, provisional — evidence: backlog.md SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT + probes.md verdict line
   - [ ] verify-human  <!-- status: in-progress -->
-    - [ ] P2.verify-human.1 The working day from the release app (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.2 The M5 button-set item as drafted: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: NOT-STARTED -->
-    - [ ] P2.verify-human.3 (decision) Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.1 The working day from the release app (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: in-progress: first release run seen, the day not yet reported -->
+      - 2026-12-17 17:42–17:43, the first real use of the release app (capture, release uid 10395): agent2, agent1; Dictate's first tap → mic dialog (`dictate not-sent`), `mic permission granted` → listening at once (on-device); 2 segments, 28 + 24 keys, each `HID text: sent N/N`, 0 fixups; a swipe-to-send while dictating `refused` (as designed); stop; then `send`. The operator's next message reached this workspace as a labelled dictated block whose two segments match the counts (27 + 1 joining space, 24). Not yet the working day.
+      - 2026-12-17 operator feedback after first use (dictated): "Otherwise feels like it's all good." Three findings:
+        1. **Keyboard & mouse mode:** switch Gboard off the visible-password field so its built-in voice typing (mic key) is enabled; "since now we have the unlock feature" a password-style field isn't needed. (That variation was chosen at M2 WP2 to stop auto-correct, not for passwords: probes.md §M2 WP2, config B brought auto-correct, no number row, glide + emoji back.)
+        2. **New workspace key (⌘⇧N)** wanted now; arrow-key selection in Claudesk's project picker can wait for M5 so Claudesk isn't changed for this alone.
+        3. **Punctuation:** dictation gives none; period and comma wanted. (`AndroidRecognizer` sets no `EXTRA_ENABLE_FORMATTING`; WP2 never probed it.)
+    - [ ] P2.verify-human.2 The M5 button-set item as drafted: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: in-progress: partly answered 2026-12-17: New workspace wanted now (→ WBS WP8); arrow-key picking in Claudesk's picker → M5 (backlog item updated); the rest waits for the day -->
+    - [ ] P2.verify-human.3 (decision) Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: decided 2026-12-17: **hold open** (operator); and build the findings first: "before M4 closes, replan the wbs" → WBS WP7 (plain text field, 'Plain text now'), WP8 (New workspace), WP9 (Dictate colour, swipe up stops and sends, punctuation); WP6 re-runs 6.1 on their release build -->
+      - 2026-12-17 (operator, a 4th finding): colour-code the Dictate key by state, and let a swipe up while dictating stop and send (tap still stops only) → WBS WP9
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** P2.verify-human.1–3 (awaiting the operator) (P2.2 blocked on the day; P2.4 awaits the decision)
-- **Blocked:** P2.2 — the operator's dogfood day
-- **Unvisited:** none after Phase 2
+- **Path:** Feature > Phase 2 > verify-human (held open)
+- **Active scope:** none until WP7–WP9 ship
+- **Blocked:** P2.verify-human.1/.2 and P2.2/P2.4 — depend on WBS WP7, WP8, WP9 (operator, 2026-12-17: hold WP6 open, build the findings first), then 6.1 again on their release build, then the operator's day
+- **Unvisited:** after WP9 ships: re-run Phase 1 (release build + install) on the new code, then this Phase 2's verify-human (the day), verify-codify, ship, finalize
 - **Open discoveries:** none
 
 ## Discoveries
