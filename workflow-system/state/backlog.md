@@ -274,3 +274,31 @@
 - **Suggested action:** run `/util-prune-claude-md` at the M4 cycle close: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
 - **Priority:** low
 - **Status:** pending
+
+## SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT
+- **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
+- **Target level:** product:wbs (M4 acceptance; read at M5 planning)
+- **Type:** gap
+- **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build (b43c124) is installed and live (`probes.md` §M4 acceptance), so M4 is **go, provisional** until the operator reports the day.
+- **What to collect when the day happens:**
+  - the Usage view's **Copy** (⋯ → Usage → Copy: one `name count` line per key, zeros included);
+  - what was missed or awkward, and any moment a keyboard or headset was needed;
+  - notable mishearings, for `VocabularyFixups`;
+  - optionally, the passive capture's counts if it was still streaming: `probes/m4wp6/run-2026-12-17/companion.log` (gitignored; `grep -c 'companion key='`, `dictation:` / `text: N keys` lines; key names and counts only, never dictated text).
+- **Suggested action:** record the report in `probes.md` §M4 acceptance (day, used / never touched, missed, dictation notes) and set the verdict to go, final (or name the fix). Feed the button-set part into SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS. Stop the capture when done if it's still running.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS
+- **Source:** feature:build (M4 WP6 task 6.4, 2026-12-17)
+- **Target level:** product:wbs (M5: the network link)
+- **Type:** new-work
+- **Summary:** The input for M5's planning of the Companion key set: which keys earn their place, which are never touched, and which candidates were missed. **Seeded before the dogfood day**; the usage counts and the missed list arrive with SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT.
+- **Known so far:**
+  - **The key set (WP3, 29 keys):** shortcut row Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z; agent tiles 1–9 (⌘⇧1–9); tokens 1–5, A, B, C; ⏎; arrows ← ↑ ↓ →; Dictate; Send (swipe up on Dictate = ⌘↵ then ⌘⇧K), `sendShort`. The operator kept the shortcut set and the tile style "for now" (WP3 verify-human, 2026-12-16).
+  - **Scrolling** was built and turned off (SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): M5's listener can scroll a panel with no pointer.
+  - **Candidates to check against the day:** Stage (⇧⌘↵), New workspace (⌘⇧N), hold-to-talk on Dictate, an Approve key.
+  - **Pending from the day:** used / never touched (from the Usage Copy), the missed list.
+- **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
+- **Priority:** medium
+- **Status:** pending

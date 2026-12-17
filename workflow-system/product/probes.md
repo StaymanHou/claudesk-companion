@@ -602,3 +602,37 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 - "a tv" → adb (WP4, `<oneplus>`)
 
 **Silent verify-self for WP5:** **yes.** Because WP5 feeds the recognizer through the same pipe, a debug `dictationAudio` extra can replace the mic with one of these files and check segments, partials, fixups and the draft with no sound.
+
+## M4 acceptance (WP6, 2026-12-17)
+
+**What was run:** the release build of the M4 code (b43c124) on the `<pixel>`, and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
+
+**Release build:**
+- `assembleRelease`, signed by the pinned release key (`scripts/check-release-signing.sh`). The merged manifest requests the 7 allow-listed permissions (`RECORD_AUDIO` new since M3) plus AndroidX's own app-private receiver permission. No `INTERNET`, no `USE_FINGERPRINT`.
+- `adb install -r` over the M3 release install (same key, data kept: first installed 2026-12-09, updated 2026-12-17). No Play Protect dialog. The installed APK's SHA-256 matches the build.
+- **Hand-over:** the debug app had no process (its service had idle-stopped), so no `hidDisconnect` launch was needed. Only the release `HidService` runs. The release app adopted the bonded `<mac-mini>` with no Pair step: "connect requested → ready in 1158 ms". Nothing was typed on the Mac.
+- The safe-area guard passes on the release app (Keyboard & mouse, 17 nodes), and its UI has the **Companion** tab.
+- `RECORD_AUDIO` was **not** pre-granted: the first Dictate tap shows Android's mic dialog, the designed flow.
+- The usage record starts at zero: it lives in the release app's own DataStore, and that app never had Companion mode before. The debug app's counts are separate.
+
+**Passive capture:** `adb logcat -v threadtime -v uid -s 'Companion:*'` streams to `probes/m4wp6/run-2026-12-17/companion.log` (gitignored) from 17:34 while the phone stays on USB. It holds key names, counts and states only (`companion key=…`, `dictation: …`, `text: N keys`). It ends when the phone is unplugged or adb restarts, so the Usage view's **Copy** is the robust record.
+
+**The day (instructions given to the operator):**
+1. Open **Claudesk Companion** (the release app, not "Companion DEBUG") → **Companion**.
+2. The first **Dictate** tap asks for the microphone once: allow it.
+3. Work a real day from the phone: agent keys, Prompt, Dictate (tap to start, tap to stop), swipe up on Dictate to Send, arrows/⏎/Esc for `AskUserQuestion`. Keyboard & mouse mode is one tap away for anything else.
+4. Afterwards: **⋯ → Usage → Copy** and paste it, and say: what you missed or found awkward; any moment a keyboard or headset was needed; notable mishearings (for `VocabularyFixups`).
+
+**Day report:** pending.
+
+**Usage counts (used / never touched):** pending (from the operator's Copy; the capture's `companion key=` counts as a cross-check).
+
+**Missed list:** pending.
+
+**Dictation notes:** pending.
+
+**Verdicts:**
+- **Release build installed and live:** go.
+- **The working day:** pending the operator's report.
+
+**M4 verdict:** pending the operator's decision at WP6's verify-human: **go, provisional** if WP6 closes before the day, carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.

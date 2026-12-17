@@ -65,19 +65,19 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - First Dictate on the release app: the mic dialog appears once, then dictation types into the Prompt panel as it did in the debug app. Still what you want on the release build?
   - The M5 button-set item as drafted from your report: are the "earned a place" and "missed" lists right?
   - (decision) If the day hasn't happened when Phase 2 is otherwise ready: close WP6 now as **go, provisional**, with a backlog item carrying the day's verdict (as M2 and M3 did)? Recommended: yes.
-  - [ ] P2.1 Post the day's instructions in chat and put them in `probes.md` §M4 acceptance with the Phase 1 release facts  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings (as a list; adding them to `VocabularyFixups` is a separate task unless trivial and the operator asks)  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 Write the M5 button-set backlog item (6.4)  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 The verdict line (go / go provisional + the backlog item); stop the passive capture  <!-- status: NOT-STARTED -->
+  - [x] P2.1 Post the day's instructions in chat and put them in `probes.md` §M4 acceptance with the Phase 1 release facts — section appended (release facts, capture, the day's 4 steps, pending slots, verdict pointer); `bash probes/check-probes.sh` OK; instructions go in chat with verify-human
+  - [ ] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings (as a list; adding them to `VocabularyFixups` is a separate task unless trivial and the operator asks)  <!-- status: BLOCKED: depends on the operator's dogfood day (P2.verify-human); the provisional path hands it to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT -->
+  - [x] P2.3 Write the M5 button-set backlog item (6.4) — SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS, seeded (key set, scroll items, the four candidates); the used/never-touched/missed lists are pending the day
+  - [ ] P2.4 The verdict line (go / go provisional + the backlog item); stop the passive capture  <!-- status: in-progress: provisional path drafted (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT; probes.md verdict pointer), awaiting the operator's (decision) at verify-human; the capture keeps running for the day -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (the day's instructions + probes.md §M4 acceptance with the Phase 1 facts)
-- **Blocked:** none
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** P2.verify-auto (P2.2 blocked on the day; P2.4 awaits the decision)
+- **Blocked:** P2.2 — the operator's dogfood day
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none
 
