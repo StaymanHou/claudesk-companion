@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP6 — Acceptance (a working day from the phone, release build)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -23,7 +23,7 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
 
 ## Work Tree
 
-- [ ] Phase 1: Release build on the phone, passive capture running  <!-- status: in-progress -->
+- [x] Phase 1: Release build on the phone, passive capture running
   **Observable outcomes:**
   - CLI: `zsh -lc './gradlew assembleRelease'` exits 0; `scripts/check-release-signing.sh` exits 0 ("signed by the pinned release key"); `scripts/check-manifest-permissions.sh app/build/outputs/apk/release/app-release.apk` exits 0 (allow-list only: no `INTERNET`, no `USE_FINGERPRINT`, `RECORD_AUDIO` present).
   - CLI (state-changing, the test phone): the debug app's HID service is stopped with `am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity -f 0x10008000 --ez hidDisconnect true`, and `adb logcat -d -s 'Companion:*'` shows "HID unregistered and proxy closed" from the debug uid.
@@ -37,12 +37,23 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [x] P1.2 Stop the debug HID service; `adb install -r` the release APK (timeout, Play Protect abort); launch; confirm the link is ready and the APK hash matches — the debug app had **no process** at start (its service had idle-stopped), so the `hidDisconnect` launch was skipped: starting a cold debug process connects for ~0.5 s first (SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT). `adb install -r` (90 s guard) → `Success`, no Play Protect dialog; lastUpdateTime 2026-12-17 17:34:40, firstInstallTime 2026-12-09 12:52:31 (data kept); installed base.apk SHA-256 ddc5fd14ef051ab5… == built APK. Launch → release uid 10395 `HID connect requested → ready in 1158 ms`, no Pair step; 0 key/text/secret lines; debug pid empty
   - [x] P1.3 Safe-area check + the `Companion` tab present in the release UI — opened in Keyboard & mouse; `check-ui-safe-area.sh com.claudesk.companion "Keyboard & mouse"` → 17 nodes OK; dump has text="Companion" (the M4 tab), "Connected to the Mac", "Unlock"
   - [x] P1.4 `.gitignore` `probes/m4wp6/run-*/`; start the passive logcat capture in the background — `git check-ignore` → .gitignore:10; `adb logcat -v threadtime -v uid -s 'Companion:*'` streaming since 17:34:5x into `probes/m4wp6/run-2026-12-17/companion.log` (background task; it ends if the phone is unplugged or adb restarts)
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-auto — evidence (only `.gitignore` changed; no source changed, the code is b43c124):
+    - `git check-ignore -v probes/m4wp6/run-2026-12-17/companion.log` → exit 0, `.gitignore:10:probes/m4wp6/run-*/`
+    - `git ls-files -ci --exclude-standard` → 0 tracked files newly ignored
+    - `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (2.5 s, warm)
+    - release guards (P1.1): `check-release-signing.sh` exit 0, `check-manifest-permissions.sh <release apk>` exit 0
+  - [x] verify-self (subagent, read-only; nothing sent to the phone or Mac). No integration boundary: no product code changed (only `.gitignore`).
+    - [x] release guards — evidence: `check-release-signing.sh` → exit 0 "signed by the pinned release key (63b6f0104e02…)"; `check-manifest-permissions.sh <release apk>` → exit 0 "checked 8 requested permission(s)"; aapt2: the 7 allow-listed (RECORD_AUDIO present; no INTERNET/USE_FINGERPRINT) + AndroidX's own receiver permission
+    - [x] one HID service (literal `hidDisconnect` step replaced: the debug app had no process) — evidence: `pidof com.claudesk.companion.debug` empty; 0 debug-uid (10390) lines in the buffer; `dumpsys activity services` → only `com.claudesk.companion/.hid.HidService`
+    - [x] install in place — evidence: lastUpdateTime=2026-12-17 17:34:40, firstInstallTime=2026-12-09 12:52:31; pulled base.apk SHA-256 ddc5fd14ef051ab5… == built APK
+    - [x] link ready, nothing typed — evidence: release uid 10395 `HID connect requested → ready in 1158 ms` (17:35:02.071, 1.2 s after service start, `plugged=computer`, no Pair); `companion key=`/`text:`/`secret:` → 0/0/0 in the buffer and the capture
+    - [x] safe area + Companion tab — evidence: `check-ui-safe-area.sh com.claudesk.companion "Keyboard & mouse"` → exit 0 (17 nodes); fresh dump (keyguard off, focus = release MainActivity) has text="Companion" and "Keyboard & mouse"
+    - [x] passive capture — evidence: `pgrep -fl 'adb logcat'` → pid 5708 `-s Companion:*`; `git check-ignore -v` → .gitignore:10; file holds the launch lines through "ready in 1158 ms"
+  - [x] verify-human — zero admissible leaves (F11); digest printed, advanced per drive_mode=autopilot (2026-12-17)
+  - [x] verify-codify — no new tests: the phase changed no product code. Release signing and the permission allow-list are pinned by `check-release-signing.sh` / `check-manifest-permissions.sh` (+ their self-tests); the install, link and capture are device facts recorded above; the `.gitignore` rule is checked by `git check-ignore`. No integration boundary — no product code touched.
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last 53s cold, 2–20s warm) → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK"
 
-- [ ] Phase 2: The dogfood day, the acceptance record and M5's button-set findings  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 2: The dogfood day, the acceptance record and M5's button-set findings  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: the chat (and `probes.md`) carries the day's instructions (6.2): open the release app ("Claudesk Companion", not "Companion DEBUG") → Companion → first Dictate tap → allow the mic → work the day; afterwards ⋯ → Usage → **Copy** and paste it, plus what was missed or awkward, any moment a keyboard or headset was needed, and notable mishearings.
   - CLI: `workflow-system/product/probes.md` has a `## M4 acceptance (WP6, <date>)` section with: the release build facts from Phase 1; the day (yes/no, with the moments a keyboard or headset was needed); the usage counts split into used and never touched (from the operator's Copy, or from the capture's `companion key=` counts, labelled with its source); the missed list; dictation notes (recognizer, mishearings proposed for `VocabularyFixups`, counts from the capture's `dictation:` / `text:` lines); and the verdict (go, or go provisional with a backlog item). `bash probes/check-probes.sh` exits 0 (hygiene) and `bash probes/test-check-probes.sh` exits 0.
@@ -64,10 +75,10 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** P1.verify-auto
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (the day's instructions + probes.md §M4 acceptance with the Phase 1 facts)
 - **Blocked:** none
-- **Unvisited:** Phase 2 (dogfood day, record, M5 findings)
+- **Unvisited:** none after Phase 2
 - **Open discoveries:** none
 
 ## Discoveries
