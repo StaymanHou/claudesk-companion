@@ -625,15 +625,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m4-wp7-plain-text-field — 2026-12-17
 
-## SURFACE-2026-12-17-QUALITY-ARCH-SAYS-GBOARD-NEVER-COMPOSES
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** workflow-system/product/arch.md:153 (KeyboardMode bridge, `setComposingText` bullet)
-- **Summary:** arch still says "Under the flags below Gboard never composed (WP2)"; under WP7's flags voice typing composes. `ImeTranslator`'s KDoc was fixed, arch wasn't.
-- **Why it matters:** a reader working out how dictation partials are handled gets the wrong answer from arch.
-- **Suggested action:** reword to "flush-on-commit; Gboard's voice typing composes (WP7), so only committed text is sent" (fold into the next arch resync).
-- **Priority:** low
-
 ## SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC
 - **Source:** feature:review-quality (ship 04aedea)
 - **Severity:** MINOR

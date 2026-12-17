@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17
+
+- **Feature shipped:** M4 WP7 Keyboard & mouse plain text field: the "Type here" surface now reports plain text with learning allowed, so Gboard's mic (voice typing) and glide work in Keyboard & mouse mode, with auto-correct reaching the Mac as Backspaces plus the fixed word (the operator accepted that and Gboard learning typed words after a device probe showed both the visible-password variation and the no-learning flag turn the mic off).
+- **Milestone:** WP7: Keyboard & mouse — the plain text field (Gboard's mic)
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-ARCH-SAYS-GBOARD-NEVER-COMPOSES — arch's bridge bullet now says Gboard's voice typing composes under WP7's flags and only its finished words are sent.
+
 ## 2026-12-16
 
 - **Feature shipped:** M4 WP1 Prompt-focus and long-text probe: a bare ⌘⇧O now puts the caret in Claudesk's Prompt editor from every state, local and remote (Claudesk v0.11.3 shipped the fix the companion asked for), Return there is a newline, and a 1,749-key burst arrives intact with no pace, all recorded in `probes.md` §M4 WP1 with a greenlight-gated driver that reads focus from Claudesk's accessibility tree.

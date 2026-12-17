@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP7 — Keyboard & mouse: the plain text field (Gboard's mic)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-17
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -64,10 +64,10 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
     Test scope: full — last phase → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK" (782 unit tests, 59 suites, 0 failures)
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review-quality done: 0 CRITICAL, 0 MAJOR, 6 MINOR backlogged)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none (archived)
 - **Blocked:** none
-- **Unvisited:** finalize; next WBS WP8
+- **Unvisited:** none; next WBS WP8 (New workspace key)
 - **Open discoveries:** none
 
 ## Ship
@@ -106,6 +106,14 @@ Small and well built: two constants plus a debug-override accessor, with the ris
 
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
+
+## Retrospect
+- **What changed in our understanding:** Gboard's mic is gated by two flags, not one: the visible-password variation **and** `IME_FLAG_NO_PERSONALIZED_LEARNING` (Gboard's incognito) each turn it off in every field type. M2 WP2 had only measured auto-correct, glide and the number row, never the mic.
+- **Assumptions that held:** The bridge already handled plain-text Gboard: auto-correct's `deleteSurroundingText` + `commitText`, glide's leading space and voice typing's composing partials all passed new tests with no translator change. One HID service at a time worked once the operator stopped the release app.
+- **Assumptions that were wrong:** That dropping the visible-password variation alone would enable the mic. That `check-ime-bridge.sh` opens on Keyboard & mouse: since M4 the app reopens in its last mode, so the check now selects the tab.
+- **Approach delta:** A probe step was added mid-build: new debug extras `imeInputType`/`imeOptions` compared six flag pairs on the phone, and the operator decided at once to drop the no-learning flag too. Also an end-to-end `KeyboardBridgeTest` pair at codify. The operator stopped the release app themselves, instead of the planned launcher intent and idle stop.
+
+**Feature complete:** Requester = operator — closure notice for self-record. M4 WP7 has shipped: Keyboard & mouse mode's "Type here" now gives Gboard's mic and glide, and dictated or typed words reach the Mac (auto-correct included). Try it from Keyboard & mouse → Type here → Gboard's mic; `scripts/check-ime-bridge.sh` checks it in the dry run.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

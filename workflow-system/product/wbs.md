@@ -207,15 +207,15 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 ---
 
-### WP7: Keyboard & mouse — the plain text field (Gboard's mic)
+### WP7: Keyboard & mouse — the plain text field (Gboard's mic) ✅ SHIPPED 2026-12-17 (commit 04aedea)
 **Description:** the "Type here" surface drops `TYPE_TEXT_VARIATION_VISIBLE_PASSWORD`, so Gboard shows its mic (voice typing) and glide typing. Operator, 2026-12-17: "since now we have the unlock feature … I prefer the other mode … because [it] offers the dictation feature". Accepted costs (M2 WP2 config B): Gboard auto-corrects (it sends `deleteSurroundingText` + `commitCorrection` + `commitText`, which the bridge already turns into Backspaces + text), the number row goes, and long-press `e` gives a digit.
 **Milestone:** 4
 **Dependencies:** none
 **Size:** S
 **Tasks:**
-- [ ] 7.1 `EditorFlags.INPUT_TYPE` = `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS` (no visible-password); update the flags' unit test. **Found at build (2026-12-17):** Gboard's mic also needs `IME_FLAG_NO_PERSONALIZED_LEARNING` dropped (incognito), so `IME_OPTIONS` = `0x10000001` (operator: "drop it, get the mic"; `probes.md` §M4 WP7).
-- [ ] 7.2 Check the bridge against the new call shapes: `ImeTranslator` handles `commitCorrection` (ignored; the following `commitText` carries the text), `finishComposingText` with nothing composing, glide's leading-space `commitText`, and voice typing's `setComposingText` → `commitText` (only committed text is sent). Unit tests for each.
-- [ ] 7.3 Device check in the dry run with `probes/m2wp2`-style Gboard taps (debug app, banner-gated): the `session start` line shows the new flags; typed letters and a typo + space produce the expected HID summary. Voice typing itself needs the operator's voice (verify-human).
+- [x] 7.1 `EditorFlags.INPUT_TYPE` = `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS` (no visible-password); update the flags' unit test. **Found at build (2026-12-17):** Gboard's mic also needs `IME_FLAG_NO_PERSONALIZED_LEARNING` dropped (incognito), so `IME_OPTIONS` = `0x10000001` (operator: "drop it, get the mic"; `probes.md` §M4 WP7).
+- [x] 7.2 Check the bridge against the new call shapes: `ImeTranslator` handles `commitCorrection` (ignored; the following `commitText` carries the text), `finishComposingText` with nothing composing, glide's leading-space `commitText`, and voice typing's `setComposingText` → `commitText` (only committed text is sent). Unit tests for each.
+- [x] 7.3 Device check in the dry run with `probes/m2wp2`-style Gboard taps (debug app, banner-gated): the `session start` line shows the new flags; typed letters and a typo + space produce the expected HID summary. Voice typing itself needs the operator's voice (verify-human).
 
 ### WP8: Companion — a New workspace key (⌘⇧N)
 **Description:** a key that opens Claudesk's project picker for a new workspace (⌘⇧N, verified in `../claudesk` `newWorkspaceChord.ts`; gated there on an open workspace). It counts in the usage record. Choosing the project still happens on the Mac; arrow-key picking in the picker is an M5 request to Claudesk (backlog SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS).
