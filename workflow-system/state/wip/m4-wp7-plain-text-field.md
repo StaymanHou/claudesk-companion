@@ -39,20 +39,20 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
   **Alignment questions:**
   - Voice typing in Keyboard & mouse mode, on your Mac, wherever you choose to type: tap "Type here" → Gboard's mic → speak a sentence. Does it arrive on the Mac as you said it (partials stay on the phone; the finished words type once)? Is this what you meant?
   - Auto-correct and glide are back in this mode (the cost you accepted): type a short shell-like line and a few words with glide. Now that you see it, still what you want?
-  - [ ] P1.1 `EditorFlags.INPUT_TYPE` → `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS`; KDoc and `EditorFlagsTest` updated  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `ImeTranslatorTest`: the config-B / voice-typing shapes above (fix `ImeTranslator` only if one fails); `ImeTranslator`'s KDoc no longer says Gboard never composes  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `check-ime-bridge.sh` `INPUT_TYPE=0x80001` + its self-test fixtures; add the voice-key check (content-desc found live)  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 Device: launcher intent → wait for the release idle stop → `installDebug` → `check-ime-bridge.sh` (dry run) + voice key + safe area  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `EditorFlags.INPUT_TYPE` → `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS`; KDoc and `EditorFlagsTest` updated — 0x80001, variation mask 0 asserted
+  - [x] P1.2 `ImeTranslatorTest`: the config-B / voice-typing shapes above (fix `ImeTranslator` only if one fails); `ImeTranslator`'s KDoc no longer says Gboard never composes — 7 new cases, all green with no translator change (21 tests)
+  - [ ] P1.3 `check-ime-bridge.sh` `INPUT_TYPE=0x80001` + its self-test fixtures; add the voice-key check (content-desc found live)  <!-- status: in-progress: pin + fixtures done (self-test 19/0, the old 0x80091 fails and is named); the voice-key check waits for a live dump (P1.4) -->
+  - [ ] P1.4 Device: launcher intent → wait for the release idle stop → `installDebug` → `check-ime-bridge.sh` (dry run) + voice key + safe area  <!-- status: BLOCKED: the operator is using the release app (dictation at 17:54); asked for the phone -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1
-- **Blocked:** none
-- **Unvisited:** none after Phase 1 (then ship → review-quality → finalize; next WBS WP8)
+- **Path:** Feature > Phase 1 > P1.4
+- **Active scope:** P1.3 (voice-key check), P1.4 (device)
+- **Blocked:** P1.4 — the phone is in the operator's hand on the release app; waiting for their OK to switch it to the debug app for ~15 min (release idle stop) + ~3 min of dry-run taps
+- **Unvisited:** verify-auto → verify-self → verify-human → verify-codify; then ship → review-quality → finalize; next WBS WP8
 - **Open discoveries:** none
 
 ## Discoveries
