@@ -23,7 +23,7 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
 
 ## Work Tree
 
-- [ ] Phase 1: Release build on the phone, passive capture running  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: Release build on the phone, passive capture running  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `zsh -lc './gradlew assembleRelease'` exits 0; `scripts/check-release-signing.sh` exits 0 ("signed by the pinned release key"); `scripts/check-manifest-permissions.sh app/build/outputs/apk/release/app-release.apk` exits 0 (allow-list only: no `INTERNET`, no `USE_FINGERPRINT`, `RECORD_AUDIO` present).
   - CLI (state-changing, the test phone): the debug app's HID service is stopped with `am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity -f 0x10008000 --ez hidDisconnect true`, and `adb logcat -d -s 'Companion:*'` shows "HID unregistered and proxy closed" from the debug uid.
@@ -33,10 +33,10 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - CLI (state-changing, host file only): a passive capture streams `adb logcat -s 'Companion:*'` to `probes/m4wp6/run-2026-12-17/companion.log` in the background. `.gitignore` gains `probes/m4wp6/run-*/` and `git check-ignore` confirms the file is ignored. The stream dies if the phone is unplugged; the usage Copy is the robust source.
   **Alignment questions:**
   - none (installing in place and re-adopting the Mac are agent-checked; the day itself is Phase 2)
-  - [ ] P1.1 `assembleRelease` + release-signing + merged-manifest guards  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 Stop the debug HID service; `adb install -r` the release APK (timeout, Play Protect abort); launch; confirm the link is ready and the APK hash matches  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 Safe-area check + the `Companion` tab present in the release UI  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `.gitignore` `probes/m4wp6/run-*/`; start the passive logcat capture in the background  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `assembleRelease` + release-signing + merged-manifest guards — `assembleRelease` exit 0 (25 s); signing "signed by the pinned release key (63b6f0104e02…)"; manifest guard "checked 8 requested permission(s)" OK (`aapt2 dump permissions`: the 7 allow-listed incl. `RECORD_AUDIO`, + AndroidX's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; no `INTERNET`, no `USE_FINGERPRINT`)
+  - [x] P1.2 Stop the debug HID service; `adb install -r` the release APK (timeout, Play Protect abort); launch; confirm the link is ready and the APK hash matches — the debug app had **no process** at start (its service had idle-stopped), so the `hidDisconnect` launch was skipped: starting a cold debug process connects for ~0.5 s first (SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT). `adb install -r` (90 s guard) → `Success`, no Play Protect dialog; lastUpdateTime 2026-12-17 17:34:40, firstInstallTime 2026-12-09 12:52:31 (data kept); installed base.apk SHA-256 ddc5fd14ef051ab5… == built APK. Launch → release uid 10395 `HID connect requested → ready in 1158 ms`, no Pair step; 0 key/text/secret lines; debug pid empty
+  - [x] P1.3 Safe-area check + the `Companion` tab present in the release UI — opened in Keyboard & mouse; `check-ui-safe-area.sh com.claudesk.companion "Keyboard & mouse"` → 17 nodes OK; dump has text="Companion" (the M4 tab), "Connected to the Mac", "Unlock"
+  - [x] P1.4 `.gitignore` `probes/m4wp6/run-*/`; start the passive logcat capture in the background — `git check-ignore` → .gitignore:10; `adb logcat -v threadtime -v uid -s 'Companion:*'` streaming since 17:34:5x into `probes/m4wp6/run-2026-12-17/companion.log` (background task; it ends if the phone is unplugged or adb restarts)
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -64,8 +64,8 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (release build + guards)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** P1.verify-auto
 - **Blocked:** none
 - **Unvisited:** Phase 2 (dogfood day, record, M5 findings)
 - **Open discoveries:** none
