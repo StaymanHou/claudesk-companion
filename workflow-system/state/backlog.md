@@ -316,3 +316,10 @@
 - **Suggested action:** plan it in M5, with Dictate's language picker (English / 中文) and the zh-CN on-device model check. If wanted sooner, a silent probe of zh-CN on-device recognition can run in M4 so M5 starts with the facts.
 - **Priority:** medium
 - **Status:** pending — routed to M5 (operator, 2026-12-17: "M5")
+
+## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
+- **Pointer:** 6 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
+  - 6 MINOR: arch still says Gboard never composes; the IME override's lifetime doc; a mixed-flags test fixture; the voice-key exact match unpinned offline; the tab tap aborts check-ime-bridge's retry loop; check-ime-bridge leaves the debug HID service live.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** the arch line folds into the next arch resync; the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner.

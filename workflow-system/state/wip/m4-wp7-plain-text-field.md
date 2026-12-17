@@ -64,16 +64,48 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
     Test scope: full — last phase → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK" (782 unit tests, 59 suites, 0 failures)
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (ship baseline: the commit before 8032ab2's code, i.e. e228d93^..HEAD app/ + scripts/)
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 0 MAJOR, 6 MINOR backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize; next WBS WP8
+- **Unvisited:** finalize; next WBS WP8
 - **Open discoveries:** none
 
 ## Ship
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `verify-auto.sh` exit 0, 782 unit tests, 0 failures); nothing changed after it.
 - Cleanup: tree clean, no TODOs in the touched files. Local repo, no remote: nothing to push.
 - Phone left with the **debug** app's HID service live (dry run off, after the operator's verify-human typing); the release app (b43c124, pre-WP7) is stopped. WP6 rebuilds and reinstalls release after WP9.
+
+## Code-Quality Review — m4-wp7-plain-text-field
+
+Window 8032ab2^..04aedea. Reviewer: code-quality-reviewer subagent, 2026-12-17.
+
+### Strengths
+- Evidence-driven: the device probe found the second blocker (incognito disables the mic); the translator was left unchanged because the 7 new shape tests passed, only its KDoc was corrected.
+- Pins carry negatives: `EditorFlagsTest` asserts the variation mask and the learning bit; the bridge self-test fails the old visible-password flags (naming them) and the incognito options.
+- `KeyboardBridgeTest` adds consuming-surface coverage (voice partials, auto-correct) beyond `ImeTranslatorTest`.
+- `check-ime-bridge.sh` checks the outcome the operator wanted (the mic key, exact enabled label) and reports both failures before exiting.
+- The correction was propagated to arch, WBS 7.1, CLAUDE.md and probes.md the same session; the accepted cost (Gboard learning typed words) is stated in KDoc and arch.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- (none)
+
+**MINOR**
+- [arch.md:153] still says Gboard never composes under the flags; voice typing now composes. → backlogged
+- [EditorFlags.kt:36-43, CompanionDebugExtras.kt:30-32] the override persists until reset/process death, not "the next session". → backlogged
+- [ImeTranslatorTest.kt:152] `SessionStart(0x80001, 0x11000001)` mixes new and rejected flags. → backlogged
+- [test-check-ime-bridge.sh:51-52] no offline case pins the exact voice-key match; incognito case lacks the "names what it saw" assertion. → backlogged
+- [check-ime-bridge.sh:131-134] the tab `dry_tap` exits 3 before the banner shows, defeating the retry loop. → backlogged
+- [check-ime-bridge.sh:126] the exit trap leaves the debug HID service live (pre-existing; hit twice here). → backlogged
+
+### Assessment
+Small and well built: two constants plus a debug-override accessor, with the risk carried by pinned tests and a device check of the mic key. Debug hooks follow the `CompanionTuning` pattern (set only from src/debug). The only debt is documentation drift and small hardening gaps in the device-check script; none affect correctness. Gboard learning typed words was an explicit operator decision.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

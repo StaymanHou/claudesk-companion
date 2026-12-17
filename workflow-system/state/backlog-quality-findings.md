@@ -622,3 +622,59 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** gather the debug switches into one `internal` debug-hook object whose setters only `src/debug` calls (or a build-config-gated holder), across HidHub and DictationHub at once.
 - **Priority:** low
 
+
+# m4-wp7-plain-text-field — 2026-12-17
+
+## SURFACE-2026-12-17-QUALITY-ARCH-SAYS-GBOARD-NEVER-COMPOSES
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/arch.md:153 (KeyboardMode bridge, `setComposingText` bullet)
+- **Summary:** arch still says "Under the flags below Gboard never composed (WP2)"; under WP7's flags voice typing composes. `ImeTranslator`'s KDoc was fixed, arch wasn't.
+- **Why it matters:** a reader working out how dictation partials are handled gets the wrong answer from arch.
+- **Suggested action:** reword to "flush-on-commit; Gboard's voice typing composes (WP7), so only committed text is sent" (fold into the next arch resync).
+- **Priority:** low
+
+## SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/keyboard/EditorFlags.kt:36-43, app/src/debug/java/com/claudesk/companion/CompanionDebugExtras.kt:30-32
+- **Summary:** The KDocs say the `imeInputType`/`imeOptions` override applies to "the next text input session"; it persists for every session until the process dies or a negative value resets it (`relaunch` keeps the process).
+- **Why it matters:** a forgotten probe override silently changes the debug app's flags (check-ime-bridge would at least name it).
+- **Suggested action:** say "until reset with a negative value or the process restarts".
+- **Priority:** low
+
+## SURFACE-2026-12-17-QUALITY-SESSIONSTART-FIXTURE-MIXED-FLAGS
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** app/src/test/java/com/claudesk/companion/ui/keyboard/ImeTranslatorTest.kt:152
+- **Summary:** `SessionStart(0x80001, 0x11000001)` pairs the new inputType with the old, now-rejected imeOptions.
+- **Why it matters:** harmless to the translator, but reads as a typo against the pinned pair.
+- **Suggested action:** use `EditorFlags.INPUT_TYPE` / `EditorFlags.IME_OPTIONS`.
+- **Priority:** low
+
+## SURFACE-2026-12-17-QUALITY-VOICE-KEY-MATCH-UNPINNED
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** scripts/test-check-ime-bridge.sh:51-52
+- **Summary:** No offline case for the voice-key match; the disabled label starts with the enabled one, so the check relies on `find_node`'s exact match. The incognito fixture also lacks the "names what it saw" assertion its siblings have.
+- **Why it matters:** a future switch to substring matching would let a disabled mic pass silently.
+- **Suggested action:** a one-node dump fixture with the disabled label expecting `--find` exit 1; add the "saw instead" assertion to the incognito case.
+- **Priority:** low
+
+## SURFACE-2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** scripts/check-ime-bridge.sh:131-134
+- **Summary:** The new "Keyboard & mouse" tab tap sits inside the retry loop, but `dry_tap` exits the script with 3 when the dry-run banner isn't seen yet, so a cold start or a blank dump aborts with "another window had focus" instead of retrying.
+- **Why it matters:** misleading exit code; the retry loop is defeated on exactly the case it exists for.
+- **Suggested action:** wait for the banner (as `drive-*` drivers do) before the tab tap, or run the tap in a subshell and retry on 3.
+- **Priority:** low
+
+## SURFACE-2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE
+- **Source:** feature:review-quality (ship 04aedea)
+- **Severity:** MINOR
+- **Location:** scripts/check-ime-bridge.sh:126 (exit trap)
+- **Summary:** The exit trap relaunches the debug app with the dry run off, so its HID service is live afterwards; CLAUDE.md says one HID service at a time. Pre-existing, hit twice in WP7's runbook.
+- **Why it matters:** the next device check (or the release app) inherits a live debug HID service unknowingly.
+- **Suggested action:** end with `--ez hidDisconnect true` (or restore the previous link state) instead of a live relaunch.
+- **Priority:** low
