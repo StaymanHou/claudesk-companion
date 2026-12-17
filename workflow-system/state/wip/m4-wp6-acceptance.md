@@ -1,0 +1,75 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M4 WP6 — Acceptance (a working day from the phone, release build)
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-17
+
+## Problem Statement
+M4's exit criterion is one real working (or conference) day driving Claudesk from the phone: Companion mode's keys and prompts entered by **Dictate**, with no headset or physical keyboard. WP1–WP5 are built and verified, but only in the debug app. The release app on the Pixel is still the build from before WP3, so it has no Companion keys, no dictation and no usage record. WP6 puts the current code (b43c124) on the phone as a release build. It keeps the paired Mac and the stored password: same key, `adb install -r`, no uninstall. Then it tells the operator what to do on the day and what to report. It records the outcome in `probes.md` §M4 acceptance, and turns the button-set findings into a backlog item for M5's WBS. As for M2 and M3, the verdict comes from **dogfood feedback plus passive evidence**: the usage record's Copy text (persisted in DataStore, so it survives the phone being unplugged) and any `Companion` log lines captured while the phone is plugged in. No session is scheduled. No product code is planned, and there is no 3rd-party dependency: the platform `SpeechRecognizer` was probed in WP2 and Bluetooth HID in M1/M2.
+
+## Context
+- Plan: `workflow-system/product/wbs.md` → WP6 (6.1–6.4). Design: `arch.md` → "Milestone 4 design detail".
+- Precedents: `probes.md` §"M2 acceptance (WP6, 2026-12-12)" (release install, debug → release hand-over, a passive capture, go provisional) and `workflow-system/state/archive/m3-wp5-acceptance.md` (same two-phase shape).
+- Guards: `scripts/check-release-signing.sh`, `scripts/check-manifest-permissions.sh <apk>` (the M2–M4 allow-list, no `INTERNET`), `scripts/check-ui-safe-area.sh`.
+- Runtime: `runtimes.md` → `zsh -lc './gradlew assembleRelease'` (timeout 140000).
+- Phone state at start: the Pixel is attached over USB. The debug app's HID service was left **connected** with the dry run off (WP5's verify-human), so stop it first (`--ez hidDisconnect true`). The release app lacks `RECORD_AUDIO`. Its first Dictate tap shows Android's mic dialog, which is the designed flow, so it is **not** pre-granted with `pm grant`.
+- Usage record: `UsageCounts` lives in the release app's own DataStore (`CompanionSettings.usage`). The release app has never had Companion mode, so its counts start at zero. The debug app's counts are separate and don't count. The release build isn't minified, so the `companion key=` / `dictation:` / `text:` lines exist in its logcat.
+- Hygiene: logs and records carry key names and counts only, no dictated text (M4 rule). Nothing is typed on the Mac by the agent. The day's typing is the operator's.
+- Backlog for `/product-finalize` after WP6 (not this WP's scope): SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD (listed twice in `backlog.md`, so dedupe it there), SURFACE-2026-12-16-CLAUDE-MD-OVER-40K, SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN. Related M5 items 6.4 should cite: SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO.
+
+## Work Tree
+
+- [ ] Phase 1: Release build on the phone, passive capture running  <!-- status: NOT-STARTED -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './gradlew assembleRelease'` exits 0; `scripts/check-release-signing.sh` exits 0 ("signed by the pinned release key"); `scripts/check-manifest-permissions.sh app/build/outputs/apk/release/app-release.apk` exits 0 (allow-list only: no `INTERNET`, no `USE_FINGERPRINT`, `RECORD_AUDIO` present).
+  - CLI (state-changing, the test phone): the debug app's HID service is stopped with `am start -n com.claudesk.companion.debug/com.claudesk.companion.MainActivity -f 0x10008000 --ez hidDisconnect true`, and `adb logcat -d -s 'Companion:*'` shows "HID unregistered and proxy closed" from the debug uid.
+  - CLI (state-changing, the test phone): `adb install -r app/build/outputs/apk/release/app-release.apk` (with a timeout; abort naming a Play Protect dialog if one appears) prints `Success`. `dumpsys package com.claudesk.companion` shows `lastUpdateTime` today and the original `firstInstallTime`, so data is kept. The installed `base.apk` pulled from the phone has the built APK's SHA-256.
+  - CLI (state-changing, the test phone): launching the release app (`am start -n com.claudesk.companion/.MainActivity`) logs `connect requested → ready in N ms` or `link ready (Mac-initiated)` from the release uid within 15 s, with no Pair step. The debug app has no running process (`pidof com.claudesk.companion.debug` is empty). Nothing is typed on the Mac: 0 `companion key=` / `text:` / `secret:` lines.
+  - CLI: `scripts/check-ui-safe-area.sh com.claudesk.companion "<the opened mode's label>"` exits 0, and a fresh `uiautomator dump` of the release app (deleted before the dump, keyguard checked) shows a `Companion` mode tab, so the build has the M4 UI. No tap is needed.
+  - CLI (state-changing, host file only): a passive capture streams `adb logcat -s 'Companion:*'` to `probes/m4wp6/run-2026-12-17/companion.log` in the background. `.gitignore` gains `probes/m4wp6/run-*/` and `git check-ignore` confirms the file is ignored. The stream dies if the phone is unplugged; the usage Copy is the robust source.
+  **Alignment questions:**
+  - none (installing in place and re-adopting the Mac are agent-checked; the day itself is Phase 2)
+  - [ ] P1.1 `assembleRelease` + release-signing + merged-manifest guards  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 Stop the debug HID service; `adb install -r` the release APK (timeout, Play Protect abort); launch; confirm the link is ready and the APK hash matches  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 Safe-area check + the `Companion` tab present in the release UI  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 `.gitignore` `probes/m4wp6/run-*/`; start the passive logcat capture in the background  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: The dogfood day, the acceptance record and M5's button-set findings  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: the chat (and `probes.md`) carries the day's instructions (6.2): open the release app ("Claudesk Companion", not "Companion DEBUG") → Companion → first Dictate tap → allow the mic → work the day; afterwards ⋯ → Usage → **Copy** and paste it, plus what was missed or awkward, any moment a keyboard or headset was needed, and notable mishearings.
+  - CLI: `workflow-system/product/probes.md` has a `## M4 acceptance (WP6, <date>)` section with: the release build facts from Phase 1; the day (yes/no, with the moments a keyboard or headset was needed); the usage counts split into used and never touched (from the operator's Copy, or from the capture's `companion key=` counts, labelled with its source); the missed list; dictation notes (recognizer, mishearings proposed for `VocabularyFixups`, counts from the capture's `dictation:` / `text:` lines); and the verdict (go, or go provisional with a backlog item). `bash probes/check-probes.sh` exits 0 (hygiene) and `bash probes/test-check-probes.sh` exits 0.
+  - CLI: `grep -c "companion key=" probes/m4wp6/run-2026-12-17/companion.log` and the `dictation:` / `text: N keys` counts are quoted in the record as passive evidence (or "capture ended at <time>: unplugged" if the stream died). The record contains no dictated text: no capture line beyond key names, counts and states is copied in.
+  - CLI: `workflow-system/state/backlog.md` has a `## SURFACE-<date>-M5-BUTTON-SET-FINDINGS` item (Target level: product:wbs, M5). It lists the keys that earned a place, the never-touched keys, and the candidates (Stage ⇧⌘↵, New workspace ⌘⇧N, hold-to-talk, an Approve key) marked missed / not missed per the operator's report. It cites the two scroll items.
+  - CLI (decision path, if the day hasn't happened by the time the rest is done): a backlog item `SURFACE-<date>-M4-DOGFOOD-DAY-VERDICT` carries the day, and `probes.md` says **M4: go, provisional**, citing it. `wbs.md` WP6 is not marked shipped by this skill (finalize does that).
+  **Alignment questions:**
+  - The working day itself: drive Claudesk from the release app for a real day, with prompts by dictation, then Copy the Usage view and tell me what was missed or awkward. Did the day work without a keyboard or headset?
+  - First Dictate on the release app: the mic dialog appears once, then dictation types into the Prompt panel as it did in the debug app. Still what you want on the release build?
+  - The M5 button-set item as drafted from your report: are the "earned a place" and "missed" lists right?
+  - (decision) If the day hasn't happened when Phase 2 is otherwise ready: close WP6 now as **go, provisional**, with a backlog item carrying the day's verdict (as M2 and M3 did)? Recommended: yes.
+  - [ ] P2.1 Post the day's instructions in chat and put them in `probes.md` §M4 acceptance with the Phase 1 release facts  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings (as a list; adding them to `VocabularyFixups` is a separate task unless trivial and the operator asks)  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 Write the M5 button-set backlog item (6.4)  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 The verdict line (go / go provisional + the backlog item); stop the passive capture  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (release build + guards)
+- **Blocked:** none
+- **Unvisited:** Phase 2 (dogfood day, record, M5 findings)
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->

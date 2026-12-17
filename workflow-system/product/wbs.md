@@ -219,6 +219,3 @@ WP2 (probe: Pixel recognizer, silent TTS files) ──────────�
   - WP6's working day (dogfood) and feedback.
   - Optionally, an OK for `say` aloud if file input fails in WP2.
 - **Nothing in M4 goes to Claudesk**, with one exception: the Prompt-focus fix, which the operator asked for during WP1 (2026-12-15). Claudesk shipped it in v0.11.3. The rest waits for M5's `feature-request` (arch → Forward compatibility).
-
-## Session Handoff — 2026-12-16 18:55
-Handed off. See `workflow-system/state/.session.md` to restore.
