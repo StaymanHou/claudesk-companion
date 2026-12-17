@@ -112,6 +112,82 @@ class ImeTranslatorTest {
         assertNull(t.translate(ImeCall.SessionEnd))
     }
 
+    // --- Plain-text field (M4 WP7): the call shapes M2 WP2 logged under config B (probes.md §M2 WP2) ---
+
+    /** Translates [calls] in order and keeps what would reach the HID layer. */
+    private fun run(vararg calls: ImeCall): List<ImeAction> = calls.mapNotNull { t.translate(it) }
+
+    @Test
+    fun `Gboard's auto-correct is Backspaces then the fixed word, typed once`() {
+        val sent =
+            run(
+                ImeCall.CommitText("t", 1),
+                ImeCall.CommitText("e", 1),
+                ImeCall.CommitText("h", 1),
+                ImeCall.Other("beginBatchEdit"),
+                ImeCall.DeleteSurroundingText(3, 0),
+                ImeCall.Other("commitCorrection", listOf(25)),
+                ImeCall.CommitText("the ", 1),
+                ImeCall.Other("endBatchEdit"),
+            )
+        assertEquals(
+            listOf(
+                ImeAction.Type("t"),
+                ImeAction.Type("e"),
+                ImeAction.Type("h"),
+                keys(Usage.BACKSPACE, Usage.BACKSPACE, Usage.BACKSPACE),
+                ImeAction.Type("the "),
+            ),
+            sent,
+        )
+    }
+
+    @Test
+    fun `a glide commits the word with its leading space`() {
+        assertEquals(listOf(ImeAction.Type(" hello")), run(ImeCall.CommitText(" hello", 1)))
+    }
+
+    @Test
+    fun `Gboard's stray finishComposingText with nothing composing sends nothing`() {
+        assertEquals(emptyList(), run(ImeCall.SessionStart(0x80001, 0x11000001), ImeCall.FinishComposingText))
+    }
+
+    @Test
+    fun `a clipboard paste after finishComposingText types the clip once`() {
+        assertEquals(listOf(ImeAction.Type("clip")), run(ImeCall.FinishComposingText, ImeCall.CommitText("clip", 1)))
+    }
+
+    @Test
+    fun `voice typing's growing partials stay on the phone, the final commit types once`() {
+        val sent =
+            run(
+                ImeCall.SetComposingText("hel", 1),
+                ImeCall.SetComposingText("hello wor", 1),
+                ImeCall.SetComposingText("hello world", 1),
+                ImeCall.CommitText("hello world", 1),
+                ImeCall.FinishComposingText,
+            )
+        assertEquals(listOf(ImeAction.Type("hello world")), sent)
+    }
+
+    @Test
+    fun `voice typing ended by finishComposingText types the words as they stand, once`() {
+        assertEquals(
+            listOf(ImeAction.Type("hi there")),
+            run(
+                ImeCall.SetComposingText("hi", 1),
+                ImeCall.SetComposingText("hi there", 1),
+                ImeCall.FinishComposingText,
+                ImeCall.FinishComposingText,
+            ),
+        )
+    }
+
+    @Test
+    fun `a session that ends mid-partial sends nothing`() {
+        assertEquals(emptyList(), run(ImeCall.SetComposingText("half a sen", 1), ImeCall.SessionEnd, ImeCall.FinishComposingText))
+    }
+
     @Test
     fun `a Type action's toString never shows the text`() {
         assertEquals("Type(len=6)", ImeAction.Type("secret").toString())

@@ -9,9 +9,12 @@ import kotlin.test.assertEquals
  */
 class EditorFlagsTest {
     @Test
-    fun `input type is text, visible password, no suggestions and nothing else`() {
-        // TYPE_CLASS_TEXT 0x1 | TYPE_TEXT_VARIATION_VISIBLE_PASSWORD 0x90 | TYPE_TEXT_FLAG_NO_SUGGESTIONS 0x80000
-        assertEquals(0x80091, EditorFlags.INPUT_TYPE)
+    fun `input type is plain text with no suggestions and nothing else`() {
+        // TYPE_CLASS_TEXT 0x1 | TYPE_TEXT_FLAG_NO_SUGGESTIONS 0x80000 (M4 WP7: no visible-password
+        // variation, so Gboard shows its mic)
+        assertEquals(0x80001, EditorFlags.INPUT_TYPE)
+        val variation = 0xff0 // TYPE_MASK_VARIATION
+        assertEquals(0, EditorFlags.INPUT_TYPE and variation, "no variation (visible password was 0x90)")
         val capsAutoCorrectMultiLine = 0x1000 or 0x2000 or 0x4000 or 0x8000 or 0x20000
         assertEquals(0, EditorFlags.INPUT_TYPE and capsAutoCorrectMultiLine)
     }

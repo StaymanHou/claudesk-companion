@@ -24,7 +24,7 @@
 # 3 aborted: another window had focus.
 set -uo pipefail
 
-INPUT_TYPE=0x80091      # EditorFlags.INPUT_TYPE (pinned by EditorFlagsTest)
+INPUT_TYPE=0x80001      # EditorFlags.INPUT_TYPE (pinned by EditorFlagsTest; plain text since M4 WP7)
 IME_OPTIONS=0x11000001  # EditorFlags.IME_OPTIONS
 GBOARD=com.google.android.inputmethod.latin
 

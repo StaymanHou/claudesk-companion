@@ -23,7 +23,10 @@ sealed interface ImeAction {
  * The bridge's translation (arch → "KeyboardMode: the soft-keyboard bridge", design A), pure:
  * - `commitText(t)` types t;
  * - composing text is sent only when it is committed (`commitText` replaces it, `finishComposingText`
- *   commits it as it stands); Gboard doesn't compose under our flags (WP2), so this is a safety net;
+ *   commits it as it stands), so Gboard's voice typing, whose partials arrive as `setComposingText`,
+ *   types only its finished words (M4 WP7);
+ * - Gboard's auto-correct (plain-text field since M4 WP7) arrives as `deleteSurroundingText(n, 0)` +
+ *   `commitText(fixed)`: n Backspaces, then the fixed word; its `commitCorrection` sends nothing;
  * - `deleteSurroundingText(n, m)` is n Backspaces and m forward Deletes;
  * - a key *down* event for Backspace, Delete, Return, Tab, Esc or an arrow is that key (repeats
  *   included, so a held Backspace keeps deleting); modifier-only events (Shift around a capital) and

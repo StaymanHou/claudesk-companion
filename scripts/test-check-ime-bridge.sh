@@ -37,7 +37,7 @@ out="$("$check" --find "$scratch/ui.xml" $G z)"; expect "find: missing label exi
 
 log() { printf '12-09 13:17:10.536 27550 27550 D Companion: %s\n' "$@" >"$scratch/log.txt"; }
 run_log() { "$check" --check-log "$scratch/log.txt" >"$scratch/out" 2>&1; }
-S="IME session start inputType=0x80091 imeOptions=0x11000001"
+S="IME session start inputType=0x80001 imeOptions=0x11000001"
 D="HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)"
 
 log "$S" 'IME getTextBeforeCursor(600, 1) -> len=0' 'IME commitText(len=1, 1)' "$D" "IME -> updateSelection(0, 0)"
@@ -45,6 +45,9 @@ run_log; expect "log: pinned session start, the redacted commit, then one dry-ru
 log "IME session start inputType=0x4001 imeOptions=0x11000001" 'IME commitText(len=1, 1)' "$D"
 run_log; expect "log: other inputType fails" 1 $?
 grep -q "saw instead: .*inputType=0x4001" "$scratch/out"; expect "log: the failure names what it saw" 0 $?
+log "IME session start inputType=0x80091 imeOptions=0x11000001" 'IME commitText(len=1, 1)' "$D"
+run_log; expect "log: the old visible-password flags (pre M4 WP7) fail" 1 $?
+grep -q "saw instead: .*inputType=0x80091" "$scratch/out"; expect "log: the old-flags failure names them" 0 $?
 log "$S" 'IME setComposingText(len=1, 1)' "$D"
 run_log; expect "log: composing instead of commit fails" 1 $?
 log 'IME commitText(len=1, 1)' "$D" "$S"
@@ -56,7 +59,7 @@ run_log; expect "log: a one-character commit sent as two keys fails" 1 $?
 log "$S" 'IME commitText("a", 1)' 'IME commitText(len=1, 1)' "$D"
 run_log; expect "log: typed text in the log fails" 1 $?
 grep -q "typed text in the log" "$scratch/out"; expect "log: the leak failure says so" 0 $?
-log "IME session start inputType=0x80091 imeOptions=0x11000001 probe=off" 'IME commitText(len=1, 1)' "$D"
+log "IME session start inputType=0x80001 imeOptions=0x11000001 probe=off" 'IME commitText(len=1, 1)' "$D"
 run_log; expect "log: a session start with an extra (WP2 probe) field doesn't match" 1 $?
 "$check" --check-log "$scratch/none.txt" >/dev/null 2>&1; expect "log: unreadable capture exits 2" 2 $?
 "$check" --bogus >/dev/null 2>&1; expect "usage: unknown flag exits 2" 2 $?
