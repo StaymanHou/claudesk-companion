@@ -303,3 +303,16 @@
 - **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
 - **Priority:** medium
 - **Status:** pending
+
+## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
+- **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
+- **Target level:** product:wbs (M5: the network link, unless the operator picks the M4 route below)
+- **Type:** new-work
+- **Summary:** Dictate (and Gboard voice typing in Keyboard & mouse mode, WBS WP7) in Simplified Chinese, beside English.
+- **Why it isn't a small M4 change:**
+  - **Recognizing it on the phone:** likely fine but unverified. `AndroidRecognizer` hard-codes `EN_US`. The on-device recognizer needs a zh-CN model (`checkRecognitionSupport` / `triggerModelDownload`, API 33+), which a silent WP2-style probe can check.
+  - **Typing it on the Mac is the blocker.** Over Bluetooth HID the phone can only press keys. `KeyMapper` covers ASCII + the U.S. Option layer, so a Chinese character is refused and named ("Not sent: …"). The only HID route is the Mac's **Unicode Hex Input** source (hold ⌥, type the code point in hex). It's a Mac-side input-source change that would replace the U.S. Option layer the app relies on, and it's slow per character. Characters outside the BMP need surrogate pairs.
+  - **M5 removes the blocker:** the network link delivers text to Claudesk's Prompt panel directly (M5 `feature-request`: "deliver text to the Prompt panel"), so any Unicode arrives intact.
+- **Suggested action:** plan it in M5, with Dictate's language picker (English / 中文) and the zh-CN on-device model check. If wanted sooner, a silent probe of zh-CN on-device recognition can run in M4 so M5 starts with the facts.
+- **Priority:** medium
+- **Status:** pending — routed to M5 (operator, 2026-12-17: "M5")

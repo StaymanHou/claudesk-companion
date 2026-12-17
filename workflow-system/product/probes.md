@@ -603,6 +603,28 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 **Silent verify-self for WP5:** **yes.** Because WP5 feeds the recognizer through the same pipe, a debug `dictationAudio` extra can replace the mic with one of these files and check segments, partials, fixups and the draft with no sound.
 
+## M4 WP7: Gboard's mic in the "Type here" field (2026-12-17)
+
+**Question:** after dropping the visible-password variation (operator, "Plain text now"), does Gboard offer voice typing in Keyboard & mouse mode?
+
+**Method:** debug app in the dry run, with the new debug extras `--ei imeInputType N --ei imeOptions N` (src/debug). For each flag pair: relaunch, tap "Type here" (banner-gated `dry_tap`), take `uiautomator dump --windows`, and read Gboard's mic key. Gboard 18.6.8, `<pixel>`.
+
+| inputType | imeOptions | Gboard's mic key |
+|---|---|---|
+| `0x80091` (text, visible password, no suggestions; the M2 flags) | `0x11000001` (none, no learning, no extract UI) | "Use voice typing, Voice input not supported here", disabled |
+| `0x80091` | `0x10000001` (learning allowed) | disabled (same label); the number row is present |
+| `0x80001` (plain text, no suggestions) | `0x11000001` | disabled |
+| `0x80001` | `0x10000001` | **"Use voice typing", enabled** |
+| `0x1` (plain text) | `0x11000001` | disabled |
+| `0x1` | `0x10000001` | **enabled** |
+
+**Findings:**
+- **`IME_FLAG_NO_PERSONALIZED_LEARNING` turns the mic off in every field type.** Gboard treats it as incognito.
+- **The visible-password variation turns it off even with learning allowed.** So the mic needs both changes.
+- `TYPE_TEXT_FLAG_NO_SUGGESTIONS` makes no difference to the mic.
+
+**Decision (operator, 2026-12-17): "Drop it, get the mic."** The flags are `0x80001` / `0x10000001`. Gboard may learn typed words in this mode, as in any other app. The Mac password goes through Unlock, not Gboard. `scripts/check-ime-bridge.sh` now also fails if the mic key is missing or disabled.
+
 ## M4 acceptance (WP6, 2026-12-17)
 
 **What was run:** the release build of the M4 code (b43c124) on the `<pixel>`, and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.

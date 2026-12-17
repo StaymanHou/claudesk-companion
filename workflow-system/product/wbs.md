@@ -213,7 +213,7 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **Dependencies:** none
 **Size:** S
 **Tasks:**
-- [ ] 7.1 `EditorFlags.INPUT_TYPE` = `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS` (no visible-password); update the flags' unit test.
+- [ ] 7.1 `EditorFlags.INPUT_TYPE` = `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS` (no visible-password); update the flags' unit test. **Found at build (2026-12-17):** Gboard's mic also needs `IME_FLAG_NO_PERSONALIZED_LEARNING` dropped (incognito), so `IME_OPTIONS` = `0x10000001` (operator: "drop it, get the mic"; `probes.md` §M4 WP7).
 - [ ] 7.2 Check the bridge against the new call shapes: `ImeTranslator` handles `commitCorrection` (ignored; the following `commitText` carries the text), `finishComposingText` with nothing composing, glide's leading-space `commitText`, and voice typing's `setComposingText` → `commitText` (only committed text is sent). Unit tests for each.
 - [ ] 7.3 Device check in the dry run with `probes/m2wp2`-style Gboard taps (debug app, banner-gated): the `session start` line shows the new flags; typed letters and a typo + space produce the expected HID summary. Voice typing itself needs the operator's voice (verify-human).
 

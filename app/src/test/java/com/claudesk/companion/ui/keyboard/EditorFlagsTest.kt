@@ -20,8 +20,16 @@ class EditorFlagsTest {
     }
 
     @Test
-    fun `ime options are no action, no personalised learning, no extract UI`() {
-        // IME_ACTION_NONE 0x1 | IME_FLAG_NO_EXTRACT_UI 0x10000000 | IME_FLAG_NO_PERSONALIZED_LEARNING 0x1000000
-        assertEquals(0x11000001, EditorFlags.IME_OPTIONS)
+    fun `ime options are no action and no extract UI, with learning allowed so Gboard shows its mic`() {
+        // IME_ACTION_NONE 0x1 | IME_FLAG_NO_EXTRACT_UI 0x10000000. No IME_FLAG_NO_PERSONALIZED_LEARNING 0x1000000:
+        // Gboard treats it as incognito and disables voice typing (M4 WP7 device probe).
+        assertEquals(0x10000001, EditorFlags.IME_OPTIONS)
+        assertEquals(0, EditorFlags.IME_OPTIONS and 0x1000000)
+    }
+
+    @Test
+    fun `without a debug override the session reports the pinned flags`() {
+        assertEquals(EditorFlags.INPUT_TYPE, EditorFlags.inputType())
+        assertEquals(EditorFlags.IME_OPTIONS, EditorFlags.imeOptions())
     }
 }

@@ -20,9 +20,9 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
 
 ## Work Tree
 
-- [ ] Phase 1: Plain text field + config-B shapes pinned + device check  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: Plain text field + config-B shapes pinned + device check  <!-- status: in-progress -->
   **Observable outcomes:**
-  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. `EditorFlagsTest` pins `INPUT_TYPE == 0x80001` (TEXT | NO_SUGGESTIONS, no `VARIATION_VISIBLE_PASSWORD`, no `CAP_*`, no `AUTO_CORRECT`) and `IME_OPTIONS == 0x11000001` (unchanged).
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. `EditorFlagsTest` pins `INPUT_TYPE == 0x80001` (TEXT | NO_SUGGESTIONS, no `VARIATION_VISIBLE_PASSWORD`, no `CAP_*`, no `AUTO_CORRECT`) and `IME_OPTIONS == 0x10000001` (none | no extract UI; **revised at build 2026-12-17**: no `NO_PERSONALIZED_LEARNING`, operator "drop it, get the mic").
   - CLI: `ImeTranslatorTest` has cases for the plain-text shapes, each with the HID result asserted:
     - auto-correct `t e h` + `beginBatchEdit`, `deleteSurroundingText(3,0)`, `commitCorrection`, `commitText("the ")`, `endBatchEdit` → `t` `e` `h`, 3× Backspace, `the `;
     - glide `commitText(" hello")` → the text with its leading space;
@@ -33,7 +33,7 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
     - a session end while composing → nothing sent.
   - CLI: `bash scripts/test-check-ime-bridge.sh` exits 0, with the fixture's pinned line now `inputType=0x80001`. An old `0x80091` line fails, and the failure names it.
   - CLI (state-changing, the test phone): the release app's HID service is stopped by its own idle stop after the launcher intent, shown by its stop line in `adb logcat -d -s 'Companion:*'`, before the debug app starts. The debug build of this code is installed (`installDebug`, only if the APK changed, with a timeout).
-  - CLI (state-changing, the test phone; dry run, banner-gated): `scripts/check-ime-bridge.sh com.claudesk.companion.debug` exits 0. The log has `IME session start inputType=0x80001 imeOptions=0x11000001`, a Gboard `a` reaches the HID layer as one dry-run key, and no typed text is in the log.
+  - CLI (state-changing, the test phone; dry run, banner-gated): `scripts/check-ime-bridge.sh com.claudesk.companion.debug` exits 0. The log has `IME session start inputType=0x80001 imeOptions=0x10000001`, a Gboard `a` reaches the HID layer as one dry-run key, and no typed text is in the log.
   - CLI (dry run, banner-gated): a `uiautomator dump --windows` taken while Gboard is up for "Type here" shows Gboard's voice-typing key (its content-desc, found live and recorded) present and enabled. A dump under the old flags (the WP2 record) had it disabled, which is the operator's complaint.
   - CLI: `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"` exits 0.
   **Alignment questions:**
@@ -41,20 +41,21 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
   - Auto-correct and glide are back in this mode (the cost you accepted): type a short shell-like line and a few words with glide. Now that you see it, still what you want?
   - [x] P1.1 `EditorFlags.INPUT_TYPE` → `TYPE_CLASS_TEXT | TYPE_TEXT_FLAG_NO_SUGGESTIONS`; KDoc and `EditorFlagsTest` updated — 0x80001, variation mask 0 asserted
   - [x] P1.2 `ImeTranslatorTest`: the config-B / voice-typing shapes above (fix `ImeTranslator` only if one fails); `ImeTranslator`'s KDoc no longer says Gboard never composes — 7 new cases, all green with no translator change (21 tests)
-  - [ ] P1.3 `check-ime-bridge.sh` `INPUT_TYPE=0x80001` + its self-test fixtures; add the voice-key check (content-desc found live)  <!-- status: in-progress: pin + fixtures done (self-test 19/0, the old 0x80091 fails and is named); the voice-key check waits for a live dump (P1.4) -->
-  - [ ] P1.4 Device: launcher intent → wait for the release idle stop → `installDebug` → `check-ime-bridge.sh` (dry run) + voice key + safe area  <!-- status: BLOCKED: the operator is using the release app (dictation at 17:54); asked for the phone -->
+  - [x] P1.3 `check-ime-bridge.sh` `INPUT_TYPE=0x80001` + its self-test fixtures; add the voice-key check (content-desc found live) — pins `0x80001`/`0x10000001`; fails unless Gboard's exact "Use voice typing" key (enabled) is present; selects the Keyboard & mouse tab if the app reopens in Companion; self-test 20/0 (old visible-password flags and incognito options fail)
+  - [x] P1.4 Device: launcher intent → wait for the release idle stop → `installDebug` → `check-ime-bridge.sh` (dry run) + voice key + safe area — the operator stopped the release service themselves (17:56:46 "HID unregistered and proxy closed"); debug installed (guarded); first run: mic still **disabled** under `0x80001`/`0x11000001` → probe with new debug extras `--ei imeInputType/imeOptions` (probes.md §M4 WP7): `NO_PERSONALIZED_LEARNING` (incognito) disables the mic in every field type, visible-password disables it too → operator chose "drop it, get the mic" → `IME_OPTIONS` `0x10000001`; final `check-ime-bridge.sh` exit 0 (`inputType=0x80001 imeOptions=0x10000001`, one dry-run key, "Use voice typing" enabled); `check-ui-safe-area.sh … "Keyboard & mouse"` 17 nodes OK. ⚠️ check-ime-bridge's exit trap relaunches the debug app with the dry run **off**, so the debug HID service is live afterwards (nothing typed): disconnect it before the release app is used again
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.4
-- **Active scope:** P1.3 (voice-key check), P1.4 (device)
-- **Blocked:** P1.4 — the phone is in the operator's hand on the release app; waiting for their OK to switch it to the debug app for ~15 min (release idle stop) + ~3 min of dry-run taps
-- **Unvisited:** verify-auto → verify-self → verify-human → verify-codify; then ship → review-quality → finalize; next WBS WP8
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** P1.verify-auto
+- **Blocked:** none
+- **Unvisited:** verify-self → verify-human → verify-codify; then ship → review-quality → finalize; next WBS WP8
 - **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+- [FOUND-2026-12-17] P1.4 — the plan assumed dropping visible-password was enough for Gboard's mic; the device probe showed `IME_FLAG_NO_PERSONALIZED_LEARNING` (incognito) also disables it. Operator decided at once (drop it); recorded in probes.md §M4 WP7, arch, WBS 7.1, CLAUDE.md.

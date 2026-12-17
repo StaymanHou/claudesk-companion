@@ -71,8 +71,8 @@ private class HidTextInputNode(
                             // closing the first), so each call gets its own connection.
                             val connection =
                                 HidInputConnection(sink) { sel -> imm.updateSelection(view, sel, sel, -1, -1) }
-                            outAttrs.inputType = EditorFlags.INPUT_TYPE
-                            outAttrs.imeOptions = EditorFlags.IME_OPTIONS
+                            outAttrs.inputType = EditorFlags.inputType()
+                            outAttrs.imeOptions = EditorFlags.imeOptions()
                             outAttrs.initialSelStart = connection.cursor
                             outAttrs.initialSelEnd = connection.cursor
                             outAttrs.initialCapsMode = 0

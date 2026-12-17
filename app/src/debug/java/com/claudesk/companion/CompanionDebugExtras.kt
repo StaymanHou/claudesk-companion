@@ -7,6 +7,7 @@ import com.claudesk.companion.companion.CompanionTuning
 import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.debugprobe.FileSource
 import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.ui.keyboard.EditorFlags
 import java.io.File
 
 /**
@@ -25,6 +26,10 @@ import java.io.File
  *                                    file is refused and logged. Nothing is played aloud.
  *   am start … --ez dictationDropNext true  M4 WP5: the next dry-run text run ends Dropped after half its keys (a
  *                                    link drop mid-segment), **dry run only** (refused, and logged, otherwise).
+ *
+ *   am start … --ei imeInputType N   M4 WP7: the next "Type here" session reports inputType N (negative: the
+ *   am start … --ei imeOptions N     pinned `EditorFlags` value), so a probe can see what Gboard offers (its mic)
+ *                                    under other flags. Logged on the session start line as usual.
  *
  * The operator tries values by feel at verify-human; the chosen one goes into `CompanionTuning`'s default.
  */
@@ -69,6 +74,16 @@ object CompanionDebugExtras {
             CompanionTuning.stripInsetDp = if (dp >= 0) dp else CompanionTuning.DEFAULT_STRIP_INSET_DP
             Log.i(AppInfo.LOG_TAG, "companion stripInsetDp=${CompanionTuning.stripInsetDp}")
         }
+        if (intent.hasExtra(IME_INPUT_TYPE)) {
+            val v = intent.getIntExtra(IME_INPUT_TYPE, -1)
+            EditorFlags.debugInputType = v.takeIf { it >= 0 }
+            Log.i(AppInfo.LOG_TAG, "companion imeInputType=${EditorFlags.inputType().toString(16)}")
+        }
+        if (intent.hasExtra(IME_OPTIONS)) {
+            val v = intent.getIntExtra(IME_OPTIONS, -1)
+            EditorFlags.debugImeOptions = v.takeIf { it >= 0 }
+            Log.i(AppInfo.LOG_TAG, "companion imeOptions=${EditorFlags.imeOptions().toString(16)}")
+        }
         if (intent.hasExtra(TEXT_RUN_DEMO)) {
             val n = intent.getIntExtra(TEXT_RUN_DEMO, 0)
             intent.removeExtra(TEXT_RUN_DEMO)
@@ -104,4 +119,6 @@ object CompanionDebugExtras {
     private const val DICTATION_DROP_NEXT = "dictationDropNext"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
     private const val STRIP_INSET_DP = "stripInsetDp"
+    private const val IME_INPUT_TYPE = "imeInputType"
+    private const val IME_OPTIONS = "imeOptions"
 }

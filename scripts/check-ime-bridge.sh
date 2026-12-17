@@ -25,7 +25,8 @@
 set -uo pipefail
 
 INPUT_TYPE=0x80001      # EditorFlags.INPUT_TYPE (pinned by EditorFlagsTest; plain text since M4 WP7)
-IME_OPTIONS=0x11000001  # EditorFlags.IME_OPTIONS
+IME_OPTIONS=0x10000001  # EditorFlags.IME_OPTIONS (learning allowed since M4 WP7: Gboard's mic needs it)
+VOICE_KEY="Use voice typing"  # Gboard's mic key label when enabled (disabled: "…, Voice input not supported here")
 GBOARD=com.google.android.inputmethod.latin
 
 usage() { sed -n '2,20p' "$0" >&2; exit 2; }
@@ -128,6 +129,10 @@ adb logcat -c </dev/null
 target=""
 for _ in 1 2 3 4 5; do
   dump "$work/app.xml" && target="$(find_node "$work/app.xml" "$pkg" "Type here")" && break
+  # The app reopens in the mode it was last left in (M4): switch to Keyboard & mouse first.
+  if tab="$(find_node "$work/app.xml" "$pkg" "Keyboard & mouse")"; then
+    dry_tap "$pkg" $tab  # taps only while the dry-run banner shows: nothing reaches the Mac
+  fi
   sleep 1
 done
 [[ -n "$target" ]] || { echo "FAIL: 'Type here' not on screen"; exit 1; }
@@ -139,7 +144,13 @@ for _ in 1 2 3 4 5; do
   dump "$work/all.xml" --windows && key="$(find_node "$work/all.xml" "$GBOARD" "a")" && break
 done
 [[ -n "$key" ]] || { echo "FAIL: Gboard did not come up (no 'a' key on screen)"; exit 1; }
+# M4 WP7: Gboard offers its mic (voice typing) in this field. The label is exact only when enabled.
+voice_ok=0
+find_node "$work/all.xml" "$GBOARD" "$VOICE_KEY" >/dev/null && voice_ok=1
 dry_tap "$pkg" $key  # taps only while the dry-run banner shows: nothing reaches the Mac
 sleep 1
 adb logcat -d -s 'Companion:*' </dev/null >"$work/log.txt" 2>/dev/null
-check_log "$work/log.txt"
+rc=0
+check_log "$work/log.txt" || rc=1
+if [[ $voice_ok -eq 1 ]]; then echo "Gboard voice key: '$VOICE_KEY' (enabled)"; else echo "FAIL: Gboard's '$VOICE_KEY' key is missing or disabled"; rc=1; fi
+exit $rc
