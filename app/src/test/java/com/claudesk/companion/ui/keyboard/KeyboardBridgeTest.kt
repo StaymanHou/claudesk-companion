@@ -105,6 +105,35 @@ class KeyboardBridgeTest {
         assertEquals(emptyList(), link.sent)
     }
 
+    // M4 WP7: the plain-text field gives Gboard its mic and auto-correct; both reach the Mac through the same path.
+
+    @Test
+    fun `Gboard voice typing types only the finished words, once`() {
+        ic.setComposingText("h", 1)
+        ic.setComposingText("hi yo", 1)
+        ic.setComposingText("hi you", 1)
+        assertEquals(emptyList(), link.sent, "partials stay on the phone")
+        ic.commitText("hi you", 1)
+        ic.finishComposingText()
+        val expected: List<HidItem> = "hi you".map { if (it == ' ') key(Usage.SPACE) else key(Usage.letter(it)) }
+        assertEquals(expected, link.sent)
+    }
+
+    @Test
+    fun `Gboard's auto-correct reaches the Mac as Backspaces then the fixed word`() {
+        "teh".forEach { ic.commitText(it.toString(), 1) }
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(3, 0)
+        ic.commitCorrection(null)
+        ic.commitText("the ", 1)
+        ic.endBatchEdit()
+        val expected: List<HidItem> =
+            "teh".map { key(Usage.letter(it)) } +
+                List(3) { key(Usage.BACKSPACE) } +
+                "the".map { key(Usage.letter(it)) } + key(Usage.SPACE)
+        assertEquals(expected, link.sent)
+    }
+
     @Test
     fun `the typed text appears in no log line and not in the debug screen's line`() {
         ic.commitText("hunter2", 1)

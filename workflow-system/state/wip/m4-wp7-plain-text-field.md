@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP7 — Keyboard & mouse: the plain text field (Gboard's mic)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -20,7 +20,7 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
 
 ## Work Tree
 
-- [ ] Phase 1: Plain text field + config-B shapes pinned + device check  <!-- status: in-progress -->
+- [x] Phase 1: Plain text field + config-B shapes pinned + device check
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. `EditorFlagsTest` pins `INPUT_TYPE == 0x80001` (TEXT | NO_SUGGESTIONS, no `VARIATION_VISIBLE_PASSWORD`, no `CAP_*`, no `AUTO_CORRECT`) and `IME_OPTIONS == 0x10000001` (none | no extract UI; **revised at build 2026-12-17**: no `NO_PERSONALIZED_LEARNING`, operator "drop it, get the mic").
   - CLI: `ImeTranslatorTest` has cases for the plain-text shapes, each with the HID result asserted:
@@ -57,16 +57,17 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
     - [x] safe area — evidence: `check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"` 17 nodes OK
     - [x] align: voice typing on the Mac — evidence: mic key live; partial-stays-on-phone tests green; nothing typed on the Mac by the agent
     - [x] align: auto-correct + glide back — evidence: the two unit tests; probes.md §M2 WP2 config B (auto-correct, glide, no number row, long-press digits)
-  - [ ] verify-human  <!-- status: in-progress -->
-    - [ ] P1.verify-human.1 Voice typing in Keyboard & mouse mode on your Mac (debug app "Companion DEBUG", link live): Type here → Gboard mic → speak; arrives as said, finished words once? (kind a)  <!-- status: NOT-STARTED -->
-    - [ ] P1.verify-human.2 Auto-correct + glide back (accepted cost): try a shell-like line and some glide; still what you want? (kind a)  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human (operator, 2026-12-17: "both good")
+    - [ ] P1.verify-human.1 Voice typing in Keyboard & mouse mode on your Mac (debug app "Companion DEBUG", link live): Type here → Gboard mic → speak; arrives as said, finished words once? (kind a) — "good"
+    - [ ] P1.verify-human.2 Auto-correct + glide back (accepted cost): try a shell-like line and some glide; still what you want? (kind a) — "good"
+  - [x] verify-codify — consuming-surface coverage added: `KeyboardBridgeTest` (HidInputConnection → HidImeSink → ImeTranslator → HidHub → link) gains "Gboard voice typing types only the finished words, once" and "Gboard's auto-correct reaches the Mac as Backspaces then the fixed word" (16/0). Already covered: `ImeTranslatorTest` (7 shapes), `EditorFlagsTest` (flags), `check-ime-bridge.sh` + self-test (device session flags, one dry-run key, Gboard's mic key enabled).
+    Test scope: full — last phase → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK" (782 unit tests, 59 suites, 0 failures)
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** P1.verify-human.1–2 (awaiting the operator)
+- **Path:** Feature > ship
+- **Active scope:** ship
 - **Blocked:** none
-- **Unvisited:** verify-self → verify-human → verify-codify; then ship → review-quality → finalize; next WBS WP8
+- **Unvisited:** ship → review-quality → finalize; next WBS WP8
 - **Open discoveries:** none
 
 ## Discoveries
