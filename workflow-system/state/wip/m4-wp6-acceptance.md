@@ -69,14 +69,29 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [ ] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings (as a list; adding them to `VocabularyFixups` is a separate task unless trivial and the operator asks)  <!-- status: BLOCKED: depends on the operator's dogfood day (P2.verify-human); the provisional path hands it to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT -->
   - [x] P2.3 Write the M5 button-set backlog item (6.4) — SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS, seeded (key set, scroll items, the four candidates); the used/never-touched/missed lists are pending the day
   - [ ] P2.4 The verdict line (go / go provisional + the backlog item); stop the passive capture  <!-- status: in-progress: provisional path drafted (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT; probes.md verdict pointer), awaiting the operator's (decision) at verify-human; the capture keeps running for the day -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-auto — evidence (docs only: probes.md, backlog.md, this WIP):
+    - `bash probes/check-probes.sh` → exit 0, "checked 9 runtime names against probes.md + probes/ OK" (hygiene)
+    - `grep -c '^## M4 acceptance' probes.md` → 1; the two new SURFACE headings → 2 (unique)
+    - the Mac's LocalHostName in backlog.md / this WIP → 0 (hygiene outside check-probes' scope)
+  - [x] verify-self (subagent, read-only; nothing sent to the phone or Mac). No integration boundary: docs only.
+    - [x] the day's instructions in probes.md — evidence: §M4 acceptance "The day (instructions given to the operator)" steps 1–4 (release app by name, mic once, the day, ⋯ → Usage → Copy + missed/awkward/keyboard-or-headset/mishearings); the chat copy goes out with verify-human
+    - [x] §M4 acceptance slots + release facts — evidence: all slots present, day-dependent ones "pending"; SHA-256 ddc5fd14… installed == built; dumpsys 17:34:40 / 2026-12-09; capture has "ready in 1158 ms"; aapt2 7 allow-listed + AndroidX receiver perm; `git diff --stat b43c124 HEAD -- app/` empty; "no Companion before" holds (last release install 2026-12-13, Companion shipped 2026-12-16); `bash probes/check-probes.sh` OK. test-check-probes deferred to codify
+    - [ ] capture counts quoted in the record  <!-- status: UNVERIFIED: undrivable — the operator's dogfood day hasn't happened; now: capture alive (pid 5708), gitignored, 12 HID/state lines, companion key=/dictation:/text: 0/0/0; the record copies in no capture lines -->
+    - [x] M5 button-set item — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS, target product:wbs (M5), the four candidates, cites both scroll items (present); key set matches `CompanionKeys.kt` (29 keys) + `UsageNames`; used/missed pending the day
+    - [x] decision path drafted — evidence: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT lists what to collect; probes.md verdict line cites it (go, provisional as the path, pending the decision); wbs.md WP6 not marked shipped
+    - [x] align: the working day — evidence: release pid 10046 live, debug none; capture's last line "HID state Connected" 17:35:02; no companion/dictation lines yet
+    - [x] align: first Dictate on release — evidence: `dumpsys package` → RECORD_AUDIO granted=false, so the first tap shows the dialog
+    - [x] align: M5 item as drafted — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS ("Known so far" / "Pending from the day")
+    - [x] align: (decision) close as go, provisional — evidence: backlog.md SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT + probes.md verdict line
+  - [ ] verify-human  <!-- status: in-progress -->
+    - [ ] P2.verify-human.1 The working day from the release app (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.2 The M5 button-set item as drafted: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: NOT-STARTED -->
+    - [ ] P2.verify-human.3 (decision) Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** P2.verify-auto (P2.2 blocked on the day; P2.4 awaits the decision)
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** P2.verify-human.1–3 (awaiting the operator) (P2.2 blocked on the day; P2.4 awaits the decision)
 - **Blocked:** P2.2 — the operator's dogfood day
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none
