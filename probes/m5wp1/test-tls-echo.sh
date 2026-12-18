@@ -4,7 +4,8 @@
 #  2. a client with no certificate is refused (no echo);
 #  3. a client with a certificate that isn't pinned is refused;
 #  4. the pinned client gets {"ok":true} back;
-#  5. while it runs, the listener is on 127.0.0.1 only, never `*:`.
+#  5. while it runs, the listener is on 127.0.0.1 only, never `*:`;
+#  6. no connection's fd is left open after it ends (the listener's TCP fds are its listening socket only).
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -57,6 +58,14 @@ out="$(client -cert "$tmp/stranger.pem" -key "$tmp/stranger.key")"
 grep -F '"ok":true' >/dev/null <<<"$out" && bad "an unpinned certificate was echoed" || ok "unpinned certificate: refused"
 out="$(client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key")"
 grep -F '"ok":true' >/dev/null <<<"$out" && ok "pinned certificate: echoed" || bad "the pinned certificate got no echo"
+
+# 6. No fd left behind: after 5 more pinned connections, the listener holds its listening socket only (the
+#    makefile used to keep each connection's socket open until the next one).
+for _ in 1 2 3 4 5; do client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key" >/dev/null; done
+sleep 0.5
+tcp="$(lsof -nP -a -p "$pid" -iTCP 2>/dev/null | awk 'NR>1' || true)"
+ntcp="$(grep -c . <<<"$tcp" || true)"
+[[ "$ntcp" == 1 ]] && grep -F '(LISTEN)' >/dev/null <<<"$tcp" && ok "no connection fd left open (TCP fds: $ntcp)" || bad "connection fds left open: $ntcp"
 
 sleep 0.3
 if grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}' >/dev/null <"$tmp/server.out"; then bad "the listener printed an address"; else ok "listener output carries no address"; fi

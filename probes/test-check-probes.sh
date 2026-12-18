@@ -228,6 +228,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m5wp1/test-tls-echo.sh" >/dev/null; expect "m5wp1: test-tls-echo.sh passes (no wildcard bind, mutual TLS with a pinned client certificate, no address printed)" 0 $?
 "$here/m5wp1/test-score-cer.sh" >/dev/null; expect "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)" 0 $?
 "$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)" 0 $?
+"$here/test-lib-link-hygiene.sh" >/dev/null; expect "lib-link-hygiene: test-lib-link-hygiene.sh passes (missing/empty files fail, IPv4/IPv6/.local/64-hex leaks fail, clock times pass)" 0 $?
 "$here/m5wp1/test-manifest-sources.sh" >/dev/null; expect "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
@@ -247,6 +248,8 @@ fresh; sed -i '' 's/\*\*`cmn-Hans-CN`\*\*/**`zh-CN`**/' "$scratch/workflow-syste
 run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 Mandarin tag reverted to zh-CN caught" 1 $?
 fresh; sed -i '' "s/\*\*The tailnet leg doesn't\*\*/The tailnet leg also does/" "$scratch/workflow-system/product/probes.md"
 run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 tailnet-permission verdict dropped caught" 1 $?
+fresh; sed -i '' 's/Bonjour first; if it finds nothing/Discovery; if it finds nothing/' "$scratch/workflow-system/product/probes.md"
+run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 operator's Wi-Fi address order (Bonjour first) dropped caught" 1 $?
 
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/../scripts/check-release-signing.sh"

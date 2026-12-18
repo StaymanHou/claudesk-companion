@@ -30,9 +30,11 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 343s (2026-12-18), all guard self-tests (93), after the M21 reply fold (arch/CLAUDE.md reworded).
-- **Use timeout:** 575000
+- **Last:** 400s (2026-12-18), all guard self-tests (95), M5 WP3 Phase 1 verify-self.
+- **Use timeout:** 600000
 - **History:**
+  - 400s — 2026-12-18 (M5 WP3 P1 verify-self, 95 cases)
+  - 374s — 2026-12-18 (M5 WP3 P1 build, 95 cases)
   - 343s — 2026-12-18 (M21 reply fold, 93 cases)
   - 316s — 2026-12-18 (M5 WP1 P5 codify, 93 cases)
   - 318s — 2026-12-18 (M5 WP1 P5 verify-self, 89 cases)

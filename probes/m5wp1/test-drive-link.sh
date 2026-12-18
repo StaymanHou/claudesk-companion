@@ -9,8 +9,14 @@
 #   6. `scanner` mode: available → exit 0, missing → installed → exit 0, failed → 1; no listener, no grant change;
 #   7. `discover` mode: granted finds + connects (leg=bonjour) → exit 0, the denied run finds nothing; with no
 #      granted connect, no denied run; the dns-sd advertisement is gone after the run;
-#   8. `tailnet` with MOBILE_DATA=off: data off for the run, back on at exit (only if it was on);
-#   9. `scan` mode: the probe's payload length matches → exit 0, a mismatch → exit 1.
+#   8. `tailnet` with MOBILE_DATA=off: data off for the run, back on at exit unless it was exactly 0 (an unknown
+#      reading, empty or `null`, restores on);
+#   9. `scan` mode: the probe's payload length matches → exit 0, a mismatch → exit 1;
+#  10. the saved probe.log keeps the run's lines by run id: a phone clock far behind the Mac's loses nothing;
+#  11. an empty listener check (no socket found) fails the hygiene check (exit 6), never passes vacuously;
+#  12. an IPv6 literal or a .local name in a probe line fails the hygiene check (exit 6);
+#  13. the positive control is per key store: granted-TEE failing skips denied-TEE (not read as a block) while
+#      denied-StrongBox still runs; exit 1.
 # Exit 0 = all cases pass.
 set -uo pipefail
 
@@ -33,7 +39,7 @@ STUB
 cat >"$d/bin/adb" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$STUB_DIR/calls"
-T=9999999999999
+T="${STUB_T:-9999999999999}"
 [[ "$1" == shell ]] || exit 0
 shift
 case "$*" in
@@ -45,7 +51,7 @@ case "$*" in
   "pm grant"*) echo true >"$STUB_DIR/grant" ;;
   "pm revoke"*) echo false >"$STUB_DIR/grant" ;;
   date*) echo "12-18 10:00:00.000000" ;;
-  "settings get global mobile_data") echo "${STUB_DATA:-1}" ;;
+  "settings get global mobile_data") echo "${STUB_DATA-1}" ;;
   "svc data"*) ;;
   "run-as "*" cat files/probe.log") cat "$STUB_DIR/plog" 2>/dev/null ;;
   "run-as "*" cat files/link-probe-"*) cat "$STUB_DIR/phone.pem" ;;
@@ -93,9 +99,13 @@ case "$*" in
       connect)
         g="$(cat "$STUB_DIR/grant")"; perm=denied; [[ "$g" == true ]] && perm=granted
         ok=false; [[ "$STUB_MODE" != nocontrol && "$perm" == granted ]] && ok=true
+        [[ "$STUB_MODE" == teefail && "$ks" == tee ]] && ok=false
         c=0
         for ((i = 1; i <= n; i++)); do
-          extra=""; [[ "$STUB_MODE" == leak && $i == 1 ]] && extra=" host=10.1.2.3"
+          extra=""
+          if [[ $i == 1 ]]; then
+            case "$STUB_MODE" in leak) extra=" host=10.1.2.3" ;; leak6) extra=" host=fe80::1" ;; leaklocal) extra=" srv=some-host.local" ;; esac
+          fi
           echo "$T PROBE connect run=$run leg=$leg perm=$perm net=wifi ks=$ks i=$i ok=$ok phase=done tcp_ms=1 tls_ms=2 rtt_ms=3 err=null errno=null$extra" >>"$STUB_DIR/plog"
           [[ "$ok" == true ]] && c=$((c + 1))
         done
@@ -115,7 +125,13 @@ cat >"$d/bin/swift" <<'STUB'
 cat >/dev/null
 printf 'png' >"$3"
 STUB
-chmod +x "$d/bin/adb" "$d/bin/ipconfig" "$d/bin/dns-sd" "$d/bin/swift"
+# lsof passes through, unless STUB_LSOF=empty (the listener check then finds no socket).
+cat >"$d/bin/lsof" <<'STUB'
+#!/usr/bin/env bash
+[[ "${STUB_LSOF:-}" == empty ]] && exit 1
+exec /usr/sbin/lsof "$@"
+STUB
+chmod +x "$d/bin/adb" "$d/bin/ipconfig" "$d/bin/dns-sd" "$d/bin/swift" "$d/bin/lsof"
 cp "$d/phone.pem" "$d/phone.pem.src"
 
 srun() { # <stub mode> → exit code of `drive-link.sh scanner`; output in $d/out
@@ -206,12 +222,41 @@ off="$(grep -n 'svc data disable' "$d/calls" | head -1 | cut -d: -f1)"; on="$(gr
 [[ $rc == 0 && -n "$off" && -n "$on" && "$on" -gt "$off" ]]; expect "MOBILE_DATA=off: data off for the run, back on at exit" $?
 mrun tailnet ok MOBILE_DATA=off STUB_DATA=0
 if grep -F 'svc data enable' "$d/calls" >/dev/null; then false; else true; fi; expect "MOBILE_DATA=off with data already off: not turned on at exit" $?
+for unk in "" null; do
+  mrun tailnet ok MOBILE_DATA=off STUB_DATA="$unk"; rc=$?
+  off="$(grep -n 'svc data disable' "$d/calls" | head -1 | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
+  [[ $rc == 0 && -n "$off" && -n "$on" && "$on" -gt "$off" ]] && grep -F 'was unknown, restoring on' "$d/out" >/dev/null
+  expect "MOBILE_DATA=off with an unknown saved state ('$unk'): restored on at exit" $?
+done
 
 # 9. Scan mode.
 mrun scan ok; rc=$?
 [[ $rc == 0 && -f "$d/out-dir/qr.png" ]] && grep -F 'payload length matches' "$d/out" >/dev/null; expect "scan: QR written, length matches → exit 0 (got $rc)" $?
 mrun scan ok STUB_SCANLEN=10; rc=$?
 [[ $rc == 1 ]]; expect "scan: length mismatch → exit 1 (got $rc)" $?
+
+# 10. A phone clock far behind the Mac's: the run's lines are kept by run id.
+mrun wifi ok STUB_T=1; rc=$?
+n="$(grep -c '^leg=wifi' "$d/out-dir/summary.txt" 2>/dev/null || true)"
+[[ $rc == 0 && "$n" == 4 ]]; expect "phone clock behind the Mac's: probe.log still has the run (4 cells, got $n; exit $rc)" $?
+
+# 11. The listener check found nothing: a failure, not a vacuous pass.
+mrun wifi ok STUB_LSOF=empty; rc=$?
+[[ $rc == 6 ]] && grep -F "didn't find exactly one socket" "$d/out" >/dev/null; expect "empty listener check → exit 6 (got $rc)" $?
+
+# 12. IPv6 and .local leaks.
+mrun wifi leak6; rc=$?
+[[ $rc == 6 ]] && grep -F '(ipv6)' "$d/out" >/dev/null; expect "an IPv6 literal in probe.log → exit 6 (got $rc)" $?
+mrun wifi leaklocal; rc=$?
+[[ $rc == 6 ]] && grep -F '(local)' "$d/out" >/dev/null; expect "a .local name in probe.log → exit 6 (got $rc)" $?
+if grep -F -e 'fe80::1' -e 'some-host.local' "$d/out" >/dev/null; then false; else true; fi; expect "the hygiene report doesn't print the IPv6/.local match" $?
+
+# 13. Per-store positive control.
+mrun wifi teefail; rc=$?
+dtee="$(grep -c 'PROBE intent run=[0-9]*-wifi-denied-tee' "$d/plog" || true)"
+dsb="$(grep -c 'PROBE intent run=[0-9]*-wifi-denied-strongbox' "$d/plog" || true)"
+[[ $rc == 1 && "$dtee" == 0 && "$dsb" -ge 1 ]] && grep -F 'SKIP: denied:tee' "$d/out" >/dev/null
+expect "granted-TEE failed: denied-TEE skipped, denied-StrongBox run, exit 1 (rc $rc, tee $dtee, sb $dsb)" $?
 
 restore_stamp
 echo "test-drive-link: $pass passed, $failn failed"

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP3 — a stand-in Claudesk listener (`probes/m5wp3/fake-claudesk.py`)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -20,7 +20,7 @@ WP4–WP8 build the phone's half of the Claudesk link before Claudesk's M21 list
 
 ## Work Tree
 
-- [ ] Phase 1: WP1 driver + listener robustness pass (WBS 3.0)  <!-- status: in-progress -->
+- [x] Phase 1: WP1 driver + listener robustness pass (WBS 3.0)
   **Observable outcomes:**
   - CLI: `bash probes/m5wp1/test-drive-link.sh` exits 0 with new cases passing: (a) `MOBILE_DATA=off` with an unknown saved state (`STUB_DATA=` empty, and `null`) ends with mobile data **enabled** (`svc data enable` in the stub's call log), and with saved `0` it stays off; (b) the saved `probe.log` is filtered by the run-id prefix: a stub phone clock 5 min behind the Mac still keeps the run's lines; (c) an empty `listen-check.txt` → exit 6, a missing `probe.log` → exit 6; (d) an IPv6 literal (`fe80::1`) or a `<name>.local` in a log → exit 6; (e) a granted-StrongBox pass + a failed granted-TEE leaves denied-TEE's failure **not** counted as a block (per-store control).
   - CLI: `bash probes/m5wp1/test-tls-echo.sh` exits 0, plus a new case: after 5 sequential pinned connections the listener's open fd count (`lsof -p <pid>`, TCP) returns to the listening socket only.
@@ -30,16 +30,30 @@ WP4–WP8 build the phone's half of the Claudesk link before Claudesk's M21 list
   - CLI (state-changing, phone: the probe app comes to the front, `ACCESS_LOCAL_NETWORK` toggled and restored; only if the phone isn't in use — check the front app and recent `Companion` dictation lines first, ask if it is): `bash probes/m5wp1/drive-link.sh wifi probes/m5wp1/run-<date>-p1` exits 0, `hygiene: clean`, `summary.txt` shows 4 cells.
   **Alignment questions:**
   - none
-  - [ ] P1.1 `drive-link.sh`: `MOBILE_DATA=off` restores to **on** unless the saved state was exactly `0` (unknown → on, printed as "was unknown, restoring on"); run-id log filter in place of the Mac-clock `since`; non-vacuous hygiene (exactly one `LISTEN one-address` line required, a missing/empty log is a failure); per-key-store positive control; `front()` via `grep -m1 -oE` (also in `probes/m4wp2/run-probe.sh`)  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 One shared hygiene helper `probes/lib-link-hygiene.sh` (`link_hygiene <file>…`: dotted IPv4, IPv6 literals, `*.local` names, 64-hex fingerprints; a missing or empty file fails), used by `drive-link.sh` now and by WP3+ drivers later; its own cases in `test-drive-link.sh` (or a small `probes/test-lib-link-hygiene.sh`, wired into `test-check-probes.sh`)  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `tls-echo.py`: `with s.makefile("rwb") as f:`; the fd case in `test-tls-echo.sh`  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `test-check-probes.sh`: the "Bonjour first" mutation case for `m5wp1-p5`; `test-drive-link.sh`: cases (a)–(e)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `drive-link.sh`: `MOBILE_DATA=off` restores to **on** unless the saved state was exactly `0` (unknown → on, printed as "was unknown, restoring on"); run-id log filter in place of the Mac-clock `since`; non-vacuous hygiene (exactly one `LISTEN one-address` line required, a missing/empty log is a failure); per-key-store positive control; `front()` via `grep -m1 -oE` (also in `probes/m4wp2/run-probe.sh`)
+  - [x] P1.2 One shared hygiene helper `probes/lib-link-hygiene.sh` (`link_hygiene <file>…`: dotted IPv4, IPv6 literals, `*.local` names, 64-hex fingerprints; a missing or empty file fails), used by `drive-link.sh` now and by WP3+ drivers later; its own cases in `test-drive-link.sh` (or a small `probes/test-lib-link-hygiene.sh`, wired into `test-check-probes.sh`)
+  - [x] P1.3 `tls-echo.py`: `with s.makefile("rwb") as f:`; the fd case in `test-tls-echo.sh`
+  - [x] P1.4 `test-check-probes.sh`: the "Bonjour first" mutation case for `m5wp1-p5`; `test-drive-link.sh`: cases (a)–(e)
+  - [x] verify-auto
+    — evidence: `bash -n` on the 7 edited/new scripts → 0 each; `python3 -m py_compile probes/m5wp1/tls-echo.py` → 0
+    — evidence: `shellcheck -S warning probes/m5wp1/drive-link.sh probes/lib-link-hygiene.sh probes/test-lib-link-hygiene.sh` → 0 (after adding `# shellcheck shell=bash` to the sourced helper; SC2148 was the only finding)
+    — evidence: `grep -nE '\| *head' probes/m5wp1/drive-link.sh probes/m4wp2/run-probe.sh` → no match (exit 1)
+    — evidence: `bash probes/test-lib-link-hygiene.sh` → 18 passed, 0 failed (re-run after the directive)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK" (permission guard OK; input-safety pins: 10 input-sending scripts, 8 HID-button scripts, OK)
+    — evidence (build, kept for the digest): `bash probes/m5wp1/test-drive-link.sh` → 34 passed (7 new cases fail on the pre-fix driver); `bash probes/m5wp1/test-tls-echo.sh` → PASS (the fd case fails on the pre-fix listener: 2 fds); `bash probes/test-check-probes.sh` → 95 passed, 374 s
+  - [x] verify-self  (subagent `feature-verify-self-runner`, 6/6 PASS)
+    - [x] test-drive-link new cases (a)–(e) — evidence: `bash probes/m5wp1/test-drive-link.sh` → 0, "34 passed, 0 failed" (unknown saved state '' and 'null' restored on; saved 0 stays off; clock far behind → 4 cells kept; empty listener check → 6; IPv6 → 6; .local → 6, match not printed; granted-TEE failed → denied-TEE skipped, denied-StrongBox run, exit 1); `bash probes/test-lib-link-hygiene.sh` → 0, 18 passed (missing/empty files fail)
+    - [x] tls-echo fd case — evidence: `bash probes/m5wp1/test-tls-echo.sh` → 0, "no connection fd left open (TCP fds: 1)"
+    - [x] no `| head` in the drivers — evidence: `grep -nE '\| *head' probes/m5wp1/drive-link.sh probes/m4wp2/run-probe.sh` → exit 1, no output
+    - [x] Bonjour-first mutation — evidence: `bash probes/test-check-probes.sh` → 0, "95 passed, 0 failed" (400 s), "m5wp1-p5 operator's Wi-Fi address order (Bonjour first) dropped caught"
+    - [x] gate — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"
+    - [x] real phone run (the consuming surface) — evidence: phone idle on the launcher, unlocked, no Companion lines before; `bash probes/m5wp1/drive-link.sh wifi probes/m5wp1/run-2026-12-18-p1` → 0, "LISTEN one-address", "hygiene: clean", summary 4 cells (granted StrongBox 5/5, granted TEE 5/5, denied 0/5 each by TCP timeout); afterwards launcher in front, `ACCESS_LOCAL_NETWORK` back to granted=false
+  - [x] verify-human — zero admissible leaves (F11); digest printed, advanced per drive_mode=autopilot
+  - [x] verify-codify — no new tests: every verified behaviour is pinned by tests written in build and run by `probes/test-check-probes.sh` (test-drive-link cases 8/10–13 incl. the consuming surface `drive-link.sh` end to end against stub adb + the real listener; test-lib-link-hygiene (new, wired in); test-tls-echo case 6; the m5wp1-p5 "Bonjour first" mutation)
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 400s); the full suite also ran at verify-self (95/95)
+    — evidence: test-drive-link 34/0, test-tls-echo PASS, test-lib-link-hygiene 18/0, `check-probes.sh --complete m5wp1-p5` OK
 
-- [ ] Phase 2: the stand-in speaks protocol v1 as adopted: core, timelines, limits, faults (WBS 3.1, 3.3, 3.4)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 2: the stand-in speaks protocol v1 as adopted: core, timelines, limits, faults (WBS 3.1, 3.3, 3.4)  <!-- status: in-progress -->
   **Observable outcomes** (all on 127.0.0.1 with `link-client.py`, no phone, no Mac input):
   - CLI: `python3 -I probes/m5wp3/fake-claudesk.py --bind <b> …` exits 2 and listens on nothing for `0.0.0.0`, `::`, `""`, `*` and a hostname; `--port` missing → exit 2.
   - CLI: a client with no certificate, an RSA certificate, or an unpinned P-256 certificate fails the handshake (no `hello` received); a TLS 1.2-only client fails too. The stand-in logs `conn refused reason=…` with no address.
@@ -86,12 +100,13 @@ WP4–WP8 build the phone's half of the Claudesk link before Claudesk's M21 list
 - `ping`/`pong` carry no fields; the stand-in answers a phone `ping` and sends its own every 10 s.
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (first task)
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1
 - **Blocked:** none
-- **Unvisited:** Phase 2, Phase 3
+- **Unvisited:** Phase 3
 - **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+- [NOTE-2026-12-18] Phase 1 build — outcome (c)'s "missing probe.log → exit 6" is pinned at the helper level (`probes/test-lib-link-hygiene.sh`: missing and empty files fail) rather than through the driver, whose run can't reach the hygiene step without a probe.log. The driver-level case is the empty listener check (`test-drive-link.sh` case 11). All 8 new cases (7 driver + the fd case) were run against the pre-fix code and fail there.

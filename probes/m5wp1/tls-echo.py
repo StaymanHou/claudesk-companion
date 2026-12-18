@@ -124,13 +124,13 @@ def main():
                 print(f"conn refused reason=not_pinned refused={refused}", flush=True)
                 continue
             accepted += 1
-            f = s.makefile("rwb")
             n = 0
-            for line in f:
-                n += 1
-                echoed += 1
-                f.write(b'{"ok":true}\n')
-                f.flush()
+            with s.makefile("rwb") as f:  # closed with the socket: no fd left behind per connection
+                for line in f:
+                    n += 1
+                    echoed += 1
+                    f.write(b'{"ok":true}\n')
+                    f.flush()
             print(f"conn ok lines={n} accepted={accepted} echoed={echoed}", flush=True)
         except (ssl.SSLError, OSError) as e:
             reason = getattr(e, "reason", None) or e.__class__.__name__

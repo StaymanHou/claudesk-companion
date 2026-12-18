@@ -10,14 +10,16 @@
 #                                                   # then denied
 #   bash probes/m5wp1/drive-link.sh scan <out>      # OPERATOR: writes <out>/qr.png (a dummy payload), opens the phone's
 #                                                   # scanner and waits SCAN_WAIT (180 s) for the operator to scan it
-#     env (tailnet): MOBILE_DATA=off turns the phone's mobile data off for the run (`svc data`), restored on exit
+#     env (tailnet): MOBILE_DATA=off turns the phone's mobile data off for the run (`svc data`); at exit it is turned
+#                    back on unless it was exactly 0 before (an unknown reading, e.g. empty or null, restores on)
 #     env: N=5 (connects per cell), TIMEOUT_MS=5000, CELLS="granted:strongbox granted:tee denied:strongbox denied:tee"
 #
 # Each run: install the probe APK if it changed (Play Protect timeout as M4 WP2), (re)generate both client
 # keys, export their public certificates, start the listener bound to ONE address with those certificates
 # pinned, then run the cells {ACCESS_LOCAL_NETWORK granted, denied} x {StrongBox, TEE}. The granted cells run
-# first: they are the positive control, and a denied cell's failure is read as a block only if a granted cell
-# of the same run connected. The grant state found at the start is restored on exit.
+# first: they are the positive control, per key store: a denied cell runs only if the granted cell of the same
+# key store connected in this run (else it is skipped and the run exits 1). The grant state found at the start
+# is restored on exit. The saved probe.log keeps this run's lines by their run id (never by clock).
 #
 # Safety: no `adb shell input` (the probe is driven by intents only), no Mac focus, no typing. Addresses, the
 # port and the server pin go to the phone as intent extras and are never printed or logged; results carry the
@@ -27,6 +29,8 @@
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=../lib-link-hygiene.sh
+. "$here/../lib-link-hygiene.sh"
 root="$(cd "$here/../.." && pwd)"
 pkg=com.claudesk.companion.probe
 act="$pkg/com.claudesk.companion.linkprobe.LinkProbeActivity"
@@ -52,7 +56,7 @@ ash() { adb shell "$@" </dev/null; }
 front() {
   local w c
   w="$(ash dumpsys window)"
-  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+' | head -1)" || true
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -m1 -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
   echo "${c:-unknown}"
 }
 
@@ -80,6 +84,10 @@ install_if_changed() {
 }
 
 plog() { ash run-as "$pkg" cat files/probe.log 2>/dev/null || true; }
+
+# This run's probe.log lines (by run id, `run=<base>-…`), timestamp column dropped. Not by clock: the phone's
+# clock can lag the Mac's (M5 WP1 review).
+run_lines() { plog | awk -v r="run=$1-" 'index($0, " " r) { sub(/^[0-9]+ /, ""); print }'; }
 
 # Waits for a probe.log line matching $1 (extended regex), up to $2 seconds; prints the last match.
 wait_line() {
@@ -115,11 +123,11 @@ echo "front before the run: $front0"
 
 if [[ "$mode" == scanner ]]; then
   install_if_changed
-  base="$(date +%s)"; since=$((base * 1000))
+  base="$(date +%s)"
   probe_cmd "$base-scanner" --es probe scanner-module
   line="$(wait_line "PROBE scanner run=$base-scanner module=(available|installed|failed)" "$SCANNER_WAIT")" || {
     echo "ABORT: no scanner module result after ${SCANNER_WAIT}s" >&2; exit 4; }
-  plog | awk -v s="$since" '$1 >= s { sub(/^[0-9]+ /, ""); print }' >"$out/probe.log"
+  run_lines "$base" >"$out/probe.log"
   grep -E 'PROBE scanner ' "$out/probe.log"
   if [[ "$front0" == *[Ll]auncher* ]]; then ash am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true; fi
   grep -F 'module=failed' >/dev/null <<<"$line" && exit 1
@@ -147,11 +155,11 @@ let rep = NSBitmapImageRep(ciImage: img)
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: a[2]))
 SWIFT
   echo "QR written: $out/qr.png (${#payload}-char dummy payload). Open it on any screen, then scan it with the phone."
-  base="$(date +%s)"; since=$((base * 1000))
+  base="$(date +%s)"
   probe_cmd "$base-scan" --es probe scan
   line="$(wait_line "PROBE scan run=$base-scan (ok|reason|err)=" "$SCAN_WAIT")" || { echo "no scan result after ${SCAN_WAIT}s" >&2; exit 1; }
   line="$(grep -E "PROBE scan run=$base-scan .*ok=" <<<"$(plog)" | tail -1)"
-  plog | awk -v s="$since" '$1 >= s { sub(/^[0-9]+ /, ""); print }' >"$out/probe.log"
+  run_lines "$base" >"$out/probe.log"
   grep -E 'PROBE scan ' "$out/probe.log"
   len="$(sed -nE 's/.* len=([0-9]+).*/\1/p' <<<"$line")"
   if [[ "$line" == *ok=true* && "$len" == "${#payload}" ]]; then echo "scan: payload length matches"; exit 0; fi
@@ -177,23 +185,28 @@ dumped="$(ash dumpsys package "$pkg")"
 was_granted=false
 grep -E "$perm: granted=true" >/dev/null <<<"$dumped" && was_granted=true
 
-lpid="" dpid="" data_was=""
+lpid="" dpid="" data_off=0 data_was=""
 if [[ "$mode" == tailnet && "$MOBILE_DATA" == off ]]; then
   data_was="$(ash settings get global mobile_data | tr -d '\r')"
   ash svc data disable
-  echo "mobile data: off for this run (was ${data_was:-unknown})"
+  data_off=1
+  case "$data_was" in
+    0) echo "mobile data: off for this run (it was off; stays off at exit)" ;;
+    1) echo "mobile data: off for this run (was on; restored at exit)" ;;
+    *) echo "mobile data: off for this run (was unknown, restoring on at exit)" ;;
+  esac
 fi
 cleanup() {
   [[ -n "$lpid" ]] && kill "$lpid" 2>/dev/null
   [[ -n "$dpid" ]] && kill "$dpid" 2>/dev/null
-  [[ "$data_was" == 1 ]] && ash svc data enable
+  # Back on unless it was exactly 0 before: a phone-wide setting is never left off on an unknown reading.
+  [[ $data_off -eq 1 && "$data_was" != 0 ]] && ash svc data enable
   if $was_granted; then ash pm grant "$pkg" "$perm" 2>/dev/null; else ash pm revoke "$pkg" "$perm" 2>/dev/null; fi
 }
 trap cleanup EXIT
 
 base="$(date +%s)"
 mark="$(ash "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18)"
-since=$((base * 1000))
 
 # --- client keys + certificates ---
 for ks in strongbox tee; do
@@ -246,11 +259,17 @@ if [[ "$mode" == discover ]]; then
 fi
 
 # --- the cells ---
+# The positive control is per key store: `ctl` lists the stores whose granted cell connected in this run.
+ctl=" " skipped=0
 for cell in $CELLS; do
   p="${cell%%:*}"; ks="${cell##*:}"
-  if [[ "$p" == denied && $control_ok -eq 0 ]]; then
-    echo "ABORT: no granted cell connected, so a denied cell's failure can't be read as a block" >&2
-    break
+  if [[ "$p" == denied && "$ctl" != *" $ks "* ]]; then
+    if [[ "$ctl" == " " ]]; then
+      echo "ABORT: no granted cell connected, so a denied cell's failure can't be read as a block" >&2
+      skipped=1; break
+    fi
+    echo "SKIP: denied:$ks — granted:$ks didn't connect, so its failure couldn't be read as a block" >&2
+    skipped=1; continue
   fi
   if [[ "$p" == granted ]]; then ash pm grant "$pkg" "$perm"; else ash pm revoke "$pkg" "$perm"; fi
   run="$base-$mode-$p-$ks"
@@ -260,11 +279,12 @@ for cell in $CELLS; do
   done_line="$(wait_line "PROBE connect run=$run .*done=" "$limit")" || { echo "ABORT: cell $cell never finished" >&2; exit 4; }
   okc="$(sed -nE 's/.*ok_count=([0-9]+).*/\1/p' <<<"$done_line")"
   echo "cell $mode $p $ks: ok $okc/$N"
-  [[ "$p" == granted && "${okc:-0}" -gt 0 ]] && control_ok=1
+  [[ "$p" == granted && "${okc:-0}" -gt 0 ]] && ctl="$ctl$ks " && control_ok=1
 done
+[[ $skipped -eq 1 ]] && control_ok=0
 
 # --- save + hygiene ---
-plog | awk -v s="$since" '$1 >= s { sub(/^[0-9]+ /, ""); print }' >"$out/probe.log"
+run_lines "$base" >"$out/probe.log"
 adb logcat -d -s 'Companion:*' -T "$mark" >"$out/logcat.txt" 2>/dev/null </dev/null || true
 cp "$out/listener.out" "$out/listener.log" 2>/dev/null || true
 python3 -I - "$out/probe.log" >"$out/summary.txt" <<'PY'
@@ -291,10 +311,13 @@ cat "$out/summary.txt"
 cat "$out/listen-check.txt"
 
 hyg=0
-for f in "$out/probe.log" "$out/logcat.txt" "$out/listener.log" "$out/summary.txt"; do
-  if grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-fA-F]{64}' "$f" >/dev/null 2>&1; then echo "HYGIENE: an address or fingerprint in $(basename "$f")" >&2; hyg=1; fi
-done
-grep -F 'wildcard' "$out/listen-check.txt" >/dev/null && { echo "HYGIENE: listener on a wildcard address" >&2; hyg=1; }
+# Required files must exist and hold something (a never-written log isn't clean); logcat may be quiet.
+link_hygiene "$out/probe.log" "$out/listener.log" "$out/summary.txt" --allow-empty "$out/logcat.txt" || hyg=1
+# Exactly one listening socket, on one named address: an empty or missing check is a failure, not a pass.
+lc="$(cat "$out/listen-check.txt" 2>/dev/null || true)"
+if [[ "$lc" != "LISTEN one-address" ]]; then
+  echo "HYGIENE: the listener check didn't find exactly one socket on one address ($(grep -c . <<<"$lc") line(s))" >&2; hyg=1
+fi
 [[ $hyg -eq 0 ]] && echo "hygiene: clean"
 
 # Leave the probe's screen if the run started from the home screen; otherwise say what was in front.
