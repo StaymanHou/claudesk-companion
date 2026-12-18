@@ -6,7 +6,11 @@
 #   3. the grant state found at the start is restored on exit (denied -> revoke last; granted -> grant last);
 #   4. a locked phone aborts (exit 5) before any install or intent;
 #   5. an address in the probe's lines fails the hygiene check (exit 6);
-#   6. `scanner` mode: available → exit 0, missing → installed → exit 0, failed → exit 1; no listener, no grant change.
+#   6. `scanner` mode: available → exit 0, missing → installed → exit 0, failed → 1; no listener, no grant change;
+#   7. `discover` mode: granted finds + connects (leg=bonjour) → exit 0, the denied run finds nothing; with no
+#      granted connect, no denied run; the dns-sd advertisement is gone after the run;
+#   8. `tailnet` with MOBILE_DATA=off: data off for the run, back on at exit (only if it was on);
+#   9. `scan` mode: the probe's payload length matches → exit 0, a mismatch → exit 1.
 # Exit 0 = all cases pass.
 set -uo pipefail
 
@@ -41,6 +45,8 @@ case "$*" in
   "pm grant"*) echo true >"$STUB_DIR/grant" ;;
   "pm revoke"*) echo false >"$STUB_DIR/grant" ;;
   date*) echo "12-18 10:00:00.000000" ;;
+  "settings get global mobile_data") echo "${STUB_DATA:-1}" ;;
+  "svc data"*) ;;
   "run-as "*" cat files/probe.log") cat "$STUB_DIR/plog" 2>/dev/null ;;
   "run-as "*" cat files/link-probe-"*) cat "$STUB_DIR/phone.pem" ;;
   "am start"*)
@@ -60,6 +66,20 @@ case "$*" in
     case "$probe" in
       key) echo "$T PROBE key run=$run ks=$ks ok=true level=$ks gen_ms=1 sign_ms=1" >>"$STUB_DIR/plog" ;;
       export) echo "$T PROBE export run=$run ks=$ks ok=true level=$ks" >>"$STUB_DIR/plog" ;;
+      discover)
+        g="$(cat "$STUB_DIR/grant")"
+        if [[ "$g" == true && "$STUB_MODE" != nodiscover ]]; then
+          echo "$T PROBE discover run=$run perm=granted net=wifi ok=true found=1 found_ms=300 resolve_ms=320 ipv4=true err=null" >>"$STUB_DIR/plog"
+          for ((i = 1; i <= 3; i++)); do
+            echo "$T PROBE connect run=$run leg=bonjour perm=granted net=wifi ks=strongbox i=$i ok=true phase=done tcp_ms=1 tls_ms=2 rtt_ms=3 err=null errno=null" >>"$STUB_DIR/plog"
+          done
+          echo "$T PROBE connect run=$run leg=bonjour perm=granted net=wifi ks=strongbox done=3 ok_count=3" >>"$STUB_DIR/plog"
+        else
+          echo "$T PROBE discover run=$run perm=denied net=wifi ok=false found=0 found_ms=null resolve_ms=null ipv4=false err=timeout-none-found" >>"$STUB_DIR/plog"
+        fi ;;
+      scan)
+        echo "$T PROBE scan run=$run start=1" >>"$STUB_DIR/plog"
+        echo "$T PROBE scan run=$run ok=true ms=900 len=${STUB_SCANLEN:-83}" >>"$STUB_DIR/plog" ;;
       scanner-module)
         if [[ "$STUB_MODE" == scanfail ]]; then
           echo "$T PROBE scanner run=$run module=failed phase=check err=ApiException" >>"$STUB_DIR/plog"
@@ -84,7 +104,18 @@ case "$*" in
 esac
 exit 0
 STUB
-chmod +x "$d/bin/adb" "$d/bin/ipconfig"
+# dns-sd -R stays up until killed; swift writes the QR file the scan mode asks for.
+cat >"$d/bin/dns-sd" <<'STUB'
+#!/usr/bin/env bash
+echo $$ >"$STUB_DIR/dnssd.pid"
+exec sleep 300
+STUB
+cat >"$d/bin/swift" <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null
+printf 'png' >"$3"
+STUB
+chmod +x "$d/bin/adb" "$d/bin/ipconfig" "$d/bin/dns-sd" "$d/bin/swift"
 cp "$d/phone.pem" "$d/phone.pem.src"
 
 srun() { # <stub mode> → exit code of `drive-link.sh scanner`; output in $d/out
@@ -151,6 +182,36 @@ srun scanmissing; rc=$?
 [[ $rc == 0 ]] && grep -F 'module=installed' "$d/out-dir/probe.log" >/dev/null; expect "scanner: missing → installed → exit 0 (got $rc)" $?
 srun scanfail; rc=$?
 [[ $rc == 1 ]]; expect "scanner: module failed → exit 1 (got $rc)" $?
+
+# 7. Discover mode.
+mrun() { # <driver mode> <stub mode> [env…] → exit code; output in $d/out
+  local m="$1" sm="$2"; shift 2
+  rm -f "$d/plog" "$d/calls"; : >"$d/calls"; echo false >"$d/grant"; rm -rf "$d/out-dir"; mkdir -p "$d/out-dir"
+  env STUB_MODE="$sm" STUB_DIR="$d" PATH="$d/bin:$PATH" APK="$d/app.apk" N=2 TIMEOUT_MS=500 START_WAIT=2 \
+    INSTALL_TIMEOUT=5 SCAN_WAIT=5 "$@" bash "$here/drive-link.sh" "$m" "$d/out-dir" >"$d/out" 2>&1
+}
+mrun discover ok; rc=$?
+[[ $rc == 0 ]] && grep -F 'leg=bonjour perm=granted' "$d/out-dir/summary.txt" >/dev/null && grep -F 'discover denied: ok=false found=0' "$d/out" >/dev/null
+expect "discover: granted finds + connects (leg=bonjour), denied finds nothing → exit 0 (got $rc)" $?
+sleep 0.3
+dpid="$(cat "$d/dnssd.pid" 2>/dev/null)"
+[[ -n "$dpid" ]] && ! kill -0 "$dpid" 2>/dev/null; expect "discover: the dns-sd advertisement is gone after the run" $?
+mrun discover nodiscover; rc=$?
+denied="$(grep -c 'PROBE intent run=[0-9]*-discover-denied' "$d/plog" || true)"
+[[ $rc == 1 && "$denied" == 0 ]]; expect "discover: no granted connect → exit 1, no denied run (ran $denied)" $?
+
+# 8. MOBILE_DATA=off on the tailnet leg.
+mrun tailnet ok MOBILE_DATA=off; rc=$?
+off="$(grep -n 'svc data disable' "$d/calls" | head -1 | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
+[[ $rc == 0 && -n "$off" && -n "$on" && "$on" -gt "$off" ]]; expect "MOBILE_DATA=off: data off for the run, back on at exit" $?
+mrun tailnet ok MOBILE_DATA=off STUB_DATA=0
+if grep -F 'svc data enable' "$d/calls" >/dev/null; then false; else true; fi; expect "MOBILE_DATA=off with data already off: not turned on at exit" $?
+
+# 9. Scan mode.
+mrun scan ok; rc=$?
+[[ $rc == 0 && -f "$d/out-dir/qr.png" ]] && grep -F 'payload length matches' "$d/out" >/dev/null; expect "scan: QR written, length matches → exit 0 (got $rc)" $?
+mrun scan ok STUB_SCANLEN=10; rc=$?
+[[ $rc == 1 ]]; expect "scan: length mismatch → exit 1 (got $rc)" $?
 
 restore_stamp
 echo "test-drive-link: $pass passed, $failn failed"

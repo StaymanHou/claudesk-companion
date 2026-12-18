@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** verify-codify (phase 3 complete)
+**State:** verify-codify (phase 4 complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -146,7 +146,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — not codified: the scanner staying out of the debug APK. The gate's merged-manifest guard already fails if it leaks (its datatransport brings INTERNET into any APK it reaches)
     — evidence: `verify-auto.sh` → OK; test-drive-link 19/19; test-manifest-sources PASS; test-tls-echo PASS; `check-probes.sh` → 0; `bash -n test-check-probes.sh` → ok
 
-- [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: in-progress -->
+- [x] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan
   **Observable outcomes:**
   - CLI: `adb shell pm list packages` includes Tailscale, and `adb shell ip -4 addr` shows a `tun` interface with a 100.64/10 address (checked, not printed).
   - CLI (state-changing, the probe app's grant and Keystore): `drive-link.sh tailnet <out>` binds the listener to the Mac's tailnet address only, and runs {granted, revoked} × {StrongBox, TEE} × 5, granted first as the control. Results as in Phase 1 with `leg=tailnet`.
@@ -193,10 +193,16 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     - [x] O6 hygiene — evidence: the grep over 63 probe.log/logcat.txt/listener.log/summary.txt files in all 20 run dirs → 0 matches
     - [x] align: the scanner as met — evidence: one scan, ok first time, len matches; the 45.5 s isn't a UX figure (it includes reaching the screen)
     - [x] align (decision): the Wi-Fi leg's fallback if discovery fails on the hotspot — evidence: discovery did **not** fail on the hotspot (181 ms, 3/3); the tailnet leg worked everywhere tried (hotspot 12/12 + 12/12 relayed, cellular 12/12, no upstream 11/12 direct after one timeout)
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-18 -->
+    - [x] P4.verify-human.1 (a): the scanner as met. Operator, 2026-12-18: "good enough" to be the pairing step (WP5).
+    - [x] P4.verify-human.2 (decision): the Wi-Fi leg's address. Operator, 2026-12-18: **A**: Bonjour first, else the last address Claudesk reported (over the tailnet, or in the pairing QR).
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: nearby — long suite (runtimes.md: verify-auto 17s + bash probes/test-check-probes.sh 288s = 305s ≥ 300s)
+    — new cases in `probes/m5wp1/test-drive-link.sh` (the consuming CLI, stub adb/dns-sd/swift): `discover` granted finds + connects (`leg=bonjour`) and denied finds nothing → 0; no granted connect → exit 1 with no denied run; the dns-sd advertisement is gone after the run (by its own PID); `MOBILE_DATA=off` turns data off for the run and back on at exit, and leaves it off if it was off; `scan` length match → 0, mismatch → 1. 26/26 (one case's own check fixed: triage above).
+    — not codified: `LinkProbe.discover` (probe code, no unit seam; driven live twice and on the hotspot); the no-upstream / cellular network behaviour (needs the operator's hotspot; recorded in the visit runs)
+    — evidence: test-drive-link 26/26; `verify-auto.sh` → OK; `lintProbe` → 0; test-tls-echo PASS; `check-probes.sh` → 0
 
-- [ ] Phase 5: Verdicts — `probes.md` §M5 WP1, arch and WBS  <!-- status: NOT-STARTED; depends on Phases 1–4 -->
+- [ ] Phase 5: Verdicts — `probes.md` §M5 WP1, arch and WBS  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `probes.md` has a `## M5 WP1:` section with one verdict line (go / workaround / no-go) for each of the five questions, each citing its measured numbers.
   - CLI: arch's "Probes first" says probed with the date, and every bullet a verdict changes is updated (permission set and when it's asked, StrongBox vs TEE for `LinkKey`, leg discovery). WBS WP4.2/4.3/4.4 and WP8 point to the verdicts. CLAUDE.md lists the probe app and its drivers.
@@ -212,10 +218,10 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 4 > verify-human
-- **Active scope:** Phase 4 verify-human
+- **Path:** Feature > Phase 5 > P5.1
+- **Active scope:** P5.1 (`probes.md` §M5 WP1)
 - **Blocked:** none
-- **Unvisited:** Phase 5
+- **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
 
 ## Test Triage — test-drive-link.sh "no denied cell run without a control"
@@ -223,6 +229,12 @@ Classification: code regression in the new driver (the test is correct): `drive-
 Confidence: high
 Evidence: the abort check sat after the cell's `probe_cmd`/`wait_line` in the cell loop; the stub run logged one `…-wifi-denied-strongbox` intent.
 Action: moved the check before the cell runs; re-ran the self-test.
+
+## Test Triage — test-drive-link.sh "discover: the dns-sd advertisement is gone after the run"
+Classification: test defect in the case just written: its check `pgrep -f "sleep 300"` matches any process on the shared Mac, not the stub the driver started
+Confidence: high
+Evidence: nothing matched `sleep 300` seconds later, and the driver's real-`dns-sd` run left none (`pgrep -fl "dns-sd -R companion-probe"` → none after the home run)
+Action: the stub writes its own PID to `$STUB_DIR/dnssd.pid` before `exec sleep`; the case checks `kill -0` on that PID
 
 ## Discoveries
 [SHORTCUT-2026-12-18] P2.verify-self O2 — `SpeechProbe.status()` matched the language family, so `LANG_TAG=zh-CN caps` read `installed` for a tag the recognizer refuses; it now matches the exact tag (and the unused `sameLanguage` went). `score-cer.py` printed `heard=` = result lines; it now prints `lines=` and `heard=` = non-empty transcripts (self-test updated). Both extend code written in P2.1/P2.3; re-verified by a fresh verify-self subagent (caps zh-CN → `none`, cmn-Hans-CN → `installed`, en-US unchanged; scorer `lines=5 heard=0` on the refused run, `heard=5` on the good one; test-run-probe 13/13; gate OK).
