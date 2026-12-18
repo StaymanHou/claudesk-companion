@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -70,7 +70,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — wired `test-tls-echo.sh` and `test-drive-link.sh` into `probes/test-check-probes.sh` (and its scratch copy excludes `m5wp1/run-*/`)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "87 passed, 0 failed" (274 s)
 
-- [ ] Phase 2: zh-CN on the on-device recognizer  <!-- status: in-progress -->
+- [x] Phase 2: zh-CN on the on-device recognizer
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0.
   - CLI: `LANG_TAG=zh-CN bash probes/m4wp2/run-probe.sh caps` writes a `PROBE caps lang=zh-CN ondevice=installed|pending|supported|online-only|unsupported` line. The en-US default is unchanged (`run-probe.sh caps` with no `LANG_TAG` still writes `lang=en-US`, and `test-run-probe.sh` passes).
@@ -99,10 +99,16 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     - [x] O3 download — evidence: the build log `zh/download-cmn-Hans-CN.log` → progress 5→100, `success ms=240268`; `zh/download-zh-CN.log` → `error ms=100 err=LANGUAGE_NOT_SUPPORTED`; caps after → on-device `installed` (not re-run, by design)
     - [x] O4 audio + dictate + score — evidence: `make-audio.sh Tingting z …` → z01–z05 (8.4/5.0/7.4/7.8/12.3 s), the 。？！ pause adds 1.2 s per sentence (z01 8.4 s vs 7.25 s without); a fresh dictate `cmn-Hans-CN` → 5/5 lines, `mean_cer=0.058 lines=5 heard=5`; `zh-CN` → 5× `LANGUAGE_NOT_SUPPORTED`, `lines=5 heard=0`
     - [x] align: the zh go bar (decision) — evidence: on-device `cmn-Hans-CN`, segmented, fmt quality, no biasing: #1 0.033 (值→直), #2 0, #3 0, #4 0.212 (the leading 把 README dropped), #5 0.045 (句→依据); mean 0.058 in both runs. `zh-CN` is refused at once (66–145 ms).
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-18 -->
+    - [x] P2.verify-human.1 (decision): the zh go bar (≤ 10 % go / 10–25 % workaround / > 25 % no-go); measured 5.8 % → **go**. Operator, 2026-12-18: "A" (keep the bar), "I assume it would be good enough". The dropped English term in a mixed prompt (#4) is a known limit for WP8, not a bar change.
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: full — suite not long (runtimes.md: verify-auto ~17s + test-check-probes 274s = ~291s < 300s)
+    — new cases in `probes/m4wp2/test-run-probe.sh` (the consuming CLI): `lang en-US` by default, `LANG_TAG` reaches the dictate and caps intents (caps saved as `caps-<tag>.log`), `download` exits 0 on its result line and saves `download-<tag>.log`, and a download that never starts exits 4 within 15 s. 18/18.
+    — wired `probes/m5wp1/test-score-cer.sh` into `probes/test-check-probes.sh`
+    — not codified: `SpeechProbe.status()`'s exact-tag match (debug-only probe code, no unit seam; verified on the device by the shortcut re-verify) and the 。？！ pause in `make-audio.sh` (needs `say`; verified by verify-self's render lengths)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "88 passed, 0 failed" (288 s)
 
-- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 3:- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. The scanner is a `probeImplementation` dependency only, so the debug APK's permission list is unchanged.
   - CLI: `aapt2 dump permissions` on the probe APK, diffed against Phase 1's list, shows exactly what the scanner injects. **`android.permission.CAMERA` is absent.** Every other injected permission is named in the results.
@@ -153,10 +159,10 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human (the zh go-bar decision)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (pin the code scanner, `probeImplementation` only)
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
-- **Unvisited:** Phase 3, Phase 4, Phase 5
+- **Unvisited:** Phase 4, Phase 5
 - **Open discoveries:** none
 
 ## Test Triage — test-drive-link.sh "no denied cell run without a control"

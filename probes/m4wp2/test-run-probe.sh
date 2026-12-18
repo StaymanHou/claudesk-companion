@@ -37,6 +37,10 @@ case "$1" in
           echo "9999999999999 PROBE dictate network=t start=1-1"
           echo "9999999999999 PROBE dictate network=t recognizer=ondevice idx=1 err=none text=hello"
           echo "9999999999999 PROBE dictate network=t done=1/1"
+        elif [[ "$STUB_MODE" == dl ]]; then
+          echo "9999999999999 PROBE speech-download lang=cmn-Hans-CN result=start"
+          echo "9999999999999 PROBE speech-download lang=cmn-Hans-CN result=progress pct=50"
+          echo "9999999999999 PROBE speech-download lang=cmn-Hans-CN result=success ms=1234"
         fi ;;
     esac
     exit 0 ;;
@@ -80,6 +84,24 @@ grep -q -- '--es formatting off' "$d/calls"; expect "formatting off by default" 
 STUB_MODE=ok STUB_DIR="$d" PATH="$d/bin:$PATH" APK="$d/app.apk" RESULTS_DIR="$d/results" STAMP="$d/stamp" \
   INSTALL_TIMEOUT=2 START_WAIT=1 FORMATTING=quality bash "$here/run-probe.sh" dictate t ondevice true false false p 1 1 >"$d/out" 2>&1
 grep -q -- '--es formatting quality' "$d/calls"; expect "FORMATTING=quality reaches the probe intent" $?
+
+# M5 WP1: LANG_TAG (default en-US) reaches every probe intent; `download` waits for its result line.
+run ok
+grep -q -- '--es lang en-US' "$d/calls"; expect "lang en-US by default" $?
+lrun() { # <mode> <LANG_TAG> <args…>
+  local m="$1" l="$2"; shift 2; : >"$d/calls"
+  STUB_MODE="$m" STUB_DIR="$d" PATH="$d/bin:$PATH" APK="$d/app.apk" RESULTS_DIR="$d/results" STAMP="$d/stamp" \
+    INSTALL_TIMEOUT=2 START_WAIT=1 DOWNLOAD_WAIT=6 LANG_TAG="$l" bash "$here/run-probe.sh" "$@" >"$d/out" 2>&1
+}
+lrun ok cmn-Hans-CN dictate t ondevice true false true z 1 1
+grep -q -- '--es probe dictate .*--es lang cmn-Hans-CN' "$d/calls"; expect "LANG_TAG=cmn-Hans-CN reaches the dictate intent" $?
+lrun ok cmn-Hans-CN caps
+grep -q -- '--es probe caps --es lang cmn-Hans-CN' "$d/calls" && [[ -f "$d/results/caps-cmn-Hans-CN.log" ]]; expect "caps with LANG_TAG: the tag reaches the intent, saved as caps-<tag>.log" $?
+lrun dl cmn-Hans-CN download; rc=$?
+[[ $rc == 0 ]] && grep -q 'result=success ms=1234' "$d/results/download-cmn-Hans-CN.log" && grep -q -- '--es probe download --es lang cmn-Hans-CN' "$d/calls"
+expect "download: the tag reaches the intent, exit 0 on its result line, saved as download-<tag>.log" $?
+start=$(date +%s); lrun nostart cmn-Hans-CN download; rc=$?; took=$(($(date +%s) - start))
+[[ $rc == 4 ]] && grep -q "never started the download" "$d/out" && ((took < 15)); expect "download that never starts → exit 4 fast (${took}s)" $?
 
 echo "test-run-probe: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

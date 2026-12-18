@@ -219,13 +219,14 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m2wp5/test-drive-pointer.sh" >/dev/null; expect "m2wp5: test-drive-pointer.sh passes (mac refuses before any call)" 0 $?
 "$here/m2wp6/test-soak.sh" >/dev/null; expect "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)" 0 $?
 "$here/m4wp2/test-score-all.sh" >/dev/null; expect "m4wp2: test-score-all.sh passes (matrix table + product-term misses)" 0 $?
-"$here/m4wp2/test-run-probe.sh" >/dev/null; expect "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once)" 0 $?
+"$here/m4wp2/test-run-probe.sh" >/dev/null; expect "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once, LANG_TAG + download)" 0 $?
 "$here/m4wp1/test-drive-focus.sh" >/dev/null; expect "m4wp1: test-drive-focus.sh passes (greenlight first, Claudesk scratch guard, AX parser, burst diff)" 0 $?
 "$here/m4wp3/test-drive-companion.sh" >/dev/null; expect "m4wp3: test-drive-companion.sh passes (Compose control nodes, log checks, usage sheet + DataStore decoder, driver shape)" 0 $?
 "$here/m4wp4/test-drive-textrun.sh" >/dev/null; expect "m4wp4: test-drive-textrun.sh passes (release app refused before any adb call, seed only with the dry run or a stopped service)" 0 $?
 "$here/m4wp5/test-drive-dictation.sh" >/dev/null; expect "m4wp5: test-drive-dictation.sh passes (logcheck pairs segments with runs, release app refused before any adb call, dry-run-only relaunches, nothing played aloud)" 0 $?
 "$here/m4wp2/test-score-punct.sh" >/dev/null; expect "m4wp2: test-score-punct.sh passes (M4 WP9 punctuation scorer: marks after aligned words, WER without punctuation)" 0 $?
 "$here/m5wp1/test-tls-echo.sh" >/dev/null; expect "m5wp1: test-tls-echo.sh passes (no wildcard bind, mutual TLS with a pinned client certificate, no address printed)" 0 $?
+"$here/m5wp1/test-score-cer.sh" >/dev/null; expect "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)" 0 $?
 "$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.

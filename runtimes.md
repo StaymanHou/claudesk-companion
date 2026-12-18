@@ -30,9 +30,10 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 274s (2026-12-18), all guard self-tests (87), M5 WP1 Phase 1 codify (+ test-tls-echo, test-drive-link).
-- **Use timeout:** 471000
+- **Last:** 288s (2026-12-18), all guard self-tests (88), M5 WP1 Phase 2 codify (+ test-score-cer, test-run-probe LANG_TAG/download cases).
+- **Use timeout:** 492000
 - **History:**
+  - 288s — 2026-12-18 (M5 WP1 P2 codify, 88 cases)
   - 274s — 2026-12-18 (M5 WP1 P1 codify, 87 cases)
   - 257s — 2026-12-18
   - 252s — 2026-12-18
