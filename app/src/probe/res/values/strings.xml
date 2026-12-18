@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M5 WP1's probe build (applicationIdSuffix ".probe"): a third app beside debug and release. -->
+<resources>
+    <string name="app_name">Companion PROBE</string>
+</resources>

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Self-test for probes/m5wp1/tls-echo.py, entirely on 127.0.0.1 (no network, no phone):
+#  1. a wildcard or empty --bind (0.0.0.0, ::, "", *) exits 2 and listens on nothing;
+#  2. a client with no certificate is refused (no echo);
+#  3. a client with a certificate that isn't pinned is refused;
+#  4. the pinned client gets {"ok":true} back;
+#  5. while it runs, the listener is on 127.0.0.1 only, never `*:`.
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+tmp="$(mktemp -d)"
+pid=""
+cleanup() { [[ -n "$pid" ]] && kill "$pid" 2>/dev/null; rm -rf "$tmp"; }
+trap cleanup EXIT
+fail=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fail=1; }
+
+mkcert() { openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$tmp/$1.key" -out "$tmp/$1.pem" -days 1 -subj "/CN=$1" >/dev/null 2>&1; }
+mkcert pinned
+mkcert stranger
+
+port=$((20000 + RANDOM % 20000))
+
+for b in 0.0.0.0 :: "" "*"; do
+  python3 -I "$here/tls-echo.py" --bind "$b" --port "$port" --dir "$tmp/run" --client-pem "$tmp/pinned.pem" >/dev/null 2>&1
+  rc=$?
+  [[ $rc -eq 2 ]] && ok "bind '$b' refused (exit 2)" || bad "bind '$b' exit $rc, expected 2"
+done
+listen="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
+[[ -z "$listen" ]] && ok "nothing listening after the refusals" || bad "something listens on $port"
+
+python3 -I "$here/tls-echo.py" --bind 127.0.0.1 --port "$port" --dir "$tmp/run" --client-pem "$tmp/pinned.pem" \
+  --ready-file "$tmp/ready" >"$tmp/server.out" 2>&1 &
+pid=$!
+for _ in $(seq 1 50); do [[ -f "$tmp/ready" ]] && break; sleep 0.1; done
+[[ -f "$tmp/ready" ]] || { bad "listener never became ready"; cat "$tmp/server.out"; exit 1; }
+
+listen="$(lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN 2>/dev/null || true)"
+if grep -E '127\.0\.0\.1:'"$port" >/dev/null <<<"$listen" && ! grep -E '\*:'"$port" >/dev/null <<<"$listen"; then
+  ok "listening on 127.0.0.1 only"
+else
+  bad "listener not on 127.0.0.1 alone: $listen"
+fi
+
+# The server's pin, as the phone would get it; s_client checks it by fingerprint below.
+pin="$(cat "$tmp/run/server.sha256")"
+srv_fp="$(openssl x509 -in "$tmp/run/server.crt" -noout -fingerprint -sha256 | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f')"
+[[ "$pin" == "$srv_fp" ]] && ok "server.sha256 is the certificate's SHA-256" || bad "server.sha256 mismatch"
+
+client() { # $@ = extra s_client args; prints what came back
+  printf '{"probe":"hello"}\n' | timeout 10 openssl s_client -quiet -tls1_3 -connect "127.0.0.1:$port" "$@" 2>/dev/null || true
+}
+out="$(client)"
+grep -F '"ok":true' >/dev/null <<<"$out" && bad "no client certificate was echoed" || ok "no client certificate: refused"
+out="$(client -cert "$tmp/stranger.pem" -key "$tmp/stranger.key")"
+grep -F '"ok":true' >/dev/null <<<"$out" && bad "an unpinned certificate was echoed" || ok "unpinned certificate: refused"
+out="$(client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key")"
+grep -F '"ok":true' >/dev/null <<<"$out" && ok "pinned certificate: echoed" || bad "the pinned certificate got no echo"
+
+sleep 0.3
+if grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}' >/dev/null <"$tmp/server.out"; then bad "the listener printed an address"; else ok "listener output carries no address"; fi
+nref="$(grep -c '^conn refused' "$tmp/server.out" || true)"
+[[ "$nref" == 2 ]] && ok "two refusals counted" || bad "refusal count: $nref"
+
+[[ $fail -eq 0 ]] && echo "test-tls-echo: PASS" || echo "test-tls-echo: FAILED"
+exit "$fail"

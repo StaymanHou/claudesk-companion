@@ -41,6 +41,15 @@ android {
             // the release one, whose key must never change (an uninstall would wipe its data).
             applicationIdSuffix = ".debug"
         }
+        // M5 WP1 (probe only, removed at WP4): the link probe needs INTERNET, which the product (debug and
+        // release) may not request until WP4. A third app (`.probe`), so the gate's merged-manifest guard
+        // keeps checking an INTERNET-free debug APK, and a probe run never touches the debug or release
+        // app's HID service, vault or grants. Sources: app/src/probe/ (with a copy of release's no-op debug extras).
+        create("probe") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".probe"
+            matchingFallbacks += "debug"
+        }
     }
 
     compileOptions {

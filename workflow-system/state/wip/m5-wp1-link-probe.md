@@ -36,11 +36,19 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - CLI: during the run, `ps`/`lsof -nP -iTCP -sTCP:LISTEN` shows the listener on one named address, never `*:`.
   **Alignment questions:**
   - none (the verdicts are measured; their reading goes to Phase 5)
-  - [ ] P1.1 `probe` build type in `app/build.gradle.kts` (`initWith(debug)`, `applicationIdSuffix ".probe"`, `matchingFallbacks += "debug"`); `app/src/probe/AndroidManifest.xml` (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `LinkProbeActivity` exported behind `android.permission.DUMP`, `singleTop`); `app/src/probe/res/values/strings.xml` ("Companion PROBE").  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `LinkProbe` + `LinkProbeActivity` (`app/src/probe/java/…/linkprobe/`), with its own `ProbeLog` (or the debug one via a shared source dir), logging a `start` line at once. Commands from extras: `key ks=strongbox|tee` (EC P-256 `PURPOSE_SIGN`, Keystore's own self-signed certificate; logs the security level it got), `export` (the public certificate only, to `files/link-probe-client.pem`), `connect host= port= pin= leg= n=` (TLS 1.3 through Conscrypt, an `X509ExtendedKeyManager` over the Keystore key, a `TrustManager` that accepts only the exact pinned SHA-256; separate TCP and handshake timings; a timeout classified as `reason=timeout`; sends `{"probe":"hello"}` and expects one line back). It logs `perm=` from `checkSelfPermission(ACCESS_LOCAL_NETWORK)`. Host, port and pin go in by extra and are never logged.  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `probes/m5wp1/tls-echo.py`: `ssl` server bound to the one `--bind` address (refuses wildcard/empty), its own throwaway server key + certificate made by `openssl` into gitignored `probes/m5wp1/run-*/`, `CERT_REQUIRED` with the phone's exported certificate as the only CA, and an exact SHA-256 check of the presented client certificate. It echoes `{"ok":true}` per line and logs counts only. Plus `probes/m5wp1/test-tls-echo.sh`.  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 `probes/m5wp1/drive-link.sh wifi|tailnet|discover|scanner|all <out>`: `install_if_changed` (copied from `probes/m4wp2/run-probe.sh`, with its Play Protect timeout), the probe app's `-f 0x24000000` start + `start`-line wait, `pm grant`/`revoke` `ACCESS_LOCAL_NETWORK`, cert export via `run-as`, listener start/stop with a trap, phone-clock log marks, results to `<out>`. No `adb shell input` (nothing to tap), so it doesn't need `lib-adb-guard`. Confirm that with `check-adb-input-safety.sh`.  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 Run the Wi-Fi matrix; save the raw results under gitignored `probes/m5wp1/run-<date>/`, with a short summary for Phase 5.  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `probe` build type in `app/build.gradle.kts` (`initWith(debug)`, `applicationIdSuffix ".probe"`, `matchingFallbacks += "debug"`); `app/src/probe/AndroidManifest.xml` (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `LinkProbeActivity` exported behind `android.permission.DUMP`, `singleTop`); `app/src/probe/res/values/strings.xml` ("Companion PROBE").  <!-- status: done -->
+  - [x] P1.2 `LinkProbe` + `LinkProbeActivity` (`app/src/probe/java/…/linkprobe/`), with its own `ProbeLog` (or the debug one via a shared source dir), logging a `start` line at once. Commands from extras: `key ks=strongbox|tee` (EC P-256 `PURPOSE_SIGN`, Keystore's own self-signed certificate; logs the security level it got), `export` (the public certificate only, to `files/link-probe-client.pem`), `connect host= port= pin= leg= n=` (TLS 1.3 through Conscrypt, an `X509ExtendedKeyManager` over the Keystore key, a `TrustManager` that accepts only the exact pinned SHA-256; separate TCP and handshake timings; a timeout classified as `reason=timeout`; sends `{"probe":"hello"}` and expects one line back). It logs `perm=` from `checkSelfPermission(ACCESS_LOCAL_NETWORK)`. Host, port and pin go in by extra and are never logged.  <!-- status: done -->
+  - [x] P1.3 `probes/m5wp1/tls-echo.py`: `ssl` server bound to the one `--bind` address (refuses wildcard/empty), its own throwaway server key + certificate made by `openssl` into gitignored `probes/m5wp1/run-*/`, `CERT_REQUIRED` with the phone's exported certificate as the only CA, and an exact SHA-256 check of the presented client certificate. It echoes `{"ok":true}` per line and logs counts only. Plus `probes/m5wp1/test-tls-echo.sh`.  <!-- status: done -->
+  - [x] P1.4 `probes/m5wp1/drive-link.sh wifi|tailnet|discover|scanner|all <out>`: `install_if_changed` (copied from `probes/m4wp2/run-probe.sh`, with its Play Protect timeout), the probe app's `-f 0x24000000` start + `start`-line wait, `pm grant`/`revoke` `ACCESS_LOCAL_NETWORK`, cert export via `run-as`, listener start/stop with a trap, phone-clock log marks, results to `<out>`. No `adb shell input` (nothing to tap), so it doesn't need `lib-adb-guard`. Confirm that with `check-adb-input-safety.sh`.  <!-- status: done -->
+  - [x] P1.5 Run the Wi-Fi matrix; save the raw results under gitignored `probes/m5wp1/run-<date>/`, with a short summary for Phase 5.  <!-- status: done -->
+  **Build notes (2026-12-18):**
+  - The probe build type can't share `src/release/java` (AGP 9's `java.directories += …` didn't reach the built-in Kotlin compile), so `app/src/probe/java/…/CompanionDebugExtras.kt` is a copy of release's no-op.
+  - In TLS 1.3 the client's `startHandshake()` returns before the server has checked the client certificate, so `tls_ms` (~18 ms) doesn't include the client's signature. The client's flight and the server's verdict land in `rtt_ms` (the echo). The real per-connect cost is tcp + tls + rtt.
+  **Phase 1 results (Wi-Fi leg, run `probes/m5wp1/run-2026-12-18/wifi/`, gitignored):**
+  - granted × StrongBox: 5/5, tcp 10 / tls 18 / rtt 58 ms (medians); granted × TEE: 5/5, 12 / 18 / 65 ms.
+  - denied × StrongBox and denied × TEE: 0/5, every attempt `phase=tcp err=timeout` (5 s), no errno. That's the documented symptom, confirmed against a positive control in the same run.
+  - Keys: StrongBox gen 126 ms, a signature 37 ms (median of 9); TEE gen 15 ms, a signature 3 ms. Both report the level asked for.
+  - The listener was on one address (`LISTEN one-address`); hygiene grep clean over probe.log, logcat, the listener log and the summary.
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -114,8 +122,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (the `probe` build type)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
 - **Unvisited:** Phase 2, Phase 3, Phase 4, Phase 5
 - **Open discoveries:** none
