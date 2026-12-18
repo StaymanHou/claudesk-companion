@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M4 WP8, a New workspace key (⌘⇧N)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
+**Ship:** full suite reused from the last-phase codify run (Test scope: full — last phase, 787 tests, 0 failed; gate incl. ktlint, lint, manifest guard, input-safety pins); no cleanup needed (no TODOs, no scratch files in the tree); local repo, no remote: the ship commit is the release
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -56,10 +57,10 @@ After the first release run (2026-12-17) the operator asked for a Companion key 
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK", 787 unit tests, 0 failed
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize (then WBS WP9, then WP6)
+- **Unvisited:** review-quality → finalize (then WBS WP9, then WP6)
 - **Open discoveries:** none (2 logged to backlog)
 
 ## Discoveries
