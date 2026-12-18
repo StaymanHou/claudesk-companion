@@ -167,6 +167,10 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   **Visit step 1 (operator, 2026-12-18): Tailscale installed on the Pixel** (`com.tailscale.ipn`, a `tun1` 100.64/10 /32 address; mobile data on).
   **Tailnet leg from home (`probes/m5wp1/run-2026-12-18/tailnet-home/`), net=wifi+vpn:** granted × StrongBox 5/5 (tcp 12 / tls 17 / rtt 64 ms), granted × TEE 5/5 (13 / 17 / 62), **denied × StrongBox 5/5 (11 / 16 / 61), denied × TEE 5/5 (10 / 18 / 60)**. **The tailnet leg doesn't need `ACCESS_LOCAL_NETWORK`.** Listener on the Mac's tailnet address only; hygiene clean.
   **With Tailscale active (`wifi-vpn/`, `discover-vpn/`):** the Wi-Fi leg is unchanged (granted 3/3 + 3/3, denied 0/3 + 0/3 TCP timeout); Bonjour unchanged (granted found + resolved in 566 ms, 3/3 connects; denied found 0).
+  **Visit step 2a (operator: the Mac joined the Pixel's hotspot, 2026-12-18). The phone stayed on home Wi-Fi too (STA + AP), so every run is `net=wifi+vpn`:**
+  - Bonjour on the hotspot (`discover-hotspot/`): granted → found + resolved in 181 ms, IPv4, 3/3 connects (tcp 6 / tls 13 / rtt 51); denied → found 0.
+  - Wi-Fi leg on the hotspot (`wifi-hotspot/`): granted 3/3 + 3/3 (tcp 5–6 / tls 10 / rtt 50–51); denied 0/3 + 0/3 TCP timeout.
+  - Tailnet leg on the hotspot, mobile data on (`tailnet-hotspot-data-on/`) and off (`…-data-off/`): 12/12 each, granted and denied alike, but **~3× slower** (tcp 52–115 / tls 67–80 / rtt 153–174 ms). `tailscale ping` from the Mac: **3/3 via a DERP relay**, no direct path. Mobile data off changed nothing because the phone still reached the internet over home Wi-Fi; **the no-upstream case is not yet measured.**
   - [ ] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: NOT-STARTED -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
