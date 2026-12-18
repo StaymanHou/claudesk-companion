@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** build (Phase 2 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -121,28 +121,33 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
     — evidence: `CompanionDictationFlowTest` gained two consuming-surface tests (`CompanionController.swipeSend` → real `DictationController`/`DictationSession`/`HidClaudeskActions`): the end timeout cancels the send (operator D2) and a recognizer error cancels it; drop, tap (D3) and leave (D4) were already pinned there in build. `zsh -lc './scripts/verify-auto.sh'` → exit 0, 815 tests / 0 failures (first run: one test name over ktlint's 140-character limit, shortened).
 
-- [ ] Phase 2: The Dictate key's colour by state  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [ ] Phase 2: The Dictate key's colour by state  <!-- status: in-progress -->
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — the operator asked for it in the first release run (WBS WP9)
+  - Requirements unchanged: yes — Phase 1's decisions (all as built) add only the armed state, which the plan already lists
+  - Solution still feasible: yes
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. A pure `DictateTone` (idle / listening / typing / sendArmed / notTyped) comes from `DictationView` in `dictateFace`, and its unit tests cover each state and the precedence: armed beats typing, and not typed beats idle.
-  - CLI (phone, debug dry run): `drive-dictation.sh dry` reads the Dictate node's `stateDescription` from the uiautomator dump in each phase:
+  - CLI (phone, debug dry run): `drive-dictation.sh dry` reads the Dictate key's state from the uiautomator dump in each phase. Build, 2026-12-17: a dump has no state-description attribute, so the key's **test tag** (`dictate:idle|listening|typing|sendarmed|nottyped`, exported as `resource-id` on Compose's same-bounds wrapper node) carries it; `stateDescription` stays for TalkBack. Phases:
     - `idle` before the tap;
     - `listening` mid-audio;
-    - `typing` after the stop tap while segments type;
-    - `sending after the last words` after a swipe (in the stop-send leg);
+    - `typing` and `sendarmed`: read in `tapcancel` (text runs at 6×, so the states last long enough to dump and screenshot) rather than `dry`;
     - `idle` again.
-  - CLI (phone, debug dry run): a screenshot per state (`adb exec-out screencap -p`), then `sips` to BMP and a pure-Python pixel sample at the key's centre-left. The idle, listening and typing fills differ pairwise by ≥ 60 in summed RGB distance, and the listening fill isn't the screen background. Screenshots are saved to `<out>/tone-*.png` as evidence.
+  - CLI (phone, debug dry run): a screenshot per state (`adb exec-out screencap -p`), then `sips` to BMP and a pure-Python pixel sample at the key's centre-left. The idle, listening, typing and armed fills differ pairwise by ≥ 60 in summed RGB distance, and the listening fill isn't the screen background. Screenshots are saved to `<out>/tone-*.png` as evidence.
   - CLI (phone): `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Dictate"` passes while listening and while idle.
   **Alignment questions:**
   - D6 in action (screenshots `tone-idle/listening/typing/armed.png`, then live on the phone): can you tell listening from idle at a glance, even in your peripheral vision while looking at the Mac? Are the colours what you want?
-  - [ ] P2.1 `DictateTone` (pure) in `DictateFace.kt`, plus tests. <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `DictateSendKey`:
+  - [x] P2.1 `DictateTone` (pure) in `DictateFace.kt`, plus tests. <!-- status: done -->
+  - [x] P2.2 `DictateSendKey`:
     - the background and edge come from the tone (Material 3 dark scheme roles: listening a strong `primaryContainer`-family fill, typing a quieter `secondaryContainer` fill, armed `tertiaryContainer`, not typed an `error` edge);
     - the text colour follows each role's `on*` colour;
     - the swipe fill still shows on top;
     - `stateDescription` semantics carry the tone.
-    <!-- status: NOT-STARTED -->
-  - [ ] P2.3 Per-key enabled in `AgentTiles` (`enabled && controller.enabled(k, dictating)`, SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY), and the tile title-bar clipped to `TILE_SHAPE` (SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE, low, same file; checked in the screenshot). <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `drive-dictation.sh`: `stateDescription` checks per phase and the tone screenshots with the pixel sample (a small `tone.py` beside `face.py`, plus a self-test on a synthetic BMP). <!-- status: NOT-STARTED -->
+    <!-- status: done -->
+  - [x] P2.3 Per-key enabled in `AgentTiles` (`enabled && controller.enabled(k, dictating)`, SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY), and the tile title-bar clipped to `TILE_SHAPE` (SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE, low, same file; checked in the screenshot). <!-- status: done -->
+  - [x] P2.4 `drive-dictation.sh`: `stateDescription` checks per phase and the tone screenshots with the pixel sample (a small `tone.py` beside `face.py`, plus a self-test on a synthetic BMP). <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; carried to the Phase 3 sitting -->
@@ -176,8 +181,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (`DictateTone`, pure, + tests)
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto (`./scripts/verify-auto.sh`)
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
@@ -187,6 +192,12 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - A new debug extra, `--ei dryRunTextScale N` (`HidHub.debugDryRunTextScale`, read only by the dry-run links), slows dry-run text runs for `tapcancel` and `dropsend`.
   - On the phone, `stopsend`, `dropsend` and `tapcancel` each passed (tapcancel's idle wait was widened for 6× runs).
   - `stopsend`'s timing: the armed window was 2.6 s; `dictation: send` came 2 ms after idle; ⌘↵ and ⌘⇧K followed within 1 ms.
+- **Build notes (Phase 2):**
+  - The colours: listening red `#D9534F` at 34 %, typing blue `#3D7BE0` at 34 %, armed green `#5CC24A` at 30 %, untyped words an error edge only. Edges are 2 dp, idle 1 dp.
+  - The first try had typing in amber, which sat only 42 from red in the samples. The samples now read idle 18/18/20, listening 86/40/40, typing 33/54/89, armed 41/72/36, every pair ≥ 79.
+  - The tag needed `testTagsAsResourceId` on an ancestor (Companion mode's root column), and it appears on a wrapper node one level above the Dictate node; `tone.py` searches same-bounds ancestors.
+  - The tile clip fixes the hairline at the rounded corners (screenshot checked).
+  - Backlog items to close at finalize: SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE and the three WP8 MINORs (QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY, -USAGE-TOP-RESTATES-TILES, -WORKSPACE-BY-ORDINAL).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

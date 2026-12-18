@@ -132,6 +132,53 @@ got="$(python3 -I "$here/face.py" "$scratch/face.xml" "$P")"
 [[ "$got" == "$(printf 'Listening · on-device\nwords in flight\ntap: stop')" ]]; expect "face.py: the key's texts top to bottom, nothing outside the key" 0 $?
 python3 -I "$here/face.py" "$scratch/face.xml" other.pkg >/dev/null; expect "face.py: no Dictate node of the package, exit 1" 1 $?
 
+# ---------- tone.py (M4 WP9 Phase 2) ----------
+cat >"$scratch/tone.xml" <<EOF
+<hierarchy><window><node package="$P" content-desc="" text="Dry run — nothing reaches the Mac" bounds="[0,0][100,10]"/>
+<node package="$P" content-desc="Dictate" resource-id="dictate:listening" text="" bounds="[10,20][90,60]">
+<node package="$P" content-desc="" text="Listening" bounds="[30,30][70,40]"/></node></window></hierarchy>
+EOF
+got="$(python3 -I "$here/tone.py" tag "$scratch/tone.xml" "$P")"
+[[ "$got" == "dictate:listening" ]]; expect "tone.py tag: the Dictate key's resource-id" 0 $?
+python3 -I "$here/tone.py" tag "$scratch/tone.xml" other.pkg >/dev/null; expect "tone.py tag: no Dictate node of the package, exit 1" 1 $?
+cat >"$scratch/tone-wrap.xml" <<EOF
+<hierarchy><window><node package="$P" resource-id="" bounds="[0,0][100,80]">
+<node package="$P" resource-id="dictate:typing" content-desc="" bounds="[10,20][90,60]">
+<node package="$P" content-desc="Dictate" resource-id="" bounds="[10,20][90,60]"/></node></node></window></hierarchy>
+EOF
+[[ "$(python3 -I "$here/tone.py" tag "$scratch/tone-wrap.xml" "$P")" == "dictate:typing" ]]; expect "tone.py tag: the tag on Compose's same-bounds wrapper node" 0 $?
+sed 's/ resource-id="dictate:listening"//' "$scratch/tone.xml" >"$scratch/tone-notag.xml"
+python3 -I "$here/tone.py" tag "$scratch/tone-notag.xml" "$P" >/dev/null; expect "tone.py tag: a key without a tone tag, exit 1" 1 $?
+# A 100x80 bottom-up 24-bit BMP: grey everywhere, red at the sample point (x1+30=40, centre y=40), and a
+# top-down 32-bit copy of the same picture: both must read the red pixel there.
+python3 -I - "$scratch/t24.bmp" "$scratch/t32.bmp" <<'PY'
+import struct, sys
+W, H = 100, 80
+def px(x, y):
+    return (217, 83, 79) if (x, y) == (40, 40) else (40, 40, 40)
+def write(path, bpp, top_down):
+    row = ((W * bpp + 31) // 32) * 4
+    body = bytearray()
+    for r in range(H):
+        y = r if top_down else H - 1 - r
+        line = bytearray()
+        for x in range(W):
+            R, G, B = px(x, y)
+            line += bytes([B, G, R] + ([255] if bpp == 32 else []))
+        body += line + b"\0" * (row - len(line))
+    hdr = struct.pack("<2sIHHI", b"BM", 54 + len(body), 0, 0, 54)
+    dib = struct.pack("<IiiHHIIiiII", 40, W, -H if top_down else H, 1, bpp, 0, len(body), 2835, 2835, 0, 0)
+    open(path, "wb").write(hdr + dib + body)
+write(sys.argv[1], 24, False)
+write(sys.argv[2], 32, True)
+PY
+[[ "$(python3 -I "$here/tone.py" px "$scratch/tone.xml" "$P" "$scratch/t24.bmp")" == "217 83 79" ]]; expect "tone.py px: the sample inside the key's left edge (24-bit, bottom-up)" 0 $?
+[[ "$(python3 -I "$here/tone.py" px "$scratch/tone.xml" "$P" "$scratch/t32.bmp")" == "217 83 79" ]]; expect "tone.py px: …and 32-bit, top-down" 0 $?
+[[ "$(python3 -I "$here/tone.py" dist "217 83 79" "40 40 40")" == "259" ]]; expect "tone.py dist: summed channel distance" 0 $?
+python3 -I "$here/tone.py" >/dev/null 2>&1; expect "tone.py: no argument is usage, exit 2" 2 $?
+d="$here/drive-dictation.sh"
+grep -E 'screencap -p' "$d" >/dev/null && ! grep -nE 'adb shell input' "$d" >/dev/null; expect "the driver's tone screenshots are screencap reads, no input" 0 $?
+
 # ---------- the driver's safety shape ----------
 mkdir -p "$scratch/bin"
 printf '#!/bin/sh\necho called >>"%s/adb-calls"\nexit 0\n' "$scratch" >"$scratch/bin/adb"

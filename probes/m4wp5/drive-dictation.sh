@@ -17,7 +17,9 @@
 #       And while it listens (Phase 2): the Dictate key's face reads "Listening · on-device" over a non-empty
 #       partial and "tap: stop · swipe up: stop + send"; Workspace 1, Workspace new and Shortcut ⌘Tab are disabled
 #       (focus-moving keys), and enabled again once idle; a swipe up (dry_drag, 150 dp) once idle sends;
-#       `scripts/check-ui-safe-area.sh` passes.
+#       `scripts/check-ui-safe-area.sh` passes. Phase 2 of M4 WP9: the key's tone tag (its resource-id, tone.py)
+#       reads dictate:idle before the tap, dictate:listening while listening and dictate:idle again after; a
+#       screenshot per state samples the key's fill (`<out>/tone-*.png`, `.rgb`), and the samples differ pairwise.
 #   probes/m4wp5/drive-dictation.sh stopsend <package> <out-dir>
 #       M4 WP9: a swipe up halfway through the audio stops and sends once the last words have typed. The key reads
 #       "Sending after the last words…" while they type; logcheck.py --send: `companion key=dictateSend`,
@@ -30,7 +32,8 @@
 #   probes/m4wp5/drive-dictation.sh tapcancel <package> <out-dir>
 #       M4 WP9: a swipe halfway, then a tap while "Sending after the last words…" shows: `dictation: send
 #       cancelled reason=tap`, the last words still type, no chord after the ⌘⇧O (logcheck.py --cancelled tap),
-#       and the idle key reads "Not sent · tap: dictate".
+#       and the idle key reads "Not sent · tap: dictate". The tone reads dictate:sendarmed before the tap and
+#       dictate:typing after it, each with a screenshot sample, compared with the dry run's when `all` runs both.
 #   probes/m4wp5/drive-dictation.sh drop <package> <out-dir>
 #       With `--ez dictationDropNext true` the first segment's dry-run run ends Dropped after half its keys: the
 #       log shows `dictation: dropped unsent=K keys` (K > 0) and idle with no later text run; the key reads
@@ -49,7 +52,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,56p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,52p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-dictation: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -127,6 +130,32 @@ px() { echo $(( $1 * $(adb shell wm density </dev/null | awk -F': ' '/density/ {
 gate_tsv() { printf 'agent1\tWorkspace 1\tchord\nnewWorkspace\tWorkspace new\tchord\ncmdTab\tShortcut ⌘Tab\tchord\n' >"$out/gate.tsv"; }
 keys_state() { python3 -I "$root/probes/m4wp3/companion_nodes.py" "$out/ui.xml" "$pkg" "$out/gate.tsv" "$1" 1 >/dev/null 2>&1; }  # enabled|disabled
 
+# ---------- M4 WP9 Phase 2: the key's colour by state ----------
+tone_tag() { ui; python3 -I "$here/tone.py" tag "$out/ui.xml" "$pkg" 2>/dev/null; }  # the key's tag (resource-id)
+tone_shot() { # <name>: a screenshot and the key's fill sample → $out/tone-<name>.png / .rgb (uses $out/ui.xml)
+  adb exec-out screencap -p </dev/null >"$out/tone-$1.png" 2>/dev/null
+  sips -s format bmp "$out/tone-$1.png" --out "$out/tone-$1.bmp" >/dev/null 2>&1
+  python3 -I "$here/tone.py" px "$out/ui.xml" "$pkg" "$out/tone-$1.bmp" >"$out/tone-$1.rgb" 2>/dev/null
+  rm -f "$out/tone-$1.bmp"
+}
+tone_check() { # <name> <want tag> [dumps]: the tag reads <want> (dumping until it does), then the screenshot
+  local _ t=""
+  for _ in $(seq 1 "${3:-6}"); do t="$(tone_tag)"; [[ "$t" == "$2" ]] && break; done
+  if [[ "$t" == "$2" ]]; then ok "tone $1: the key's tag reads '$2'"; tone_shot "$1"; else no "tone $1: the key's tag reads '$t', want '$2'"; fi
+}
+tone_compare() { # every pair of samples taken so far differs by >= 60 (summed RGB)
+  local a b d n=0
+  for a in idle listening typing sendarmed; do
+    for b in idle listening typing sendarmed; do
+      [[ "$a" < "$b" && -s "$out/tone-$a.rgb" && -s "$out/tone-$b.rgb" ]] || continue
+      d="$(python3 -I "$here/tone.py" dist "$(cat "$out/tone-$a.rgb")" "$(cat "$out/tone-$b.rgb")")"
+      n=$((n + 1))
+      if [[ "${d:-0}" -ge 60 ]]; then ok "tone: $a vs $b fills differ by $d"; else no "tone: $a vs $b fills too close (${d:-?} < 60)"; fi
+    done
+  done
+  [[ $n -gt 0 ]] || no "tone: no two fill samples to compare"
+}
+
 swipe_up() { # 150 dp drag up from the Dictate key's centre (dry_drag: banner-gated)
   local b x1 y1 x2 y2 cx cy
   ui
@@ -151,6 +180,7 @@ listening_checks() { # while listening: the face, the disabled keys, the safe ar
   else
     no "face while listening: want 'Listening · on-device' / partial / '$LISTEN_HINT', got $(wc -l <<<"$lines" | tr -d ' ') line(s) titled '$(head -1 <<<"$lines")'"
   fi
+  tone_check listening dictate:listening
   gate_tsv
   if keys_state disabled; then ok "focus-moving keys disabled while listening (Workspace 1, Workspace new, Shortcut ⌘Tab)"; else no "Workspace 1 / Workspace new / Shortcut ⌘Tab not disabled while listening"; fi
   if bash "$root/scripts/check-ui-safe-area.sh" "$pkg" "$LISTEN_HINT" >"$out/safe-area.txt" 2>&1; then ok "safe area while dictating (check-ui-safe-area.sh)"; else no "safe area while dictating: $(tail -1 "$out/safe-area.txt")"; fi
@@ -185,6 +215,7 @@ dry() {
   local first stop_after secs line
   secs=$(( $(wc -c <"$audio" | tr -d ' ') / 32000 ))
   stop_after=$(( secs * 7 / 10 ))
+  tone_check idle dictate:idle
   first="$(mark)"
   tap_dictate || return
   if wait_log "$first" "dictation: start recognizer=" 20; then
@@ -205,6 +236,8 @@ dry() {
   if wait_log "$first" "dictation: idle" 40; then ok "stop tap → the last segments type, then idle"; else no "no 'dictation: idle' within 20 s of the stop tap (see $out/last.log)"; fi
   sleep 10
   since "$first" >"$out/all.log"
+  tone_check idle-again dictate:idle
+  tone_compare
   idle_checks
   local summary rc
   summary="$(python3 -I "$here/logcheck.py" "$out/all.log")"; rc=$?
@@ -341,8 +374,11 @@ tapcancel() {
   sleep_to $(( secs / 2 ))
   swipe_up || return
   wait_face "$SENDING" 8 || { no "tapcancel: never saw '$SENDING' after the swipe"; return; }
+  tone_check sendarmed dictate:sendarmed 2
   tap_dictate || return
   if wait_log "$first" "dictation: send cancelled reason=" 20; then ok "tapcancel: the tap cancelled the armed send"; else no "tapcancel: no 'dictation: send cancelled' (see $out/last.log)"; fi
+  tone_check typing dictate:typing
+  tone_compare
   wait_log "$first" "dictation: idle" 160 || no "tapcancel: no idle within 80 s of the cancel (text runs at 6x)"
   sleep 5
   since "$first" >"$out/tapcancel.log"
@@ -377,7 +413,7 @@ case "$mode" in
   dropsend) dropsend ;;
   tapcancel) tapcancel ;;
   all) dry; stopsend; dropsend; tapcancel; drop; left ;;
-  *) sed -n '2,56p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,52p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-dictation $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

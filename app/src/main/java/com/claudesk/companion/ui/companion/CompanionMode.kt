@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -44,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +54,8 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -103,7 +107,11 @@ fun CompanionMode(
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Test tags (the Dictate key's tone, M4 WP9) show as resource-ids in a uiautomator dump.
+    Column(
+        modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         if (dryRun) {
             Text(HidHub.DRY_RUN_BANNER, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
         }
@@ -120,7 +128,7 @@ fun CompanionMode(
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        AgentTiles(enabled && !dictating, lastAgent, press)
+        AgentTiles({ k -> enabled && controller.enabled(k, dictating) }, lastAgent, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (CompanionTuning.SCROLL_STRIP) {
                 val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
@@ -137,7 +145,7 @@ fun CompanionMode(
 
 @Composable
 private fun AgentTiles(
-    enabled: Boolean,
+    enabled: (CompanionKey) -> Boolean,
     lastAgent: Int,
     press: (CompanionKey, Boolean) -> Press,
 ) {
@@ -145,7 +153,7 @@ private fun AgentTiles(
         // The 10th slot is the New workspace tile (M4 WP8): a workspace-level function key, next to the workspaces.
         for (row in CompanionKey.TILES.chunked(TILES_PER_ROW)) {
             Row(Modifier.fillMaxWidth().height(TILE_HEIGHT), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (k in row) Tile(k, enabled, k.outlinedAsLastSent(lastAgent), press, Modifier.weight(1f).fillMaxHeight())
+                for (k in row) Tile(k, enabled(k), k.outlinedAsLastSent(lastAgent), press, Modifier.weight(1f).fillMaxHeight())
                 repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -281,15 +289,24 @@ private fun DictateSendKey(
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
     val colors = MaterialTheme.colorScheme
+    val tone = dictateTone(dictation)
+    val (toneFill, toneEdge) = toneColors(tone, colors.outline, colors.error)
     val onTap = {
         val r = controller.dictate()
         haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.VirtualKey else HapticFeedbackType.Reject)
     }
     Box(
         modifier
-            .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
+            // The state at a glance (M4 WP9): the whole key takes the tone's fill and edge.
+            .background(if (enabled) toneFill else Color.Transparent, KEY_SHAPE)
+            .border(
+                if (tone == DictateTone.Idle) 1.dp else 2.dp,
+                if (enabled) toneEdge else colors.outline.copy(alpha = 0.38f),
+                KEY_SHAPE,
+            ).testTag(tone.tag)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Dictate"
+                stateDescription = tone.state
                 role = Role.Button
                 if (enabled) {
                     onClick {
@@ -381,6 +398,29 @@ private fun DictateSendKey(
     }
 }
 
+/**
+ * The Dictate key's fill and edge per [DictateTone] (dark only): red while listening (the recording convention),
+ * blue while the last words type, green while a send waits for them, and only an error edge for untyped words.
+ * Hues and alphas keep every pair of fills >= 60 apart (summed RGB) on the 0xFF121214 background, which
+ * `drive-dictation.sh`'s tone samples check: amber sat 42 from red at build (2026-12-17).
+ */
+private fun toneColors(
+    tone: DictateTone,
+    outline: Color,
+    error: Color,
+): Pair<Color, Color> =
+    when (tone) {
+        DictateTone.Idle -> Color.Transparent to outline
+        DictateTone.Listening -> LISTENING.copy(alpha = 0.34f) to LISTENING
+        DictateTone.Typing -> TYPING.copy(alpha = 0.34f) to TYPING
+        DictateTone.SendArmed -> SEND_ARMED.copy(alpha = 0.30f) to SEND_ARMED
+        DictateTone.NotTyped -> Color.Transparent to error
+    }
+
+private val LISTENING = Color(0xFFD9534F)
+private val TYPING = Color(0xFF3D7BE0)
+private val SEND_ARMED = Color(0xFF5CC24A)
+
 /** One Companion key: its press (arrows repeat while held), its haptic, its description, all on one node. */
 @Composable
 private fun Key(
@@ -428,6 +468,8 @@ private fun Tile(
         }
     Column(
         modifier
+            // Clipped, so the square title bar's hairline stays inside the rounded corners.
+            .clip(TILE_SHAPE)
             .background(colors.surfaceVariant.copy(alpha = tileAlpha(pressed.value, enabled)), TILE_SHAPE)
             .border(if (outlined && enabled) 2.dp else 1.dp, edge, TILE_SHAPE)
             .keyInput(key.description, enabled, repeats = false, pressed) { feel(haptic, onPress.value(key, false)) },

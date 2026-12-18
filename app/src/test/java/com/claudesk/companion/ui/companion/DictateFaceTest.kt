@@ -95,4 +95,45 @@ class DictateFaceTest {
         assertNull(partialTail("   "))
         assertEquals("short", partialTail(" short "))
     }
+
+    // ---------- M4 WP9: the key's colour by state ----------
+
+    @Test
+    fun `each state has its tone`() {
+        assertEquals(DictateTone.Idle, dictateTone(DictationView()))
+        assertEquals(DictateTone.Listening, dictateTone(DictationView(listening = true, recognizer = "ondevice")))
+        assertEquals(DictateTone.Typing, dictateTone(DictationView(finishing = true)))
+        assertEquals(DictateTone.Typing, dictateTone(DictationView(typing = true, waiting = 2)))
+        assertEquals(DictateTone.SendArmed, dictateTone(DictationView(finishing = true, sendArmed = true)))
+        assertEquals(DictateTone.NotTyped, dictateTone(DictationView(unsent = "there")))
+    }
+
+    @Test
+    fun `precedence - listening over typing, an armed send over typing, untyped words over idle`() {
+        assertEquals(DictateTone.Listening, dictateTone(DictationView(listening = true, typing = true, waiting = 1)))
+        assertEquals(DictateTone.SendArmed, dictateTone(DictationView(typing = true, waiting = 1, sendArmed = true)))
+        assertEquals(DictateTone.NotTyped, dictateTone(DictationView(unsent = "x", sendCancelled = "drop")))
+        assertEquals(DictateTone.Idle, dictateTone(DictationView(error = "NO_MATCH", sendCancelled = "error")), "an error idles")
+        assertEquals(DictateTone.Idle, dictateTone(DictationView(sendCancelled = "tap")))
+    }
+
+    @Test
+    fun `the device check reads the tone from its tag and TalkBack from its state, both distinct`() {
+        assertEquals("dictate:listening", DictateTone.Listening.tag)
+        assertEquals("dictate:sendarmed", DictateTone.SendArmed.tag)
+        assertEquals(
+            DictateTone.entries.size,
+            DictateTone.entries
+                .map { it.tag }
+                .toSet()
+                .size,
+        )
+        assertEquals(
+            DictateTone.entries.size,
+            DictateTone.entries
+                .map { it.state }
+                .toSet()
+                .size,
+        )
+    }
 }

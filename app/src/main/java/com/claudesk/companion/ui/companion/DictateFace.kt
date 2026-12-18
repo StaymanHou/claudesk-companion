@@ -73,3 +73,31 @@ const val NOT_TYPED = "Not typed — say it again:"
 
 /** About two lines of the 14 sp partial across the full-width key on the Pixel. */
 const val PARTIAL_TAIL_CHARS = 80
+
+/**
+ * The Dictate key's colour by state (M4 WP9; operator: listening vs idle "not as easy to tell"), pure. [state] is
+ * the key's accessibility `stateDescription`; [tag] its test tag, exported as `resource-id` so a device check reads
+ * the state from a `uiautomator dump` (which has no state-description attribute).
+ */
+enum class DictateTone(
+    val state: String,
+) {
+    Idle("idle"),
+    Listening("listening"),
+    Typing("typing"),
+    SendArmed("sending after the last words"),
+    NotTyped("not typed"),
+    ;
+
+    val tag: String get() = "dictate:" + name.lowercase()
+}
+
+/** Listening first, then an armed send, then the last words typing, then untyped words after a drop. */
+fun dictateTone(v: DictationView): DictateTone =
+    when {
+        v.listening -> DictateTone.Listening
+        v.sendArmed -> DictateTone.SendArmed
+        v.active -> DictateTone.Typing
+        v.unsent != null -> DictateTone.NotTyped
+        else -> DictateTone.Idle
+    }
