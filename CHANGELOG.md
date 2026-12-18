@@ -5,6 +5,8 @@
 - **Feature shipped:** M4 WP7 Keyboard & mouse plain text field: the "Type here" surface now reports plain text with learning allowed, so Gboard's mic (voice typing) and glide work in Keyboard & mouse mode, with auto-correct reaching the Mac as Backspaces plus the fixed word (the operator accepted that and Gboard learning typed words after a device probe showed both the visible-password variation and the no-learning flag turn the mic off).
 - **Milestone:** WP7: Keyboard & mouse — the plain text field (Gboard's mic)
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-ARCH-SAYS-GBOARD-NEVER-COMPOSES — arch's bridge bullet now says Gboard's voice typing composes under WP7's flags and only its finished words are sent.
+- **Feature shipped:** M4 WP8 New workspace key: Companion mode's "+" tile in the agent grid's empty 10th slot sends ⌘⇧N, opening Claudesk's project picker for a new workspace (the project is still chosen on the Mac), and it is off while dictating and counted in the usage record.
+- **Milestone:** WP8: Companion — a New workspace key (⌘⇧N)
 
 ## 2026-12-16
 

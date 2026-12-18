@@ -217,14 +217,14 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 - [x] 7.2 Check the bridge against the new call shapes: `ImeTranslator` handles `commitCorrection` (ignored; the following `commitText` carries the text), `finishComposingText` with nothing composing, glide's leading-space `commitText`, and voice typing's `setComposingText` → `commitText` (only committed text is sent). Unit tests for each.
 - [x] 7.3 Device check in the dry run with `probes/m2wp2`-style Gboard taps (debug app, banner-gated): the `session start` line shows the new flags; typed letters and a typo + space produce the expected HID summary. Voice typing itself needs the operator's voice (verify-human).
 
-### WP8: Companion — a New workspace key (⌘⇧N)
+### WP8: Companion — a New workspace key (⌘⇧N) ✅ SHIPPED 2026-12-17 (commit 5e5513a)
 **Description:** a key that opens Claudesk's project picker for a new workspace (⌘⇧N, verified in `../claudesk` `newWorkspaceChord.ts`; gated there on an open workspace). It counts in the usage record. Choosing the project still happens on the Mac; arrow-key picking in the picker is an M5 request to Claudesk (backlog SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS).
 **Milestone:** 4
 **Dependencies:** none
 **Size:** S
 **Tasks:**
-- [ ] 8.1 `ClaudeskActions.newWorkspace()` = ⌘⇧N in `HidClaudeskActions` (unit-tested sequence); a `CompanionKey` with its usage name; a focus-moving key, so disabled while dictating.
-- [ ] 8.2 Placement with the function keys (prior `group-keys-by-effect`); `drive-companion.sh` and the safe-area guard updated.
+- [x] 8.1 `ClaudeskActions.newWorkspace()` = ⌘⇧N in `HidClaudeskActions` (unit-tested sequence); a `CompanionKey` with its usage name; a focus-moving key, so disabled while dictating.
+- [x] 8.2 Placement with the function keys (prior `group-keys-by-effect`); `drive-companion.sh` and the safe-area guard updated.
 
 ### WP9: Dictate — state colour, swipe up stops and sends, punctuation
 **Description:** three changes to the Dictate key from the first release run (operator, 2026-12-17):

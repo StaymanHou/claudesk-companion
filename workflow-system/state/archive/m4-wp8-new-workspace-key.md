@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M4 WP8, a New workspace key (⌘⇧N)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** finalize (complete)
+**Completed:** 2026-12-17
 **Ship:** full suite reused from the last-phase codify run (Test scope: full — last phase, 787 tests, 0 failed; gate incl. ktlint, lint, manifest guard, input-safety pins); no cleanup needed (no TODOs, no scratch files in the tree); local repo, no remote: the ship commit is the release
 **Created:** 2026-12-17
 
@@ -86,14 +87,24 @@ A small, well-contained addition that leaves the code better than it found it: i
 Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize
+- **Path:** Feature > done (archived 2026-12-17)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize (then WBS WP9, then WP6)
-- **Open discoveries:** none (2 logged to backlog)
+- **Unvisited:** none (next: WBS WP9, then WP6)
+- **Open discoveries:** none (logged to backlog)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
 [SURFACED-2026-12-17] Phase 1 verify-self — tile title-bar hairline pokes past the rounded corners (pre-existing, WP3): SURFACE-2026-12-17-QUALITY-TILE-TITLEBAR-CORNERS
 [SURFACED-2026-12-17] Phase 1 verify-self — drive-dictation.sh's logcheck read a streamed all.log that missed its first line once: added to SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
+
+## Retrospect
+- **What changed in our understanding:** Claudesk has no shortcut for its header's clear and restore buttons; they type `/clear` and `/session-restore` into the session. The operator wants both, plus a filmstrip divider after tile 5, but in M5's Claudesk request rather than as M4 HID typing (focus-dependent). All three are in roadmap/arch M5.
+- **Assumptions that held:** ⌘⇧N over HID opens Claudesk's project picker (operator, first try); the agent grid's empty 10th slot takes a key with no layout change; the existing dictation focus gate covers a new focus-moving key by joining `FOCUS_MOVING`.
+- **Assumptions that were wrong:** none about the feature. The gate caught two hard-coded counts the plan missed (`UsageCountsTest`'s screen order and the driver's Usage row count, 32 → 33); the driver key count is now read from `keys.tsv`.
+- **Approach delta:** as planned, plus a codify step that moved the grid order and the last-sent outline into pure `CompanionKey.TILES` / `outlinedAsLastSent()` for unit tests. The review's 3 MINORs (the grid's block-level enabled flag, `UsageNames.top()` restating `TILES`, ordinal `workspace`) are backlogged for WP9, which touches the same keys.
+
+**Closure:** Requester = operator — closure notice for self-record.
+> **Feature complete:** M4 WP8, the New workspace key, has shipped. Companion's "+" tile (the agent grid's 10th slot) sends ⌘⇧N, opening Claudesk's project picker; it's off while dictating and counted as `newWorkspace`. Verified on the Mac by the operator at verify-human ("picker opened"); it reaches the release app with WP6's next release build.
+

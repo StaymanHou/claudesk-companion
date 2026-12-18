@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-13
+updated: 2026-12-17
 ---
 
 # Roadmap — Claudesk Companion
