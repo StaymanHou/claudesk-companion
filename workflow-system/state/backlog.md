@@ -4,7 +4,7 @@
 - **Pointer:** 5 open MINOR findings from the WP2 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp2-recognizer-probe — 2026-12-13`. Its CRITICAL (a negated pipe-into-`grep -q` pin that passed when it should fail) and MAJOR (the same pattern in `run-probe.sh`) were fixed in the F40 refactor.
   - 5 MINOR: `fail()` logs no start line; caps recognizers can leak; `score-all.sh` dies on an error line; the guard caches partial output and its row regex is narrow; prose figures unguarded.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** WP5 didn't touch the WP2 probe or scorer (it has its own driver), so both halves are a small paydown task: the probe/scorer items in `probes/m4wp2/`, the guard items in `check-probes.sh`.
 
 ## Code-quality findings — m3-wp5-acceptance (2026-12-13)
@@ -29,7 +29,7 @@
 - **Context:** M4 WP1's driver had the same shape and failed every wait on its first dry run (2026-12-15); it now marks by the phone's clock: `adb shell "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18`, then `adb logcat -d -s 'Companion:*' -T "$mark"`.
 - **Suggested action:** switch drive-unlock.sh's `mark`/`since` to the clock form (copy from `probes/m4wp1/drive-focus.sh`), and pin it in its self-test. Consider amending CLAUDE.md's "mid-run log assertions read the phone's buffer" rule with "mark by time (`-T`), not line count".
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN
 - **Source:** feature:refactor (M4 WP2 review CRITICAL)
@@ -39,7 +39,7 @@
 - **Context:** the reviewer's assessment: "the pattern keeps recurring, so a mechanical pin is worth considering". It recurred in M4 WP3 (`drive-companion.sh`, review CRITICAL, fixed in its refactor 2026-12-16).
 - **Suggested action:** extend `scripts/check-adb-input-safety.sh` (or add `scripts/check-shell-pitfalls.sh`, run by the gate) to flag `| grep -q…` and `| grep -m…` in non-comment lines of `scripts/` and `probes/` `*.sh`, with an allow-list for reviewed exceptions; fix `biometric-sitting.sh:27`; self-test it.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
@@ -191,15 +191,6 @@
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the HostPolicy pairing gap is a small task with tests before anyone switches Macs; the MINORs fit any later HidService touch.
 
-## SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD
-- **Source:** feature:spec (M4 WP3)
-- **Target level:** product:arch (next `/product-finalize` resync)
-- **Type:** debt
-- **Summary:** `arch.md` is 478 lines, over the 300-line eager-read guard: spec reads truncate it to 100 lines, which would miss the milestone design-detail sections a WP spec needs. The bulk is closed milestones' design detail (M2, M3) and nine dated Revision blocks.
-- **Suggested action:** at M4's `/product-finalize`, move the M2/M3 design detail and the Revision log to `workflow-system/product/archive/` (or `arch/` sub-docs, as Claudesk does), keeping arch.md to the durable design plus the active milestone.
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS
 - **Source:** feature:build (M4 WP3 Phase 1, F9b re-verify)
 - **Target level:** product:wbs (a small fix to Keyboard & mouse mode)
@@ -208,7 +199,7 @@
 - **Context:** M2's driver only tests a 1 s hold (`drive-keyboard.sh dry`), never a quick tap, so this was never exercised. On the operator's thumb, an occasional dead arrow / backspace tap would look like a missed touch.
 - **Suggested action:** make `KeyRepeat.during` (or `RowKeyCap`) send the first press synchronously on touch-down and schedule only the repeats; add a quick-tap case to `drive-keyboard.sh dry`; a unit test on the schedule.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO
 - **Source:** operator (M4 WP3 Phase 2 dogfooding, 2026-12-16)
@@ -221,7 +212,7 @@
   - (c) a layout rework for two strips.
 - **Suggested action:** at Phase 2 verify-human, once the operator has felt the left strip, ask whether to build it in WP3 and which shape. Draw a mockup if the operator wants (a) vs (c).
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5
 - **Source:** operator (M4 WP3 Phase 2 verify-human, 2026-12-16)
@@ -235,37 +226,28 @@
   - **Margin:** flush with the 16 dp padding (operator: "remove the margin"); the default inset is now 0. Exclusion from the back gesture is honoured for ≤ 200 dp of the strip, and a flush drag in the zone scrolled with no back navigation (WP3 verify-self).
 - **Suggested action:** at M5's planning, design both-panel scrolling through Claudesk's listener; if it's wanted sooner, the once-per-session homing variant above.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
-- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor):
-  - 4 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test; `CompanionKey.workspace` derived from the enum ordinal; `CompanionTuning` living in `SendSwipe.kt`.
+- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
+  - 3 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test; `CompanionTuning` living in `SendSwipe.kt`.
 - **Priority:** low (all)
-- **Status:** pending
-- **Pickup shape:** the ordinal and tuning-location items fit M5's touch of the strip and keys; the trap-order item fits the next guard-lib change; each is a few lines with its test.
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
+- **Pickup shape:** the tuning-location item fits M5's touch of the strip and keys; the trap-order item fits the next guard-lib change; each is a few lines with its test.
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
   - 1 MINOR: debug-only switches as public vars in main (`HidHub.debugDropNextTextRun`, `DictationHub.audioOverride`), the `debugDryRun` pattern.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** one small paydown task across HidHub and DictationHub (an `internal` debug-hook holder).
 
 ## Code-quality findings — m4-wp4-text-run (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL, the MAJOR and 5 MINORs were fixed in the refactor):
   - 1 MINOR: the Off state recognises a run-end notice by its wording (`isRunEndNotice` prefix match).
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** WP5 didn't touch the strip notices; a few lines with its StripViewTest case, in the next strip or notice change.
-
-## SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD
-- **Source:** feature:spec (M4 WP5)
-- **Target level:** product:finalize (M4 cycle close)
-- **Type:** debt
-- **Summary:** `workflow-system/product/arch.md` is 479 lines, over the entry skills' ~300-line size guard, so feature-spec reads only its first 100 lines plus headings (WP5's spec read the "Milestone 4 design detail" section on purpose). The bulk is M2/M3 design detail and nine revision logs.
-- **Suggested action:** at the M4 `/product-finalize` resync, move the closed milestones' design detail and the revision log into `workflow-system/product/archive/` (or `docs/lessons/`), keeping arch.md's durable decisions under ~300 lines.
-- **Priority:** low
-- **Status:** pending
 
 ## SURFACE-2026-12-16-CLAUDE-MD-OVER-40K
 - **Source:** feature:finalize (M4 WP5)
@@ -274,7 +256,7 @@
 - **Summary:** the project-root `CLAUDE.md` is ~42.5k characters, over the harness's 40k warning threshold. The bulk is per-WP "Current Milestone" detail (M2–M4 WP lines, driver usage) and long Dev Environment gotchas.
 - **Suggested action:** run `/util-prune-claude-md` at the M4 cycle close: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT
 - **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
@@ -288,7 +270,7 @@
   - optionally, the passive capture's counts if it was still streaming: `probes/m4wp6/run-2026-12-18/companion.log` (gitignored, started 11:12 on 2026-12-18; the 2026-12-17 one died with the Mac's restart). Use `grep -c 'companion key='` and the `dictation:` / `text: N keys` lines: key names and counts only, never dictated text.
 - **Suggested action:** record the report in `probes.md` §M4 acceptance (day, used / never touched, missed, dictation notes) and set the verdict to go, final (or name the fix). Feed the button-set part into SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS. Stop the capture when done if it's still running.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS
 - **Source:** feature:build (M4 WP6 task 6.4, 2026-12-17)
@@ -304,7 +286,7 @@
   - **Pending from the day:** used / never touched (from the Usage Copy; `dictateSend` is new since WP9), the missed list.
 - **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
 - **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
@@ -317,18 +299,18 @@
   - **M5 removes the blocker:** the network link delivers text to Claudesk's Prompt panel directly (M5 `feature-request`: "deliver text to the Prompt panel"), so any Unicode arrives intact.
 - **Suggested action:** plan it in M5, with Dictate's language picker (English / 中文) and the zh-CN on-device model check. If wanted sooner, a silent probe of zh-CN on-device recognition can run in M4 so M5 starts with the facts.
 - **Priority:** medium
-- **Status:** pending — routed to M5 (operator, 2026-12-17: "M5")
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18); routed to M5 (operator, 2026-12-17: "M5")
 
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
 - **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
   - 5 MINOR: the IME override's lifetime doc; a mixed-flags test fixture; the voice-key exact match unpinned offline; the tab tap aborts check-ime-bridge's retry loop; check-ime-bridge leaves the debug HID service live.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner. (The arch-line finding was fixed at WP7 finalize.)
 
 ## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
 - **Pointer:** 6 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
   - 6 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends; duplicate punctuation constants; `dropsend`'s stream not killed by the EXIT trap; `tapcancel` exposed to the ring buffer; stale tone samples.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).

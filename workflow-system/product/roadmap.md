@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Roadmap — Claudesk Companion
@@ -56,13 +56,21 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 
 ## Group B — Claudesk integration
 
-### Milestone 4: Companion mode over Bluetooth (clustered)
+### Milestone 4: Companion mode over Bluetooth (clustered) ✅ go, provisional 2026-12-18 (WBS WP1–WP9; the dogfood day carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT)
 **Goal:** a Codex-Micro-inspired control surface for Claudesk that works today with **no Claudesk change**, to learn what the button set should be.
 **Deliverables:**
 - Companion mode in the mode switcher: agent keys 1–9 (send ⌘⇧1–9; labelled by slot, no live status yet), a prompt key (⌘⇧O), arrow keys, Enter, Esc.
 - A **dictation key**: phone-side speech-to-text (Pixel recognizer), **near-streaming**: each finished segment is typed over HID into the Prompt panel as the operator speaks, so they read it on the Mac and correct by dictating; Send stays a separate press. (Revised 2026-12-16, operator: no phone-side draft or Deliver step.)
 - A note of which buttons were used, missed, or never touched over real use.
 **Exit Criteria:** one real working day (or a conference day) driving Claudesk from the phone, prompts entered by dictation, without a headset or physical keyboard.
+**Outcome (2026-12-18):** every deliverable was built and installed in the release app:
+- **Companion keys:** 30, including a New workspace tile (⌘⇧N).
+- **Dictation:** near-streaming, with punctuation; a swipe while dictating stops and sends.
+- **The Dictate key:** shows its state by colour.
+- **Keyboard & mouse:** Gboard's mic works there.
+- **The usage record:** built.
+
+The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit day hadn't happened when the operator closed M4, so the verdict is provisional, as M2's and M3's were. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS. Archive: `archive/milestone-4-companion-mode-over-bluetooth/`.
 
 ### Milestone 5: Claudesk link (local)
 **Goal:** live status on the agent keys and direct prompt delivery, over a paired, authenticated link to Claudesk.

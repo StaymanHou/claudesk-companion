@@ -581,15 +581,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** drop it and assert the outcome directly in `HidHubTest`, or use it in `sendOrNot`.
 - **Priority:** low
 
-## SURFACE-2026-12-16-QUALITY-WORKSPACE-FROM-ORDINAL
-- **Source:** feature:review-quality (ship 246a76d)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/companion/CompanionKeys.kt:58
-- **Summary:** `CompanionKey.workspace` is derived from `ordinal <= Agent9.ordinal`, so reordering the enum (e.g. shortcuts first, to match the screen) would silently change which ⌘⇧N each agent key sends.
-- **Why it matters:** an order-dependent mapping on the keys that switch workspaces; `DriverKeyTableTest` would catch a reorder only through keys.tsv's order.
-- **Suggested action:** an explicit `workspace` constructor field (0 for non-agent keys).
-- **Priority:** low
-
 ## SURFACE-2026-12-16-QUALITY-COMPANION-TUNING-LOCATION
 - **Source:** feature:review-quality (ship 246a76d)
 - **Severity:** MINOR

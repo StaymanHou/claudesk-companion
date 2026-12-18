@@ -10,6 +10,9 @@
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL — each Companion key carries an explicit workspace number instead of one counted from the enum order.
 - **Feature shipped:** M4 WP6 acceptance: the release build of all M4 work (through WP9) is installed on the phone and live, and M4 closed as go, provisional, with the dogfood day carried by a backlog item, as M2 and M3 did.
 - **Milestone:** WP6: Acceptance — a working day from the phone (release build)
+- **Backlog resolved:** SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD — at the M4 cycle close arch.md was cut to 294 lines by archiving the M2 and M3 design detail and the revision log with their milestones.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-WORKSPACE-FROM-ORDINAL — WP9 gave each Companion key an explicit workspace number instead of one derived from the enum order.
+- **Product cycle complete:** Milestone 4, Companion mode over Bluetooth: a Companion mode drives Claudesk over Bluetooth HID with 30 keys, near-streaming punctuated dictation with swipe-to-stop-and-send, and a usage record, plus Gboard's mic in Keyboard & mouse mode; closed go, provisional, with the dogfood day carried in the backlog.
 
 ## 2026-12-17
 
