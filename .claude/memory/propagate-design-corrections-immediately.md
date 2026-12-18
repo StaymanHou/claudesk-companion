@@ -19,3 +19,11 @@ myself on this more than once?").
 apply it now and treat the old wording as wrong everywhere it appears (grep the docs for the superseded term).
 A backlog item is right only for work that is still genuinely open. If a detail is truly open, say so in the doc
 itself next to the corrected decision. See [[operator-dictates-long-prompts]].
+
+**Second instance (2026-12-18, M5 WP2):** the operator's "Companion talks to Claudesk, not the OS" correction was
+propagated in one pass, but review-quality still found three build-facing leftovers: WBS 6.2 "Link down → M4's slot
+tiles" (an HID fallback, CRITICAL), WBS 4.5 "keys go over Bluetooth", and CLAUDE.md's "link/HID router". One
+correction retires **several phrasings**, and task-level WBS lines are where they hide. Before calling a propagation
+done, list every phrase the old design used (here: `fallback`, `router`, `slot tiles`, `keys go over Bluetooth`,
+`terminal_input`, `focus-aware`) and grep arch/wbs/roadmap/CLAUDE.md, and any outbox draft, for each one.
+

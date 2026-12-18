@@ -111,6 +111,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 ## Development Conventions
 
 - **Workflow system.** This project follows the workflow system in `~/.claude/CLAUDE.md` (Product → Feature/Task/Incident). Use `/session-start` to be routed; WIP files go in `workflow-system/state/wip/` (Work Tree format); discoveries go in `workflow-system/state/backlog.md`; closes append to `CHANGELOG.md`; long-command timeouts live in `runtimes.md`.
+- **After a product skill rewords `arch.md`, `roadmap.md` or `CLAUDE.md` (D1, minSdk, `INTERNET`), run `bash probes/test-check-probes.sh`** (~4.5 min): `check-probes.sh wp5-p2` pins that living wording, and the gate doesn't run the self-tests yet. The M5 arch rewording broke one of them unnoticed until WP2's codify (2026-12-18).
 - **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` (lint warnings are errors; three version-nag checks are off so a library release can't turn the gate red overnight) and then the **merged-manifest permission guard** and the **input-safety pins** (`scripts/check-adb-input-safety.sh`).
 - **On-device layout is checked, not eyeballed.** Screens are edge-to-edge (enforced from target SDK 36), so after any UI change run `scripts/check-ui-safe-area.sh <package> "<expected text>"` with the app in front: every text-bearing or clickable node must sit inside the safe area read from `dumpsys window`.
 - **⚠️ Permission minimalism is enforced, not hoped for.** The merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` stays forbidden until M5 WP4**, which adds `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK` and updates `scripts/check-manifest-permissions.sh`'s allow-list in the same change. **`CAMERA` stays forbidden** (the QR scanner runs in Play services). Check the *merged* manifest, because libraries inject permissions.
@@ -164,7 +165,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **Pairing:** Claudesk shows a QR code (address(es), its certificate fingerprint, a 2-minute single-use code); the phone scans it with Google's code scanner, and the operator clicks **Confirm** on the Mac. Then **mutual TLS 1.3 with pinned certificates**. One phone ↔ one Claudesk; Unpair confirms first.
 - **WPs:**
   - WP1 probe (network legs × `ACCESS_LOCAL_NETWORK`, Keystore TLS timing, Bonjour on the phone's hotspot, the code scanner's permissions, zh-CN on-device);
-  - **WP2: the `feature-request` to Claudesk, on day one**;
+  - **WP2: the `feature-request` to Claudesk** — ✅ sent 2026-12-18 (commit 3f80d1d): `workflow-system/outbox/2026-12-18-claudesk-companion-m5-companion-link.md`; WP9 waits on Claudesk's reply (read it on "read the inbox");
   - WP3: a Python stand-in listener (`probes/m5wp3/fake-claudesk`) so the phone side is verified with no Claudesk build and no Mac input;
   - WP4: link core;
   - WP5: QR pairing;

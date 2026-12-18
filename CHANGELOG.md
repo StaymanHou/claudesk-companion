@@ -13,6 +13,8 @@
 - **Backlog resolved:** SURFACE-2026-12-16-ARCH-MD-SIZE-GUARD — at the M4 cycle close arch.md was cut to 294 lines by archiving the M2 and M3 design detail and the revision log with their milestones.
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-WORKSPACE-FROM-ORDINAL — WP9 gave each Companion key an explicit workspace number instead of one derived from the enum order.
 - **Product cycle complete:** Milestone 4, Companion mode over Bluetooth: a Companion mode drives Claudesk over Bluetooth HID with 30 keys, near-streaming punctuated dictation with swipe-to-stop-and-send, and a usage record, plus Gboard's mic in Keyboard & mouse mode; closed go, provisional, with the dogfood day carried in the backlog.
+- **Feature shipped:** M5 WP2: the companion-link feature request went to Claudesk's inbox. It asks for a paired, mutually authenticated listener (Tailscale always, Wi-Fi on trusted networks only) so the phone controls Claudesk directly, never through macOS keystrokes: live workspace status, keys into the focused terminal or Prompt, text delivery, send, Clear/Restore, scroll, the project picker, bring-to-front and a filmstrip divider.
+- **Milestone:** WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side)
 
 ## 2026-12-17
 

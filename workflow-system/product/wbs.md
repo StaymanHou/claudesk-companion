@@ -76,7 +76,7 @@ updated: 2026-12-18
 
 ---
 
-### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side) — sent 2026-12-18
+### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side) ✅ SHIPPED 2026-12-18 (commit 3f80d1d; review fixes 13f5ae9)
 **Milestone:** 5
 **Dependencies:** none (arch). Send on day one; WP1's verdicts follow as a short `note` if they change anything Claudesk-side (e.g. Bonjour not needed).
 **Size:** S

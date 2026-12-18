@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP2 — the Claudesk companion-link `feature-request`
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-18 (finalize)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -119,3 +119,13 @@ Action: plant the forbidden wording by inserting a line under `## Security model
 [LATE-REGRESSION-2026-12-18] (before this feature: product-arch 75b6e92, not Phase 1, per review) — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — the M5 arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2, made anchor-free (append + counted plant check) in refactor. Lesson: product-skill edits to arch.md/roadmap/CLAUDE.md can break check-probes.sh wp5-p2 pins; run `bash probes/test-check-probes.sh` after them.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** Companion's whole relationship to the Mac changed at verify-human. The first draft treated the link as an add-on with HID as Companion's fallback, and "focus-aware refusals" as a safety net. The operator's rule is stronger: Companion never acts through macOS (shortcut row excepted), so focus stops mattering and the fallback disappears. Keys also aren't terminal-only: tokens go into the Prompt while dictating.
+- **Assumptions that held:** writing the request into the outbox first and sending only after verify-human was right: the draft needed two corrections before it was sendable. Every Claudesk identifier the request cites was real, and Claudesk already has a PTY write path (`cc_inject`) for the keys.
+- **Assumptions that were wrong:** that a refuse/warn choice was the question. The operator rejected the framing itself. Also, that the product docs were consistent after the first propagation pass: review-quality found three build-facing lines (WBS 6.2, WBS 4.5, CLAUDE.md `link/`) still describing the rejected design, and a self-test pinned to arch prose had broken at the earlier product-arch step.
+- **Approach delta:** one extra back-loop (F12) at Phase 1 verify-human. The second correction was applied without a third verify-self run: the operator had approved "everything else", the rows changed were their dictation, and an inline structural re-check ran. Refactor fixed the review's CRITICAL/MAJORs, plus a self-test fixture that is now anchor-free.
+
+**Closure:** Requester = operator — closure notice for self-record.
+> **Feature complete:** M5 WP2, the Claudesk companion-link feature request, has been sent. It asks Claudesk for a paired, mutually authenticated listener so the phone controls Claudesk directly, never through macOS keystrokes. It's in `../claudesk/workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md` (copy in `workflow-system/outbox/`); Claudesk's reply arrives in this repo's inbox.
+
