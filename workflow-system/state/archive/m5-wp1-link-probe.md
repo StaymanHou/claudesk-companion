@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-18 (finalize)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -245,8 +245,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "93 passed, 0 failed" (316 s)
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** /feature-finalize (review-quality done: 0 CRITICAL, 1 MAJOR + 9 MINOR auto-backlogged)
+- **Path:** Feature > done (archived 2026-12-18)
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
@@ -303,6 +303,33 @@ Well-built probe tooling. Its safety rules are enforced in code and tested with 
 
 ### If you disagree
 Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The tailnet leg doesn't need `ACCESS_LOCAL_NETWORK`; the Wi-Fi leg and Bonjour do, and fail silently without it (a timeout, an empty discovery).
+  - Away from home, Tailscale relays (~300–400 ms a connect); with no upstream, an already-up Tailscale goes direct after one timeout.
+  - The recognizers want `cmn-Hans-CN`, not `zh-CN`.
+  - The code scanner brings Google's telemetry transport (INTERNET + ACCESS_NETWORK_STATE).
+- **Assumptions that held:**
+  - A Keystore EC key (StrongBox too) does the TLS 1.3 client handshake through Conscrypt with no visible cost.
+  - Bonjour works on the phone's hotspot.
+  - No CAMERA.
+  - A silent TTS-file probe answers the zh question.
+- **Assumptions that were wrong:**
+  - "Put the probe in `src/debug`" would have broken the gate (INTERNET), hence the separate build type.
+  - The plan's "mobile data off" test didn't remove the phone's upstream (it stayed on home Wi-Fi); a Wi-Fi-off run (operator OK) was needed.
+  - A first NSD run crashed the probe (an executor shut down too early).
+  - The `zh-CN` tag was refused outright.
+- **Approach delta:**
+  - The probe build type instead of `src/debug`.
+  - The CER and manifest-sources helpers were added.
+  - Two extra no-upstream runs.
+  - Verdicts were recounted from raw summaries after verify-self found the first write-up's ranges understated.
+  - The code-quality review's driver findings were backlogged for one pass before WP3 copies the driver.
+
+## Closure
+> **Feature complete:** M5 WP1 (the link probe) has shipped. It measured, on the Pixel, everything WP4's link core and WP5/WP8 build on: which legs need the local-network permission, StrongBox TLS timing, Bonjour on the hotspot, the code scanner's manifest, and Mandarin dictation. The verdicts are in `probes.md` §M5 WP1 and the updated arch/WBS.
+Requester = operator — closure notice for self-record.
 
 ## Discoveries
 [SHORTCUT-2026-12-18] P5.verify-self O1/O2 — the doc figures and wording verify-self found off: the Keystore ranges (all 15 runs per store), the Wi-Fi home tcp/tls range, verdict 4's cellular-relay claim (now hotspot-only, as measured), numbers in verdicts 3 and 5, WBS WP1 tasks checked, arch's always-on claim attributed to the operator; the WIP's cellular note too. Re-verified by a fresh verify-self subagent (all PASS; check-probes 0).

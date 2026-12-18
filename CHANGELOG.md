@@ -15,6 +15,10 @@
 - **Product cycle complete:** Milestone 4, Companion mode over Bluetooth: a Companion mode drives Claudesk over Bluetooth HID with 30 keys, near-streaming punctuated dictation with swipe-to-stop-and-send, and a usage record, plus Gboard's mic in Keyboard & mouse mode; closed go, provisional, with the dogfood day carried in the backlog.
 - **Feature shipped:** M5 WP2: the companion-link feature request went to Claudesk's inbox. It asks for a paired, mutually authenticated listener (Tailscale always, Wi-Fi on trusted networks only) so the phone controls Claudesk directly, never through macOS keystrokes: live workspace status, keys into the focused terminal or Prompt, text delivery, send, Clear/Restore, scroll, the project picker, bring-to-front and a filmstrip divider.
 - **Milestone:** WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side)
+- **Feature shipped:** M5 WP1 link probe: on the Pixel, the Wi-Fi leg and Bonjour need Android's local-network permission while the tailnet leg doesn't, a StrongBox key does the mutual-TLS handshake in ~90 ms per connect, Bonjour finds the Mac on the phone's hotspot, Google's code scanner needs no camera permission, and Mandarin dictation works on-device as `cmn-Hans-CN` at 5.8 % character error rate.
+- **Milestone:** WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition
+- **Backlog resolved:** SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH (partly) — Mandarin recognition on the phone is confirmed as `cmn-Hans-CN` at 5.8 % CER; the language switch and link delivery remain for M5 WP8.
+
 
 ## 2026-12-17
 

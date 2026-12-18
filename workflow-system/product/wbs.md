@@ -49,7 +49,7 @@ updated: 2026-12-18
 
 ---
 
-### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition ✅ DONE 2026-12-18 (verdicts: `probes.md` §M5 WP1)
+### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition ✅ SHIPPED 2026-12-18 (commit ee2f77c; verdicts: `probes.md` §M5 WP1)
 **Type:** probe
 **Milestone:** 5
 **Dependencies:** none (operator step: install Tailscale on the Pixel and log in to the same tailnet; make sure no other VPN holds always-on)

@@ -290,17 +290,13 @@
 
 ## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
 - **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
-- **Target level:** product:wbs (M5: the network link, unless the operator picks the M4 route below)
+- **Target level:** product:wbs (M5 WP8)
 - **Type:** new-work
-- **Summary:** Dictate (and Gboard voice typing in Keyboard & mouse mode, WBS WP7) in Simplified Chinese, beside English.
-- **Why it isn't a small M4 change:**
-  - **Recognizing it on the phone:** likely fine but unverified. `AndroidRecognizer` hard-codes `EN_US`. The on-device recognizer needs a zh-CN model (`checkRecognitionSupport` / `triggerModelDownload`, API 33+), which a silent WP2-style probe can check.
-  - **Typing it on the Mac is the blocker.** Over Bluetooth HID the phone can only press keys. `KeyMapper` covers ASCII + the U.S. Option layer, so a Chinese character is refused and named ("Not sent: …"). The only HID route is the Mac's **Unicode Hex Input** source (hold ⌥, type the code point in hex). It's a Mac-side input-source change that would replace the U.S. Option layer the app relies on, and it's slow per character. Characters outside the BMP need surrogate pairs.
-  - **M5 removes the blocker:** the network link delivers text to Claudesk's Prompt panel directly (M5 `feature-request`: "deliver text to the Prompt panel"), so any Unicode arrives intact.
-- **Suggested action:** plan it in M5, with Dictate's language picker (English / 中文) and the zh-CN on-device model check. If wanted sooner, a silent probe of zh-CN on-device recognition can run in M4 so M5 starts with the facts.
+- **Summary:** Dictate (and Gboard voice typing in Keyboard & mouse mode) in Simplified Chinese, beside English.
+- **Resolved part (M5 WP1, 2026-12-18; CHANGELOG):** recognition on the phone is a go. The on-device recognizer's tag is `cmn-Hans-CN` (both recognizers refuse `zh-CN`); its model downloads in ~4 min; mean CER is 5.8 % on TTS prompts (`probes.md` §M5 WP1).
+- **Open work (M5 WP8.2):** a language switch on the Dictate key (English / 中文); `AndroidRecognizer` takes the locale (the recognizer's own tag, read from `checkRecognitionSupport`); the model check/download before the first 中文 use; delivery over the link (`deliver_text`, UTF-8), which removes the HID typing blocker.
 - **Priority:** medium
-- **Status:** planned — M5 WBS WP1 (1.6) + WP8 (2026-12-18); resolved when that WP ships
-
+- **Status:** planned — M5 WBS WP8 (8.2); resolved when WP8 ships
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
 - **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
   - 5 MINOR: the IME override's lifetime doc; a mixed-flags test fixture; the voice-key exact match unpinned offline; the tab tap aborts check-ime-bridge's retry loop; check-ime-bridge leaves the debug HID service live.
