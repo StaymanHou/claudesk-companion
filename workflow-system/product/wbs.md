@@ -102,11 +102,12 @@ updated: 2026-12-18
 **Milestone:** 5
 **Dependencies:** WP1 (its TLS server and certificate handling carry over)
 **Size:** S
-**Description:** a small Python (`ssl`, `json`) server that speaks protocol v1. It lets WP4–WP8 be verified by the agent with **no Claudesk build, no Mac focus and no typing on the Mac**.
+**Description:** a small Python (`ssl`, `json`) server that speaks protocol v1 **as Claudesk adopted it** (M21 reply, 2026-12-18; arch → "Protocol v1 (as adopted by Claudesk M21)"). It lets WP4–WP8 be verified by the agent with **no Claudesk build, no Mac focus and no typing on the Mac**.
 **Tasks:**
-- [ ] 3.1 The server: pinned mutual TLS, `hello`, scripted `workspaces`/`status`/`focus` timelines from a fixture file (open, reorder, rename, close, a verify-human overlay, Claudesk not in front), and a log of every request with its `req_id` and `ok`. `deliver_text` logs a length only, never the text.
-- [ ] 3.2 Pairing mode: it prints a QR code (terminal + PNG) with the arch's payload, takes `pair {code, phone_label}`, and confirms by a keypress (the stand-in for Claudesk's Confirm click), or auto-confirms with `--auto-confirm` for agent runs.
-- [ ] 3.3 Fault modes: drop the connection mid-stream, never answer a `ping`, send a protocol-version mismatch, and reject a request with `ok: false`.
+- [ ] 3.0 First, the WP1 review's driver robustness pass, so the stand-in doesn't copy its flaws (backlog "Code-quality findings — m5-wp1-link-probe": the `MOBILE_DATA=off` restore when the state is unknown (MAJOR), a log filter by run id, non-vacuous hygiene checks plus IPv6/`.local`, per-store control, `with makefile` in `tls-echo.py`).
+- [ ] 3.1 The server: pinned mutual TLS (TLS 1.3 only, client certificate mandatory, ECDSA P-256), `hello` with `identity` (`dev`/`prod`) and an optional `lan`, scripted `workspaces`/`status`/`focus` timelines from a fixture file (open, reorder, rename, close, a verify-human overlay as `awaiting_input`, Claudesk not in front, an `agy` workspace with `commands: []`, a Restore that comes and goes), per-launch `ws-N` ids that change on a simulated Claudesk restart, and a log of every request with its `req_id`, `ok` and error `code`. `deliver_text` logs a byte length only, never the text. It enforces the adopted limits (`keys` ≤ 64 entries, tokens ≤ 8 characters, `deliver_text` ≤ 16 KiB of bytes → `too_large`; `scroll` clamped ±500; a command absent from `commands` → `surface_absent`), answers errors as `{code, message}`, and takes `unpair {}` (answered, then the connection closes and the stand-in's key is replaced).
+- [ ] 3.2 Pairing mode: it prints a QR code (terminal + PNG) with the adopted URI (`claudesk-companion://pair?v=1&ts=…&lan=…&fp=…&code=…`), takes `pair {code, phone_label}` as the only message, within 10 s of the handshake, and confirms by a keypress (the stand-in for Claudesk's Confirm click), or auto-confirms with `--auto-confirm` for agent runs. Any attempt spends the code; a wrong one closes the connection. After `result {ok: true}` the same connection carries on with `hello` + `workspaces` + `focus`.
+- [ ] 3.3 Fault modes: drop the connection mid-stream, never answer a `ping`, send a protocol-version mismatch, reject a request with `ok: false` and a chosen error `code`, and a rotated key (the phone's stored `fp` no longer matches → its "Pair again" path).
 - [ ] 3.4 It binds to one address given on the command line (tailnet, or the LAN address while at home) and refuses `0.0.0.0`. A self-test (`test-fake-claudesk.sh`) asserts that, plus the handshake refusal without a client certificate.
 
 ---
@@ -116,10 +117,11 @@ updated: 2026-12-18
 **Dependencies:** WP1, WP3
 **Size:** L
 **Tasks:**
-- [ ] 4.1 `LinkProtocol` (pure): every v1 message both ways, unknown fields ignored, `req_id` matching with a timeout, the version check → `Refused(protocol)`. Unit-tested on fixture lines.
+- [ ] 4.1 `LinkProtocol` (pure): every v1 message both ways as adopted (M21), unknown fields ignored, `req_id` matching with a timeout, the `error {code, message}` object (after a `timeout`, `keys` held until the workspace re-syncs: Claudesk's order guarantee lapses), the version check → `Refused(protocol)`, and the limits checked before sending (`keys` ≤ 64 entries, tokens ≤ 8 characters, `deliver_text` ≤ 16 KiB of UTF-8 bytes). Unit-tested on fixture lines.
 - [ ] 4.2 `LinkKey`: the Keystore EC key and its self-signed certificate, the `X509ExtendedKeyManager`, the server-fingerprint `TrustManager` (exact SHA-256 match, nothing else trusted), and **StrongBox** (WP1: a signature ~40 ms; the TEE only if StrongBox key generation fails). Keep `drive-link.sh`/`tls-echo.py`'s pinning shape (WP1): in TLS 1.3 only the first read proves the server accepted the client certificate.
 - [ ] 4.3 `LinkHub`:
-  - **Legs:** tailnet, plus Wi-Fi: **Bonjour first, else the last address Claudesk reported** (over the tailnet or in the pairing QR; operator, WP1). Both are tried together and the first completed handshake wins. Away from home the tailnet leg is slower (~300 ms relayed on the hotspot, ~400 ms on cellular, WP1), so on a trusted hotspot the Wi-Fi leg usually wins. Never hand `NsdManager` an executor you shut down (WP1: it crashed the probe).
+  - **Legs:** tailnet, plus Wi-Fi at **the last address Claudesk reported** (`hello.lan` on either leg, else the pairing QR's `lan=`), cached on the phone. **No Bonjour** (Claudesk M21; operator, 2026-12-18; supersedes WP1's "Bonjour first"). Both are tried together and the first completed handshake wins. Away from home the tailnet leg is slower (~300 ms relayed on the hotspot, ~400 ms on cellular, WP1), so on a trusted hotspot the Wi-Fi leg usually wins. Whether the cache is kept per network the phone is on is decided at WP4's plan.
+  - **Pins:** a handshake that fails against the stored `fp` → `Refused(pair_again)`, shown as "Pair again" (Unpair or Claudesk's "Reset link key" gives Claudesk a new key), never as a network error. `workspace_id`s are never stored across a reconnect (they last one Claudesk launch).
   - **Lifecycle:** reconnect with backoff while the UI is in front; `ConnectivityManager` callbacks; the 10-minute idle stop shared with HID (`UiPresence`/`IdleStopPolicy`).
   - **Health:** ping/pong.
   - **State:** `state: StateFlow<LinkState>`.
@@ -137,9 +139,9 @@ updated: 2026-12-18
 **Dependencies:** WP4
 **Size:** M
 **Tasks:**
-- [ ] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent → awaiting Confirm → paired (pins stored) / refused / expired / cancelled. Each end state has its message. Unit-tested.
+- [ ] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent (within Claudesk's 10 s) → awaiting Confirm → paired (pins stored, **the same connection carries on as the link**: no reconnect) / declined (`pairing_declined`: the code is spent, "click New code in Claudesk and scan again") / not in pairing mode / expired / cancelled. Each end state has its message. Unit-tested.
 - [ ] 5.2 Google code scanner (`play-services-code-scanner` 16.1.0 as WP1 pinned it, moved from the probe build into `implementation`) behind a `QrScanner` port, so tests use a fake. A missing module shows "Getting the scanner ready…" while `ModuleInstallClient.installModules` runs (WP1: already on this Pixel, so the first download is unmeasured). Its `datatransport` telemetry is accepted (operator, WP1). Log the payload's length only.
-- [ ] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", no names or addresses on screen), and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`) and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog.
+- [ ] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", plus "(dev build)" when `hello.identity` is `dev`; no names or addresses on screen), "Pair again" when the stored pin no longer matches, and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`), sends `unpair {}` if the link is up, and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog. **No Pair Phone (⌘⇧M) key** (operator, 2026-12-18: pairing is one-time).
 - [ ] 5.4 Verify-self with the stand-in's `--auto-confirm` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
 
 ---
@@ -150,7 +152,7 @@ updated: 2026-12-18
 **Size:** M
 **Tasks:**
 - [ ] 6.1 `LinkClaudeskActions : ClaudeskActions`, the only implementation for Companion's Claudesk keys. Link down → every call refused with "Claudesk link is off" (no HID fallback). `HidClaudeskActions` retires from Companion. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) keeps its HID chords through `HidHub` on a separate path. Unit-tested.
-- [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours from Claudesk's `App.css` status-dot palette (running `#d97757`, idle `#6e7681`, awaiting `#539bf5`, background `#a371f7`, unknown `#484f58`; read at WP2.2, confirmation asked in the request; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → the tiles are disabled (no ⌘⇧N fallback, prior `companion-talks-to-claudesk-not-the-os`). Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
+- [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours from Claudesk's `App.css` status-dot palette (running `#d97757`, idle `#6e7681`, awaiting_input `#539bf5`, background_work `#a371f7`, unknown `#484f58`; **confirmed by Claudesk M21**; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → the tiles are disabled (no ⌘⇧N fallback, prior `companion-talks-to-claudesk-not-the-os`). Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
 - [ ] 6.3 Keys and Focus Claudesk: tokens, ⏎, arrows and Esc → `keys` to `focus.workspace_id`. They land in the terminal after a tile press and in the Prompt after dictation, with Claudesk in front or not, and the key area shows the target from `focus.panel`. An agent tile's `focus_workspace` brings Claudesk forward. A new **Focus Claudesk** key → `activate`. `focus.claudesk_active` is shown as information only and never gates a key. Unit-tested key → message table.
 - [ ] 6.4 Verify-self: a `drive-companion.sh`-style driver (`probes/m5wp6/`) against the stand-in's timelines asserts tile names, order and dots via test tags (memory `uiautomator-no-state-description-use-testtag`), each key's message in the stand-in's log (`focus_workspace`, `keys`, `activate`), the shortcut row's dry-run HID summaries, and every Claudesk key disabled with the stand-in stopped.
 
@@ -162,7 +164,7 @@ updated: 2026-12-18
 **Size:** M
 **Tasks:**
 - [ ] 7.1 Button set (Focus Claudesk joins it; the shortcut row stays as it is): read SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS and, if the M4 dogfood day has reported, its Usage Copy. Propose the M5 layout (keep, demote, add) to the operator at the feature spec, with a mockup if the options are spatial (`/util-option-mockup`).
-- [ ] 7.2 **Clear** and **Restore**: two separate keys (operator, 2026-12-17) → `run_command` on the center-stage workspace. Disabled with the link down. Usage counts `clear` and `restore`.
+- [ ] 7.2 **Clear** and **Restore**: two separate keys (operator, 2026-12-17) → `run_command` on the center-stage workspace. **Each is hidden when absent from that workspace's `commands`** (Claudesk M21: Restore only with the workflow feature gate on; an `agy` workspace may have neither). Disabled with the link down. Usage counts `clear` and `restore`.
 - [ ] 7.3 Scroll strip on while the link is up (`CompanionTuning.SCROLL_STRIP` becomes link-gated), with a ◧/◨ panel toggle → `scroll {workspace_id, panel, lines}`, same `ScrollMapper` feel. `PointerHoming` is not used on this path. Move `CompanionTuning` out of `SendSwipe.kt` (deferred WP3 MINOR).
 - [ ] 7.4 Project picker: New workspace → `new_workspace`. While `focus.panel` says the picker is open, ↑/↓/⏎/Esc send `picker {action}`.
 - [ ] 7.5 Verify-self against the stand-in (requests logged, disabled states with the link down).
@@ -174,7 +176,7 @@ updated: 2026-12-18
 **Dependencies:** WP6, WP1 (1.6 verdict)
 **Size:** M
 **Tasks:**
-- [ ] 8.1 Link path: Dictate pins `focus.workspace_id` at start (no ⌘⇧O). Each committed segment → `deliver_text`, chained on its `result` (M4's one-at-a-time ordering kept). Swipe-to-send → `send_prompt` to the pinned workspace. A leg drop ends the dictation the M4 way. **Companion's HID dictation path (`TextRun`, ⌘⇧O) retires:** dictation is link-only. `DictationSession` delivers through a port; unit-tested.
+- [ ] 8.1 Link path: Dictate pins `focus.workspace_id` at start (no ⌘⇧O). Each committed segment → `deliver_text`, chained on its `result` (M4's one-at-a-time ordering kept; Claudesk applies requests in arrival order, so a token key after a segment lands after it, except after a `timeout` error); a segment over 16 KiB of UTF-8 bytes is split before sending (中文 is 3 bytes a character). Swipe-to-send → `send_prompt` to the pinned workspace. A leg drop ends the dictation the M4 way. **Companion's HID dictation path (`TextRun`, ⌘⇧O) retires:** dictation is link-only. `DictationSession` delivers through a port; unit-tested.
 - [ ] 8.2 Language: a long-press on Dictate switches English / 中文 (shown on the key face). (Dictation is link-only, so 中文 needs nothing extra.) `AndroidRecognizer` takes the locale. Before the first 中文 use, the model is checked or downloaded with the recognizer's own tag **`cmn-Hans-CN`** (WP1: both recognizers refuse `zh-CN`; download ~4 min; mean CER 5.8 %). `VocabularyFixups` and the punctuation counts stay English-only.
 - [ ] 8.3 Verify-self: the M4 file-audio path (`--es dictationAudio`) against the stand-in for both languages. The stand-in logs `deliver_text` lengths in order and the `send_prompt`, plus the drop case.
 
@@ -185,7 +187,8 @@ updated: 2026-12-18
 **Dependencies:** WP4–WP8, and **Claudesk's reply that its side has shipped** (external)
 **Size:** M
 **Tasks:**
-- [ ] 9.1 Read Claudesk's reply in the inbox (on the operator's "read the inbox"), and reconcile any protocol change into `LinkProtocol` and the stand-in. Settle with Claudesk whether `keys` is ordered with in-flight `deliver_text` calls (the request states the order only for `deliver_text`; WP2 review MINOR). If it isn't, the phone serializes them.
+- [x] 9.1 Claudesk's reply read and reconciled 2026-12-18 (M21: 11 changes folded into arch and WP3–WP8 before WP3). The follow-up (`workflow-system/outbox/2026-12-18-claudesk-companion-m21-hello-lan-and-key-order.md`, sent directly) was answered the same day: **`hello.lan` accepted** (ships with Claudesk's Wi-Fi listener WP) and **requests apply in arrival order**, except after a `timeout` error (then the phone holds `keys` until the workspace re-syncs; WP4.1/WP8.1).
+- [ ] 9.1b **Early check at Claudesk's M21 WP3:** pair the Pixel against Claudesk's dev build (port 47824, `identity = "dev"`) once our WP5 is built, to test Conscrypt against Claudesk's verifier (its probes covered OpenSSL/LibreSSL only). Claudesk sends a note when it's reachable.
 - [ ] 9.2 The real QR ceremony with Claudesk's sheet (operator: scan + Confirm), against `../claudesk-scratch` workspaces only.
 - [ ] 9.3 End to end on both legs: tiles vs the filmstrip through open, close, reorder and a verify-human overlay; dictation into a workspace with Claudesk behind another app; Clear and Restore; scroll; picker. Anything that acts on the real Mac goes to verify-human or a greenlit window (CLAUDE.md: the Mac is shared).
 - [ ] 9.4 **The security exit check:** `openssl s_client` from the Mac with no client certificate and with a wrong one → refused on the tailnet and Wi-Fi addresses. On an untrusted network → `nc -z` on the Wi-Fi address times out. From a second tailnet device if available → refused.
@@ -217,6 +220,3 @@ WP2 (request to Claudesk) ··· Claudesk builds ···············�
 - **Parallel:** WP2 alongside WP1 (day one); WP5 alongside WP6; WP7 alongside WP8.
 - **Order of work:** WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → (wait for Claudesk) → WP9 → WP10.
 - **Not in M5:** the M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) stays its own item. It can run any day on the installed release build, and its Usage Copy feeds WP7.1 if it lands first.
-
-## Session Handoff — 2026-12-18 15:46
-Handed off. See `workflow-system/state/.session.md` to restore.

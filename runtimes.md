@@ -30,9 +30,10 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 316s (2026-12-18), all guard self-tests (93), M5 WP1 last-phase codify (+ the m5wp1-p5 pin).
-- **Use timeout:** 534000
+- **Last:** 343s (2026-12-18), all guard self-tests (93), after the M21 reply fold (arch/CLAUDE.md reworded).
+- **Use timeout:** 575000
 - **History:**
+  - 343s — 2026-12-18 (M21 reply fold, 93 cases)
   - 316s — 2026-12-18 (M5 WP1 P5 codify, 93 cases)
   - 318s — 2026-12-18 (M5 WP1 P5 verify-self, 89 cases)
   - 309s — 2026-12-18 (M5 WP1 P5, 89 cases)

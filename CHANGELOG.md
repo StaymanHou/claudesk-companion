@@ -18,7 +18,7 @@
 - **Feature shipped:** M5 WP1 link probe: on the Pixel, the Wi-Fi leg and Bonjour need Android's local-network permission while the tailnet leg doesn't, a StrongBox key does the mutual-TLS handshake in ~90 ms per connect, Bonjour finds the Mac on the phone's hotspot, Google's code scanner needs no camera permission, and Mandarin dictation works on-device as `cmn-Hans-CN` at 5.8 % character error rate.
 - **Milestone:** WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition
 - **Backlog resolved:** SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH (partly) — Mandarin recognition on the phone is confirmed as `cmn-Hans-CN` at 5.8 % CER; the language switch and link delivery remain for M5 WP8.
-
+- **Task closed:** Claudesk's reply to the companion-link request (its milestone M21: protocol v1 adopted with 11 changes, no Bonjour) is folded into M5's arch, WBS and CLAUDE.md, with the Wi-Fi address now reported by Claudesk in `hello.lan` and request ordering confirmed, both settled by a direct message to the Claudesk session.
 
 ## 2026-12-17
 
