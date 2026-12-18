@@ -161,7 +161,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [x] P4.2 `drive-link.sh`: `tailnet` and `discover` modes (`dns-sd -R` in the background, killed by the trap), the `svc data` toggle with a restore trap, and the QR PNG (`qrencode`, or Python if absent) for the scan.  <!-- status: done -->
   **Build notes (2026-12-18):**
   - `discover` uses `registerServiceInfoCallback` (API 34) and prefers an IPv4 address. **First run crashed the probe:** NSD delivers `onServiceInfoCallbackUnregistered` after unregistering, and the callback executor had been shut down → `RejectedExecutionException` on NSD's handler thread → process death (`logcat -b crash`). Fixed with one long-lived executor. **WP4 note:** never hand NsdManager an executor you shut down.
-  - `drive-link.sh`: `discover` (dns-sd -R `companion-probe` `_claudesk-link._tcp`, granted then denied), `scan` (CoreImage QR with a 4-module quiet zone, dummy 72-char payload, waits for the operator), `MOBILE_DATA=off` for `tailnet` (`svc data`, restored on exit), and the Wi-Fi leg now binds the Mac's Wi-Fi device (`networksetup`, `MAC_IF` overrides), not en0 (the Mac mini's Ethernet).
+  - `drive-link.sh`: `discover` (dns-sd -R `companion-probe` `_claudesk-link._tcp`, granted then denied), `scan` (CoreImage QR with a 4-module quiet zone, dummy 83-char payload, waits for the operator), `MOBILE_DATA=off` for `tailnet` (`svc data`, restored on exit), and the Wi-Fi leg now binds the Mac's Wi-Fi device (`networksetup`, `MAC_IF` overrides), not en0 (the Mac mini's Ethernet).
   **Home discovery (agent, before the visit; `probes/m5wp1/run-2026-12-18/discover-home/`):** granted → `found=1 found_ms=362 resolve_ms=376 ipv4=true`, then 3/3 pinned connects to the resolved service (tcp 10 / tls 15 / rtt 54 ms); denied → `found=0`, `timeout-none-found` after 15 s (silent, no error). Listener on one address; hygiene clean.
   - [x] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: done 2026-12-18 -->
   **Visit step 1 (operator, 2026-12-18): Tailscale installed on the Pixel** (`com.tailscale.ipn`, a `tun1` 100.64/10 /32 address; mobile data on).
@@ -178,8 +178,21 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   **The scan (operator, 2026-12-18; `scan/`):** a CoreImage QR (83-char dummy payload, 4-module quiet zone) opened on the Mac; the scanner read it: `PROBE scan ok=true ms=45489 len=83`, length matches. The 45 s runs from the scanner opening to the read, including the operator getting to the screen: not a UX figure. The phone came off USB during the scan; the result was in `probe.log` and the driver read it on reconnect.
   **Restored after the visit:** hotspot off, the Mac and the phone on home Wi-Fi, mobile data on.
   - [x] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (debug APK still 8 permissions; input-safety pins OK)
+    — evidence: `./gradlew lintProbe` → exit 0 (`discover` + the executor fix lint clean)
+    — evidence: `bash -n drive-link.sh` → ok; `test-drive-link.sh` → 19/19 (wifi/tailnet/scanner paths intact after the discover/scan/MOBILE_DATA/Wi-Fi-device changes)
+    — evidence: hygiene grep (IPv4 or 64-hex) over every run's probe.log, logcat.txt and listener.log under `run-2026-12-18/` → 0 matches
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent) -->
+    - [x] O1 Tailscale — evidence: `pm list packages` → com.tailscale.ipn; `ip -4 addr` → tun1 inside 100.64/10 (checked with `ipaddress`, not printed)
+    - [x] O2 tailnet matrix — evidence (live): `N=3 drive-link.sh tailnet …/verify-self-p4/tailnet` → exit 0, 4 cells 3/3 incl. denied, net=wifi+vpn, rtt 59–64 ms, one address, hygiene clean; recorded `tailnet-home/` → 4 × 5/5
+    - [x] O3 home Bonjour — evidence (live): `drive-link.sh discover …/verify-self-p4/discover` → granted found=1 resolve 425 ms ipv4, 3/3 connects; denied found=0 (`timeout-none-found`); placeholder instance `companion-probe`; one address
+    - [x] O4 hotspot + mobile data  <!-- status: done from the visit's recorded driver output (the runner may not toggle the hotspot/Wi-Fi/data, so it audited instead of re-driving: UNVERIFIED-for-re-drive, evidence substitution) -->
+      — evidence: the summaries + listen-checks of discover-hotspot (found=1, 181 ms, 3/3; denied 0), wifi-hotspot (granted 3/3 + 3/3, denied 0/3 + 0/3), tailnet-hotspot-data-on/off (12/12 + 12/12, rtt 153–174), tailnet-cell-data-on (12/12, net=cell+vpn, rtt 194–234), tailnet-no-upstream (11/12, net=vpn, rtt 36–55), wifi-hotspot-phone-cell (granted 3/3 + 3/3); 7/7 "LISTEN one-address"
+    - [x] O5 scan — evidence: `scan/driver.out` → `PROBE scan ok=true ms=45489 len=83`, "payload length matches"; qr.png viewed: a QR with a white quiet zone; no first-use line (the module was already present, Phase 3)
+    - [x] O6 hygiene — evidence: the grep over 63 probe.log/logcat.txt/listener.log/summary.txt files in all 20 run dirs → 0 matches
+    - [x] align: the scanner as met — evidence: one scan, ok first time, len matches; the 45.5 s isn't a UX figure (it includes reaching the screen)
+    - [x] align (decision): the Wi-Fi leg's fallback if discovery fails on the hotspot — evidence: discovery did **not** fail on the hotspot (181 ms, 3/3); the tailnet leg worked everywhere tried (hotspot 12/12 + 12/12 relayed, cellular 12/12, no upstream 11/12 direct after one timeout)
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -199,8 +212,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 4 > verify-auto
-- **Active scope:** Phase 4 verify-auto
+- **Path:** Feature > Phase 4 > verify-human
+- **Active scope:** Phase 4 verify-human
 - **Blocked:** none
 - **Unvisited:** Phase 5
 - **Open discoveries:** none
