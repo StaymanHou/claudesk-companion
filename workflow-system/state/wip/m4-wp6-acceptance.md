@@ -53,6 +53,13 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [x] verify-codify — no new tests: the phase changed no product code. Release signing and the permission allow-list are pinned by `check-release-signing.sh` / `check-manifest-permissions.sh` (+ their self-tests); the install, link and capture are device facts recorded above; the `.gitignore` rule is checked by `git check-ignore`. No integration boundary — no product code touched.
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last 53s cold, 2–20s warm) → `zsh -lc './scripts/verify-auto.sh'` exit 0 "verify-auto: OK"
 
+  **Phase 1 re-run on the WP7–WP9 code (2026-12-18, after WP9 shipped; HEAD 774ee2c):**
+  - [x] R1.1 `zsh -lc './gradlew assembleRelease'` → exit 0 (8 s, warm); `check-release-signing.sh` → "signed by the pinned release key (63b6f0104e02…)"; `check-manifest-permissions.sh <release apk>` → "checked 8 requested permission(s)" OK.
+  - [x] R1.2 One HID service: the debug app had a process (pid 2916) but **no HidService** (`dumpsys activity services`). Its `--ez hidDisconnect true` launch logged only `debug hidDisconnect=true` (nothing to unregister). `timeout 90 adb install -r <release apk>` → `Success`, with no Play Protect dialog. `lastUpdateTime=2026-12-18 11:11:27`, `firstInstallTime=2026-12-09 12:52:31` (data kept). The pulled `base.apk` SHA-256 `e5648b50d34baa93…` equals the built APK.
+  - [x] R1.3 Release launch: `HID connect requested → ready in 1070 ms` (11:11:31, `host=computer`, no Pair). No `companion key=`/`text:`/`secret` lines. The release MainActivity has focus.
+  - [x] R1.4 The UI has the WP7–WP9 build: a fresh dump shows `Companion`, `Keyboard & mouse`, `Dictate` with `resource-id="dictate:idle"` (WP9's tone tag), and "Connected to the Mac". `check-ui-safe-area.sh com.claudesk.companion "Dictate"` → OK.
+  - [x] R1.5 The passive capture restarted: `adb logcat -v threadtime -v uid -s 'Companion:*'` → `probes/m4wp6/run-2026-12-18/companion.log` (background; `git check-ignore` → `.gitignore:10`). The 2026-12-17 capture died with the Mac restart overnight.
+
 - [ ] Phase 2: The dogfood day, the acceptance record and M5's button-set findings  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: the chat (and `probes.md`) carries the day's instructions (6.2): open the release app ("Claudesk Companion", not "Companion DEBUG") → Companion → first Dictate tap → allow the mic → work the day; afterwards ⋯ → Usage → **Copy** and paste it, plus what was missed or awkward, any moment a keyboard or headset was needed, and notable mishearings.
@@ -96,15 +103,12 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human (held open)
-- **Active scope:** none until WP7–WP9 ship
-- **Blocked:** P2.verify-human.1/.2 and P2.2/P2.4 — depend on WBS WP7, WP8, WP9 (operator, 2026-12-17: hold WP6 open, build the findings first), then 6.1 again on their release build, then the operator's day
-- **Unvisited:** after WP9 ships: re-run Phase 1 (release build + install) on the new code, then this Phase 2's verify-human (the day), verify-codify, ship, finalize
+- **Path:** Feature > Phase 2 > verify-human (the dogfood day)
+- **Active scope:** P2.verify-human.1 (the day on the release build of the WP7–WP9 code); P2.2/P2.4 after it
+- **Blocked:** P2.2, P2.4 depend on the operator's day; P2.verify-human.3 (hold vs provisional) stands as "hold open" until the operator says otherwise
+- **Unvisited:** Phase 2 verify-human (the day) → P2.2, P2.4 → verify-codify → ship → review-quality → finalize; then `/product-finalize` closes M4
 - **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
-
-## Session Handoff — 2026-12-18 09:56
-Handed off. See `workflow-system/state/.session.md` to restore.
