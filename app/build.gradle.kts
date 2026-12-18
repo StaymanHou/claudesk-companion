@@ -82,6 +82,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.biometric.compose)
+    // M5 WP1: the code scanner in the probe build only, so its merged-manifest additions can be read without
+    // touching the debug or release APK (WP5 decides whether the product takes it).
+    "probeImplementation"(libs.play.services.code.scanner)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

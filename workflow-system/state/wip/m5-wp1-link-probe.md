@@ -115,9 +115,17 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - CLI (state-changing, Play services module on the phone): `drive-link.sh scanner <out>` runs the probe's `scanner-module` command (`ModuleInstallClient.areModulesAvailable`, then `installModules` if missing). It logs `PROBE scanner module=available|installed|failed ms=…`.
   **Alignment questions:**
   - none (the scan itself is in Phase 4's operator visit)
-  - [ ] P3.1 Pin `play-services-code-scanner` (and `play-services-base` for `ModuleInstall` if separate) in `gradle/libs.versions.toml`; `probeImplementation` only.  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 `LinkProbe`: `scanner-module` and `scan` commands (`GmsBarcodeScanning`, QR only; `scan` logs `ok=`, `ms=` and the decoded payload's **length** only).  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Run it; record the permission diff and the module timing.  <!-- status: NOT-STARTED -->
+  - [x] P3.1 Pin `play-services-code-scanner` (and `play-services-base` for `ModuleInstall` if separate) in `gradle/libs.versions.toml`; `probeImplementation` only.  <!-- status: done -->
+  - [x] P3.2 `LinkProbe`: `scanner-module` and `scan` commands (`GmsBarcodeScanning`, QR only; `scan` logs `ok=`, `ms=` and the decoded payload's **length** only).  <!-- status: done -->
+  - [x] P3.3 Run it; record the permission diff and the module timing.  <!-- status: done -->
+  **Build notes (2026-12-18):**
+  - Pinned `play-services-code-scanner` 16.1.0 (the latest on Google Maven, 2026-12-18), `probeImplementation` only. It brings `play-services-base` 18.1.0, which already has `ModuleInstall`, so no separate pin is needed.
+  - The probe already requested `INTERNET` and `ACCESS_NETWORK_STATE`, so the before/after `aapt2 dump permissions` diff is empty by construction. The real source of each permission comes from AGP's merger blame report, read by the new `probes/m5wp1/manifest-sources.py` (it marks our `tools:node="remove"` strips as `[removed]`).
+  **Phase 3 results (`probes/m5wp1/run-2026-12-18/scanner/`, gitignored):**
+  - **No `CAMERA`** anywhere in the merged manifest.
+  - **The scanner adds `INTERNET` and `ACCESS_NETWORK_STATE`** through Google's telemetry transport (`com.google.android.datatransport:transport-backend-cct` 2.3.3 / `transport-runtime` 2.2.6, which the scanner's POM depends on). Both are on WP4's planned allow-list anyway, but the scanner ships Google's logging transport ("CCT" / Firelog).
+  - It also adds components: `GmsBarcodeScanningDelegateActivity`, `MlKitComponentDiscoveryService`, `MlKitInitProvider`, `GoogleApiActivity`, datatransport's `TransportBackendDiscovery` + `JobInfoSchedulerService` + `AlarmManagerSchedulerBroadcastReceiver`, and Firebase component-registrar meta-data.
+  - Module: `drive-link.sh scanner` → `module=available ms=274`. The scanner module was already on this Pixel, so a first-use download time **can't be measured here** (Play services modules can't be uninstalled from adb).
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -159,8 +167,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (pin the code scanner, `probeImplementation` only)
+- **Path:** Feature > Phase 3 > verify-auto
+- **Active scope:** Phase 3 verify-auto
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
 - **Unvisited:** Phase 4, Phase 5
 - **Open discoveries:** none

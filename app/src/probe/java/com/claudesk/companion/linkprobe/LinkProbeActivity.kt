@@ -24,17 +24,20 @@ import com.claudesk.companion.ui.theme.CompanionTheme
  *   am start -f 0x24000000 -n com.claudesk.companion.probe/com.claudesk.companion.linkprobe.LinkProbeActivity \
  *     --es probe key|export|connect --es run <id> --es ks strongbox|tee \
  *     [--es host <addr> --ei port <p> --es pin <sha256 hex> --es leg wifi|tailnet --ei n 5 --ei timeoutMs 5000]
+ *   am start … --es probe scanner-module|scan --es run <id>      (Google's code scanner, [ScannerProbe])
  *
  * Each intent logs `PROBE intent run=<id> probe=<cmd>` at once, so the driver can tell a landed intent from a
  * swallowed one. It never starts `HidService` and never touches the debug or release app's data.
  */
 class LinkProbeActivity : ComponentActivity() {
     private lateinit var probe: LinkProbe
+    private lateinit var scanner: ScannerProbe
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LinkProbeLog.init(this)
         probe = LinkProbe(applicationContext)
+        scanner = ScannerProbe(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
             CompanionTheme {
@@ -58,6 +61,10 @@ class LinkProbeActivity : ComponentActivity() {
         val cmd = intent.getStringExtra("probe") ?: return
         val run = intent.getStringExtra("run") ?: "none"
         LinkProbeLog.result("intent", "run" to run, "probe" to cmd)
+        when (cmd) {
+            "scanner-module" -> return scanner.module(run)
+            "scan" -> return scanner.scan(run)
+        }
         val store = ProbeKeys.parse(intent.getStringExtra("ks"))
         if (store == null) {
             LinkProbeLog.result("intent", "run" to run, "ok" to false, "err" to "ks")

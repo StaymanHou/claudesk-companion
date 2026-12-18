@@ -3,6 +3,7 @@
 #
 #   bash probes/m5wp1/drive-link.sh wifi <out>      # listener on the Mac's LAN address only
 #   bash probes/m5wp1/drive-link.sh tailnet <out>   # listener on the Mac's tailnet address only
+#   bash probes/m5wp1/drive-link.sh scanner <out>   # Google's code scanner module: available, or install it (no scan)
 #     env: N=5 (connects per cell), TIMEOUT_MS=5000, CELLS="granted:strongbox granted:tee denied:strongbox denied:tee"
 #
 # Each run: install the probe APK if it changed (Play Protect timeout as M4 WP2), (re)generate both client
@@ -31,7 +32,8 @@ INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 START_WAIT="${START_WAIT:-20}"
 
 mode="${1:-}"; out="${2:-}"
-[[ "$mode" == wifi || "$mode" == tailnet ]] && [[ -n "$out" ]] || { echo "usage: $0 wifi|tailnet <out>" >&2; exit 2; }
+[[ "$mode" == wifi || "$mode" == tailnet || "$mode" == scanner ]] && [[ -n "$out" ]] || { echo "usage: $0 wifi|tailnet|scanner <out>" >&2; exit 2; }
+SCANNER_WAIT="${SCANNER_WAIT:-300}"
 mkdir -p "$out"
 
 ash() { adb shell "$@" </dev/null; }
@@ -99,6 +101,19 @@ kg="$(ash dumpsys window)"
 grep -E 'isKeyguardShowing=true|mDreamingLockscreen=true' >/dev/null <<<"$kg" && { echo "ABORT: the phone is locked; ask the operator to unlock it" >&2; exit 5; }
 front0="$(front)"
 echo "front before the run: $front0"
+
+if [[ "$mode" == scanner ]]; then
+  install_if_changed
+  base="$(date +%s)"; since=$((base * 1000))
+  probe_cmd "$base-scanner" --es probe scanner-module
+  line="$(wait_line "PROBE scanner run=$base-scanner module=(available|installed|failed)" "$SCANNER_WAIT")" || {
+    echo "ABORT: no scanner module result after ${SCANNER_WAIT}s" >&2; exit 4; }
+  plog | awk -v s="$since" '$1 >= s { sub(/^[0-9]+ /, ""); print }' >"$out/probe.log"
+  grep -E 'PROBE scanner ' "$out/probe.log"
+  if [[ "$front0" == *[Ll]auncher* ]]; then ash am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true; fi
+  grep -F 'module=failed' >/dev/null <<<"$line" && exit 1
+  exit 0
+fi
 
 if [[ "$mode" == wifi ]]; then
   addr="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
