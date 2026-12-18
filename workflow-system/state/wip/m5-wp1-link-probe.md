@@ -146,7 +146,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — not codified: the scanner staying out of the debug APK. The gate's merged-manifest guard already fails if it leaks (its datatransport brings INTERNET into any APK it reaches)
     — evidence: `verify-auto.sh` → OK; test-drive-link 19/19; test-manifest-sources PASS; test-tls-echo PASS; `check-probes.sh` → 0; `bash -n test-check-probes.sh` → ok
 
-- [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: NOT-STARTED; depends on Phase 3; BLOCKED: operator installs Tailscale on the Pixel (same tailnet, no other always-on VPN) -->
+- [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `adb shell pm list packages` includes Tailscale, and `adb shell ip -4 addr` shows a `tun` interface with a 100.64/10 address (checked, not printed).
   - CLI (state-changing, the probe app's grant and Keystore): `drive-link.sh tailnet <out>` binds the listener to the Mac's tailnet address only, and runs {granted, revoked} × {StrongBox, TEE} × 5, granted first as the control. Results as in Phase 1 with `leg=tailnet`.
@@ -163,7 +163,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - `discover` uses `registerServiceInfoCallback` (API 34) and prefers an IPv4 address. **First run crashed the probe:** NSD delivers `onServiceInfoCallbackUnregistered` after unregistering, and the callback executor had been shut down → `RejectedExecutionException` on NSD's handler thread → process death (`logcat -b crash`). Fixed with one long-lived executor. **WP4 note:** never hand NsdManager an executor you shut down.
   - `drive-link.sh`: `discover` (dns-sd -R `companion-probe` `_claudesk-link._tcp`, granted then denied), `scan` (CoreImage QR with a 4-module quiet zone, dummy 72-char payload, waits for the operator), `MOBILE_DATA=off` for `tailnet` (`svc data`, restored on exit), and the Wi-Fi leg now binds the Mac's Wi-Fi device (`networksetup`, `MAC_IF` overrides), not en0 (the Mac mini's Ethernet).
   **Home discovery (agent, before the visit; `probes/m5wp1/run-2026-12-18/discover-home/`):** granted → `found=1 found_ms=362 resolve_ms=376 ipv4=true`, then 3/3 pinned connects to the resolved service (tcp 10 / tls 15 / rtt 54 ms); denied → `found=0`, `timeout-none-found` after 15 s (silent, no error). Listener on one address; hygiene clean.
-  - [ ] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: in-progress: waiting on the operator (Tailscale on the Pixel, then the hotspot visit) -->
+  - [x] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: done 2026-12-18 -->
   **Visit step 1 (operator, 2026-12-18): Tailscale installed on the Pixel** (`com.tailscale.ipn`, a `tun1` 100.64/10 /32 address; mobile data on).
   **Tailnet leg from home (`probes/m5wp1/run-2026-12-18/tailnet-home/`), net=wifi+vpn:** granted × StrongBox 5/5 (tcp 12 / tls 17 / rtt 64 ms), granted × TEE 5/5 (13 / 17 / 62), **denied × StrongBox 5/5 (11 / 16 / 61), denied × TEE 5/5 (10 / 18 / 60)**. **The tailnet leg doesn't need `ACCESS_LOCAL_NETWORK`.** Listener on the Mac's tailnet address only; hygiene clean.
   **With Tailscale active (`wifi-vpn/`, `discover-vpn/`):** the Wi-Fi leg is unchanged (granted 3/3 + 3/3, denied 0/3 + 0/3 TCP timeout); Bonjour unchanged (granted found + resolved in 566 ms, 3/3 connects; denied found 0).
@@ -175,7 +175,9 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - **Cellular only** (`tailnet-cell-data-on/`, `net=cell+vpn`): tailnet 12/12, granted and denied alike, ~**400 ms** a connect (tcp 65–109 / tls 83–158 / rtt 194–234). Relayed (the DERP check printed nothing this time).
   - **No upstream at all** (mobile data off too; `tailnet-no-upstream/`, `net=vpn`): tailnet 11/12. **The first connect timed out (5 s)**, then every connect went through at ~70 ms (tcp 5–12 / tls 8–52 / rtt 36–55): Tailscale fell back to a **direct path over the hotspot**. Caveat: Tailscale was already up before the upstream went away; a cold start offline is untested.
   - Wi-Fi leg with the phone on cellular (`wifi-hotspot-phone-cell/`): granted 3/3 + 3/3 (tcp 5–6 / rtt 51–52).
-  - [ ] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: NOT-STARTED -->
+  **The scan (operator, 2026-12-18; `scan/`):** a CoreImage QR (83-char dummy payload, 4-module quiet zone) opened on the Mac; the scanner read it: `PROBE scan ok=true ms=45489 len=83`, length matches. The 45 s runs from the scanner opening to the read, including the operator getting to the screen: not a UX figure. The phone came off USB during the scan; the result was in `probe.log` and the driver read it on reconnect.
+  **Restored after the visit:** hotspot off, the Mac and the phone on home Wi-Fi, mobile data on.
+  - [x] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -197,9 +199,9 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 4 > P4.3
-- **Active scope:** P4.3 (operator visit); P4.4 runs as each step lands
-- **Blocked:** P4.4 waits on the operator: Tailscale on the Pixel (checked 2026-12-18 14:55: not installed), then the hotspot join and one QR scan
+- **Path:** Feature > Phase 4 > verify-auto
+- **Active scope:** Phase 4 verify-auto
+- **Blocked:** none
 - **Unvisited:** Phase 5
 - **Open discoveries:** none
 
