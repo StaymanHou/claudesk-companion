@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-auto (Phase 2 complete)
+**State:** verify-self (Phase 2 complete); turn held by the operator
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -151,7 +151,13 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [x] verify-auto  <!-- status: done 2026-12-17 -->
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"; lint 0 errors / 0 warnings; 818 unit tests / 0 failures including the 3 new `DictateFaceTest` tone cases; manifest guard and input-safety pins OK).
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0 ("44 passed, 0 failed", including 9 new `tone.py` cases: tag on the key and on Compose's same-bounds wrapper, 24/32-bit BMP samples, dist, no-input pin).
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done 2026-12-17 (subagent run; 0 BLOCKING, 0 COSMETIC) -->
+    - [x] unit-test outcome — evidence: verify-auto (818/0, incl. the 3 tone cases).
+    - [x] tone tags — evidence: `drive-dictation.sh dry` → 0 failures: dictate:idle → dictate:listening → dictate:idle; `tapcancel` → 0 failures: dictate:sendarmed, dictate:typing; `dropsend` → 0 failures, and `tone.py tag …/vs2/drop/ui.xml` → dictate:nottyped.
+    - [x] fill samples — evidence: idle 18/18/20 (= background), listening 86/40/40, typing 33/54/89, armed 41/72/36; pairs 110/120/93/116/81/79 (all ≥ 60); crops show grey outline / red / blue / green, text readable, nothing clipped (`…/scratchpad/vs2/tone-*.png`, `crop-*.png`).
+    - [x] safe area — evidence: while listening 84 nodes OK; at rest 67 nodes OK (the key showed the not-typed face then, taller than idle, still inside the safe area).
+    - [x] P2.3 — evidence: tile corner crops show the hairline inside the rounded corners; dry: Workspace 1 / Workspace new / ⌘Tab disabled while listening, enabled once idle.
+    - [x] align: D6 colours — evidence: `…/scratchpad/vs2/tone-{idle,listening,typing,sendarmed}.png`, `crop-nottyped.png`. Runner notes for the operator: the not-typed face survives an app relaunch (the process keeps the dictation, as WP5 designed: shown until the next tap), and with the link down the whole key is dimmed, so its error edge reads grey rather than red.
   - [ ] verify-human  <!-- status: NOT-STARTED; carried to the Phase 3 sitting -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -183,8 +189,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self
-- **Active scope:** Phase 2 verify-self (tone tags + screenshot samples, safe area)
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** Phase 2 verify-human (next: sort leaves; the plan carries D6 to the WP9 sitting). Phase 3 probe tooling is written ahead (P3.1 partly: SpeechProbe/run-probe `formatting`, make-audio prompts-file arg, spoken-punct fixture, score-punct.py + self-test), not yet built or run on the phone.
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
