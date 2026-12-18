@@ -171,6 +171,10 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - Bonjour on the hotspot (`discover-hotspot/`): granted → found + resolved in 181 ms, IPv4, 3/3 connects (tcp 6 / tls 13 / rtt 51); denied → found 0.
   - Wi-Fi leg on the hotspot (`wifi-hotspot/`): granted 3/3 + 3/3 (tcp 5–6 / tls 10 / rtt 50–51); denied 0/3 + 0/3 TCP timeout.
   - Tailnet leg on the hotspot, mobile data on (`tailnet-hotspot-data-on/`) and off (`…-data-off/`): 12/12 each, granted and denied alike, but **~3× slower** (tcp 52–115 / tls 67–80 / rtt 153–174 ms). `tailscale ping` from the Mac: **3/3 via a DERP relay**, no direct path. Mobile data off changed nothing because the phone still reached the internet over home Wi-Fi; **the no-upstream case is not yet measured.**
+  **Visit step 2b (operator OK, 2026-12-18): the Pixel's Wi-Fi client off (`svc wifi disable`); the hotspot stayed up and the Mac stayed on it. Restored afterwards (Wi-Fi + mobile data on):**
+  - **Cellular only** (`tailnet-cell-data-on/`, `net=cell+vpn`): tailnet 12/12, granted and denied alike, ~**400 ms** a connect (tcp 65–109 / tls 83–158 / rtt 194–234). Relayed (the DERP check printed nothing this time).
+  - **No upstream at all** (mobile data off too; `tailnet-no-upstream/`, `net=vpn`): tailnet 11/12. **The first connect timed out (5 s)**, then every connect went through at ~70 ms (tcp 5–12 / tls 8–52 / rtt 36–55): Tailscale fell back to a **direct path over the hotspot**. Caveat: Tailscale was already up before the upstream went away; a cold start offline is untested.
+  - Wi-Fi leg with the phone on cellular (`wifi-hotspot-phone-cell/`): granted 3/3 + 3/3 (tcp 5–6 / rtt 51–52).
   - [ ] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: NOT-STARTED -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
