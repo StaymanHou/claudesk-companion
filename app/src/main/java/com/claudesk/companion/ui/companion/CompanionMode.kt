@@ -290,7 +290,7 @@ private fun DictateSendKey(
     val slop = LocalViewConfiguration.current.touchSlop
     val colors = MaterialTheme.colorScheme
     val tone = dictateTone(dictation)
-    val (toneFill, toneEdge) = toneColors(tone, colors.outline, colors.error)
+    val (toneFill, toneEdge) = toneColors(tone, colors.outline)
     val onTap = {
         val r = controller.dictate()
         haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.VirtualKey else HapticFeedbackType.Reject)
@@ -372,7 +372,7 @@ private fun DictateSendKey(
         ) {
             Text(
                 face.title,
-                color = (if (face.unsent) colors.error else colors.onSurface).copy(alpha = alpha),
+                color = (if (face.unsent) ERROR_RED else colors.onSurface).copy(alpha = alpha),
                 fontSize = if (face.body == null) 20.sp else 14.sp,
                 lineHeight = if (face.body == null) 24.sp else 17.sp,
                 maxLines = 1,
@@ -399,27 +399,30 @@ private fun DictateSendKey(
 }
 
 /**
- * The Dictate key's fill and edge per [DictateTone] (dark only): red while listening (the recording convention),
- * blue while the last words type, green while a send waits for them, and only an error edge for untyped words.
- * Hues and alphas keep every pair of fills >= 60 apart (summed RGB) on the 0xFF121214 background, which
- * `drive-dictation.sh`'s tone samples check: amber sat 42 from red at build (2026-12-17).
+ * The Dictate key's fill and edge per [DictateTone] (dark only). **Red is for errors only** (operator, 2026-12-18):
+ * listening, the state seen most, is the strongest fill, blue; amber while the last words type; green while a send
+ * waits for them; untyped words after a drop get a red edge (and title) with no fill. Hues and alphas keep every
+ * pair of fills >= 60 apart (summed RGB) on the 0xFF121214 background, which `drive-dictation.sh`'s tone samples
+ * check.
  */
 private fun toneColors(
     tone: DictateTone,
     outline: Color,
-    error: Color,
 ): Pair<Color, Color> =
     when (tone) {
         DictateTone.Idle -> Color.Transparent to outline
-        DictateTone.Listening -> LISTENING.copy(alpha = 0.34f) to LISTENING
+        DictateTone.Listening -> LISTENING.copy(alpha = 0.40f) to LISTENING
         DictateTone.Typing -> TYPING.copy(alpha = 0.34f) to TYPING
         DictateTone.SendArmed -> SEND_ARMED.copy(alpha = 0.30f) to SEND_ARMED
-        DictateTone.NotTyped -> Color.Transparent to error
+        DictateTone.NotTyped -> Color.Transparent to ERROR_RED
     }
 
-private val LISTENING = Color(0xFFD9534F)
-private val TYPING = Color(0xFF3D7BE0)
-private val SEND_ARMED = Color(0xFF5CC24A)
+private val LISTENING = Color(0xFF3D7BE0)
+private val TYPING = Color(0xFFE69A3C)
+private val SEND_ARMED = Color(0xFF4CC23A)
+
+/** The Dictate key's one red: untyped words after a drop (an error). */
+private val ERROR_RED = Color(0xFFE5534B)
 
 /** One Companion key: its press (arrows repeat while held), its haptic, its description, all on one node. */
 @Composable

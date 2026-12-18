@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-self (Phase 2 complete); turn held by the operator
+**State:** build (Phase 2 palette fix for P2.verify-human.1)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -20,6 +20,8 @@ WBS WP9 asks for three changes:
 - punctuation, decided by a silent probe of `EXTRA_ENABLE_FORMATTING` on WP2's `say -o` files, with spoken "period"/"comma" fixups as the fallback (the operator's OK needed for the fallback).
 
 Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-step-under-the-thumb`). This reverses WP5's "Send refused while dictating", so arch → Dictation and CLAUDE.md's WP5 line change with it (memory `propagate-design-corrections-immediately`). WP9 also clears WP8's three MINOR review findings on the way, since it touches the same Companion key code.
+
+Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state must still read at a glance. The operator added a palette rule: **red only for errors**; listening, the dominant state, is **blue**; the other states are adjusted around it.
 
 **Third-party check:** no third-party service. The platform `SpeechRecognizer` was probed in WP2 (complete). Phase 3 re-probes one extra (`EXTRA_ENABLE_FORMATTING`) before using it.
 
@@ -158,7 +160,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - [x] safe area — evidence: while listening 84 nodes OK; at rest 67 nodes OK (the key showed the not-typed face then, taller than idle, still inside the safe area).
     - [x] P2.3 — evidence: tile corner crops show the hairline inside the rounded corners; dry: Workspace 1 / Workspace new / ⌘Tab disabled while listening, enabled once idle.
     - [x] align: D6 colours — evidence: `…/scratchpad/vs2/tone-{idle,listening,typing,sendarmed}.png`, `crop-nottyped.png`. Runner notes for the operator: the not-typed face survives an app relaunch (the process keeps the dictation, as WP5 designed: shown until the next tap), and with the link down the whole key is dimmed, so its error edge reads grey rather than red.
-  - [ ] verify-human  <!-- status: NOT-STARTED; carried to the Phase 3 sitting -->
+  - [ ] verify-human  <!-- status: in-progress (operator looked at the screenshots, 2026-12-18) -->
+    - [ ] P2.verify-human.1: the colours, from screenshots (crops opened for the operator). Fixed at build 2026-12-18: listening blue `#3D7BE0` 40 %, typing amber `#E69A3C` 34 %, armed green `#4CC23A` 30 %, untyped words red `#E5534B` edge + title (the key's only red); awaiting re-verify  <!-- status: FAILED (fix built, re-verify pending): operator 2026-12-18: "can we avoid red? reserve it for errors only. I think listening would be the dominating state, so use blue for that. can you adjust the other stuff accordingly?" -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 3: Punctuation — probe, then apply  <!-- status: NOT-STARTED; depends on Phase 1 (segment joining) -->
@@ -189,8 +192,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human
-- **Active scope:** Phase 2 verify-human (next: sort leaves; the plan carries D6 to the WP9 sitting). Phase 3 probe tooling is written ahead (P3.1 partly: SpeechProbe/run-probe `formatting`, make-audio prompts-file arg, spoken-punct fixture, score-punct.py + self-test), not yet built or run on the phone.
+- **Path:** Feature > Phase 2 > verify-auto (after the F12 palette fix)
+- **Active scope:** Phase 2 re-verify after the palette fix (verify-auto, verify-self tone samples, then P2.verify-human.1 again)
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
