@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP3 — a stand-in Claudesk listener (`probes/m5wp3/fake-claudesk.py`)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -129,6 +129,11 @@ WP4–WP8 build the phone's half of the Claudesk link before Claudesk's M21 list
     Test scope: full — last phase
     — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 92 passed, 0 failed (×2); `bash probes/test-check-probes.sh` → 0, 401 s, "96 passed, 0 failed" incl. "ok - m5wp3: test-fake-claudesk.sh passes"; `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"
 
+## Ship
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `bash probes/test-check-probes.sh` → 96 passed, 0 failed, 401 s); only docs changed since (WBS WP3 shipped, CLAUDE.md WP3 line + probes tree, arch's stand-in path).
+- Gate at ship: `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"; `check-probes.sh --complete wp5-p2 --complete m5wp1-p5` → OK.
+- No remote: shipped as commits on `main` (as WP1).
+
 ## Reconcile at WP9 (stand-in choices the reply leaves open)
 Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/product/arch/companion-link.md` §D–§F, read-only): every message has a `type`; a line over 64 KiB closes the connection; a wrong pairing code closes with no `result` (Cancel or the 120 s timeout → `pairing_declined`); `picker` with no picker open → `surface_absent`; Claudesk pings every 10 s and drops after 25 s of silence. Still stand-in choices:
 - `hello.protocol` is the integer `1`; `claudesk_version` is a placeholder string (`0.0.0-stand-in`).
@@ -139,8 +144,8 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 - `picker enter` opens a workspace named `picked-N` and makes it center stage.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** all phases complete; next: ship
+- **Path:** Feature > ship (complete)
+- **Active scope:** next: review-quality
 - **Blocked:** none
 - **Unvisited:** none (Phase 3 is the last)
 - **Open discoveries:** none
