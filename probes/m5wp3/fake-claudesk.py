@@ -5,7 +5,8 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
 
     python3 -I probes/m5wp3/fake-claudesk.py --bind <one address> --port <p> --dir <run dir> \\
         [--pins <dir>] [--fixture <json>] [--identity dev|prod] [--lan <host:port>] \\
-        [--ping-interval 10] [--ping-timeout 25] [--fault <f>]... [--ready-file <f>]
+        [--ping-interval 10] [--ping-timeout 25] [--fault <f>]... [--ready-file <f>] \\
+        [--pair [--code-ttl 120] [--pair-wait 10] [--confirm stdin|yes|no] [--qr-terminal]]
 
 - Binds the one address given (the Mac's tailnet address, or its LAN address while at home) and refuses a wildcard,
   an empty value or a host name: exit 2. There is no default port, so it never shadows Claudesk's own (47823 prod,
@@ -26,16 +27,38 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
 - Faults: `drop-after=N` (close after N received lines), `no-pong` (never answer a ping and send none),
   `version=N` (hello.protocol N), `reject=<type>:<code>` (that request answered ok:false with that code),
   `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake).
+- Pairing (`--pair`, Claudesk §D): one 128-bit code (Crockford base32), live for --code-ttl seconds. The QR
+  `claudesk-companion://pair?v=1&ts=<bind host:port>[&lan=<--lan>]&fp=<server sha256>&code=<code>` goes to
+  <run dir>/qr.png and <run dir>/payload.uri (both mode 600), never to stdout (`--qr-terminal` draws it on the terminal,
+  for a human run). While the code is live, an unpinned P-256 client certificate passes the handshake (key possession
+  is still proven) and the connection may only send `pair {req_id, code, phone_label}` within --pair-wait seconds;
+  anything else, or nothing, closes it. Any attempt spends the code. A wrong code closes with no result; the right
+  one asks for the Confirm (a `y`/`n` line on stdin, or --confirm yes|no for agent runs). Confirm → the phone's
+  certificate replaces any older pin (one phone ↔ one Claudesk), `result ok`, and the same connection carries on with
+  `hello` + `workspaces` + `focus`. Decline, or the code running out → `pairing_declined`, closed. Python's ssl has no
+  verify callback, so the accept-any check is installed on the context with libssl's SSL_CTX_set_verify through
+  ctypes; pairing mode refuses to start if a self-check of that pointer fails.
+- Typical use by the phone-side drivers (WP4–WP8), on the Mac's tailnet address, with a gitignored run dir:
+      ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+      python3 -I probes/m5wp3/fake-claudesk.py --bind "$("$ts" ip -4 | head -1)" --port 47830 \\
+          --dir probes/m5wp3/run-<date> --fixture probes/m5wp3/fixtures/day.json --pair --confirm yes
+  then hand the phone <run dir>/payload.uri (a debug extra in place of the scan; WP5) or show qr.png for a real
+  scan, and read <run dir>/requests.jsonl for what the phone sent. Once paired, restart without --pair: the pin in
+  <run dir>/pins/ keeps the phone authenticated. Never 47823/47824 (Claudesk's own ports).
 - Logs (stdout and <run dir>/requests.jsonl) carry message types, request ids, ok/code, counts and byte sizes only:
   never an address, a fingerprint, a pairing code or delivered text.
 """
 
 import argparse
+import ctypes
 import glob
 import hashlib
+import hmac
 import ipaddress
 import json
 import os
+import secrets
+import select
 import signal
 import socket
 import ssl
@@ -67,6 +90,67 @@ MESSAGES = {
 }
 
 _out_lock = threading.Lock()
+HERE = os.path.dirname(os.path.abspath(__file__))
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+class AcceptAny:
+    """Pairing mode's verifier: libssl's own SSL_CTX_set_verify with a callback that accepts any chain. OpenSSL still
+    checks the client's CertificateVerify signature, so the client proves it holds the key (Claudesk §D). The
+    SSL_CTX* is read from the SSLContext object; a self-check reads the verify mode Python set back through it."""
+
+    _CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+
+    def __init__(self):
+        self.lib = ctypes.CDLL(self._loaded_libssl())
+        self.lib.SSL_CTX_set_verify.argtypes = [ctypes.c_void_p, ctypes.c_int, self._CB]
+        self.lib.SSL_CTX_set_verify.restype = None
+        self.lib.SSL_CTX_get_verify_mode.argtypes = [ctypes.c_void_p]
+        self.lib.SSL_CTX_get_verify_mode.restype = ctypes.c_int
+        self.cb = self._CB(lambda ok, store: 1)  # kept alive for the process
+        for mode, want in ((ssl.CERT_NONE, 0), (ssl.CERT_REQUIRED, 3), (ssl.CERT_OPTIONAL, 1)):
+            c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            c.verify_mode = mode
+            if self.lib.SSL_CTX_get_verify_mode(self._ptr(c)) != want:
+                raise RuntimeError("the SSL_CTX pointer self-check failed")
+
+    @staticmethod
+    def _loaded_libssl():
+        """The libssl image the ssl module actually loaded (dyld's image list), not whichever one dlsym finds first."""
+        dyld = ctypes.CDLL(None)
+        dyld._dyld_image_count.restype = ctypes.c_uint32
+        dyld._dyld_get_image_name.restype = ctypes.c_char_p
+        dyld._dyld_get_image_name.argtypes = [ctypes.c_uint32]
+        names = [dyld._dyld_get_image_name(i).decode() for i in range(dyld._dyld_image_count())]
+        hits = []
+        for n in names:
+            if not os.path.basename(n).startswith("libssl"):
+                continue
+            try:
+                lib = ctypes.CDLL(n)
+                lib.OpenSSL_version.restype = ctypes.c_char_p
+                lib.OpenSSL_version.argtypes = [ctypes.c_int]
+                if lib.OpenSSL_version(0).decode() == ssl.OPENSSL_VERSION:  # the one the ssl module was built on
+                    hits.append(n)
+            except (OSError, AttributeError):
+                continue
+        if len(hits) != 1:
+            raise RuntimeError(f"expected one libssl matching {ssl.OPENSSL_VERSION!r}, found {len(hits)}")
+        return hits[0]
+
+    @staticmethod
+    def _ptr(ctx):
+        return ctypes.c_void_p.from_address(id(ctx) + 2 * ctypes.sizeof(ctypes.c_void_p)).value
+
+    def install(self, ctx):
+        # SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT: a certificate is still required, any chain accepted.
+        self.lib.SSL_CTX_set_verify(self._ptr(ctx), 3, self.cb)
+        return ctx
+
+
+def crockford_code(bits=128):
+    n = secrets.randbits(bits)
+    return "".join(CROCKFORD[(n >> (5 * i)) & 31] for i in reversed(range((bits + 4) // 5)))
 
 
 def die(msg, code=2):
@@ -334,6 +418,10 @@ class Server:
         self.timeline_started = threading.Event()
         self.reqlog_lock = threading.Lock()
         self.reqlog = os.path.join(a.dir, "requests.jsonl")
+        self.pair_lock = threading.Lock()
+        self.pair_code = None
+        self.pair_expires = 0.0
+        self.accept_any = None
         self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False}
         for f in a.fault:
             if f.startswith("drop-after="):
@@ -411,6 +499,8 @@ class Server:
             return
         after = None
         try:
+            if t == "pair":
+                raise Err("not_in_pairing_mode")
             if not isinstance(t, str) or t not in {
                     "activate", "focus_workspace", "deliver_text", "send_prompt", "run_command", "scroll", "keys",
                     "new_workspace", "picker", "unpair"}:
@@ -546,6 +636,8 @@ class Server:
         except OSError as e:
             die(f"bind failed ({e.__class__.__name__}, errno {e.errno})")
         srv.listen(8)
+        if self.a.pair:
+            self.open_pairing(ip)
         say(f"listening family=ipv{ip.version} pins={len(self.keys.pins())} identity={self.a.identity} "
             f"workspaces={len(self.world.ws)} timeline={len(self.timeline)}")
         if self.a.ready_file:
@@ -556,10 +648,18 @@ class Server:
             sock, _peer = srv.accept()  # the peer address is never logged
             threading.Thread(target=self.connection, args=(sock,), daemon=True).start()
 
+    def pairing_live(self):
+        with self.pair_lock:
+            return self.pair_code is not None and time.monotonic() < self.pair_expires
+
     def connection(self, sock):
         sock.settimeout(15)
+        pairing = self.pairing_live()
         try:
-            tls = self.keys.context().wrap_socket(sock, server_side=True)
+            ctx = self.keys.context()
+            if pairing:
+                self.accept_any.install(ctx)
+            tls = ctx.wrap_socket(sock, server_side=True)
         except (ssl.SSLError, OSError) as e:
             say(f"conn refused reason={getattr(e, 'reason', None) or e.__class__.__name__}")
             try:
@@ -569,6 +669,13 @@ class Server:
             return
         der = tls.getpeercert(binary_form=True)
         sha = hashlib.sha256(der).hexdigest() if der else None
+        if sha is not None and sha not in self.keys.pins() and pairing and self.pairing_live():
+            if not is_p256(der, der=True):
+                say("conn refused reason=not_p256_certificate")
+                tls.close()
+                return
+            self.pairing_connection(Conn(self, tls, sha), der)
+            return
         if sha is None or sha not in self.keys.pins():
             say("conn refused reason=not_pinned")
             tls.close()
@@ -580,6 +687,118 @@ class Server:
         say(f"conn open authenticated conns={len(self.conns)}")
         conn.start_session()
         conn.read_loop()
+
+
+    # --- pairing (Claudesk §D) ---
+    def open_pairing(self, ip):
+        try:
+            self.accept_any = AcceptAny()
+        except (OSError, AttributeError, RuntimeError) as e:
+            die(f"pairing mode unavailable: {e.__class__.__name__} (the libssl verify hook didn't pass its self-check)")
+        code = crockford_code()
+        host = f"[{ip}]" if ip.version == 6 else str(ip)
+        with open(self.keys.pin) as f:
+            fp = f.read().strip()
+        uri = f"claudesk-companion://pair?v=1&ts={host}:{self.a.port}"
+        if self.a.lan:
+            uri += f"&lan={self.a.lan}"
+        uri += f"&fp={fp}&code={code}"
+        payload = os.path.join(self.a.dir, "payload.uri")
+        fd = os.open(payload, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(uri + "\n")
+        png = os.path.join(self.a.dir, "qr.png")
+        r = subprocess.run(["swift", os.path.join(HERE, "qr.swift"), "render", payload, png], capture_output=True)
+        if r.returncode != 0:
+            die("couldn't render the QR (swift + CoreImage)")
+        os.chmod(png, 0o600)  # the PNG carries the same code as payload.uri
+        if self.a.qr_terminal:
+            m = subprocess.run(["swift", os.path.join(HERE, "qr.swift"), "matrix", payload],
+                               capture_output=True, text=True)
+            rows = m.stdout.split()
+            if len(rows) % 2:
+                rows.append("0" * len(rows[0]))
+            # Two module rows per text line; dark modules print as the terminal's background on a light block.
+            glyph = {("0", "0"): "\u2588", ("1", "1"): " ", ("1", "0"): "\u2584", ("0", "1"): "\u2580"}
+            border = "\u2588" * (len(rows[0]) + 4)
+            lines = [border] + ["\u2588\u2588" + "".join(glyph[(a, b)] for a, b in zip(rows[i], rows[i + 1]))
+                                + "\u2588\u2588" for i in range(0, len(rows), 2)] + [border]
+            with _out_lock:
+                print("\n".join(lines), flush=True)
+        with self.pair_lock:
+            self.pair_code = code
+            self.pair_expires = time.monotonic() + self.a.code_ttl
+        say(f"pairing open code_ttl={int(self.a.code_ttl)}s qr=qr.png payload=payload.uri confirm={self.a.confirm}")
+
+    def spend_code(self):
+        with self.pair_lock:
+            code, live = self.pair_code, time.monotonic() < self.pair_expires
+            self.pair_code = None
+        return code, live
+
+    def pairing_connection(self, conn, der):
+        """Only `pair` within --pair-wait; any attempt spends the code; a wrong one closes with no result."""
+        say("conn open pairing")
+        line, rest = conn.read_line(self.a.pair_wait)
+        if line is None:
+            conn.close("pairing_no_pair")
+            return
+        try:
+            msg = json.loads(line.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            msg = None
+        if not isinstance(msg, dict) or msg.get("type") != "pair":
+            conn.close("pairing_not_pair")
+            return
+        req_id = msg.get("req_id")
+        code, live = self.spend_code()
+        given = msg.get("code")
+        rec = {"type": "pair", "req_id": req_id if isinstance(req_id, (str, int)) else None, "bytes": len(line)}
+        if code is None or not isinstance(given, str) or not hmac.compare_digest(given.encode(), code.encode()):
+            rec.update(ok=False, code="wrong_code_closed")
+            self.log_request(**rec)
+            conn.close("pairing_wrong_code")
+            say("pairing: a pairing attempt failed; restart the stand-in with --pair for a new code")
+            return
+        label = msg.get("phone_label")
+        label_len = len(label) if isinstance(label, str) else 0
+        ok = live and self.confirm(label_len)
+        if not ok:
+            rec.update(ok=False, code="pairing_declined")
+            self.log_request(**rec)
+            conn.send({"type": "result", "req_id": req_id, "ok": False,
+                       "error": {"code": "pairing_declined", "message": "Pairing was declined on the Mac."}})
+            conn.close("pairing_declined")
+            return
+        # One phone ↔ one Claudesk: the new pin replaces any older one, and an older phone is disconnected.
+        for old in list(self.keys.pins()):
+            self.keys.remove_pin(old)
+        with self.conns_lock:
+            olds = [c for c in self.conns if c.authed]
+        for c in olds:
+            c.close("replaced_by_new_pairing")
+        self.keys.add_pin(der)
+        rec.update(ok=True)
+        self.log_request(**rec)
+        conn.send({"type": "result", "req_id": req_id, "ok": True})
+        say("pairing: confirmed, phone pinned; the connection carries on authenticated")
+        conn.authed = True
+        with self.conns_lock:
+            self.conns.add(conn)
+        conn.start_session()
+        conn.read_loop(rest)
+
+    def confirm(self, label_len):
+        mode = self.a.confirm
+        if mode in ("yes", "no"):
+            return mode == "yes"
+        remaining = max(0.0, self.pair_expires - time.monotonic())
+        say(f"Pair this phone? (its label has {label_len} characters) [y/n]")
+        r, _, _ = select.select([sys.stdin], [], [], remaining)
+        if not r:
+            say("pairing: no answer before the code ran out")
+            return False
+        return sys.stdin.readline().strip().lower() in ("y", "yes")
 
 
 class Conn:
@@ -642,7 +861,28 @@ class Conn:
                 self.send({"type": "ping"})
                 next_ping = now + interval
 
-    def read_loop(self):
+    def read_line(self, secs):
+        """One line within secs (the pairing connection's first message); returns (line, leftover) or (None, b"")."""
+        deadline = time.monotonic() + secs
+        buf = b""
+        while b"\n" not in buf:
+            left = deadline - time.monotonic()
+            if left <= 0 or len(buf) > MAX_LINE:
+                return None, b""
+            try:
+                self.tls.settimeout(left)
+                chunk = self.tls.recv(16384)
+            except (socket.timeout, TimeoutError, ssl.SSLError, OSError):
+                return None, b""
+            if not chunk:
+                return None, b""
+            buf += chunk
+        line, rest = buf.split(b"\n", 1)
+        self.last_rx = time.monotonic()
+        self.lines += 1
+        return line, rest
+
+    def read_loop(self, initial=b""):
         if self.closed.is_set():  # hello/snapshot already failed: the phone hung up right after the handshake
             return
         try:
@@ -650,18 +890,21 @@ class Conn:
         except OSError:
             self.close("peer_gone")
             return
-        buf = b""
+        buf = initial
         while not self.closed.is_set():
-            try:
-                chunk = self.tls.recv(16384)
-            except (socket.timeout, TimeoutError):
-                continue
-            except (ssl.SSLError, OSError):
-                self.close("read_error")
-                return
-            if not chunk:
-                self.close("eof")
-                return
+            if b"\n" in buf:
+                chunk = b""
+            else:
+                try:
+                    chunk = self.tls.recv(16384)
+                except (socket.timeout, TimeoutError):
+                    continue
+                except (ssl.SSLError, OSError):
+                    self.close("read_error")
+                    return
+                if not chunk:
+                    self.close("eof")
+                    return
             buf += chunk
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
@@ -707,6 +950,11 @@ def main():
     ap.add_argument("--ping-timeout", type=float, default=25.0)
     ap.add_argument("--fault", action="append", default=[])
     ap.add_argument("--ready-file")
+    ap.add_argument("--pair", action="store_true")
+    ap.add_argument("--code-ttl", type=float, default=120.0)
+    ap.add_argument("--pair-wait", type=float, default=10.0)
+    ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")
+    ap.add_argument("--qr-terminal", action="store_true")
     a = ap.parse_args()
     one_address(a.bind)
     if a.port is None:

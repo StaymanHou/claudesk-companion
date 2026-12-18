@@ -14,7 +14,14 @@
 #      and rejoining, a restart renumbering the ids from ws-1 so a kept id names another workspace);
 #   8. faults: drop-after, no-pong, version, reject, rotate-key;
 #   9. unpair: answered, closed, the pin removed and the server key replaced;
-#  10. the logs (stdout + requests.jsonl) carry no address, fingerprint or delivered text (lib-link-hygiene).
+#  10. the logs (stdout + requests.jsonl) carry no address, fingerprint or delivered text (lib-link-hygiene);
+#  11. pairing (Claudesk §D): the QR (PNG decodes to payload.uri, mode 600; v, ts, lan only with --lan, fp, a
+#      26-char Crockford code), never on stdout; the right code + Confirm pins the phone and the same connection
+#      carries on (hello, workspaces, focus); a wrong code spends it and closes with no result; a non-pair first
+#      message or no pair in time closes; an expired code and a declined Confirm → pairing_declined; the Confirm by
+#      a stdin line (no label in the log); a new pairing replaces the old pin and drops the old phone; `pair` on a
+#      paired connection → not_in_pairing_mode; an RSA certificate is refused in pairing mode; --qr-terminal draws
+#      the code as blocks, never as text.
 # Exit 0 = all cases pass. KEEP=1 keeps the temp dir (servers, client outputs) for a failing case's post-mortem.
 # SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose. SC2154: pid_<name>/port_<name> are
 # set by start() through eval.
@@ -314,15 +321,120 @@ sleep 0.3
 echo "expect hello" | client a after-unpair.out "${phone[@]}"; rc=$?
 [[ $rc == 3 ]]; check "the unpaired phone is refused on the next connect (exit $rc)" $? "$d/after-unpair.out"
 
+# ---------- 11. pairing ----------
+qrs="$here/qr.swift"
+mkcert phone2
+mkcert phone3
+pclient() { # <server name> <out> [cert name] < script — a pairing client using the server's payload.uri
+  local name="$1" out="$2" cert="${3:-phone}"
+  python3 -I "$cli" --payload "$d/$name/payload.uri" --pairing --cert "$d/$cert.pem" --key "$d/$cert.key" >"$d/$out" 2>&1
+}
+start p1 --fixture "$here/fixtures/static.json" --pair --confirm yes
+uri="$(cat "$d/p1/payload.uri")"
+[[ "$(stat -f '%Lp' "$d/p1/payload.uri")" == 600 && "$(stat -f '%Lp' "$d/p1/qr.png")" == 600 ]]
+check "pairing: payload.uri and qr.png (both carry the code) are mode 600" $?
+[[ "$(swift "$qrs" decode "$d/p1/qr.png" 2>/dev/null)" == "$uri" ]]; check "pairing: qr.png decodes to exactly payload.uri" $?
+code="$(sed -nE 's/.*[?&]code=([0-9A-Z]+).*/\1/p' <<<"$uri")"
+fp="$(sed -nE 's/.*[?&]fp=([0-9a-f]+).*/\1/p' <<<"$uri")"
+[[ "$uri" == "claudesk-companion://pair?v=1&ts=127.0.0.1:$port_p1&fp=$fp&code=$code" && "$fp" == "$(cat "$d/p1/server.sha256")" ]]
+check "pairing: URI = v=1, ts=<bound host:port>, fp=server.sha256, code (no lan without --lan)" $?
+[[ ${#code} == 26 && "$code" =~ ^[0-9ABCDEFGHJKMNPQRSTVWXYZ]+$ ]]; check "pairing: a 26-character Crockford base32 code (128 bits)" $?
+grep -F -e "$code" -e "$fp" "$d/p1.server.log" >/dev/null; [[ $? == 1 ]]; check "pairing: neither the code nor the fingerprint reaches stdout" $?
+printf 'pair\nexpect hello\nexpect workspaces\nexpect focus\nreq activate\n' | pclient p1 pair-ok.out; rc=$?
+[[ $rc == 0 && "$(grep -c '^result pair ok=true' "$d/pair-ok.out")" == 1 ]] && grep -F 'got focus' "$d/pair-ok.out" >/dev/null && grep -F 'result activate ok=true' "$d/pair-ok.out" >/dev/null
+check "pairing: right code + Confirm → ok, then hello/workspaces/focus and requests on the same connection" $? "$d/pair-ok.out"
+[[ "$(ls "$d/p1/pins" | wc -l | tr -d ' ')" == 1 ]]; check "pairing: the phone's certificate is pinned" $?
+echo "expect hello" | client p1 pair-after.out "${phone[@]}"; rc=$?
+[[ $rc == 0 ]]; check "pairing: the paired phone connects normally afterwards (exit $rc)" $? "$d/pair-after.out"
+printf 'expect hello\nreq pair {"code":"X","phone_label":"x"}\n' | client p1 pair-again.out "${phone[@]}"
+grep -F 'result pair ok=false code=not_in_pairing_mode' "$d/pair-again.out" >/dev/null; check "pairing: pair on a paired connection → not_in_pairing_mode" $? "$d/pair-again.out"
+echo "expect hello" | pclient p1 pair-late.out phone2; rc=$?
+[[ $rc == 3 ]]; check "pairing: once the code is spent, an unpinned phone is refused at the handshake (exit $rc)" $? "$d/pair-late.out"
+kill "$pid_p1" 2>/dev/null; sleep 0.3
+start p1 --fixture "$here/fixtures/static.json"
+echo "expect hello" | client p1 pair-restart.out "${phone[@]}"; rc=$?
+[[ $rc == 0 ]]; check "pairing: the paired phone survives a restart without --pair (its pin in pins/)" $? "$d/pair-restart.out"
+
+start p2 --fixture "$here/fixtures/static.json" --pair --confirm yes --lan 192.0.2.8:47830
+grep -F '&lan=192.0.2.8:47830&' "$d/p2/payload.uri" >/dev/null; check "pairing: --lan → lan= in the URI" $?
+printf 'pair ZZZZZZZZZZZZZZZZZZZZZZZZZZ\n' | pclient p2 pair-wrong.out; rc=$?
+grep -F 'closed reason=' "$d/pair-wrong.out" | grep -F '(no result)' >/dev/null && ! grep -F 'result pair' "$d/pair-wrong.out" >/dev/null
+check "pairing: a wrong code closes with no result" $? "$d/pair-wrong.out"
+printf 'pair\n' | pclient p2 pair-after-wrong.out
+grep -E '^closed reason=TLSV1_ALERT_UNKNOWN_CA \(no result\)' "$d/pair-after-wrong.out" >/dev/null && grep -F 'conn refused reason=CERTIFICATE_VERIFY_FAILED' "$d/p2.server.log" >/dev/null
+check "pairing: the wrong attempt spent the code (the right one is refused at the handshake)" $? "$d/pair-after-wrong.out"
+
+start p3 --fixture "$here/fixtures/static.json" --pair --confirm yes --pair-wait 1
+printf 'send {"type":"activate","req_id":"a1"}\nexpect-close 3\n' | pclient p3 pair-notpair.out; rc=$?
+[[ $rc == 0 ]] && grep -F 'reason=pairing_not_pair' "$d/p3.server.log" >/dev/null; check "pairing: a first message other than pair closes" $? "$d/pair-notpair.out"
+printf 'expect-close 4\n' | pclient p3 pair-silent.out; rc=$?
+[[ $rc == 0 ]] && grep -F 'reason=pairing_no_pair' "$d/p3.server.log" >/dev/null; check "pairing: no pair within --pair-wait closes" $? "$d/pair-silent.out"
+printf 'pair\n' | python3 -I "$cli" --payload "$d/p3/payload.uri" --pairing --cert "$d/rsa.pem" --key "$d/rsa.key" >"$d/pair-rsa.out" 2>&1
+grep -F 'conn refused reason=not_p256_certificate' "$d/p3.server.log" >/dev/null; check "pairing: an RSA certificate is refused in pairing mode (code still live)" $? "$d/pair-rsa.out"
+printf 'pair\n' | pclient p3 pair-still.out; grep -F 'result pair ok=true' "$d/pair-still.out" >/dev/null
+check "pairing: neither of those spent the code (the right one still pairs)" $? "$d/pair-still.out"
+
+start p4 --fixture "$here/fixtures/static.json" --pair --confirm yes --code-ttl 2 --pair-wait 5
+printf 'wait 2.5\npair\n' | pclient p4 pair-expired.out
+grep -F 'result pair ok=false code=pairing_declined' "$d/pair-expired.out" >/dev/null; check "pairing: a code that ran out → pairing_declined" $? "$d/pair-expired.out"
+echo "pair" | pclient p4 pair-after-ttl.out phone2
+grep -E '^closed reason=TLSV1_ALERT_UNKNOWN_CA \(no result\)' "$d/pair-after-ttl.out" >/dev/null
+check "pairing: after the code ran out an unpinned phone is refused at the handshake" $? "$d/pair-after-ttl.out"
+
+start p5 --fixture "$here/fixtures/static.json" --pair --confirm no
+printf 'pair\n' | pclient p5 pair-no.out
+grep -F 'result pair ok=false code=pairing_declined' "$d/pair-no.out" >/dev/null && [[ -z "$(ls "$d/p5/pins")" ]]
+check "pairing: a declined Confirm → pairing_declined, nothing pinned" $? "$d/pair-no.out"
+
+# The Confirm from stdin: one line, and the phone's label never reaches the log.
+port="$(newport)"; mkdir -p "$d/p6/pins"; eval "port_p6=$port"
+{ sleep 2; echo y; } | python3 -I "$srv" --bind 127.0.0.1 --port "$port" --dir "$d/p6" --ready-file "$d/p6.ready" \
+  --fixture "$here/fixtures/static.json" --pair >"$d/p6.server.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 1 80); do [[ -f "$d/p6.ready" ]] && break; sleep 0.05; done
+printf 'pair - Pixel-of-a-secret-name\nexpect hello\n' | pclient p6 pair-stdin.out
+grep -F 'result pair ok=true' "$d/pair-stdin.out" >/dev/null && grep -F 'Pair this phone? (its label has 22 characters) [y/n]' "$d/p6.server.log" >/dev/null && \
+  ! grep -F 'secret-name' "$d/p6.server.log" >/dev/null
+check "pairing: the Confirm reads a y line from stdin; the label is counted, never printed" $? "$d/p6.server.log"
+
+# A stdin "n" declines.
+port="$(newport)"; mkdir -p "$d/p9/pins"; eval "port_p9=$port"
+{ sleep 2; echo n; } | python3 -I "$srv" --bind 127.0.0.1 --port "$port" --dir "$d/p9" --ready-file "$d/p9.ready" \
+  --fixture "$here/fixtures/static.json" --pair >"$d/p9.server.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 1 80); do [[ -f "$d/p9.ready" ]] && break; sleep 0.05; done
+printf 'pair\n' | pclient p9 pair-stdin-n.out
+grep -F 'result pair ok=false code=pairing_declined' "$d/pair-stdin-n.out" >/dev/null && [[ -z "$(ls "$d/p9/pins")" ]]
+check "pairing: a stdin n declines (pairing_declined, nothing pinned)" $? "$d/pair-stdin-n.out"
+
+# A new pairing replaces the old pin and drops the old phone.
+mkdir -p "$d/p7/pins"; cp "$d/phone.pem" "$d/p7/pins/phone.pem"
+start p7 --fixture "$here/fixtures/static.json" --pair --confirm yes
+printf 'expect hello\nwait 3\n' | client p7 old-phone.out "${phone[@]}" &
+oldc=$!
+sleep 1
+printf 'pair\nexpect hello\n' | pclient p7 new-phone.out phone3
+wait "$oldc"
+grep -F 'result pair ok=true' "$d/new-phone.out" >/dev/null && grep -F 'reason=replaced_by_new_pairing' "$d/p7.server.log" >/dev/null && \
+  [[ ! -f "$d/p7/pins/phone.pem" && "$(ls "$d/p7/pins" | wc -l | tr -d ' ')" == 1 ]]
+check "pairing: a new pairing replaces the old pin and drops the old phone's connection" $? "$d/p7.server.log"
+echo "expect hello" | client p7 old-after.out "${phone[@]}"; rc=$?
+[[ $rc == 3 ]]; check "pairing: the replaced phone is refused afterwards (exit $rc)" $? "$d/old-after.out"
+
+start p8 --fixture "$here/fixtures/static.json" --pair --confirm yes --qr-terminal
+c8="$(sed -nE 's/.*[?&]code=([0-9A-Z]+).*/\1/p' "$d/p8/payload.uri")"
+[[ "$(grep -c '█' "$d/p8.server.log")" -ge 15 ]] && ! grep -F "$c8" "$d/p8.server.log" >/dev/null
+check "pairing: --qr-terminal draws the QR as blocks, never the code as text" $? "$d/p8.server.log"
+
 # ---------- 10. log hygiene ----------
 printf 'expect hello\nreq deliver_text {"workspace_id":"ws-1","text":"10.1.2.3 fe80::1 host.local %s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" | client hb leak.out "${phone[@]}"
-link_hygiene "$d"/{a,hb,day,f1,f2,f3}.server.log "$d/a/requests.jsonl" "$d/hb/requests.jsonl"
+link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7}.server.log "$d/a/requests.jsonl" "$d/hb/requests.jsonl" "$d/p1/requests.jsonl"
 check "no address, .local name, fingerprint or delivered text in the stand-in's logs (incl. --lan and a leaky text)" $?
 
 for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
 sleep 0.3
-left=0; for n in a hb day f1 f2 f3; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
 [[ $left == 0 ]]; check "nothing left listening" $?
 
 echo "test-fake-claudesk: $pass passed, $failn failed"

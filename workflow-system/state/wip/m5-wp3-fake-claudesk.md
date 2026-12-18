@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP3 — a stand-in Claudesk listener (`probes/m5wp3/fake-claudesk.py`)
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -96,23 +96,38 @@ WP4–WP8 build the phone's half of the Claudesk link before Claudesk's M21 list
     Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 400s; verify-self's run took 429 s and passed 96/96)
     — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 66 passed, 0 failed; `bash probes/check-probes.sh` → OK; `bash probes/test-lib-link-hygiene.sh` → 18 passed
 
-- [ ] Phase 3: pairing mode (WBS 3.2)  <!-- status: in-progress -->
+- [x] Phase 3: pairing mode (WBS 3.2)
   **Observable outcomes** (127.0.0.1 + `link-client.py`; the QR is decoded by CoreImage's `CIDetector`, no app opens):
   - CLI: `fake-claudesk.py --pair …` writes `<run>/qr.png` and `<run>/payload.uri` (mode 600); decoding `qr.png` gives exactly `payload.uri`'s text, which parses as `claudesk-companion://pair?v=1&ts=…&fp=…&code=…` with the tailnet `host:port` (the bound address), `lan=` only when `--lan` is given, `fp` = `server.sha256`, and a 128-bit `code`. Nothing on stdout or in the logs contains the code or `fp` (`link_hygiene` + a grep for the code).
   - CLI: on a pairing connection an unpinned P-256 client is accepted; `pair {code, phone_label}` with the right code + `--auto-confirm` → `result {ok: true}`, then `hello` + `workspaces` + `focus` **on the same connection**; the client's certificate is now in `<run>/pins/`, and a fresh connection with it is accepted outside pairing mode.
   - CLI: a wrong code → the code is spent and the connection closes with no `result` (Claudesk §D); the right code afterwards is refused (its certificate is no longer accepted: pairing mode is over until a new code); any message other than `pair` → closed; no `pair` within 10 s of the handshake (`--pair-wait 1` in the test) → closed; a code older than its TTL (`--code-ttl 1`) → `pairing_declined`, closed; a declined confirm (stdin `n`) → `pairing_declined`, closed.
   - CLI: an interactive confirm reads one keypress from stdin (`y`/`n`); `--qr-terminal` prints the QR as half-block characters (off by default).
+    [Revised 2026-12-18 at verify-human (operator): the confirm reads one **line** (`y`/`n` + Enter), which also works with piped input; accepted as-is.]
   - CLI: `bash probes/m5wp3/test-fake-claudesk.sh` exits 0 with the pairing cases; `./scripts/verify-auto.sh` exits 0.
   **Alignment questions:**
   - none
     [Revised 2026-12-18 at Phase 2 build: the planned (decision) about a wrong code is settled by Claudesk's own spec (`../claudesk/workflow-system/product/arch/companion-link.md` §D, read-only): a wrong code **closes the connection with no `result`**; only a Cancel or the 120 s running out answers `pairing_declined`. The stand-in copies that, so there is nothing left to decide.]
-  - [ ] P3.1 `--pair` mode: code (128-bit), `ts`, TTL, URI, `payload.uri`, `qr.png` via a `swift` CoreImage helper (`probes/m5wp3/qr.swift`: `render <text> <png>` / `decode <png>`), the opt-in terminal QR  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 Pairing connection rules (only `pair`, 10 s, code spent on any attempt, confirm by keypress or `--auto-confirm`, decline → `pairing_declined`), the pin written on success, the same connection carrying on  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Pairing cases in `test-fake-claudesk.sh`; a short usage block at the top of `fake-claudesk.py` (how WP4–WP8 drivers start it: bind the tailnet address, `--port`, `--fixture`, `--pins`, `--pair`)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `--pair` mode: code (128-bit), `ts`, TTL, URI, `payload.uri`, `qr.png` via a `swift` CoreImage helper (`probes/m5wp3/qr.swift`: `render <text> <png>` / `decode <png>`), the opt-in terminal QR
+  - [x] P3.2 Pairing connection rules (only `pair`, 10 s, code spent on any attempt, confirm by keypress or `--auto-confirm`, decline → `pairing_declined`), the pin written on success, the same connection carrying on
+  - [x] P3.3 Pairing cases in `test-fake-claudesk.sh`; a short usage block at the top of `fake-claudesk.py` (how WP4–WP8 drivers start it: bind the tailnet address, `--port`, `--fixture`, `--pins`, `--pair`)
+  - [x] verify-auto
+    — evidence: `python3 -m py_compile` on fake-claudesk.py + link-client.py → 0; `swiftc -parse probes/m5wp3/qr.swift` → no diagnostics; AST unused-import scan → none
+    — evidence: `shellcheck -S warning probes/m5wp3/test-fake-claudesk.sh` → 0
+    — evidence: import smoke: `AcceptAny()` self-check passes (libssl matched by version), `crockford_code()` → 26 characters
+    — evidence (build): `bash probes/m5wp3/test-fake-claudesk.sh` → 90 passed, 0 failed (×2)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"
+  - [x] verify-self  (subagent `feature-verify-self-runner`: 4 PASS + 1 FAIL-cosmetic; one non-outcome finding fixed in place and re-verified by a fresh runner: 2/2 PASS)
+    - [x] QR + payload — evidence: qr.png decodes (CIDetector) to payload.uri byte for byte; URI = v=1&ts=127.0.0.1:<port>&fp=<server.sha256>&code=<26 Crockford chars, secrets.randbits(128)>, lan= only with --lan; the runner opened qr.png: a 708×708 square QR, three finder patterns, white quiet zone; the code and fp in 0 lines of 9 stand-in logs
+    - [x] pairing happy path — evidence: unpinned P-256 cert → `result pair ok=true`, then hello/workspaces/focus and `activate` ok on the same connection; pins/ 0 → 1 (its DER SHA-256 = the client's); reconnect → `conn open authenticated`; restart without --pair: the paired cert connects, an unpinned one gets `TLSV1_ALERT_UNKNOWN_CA`
+    - [x] pairing refusals — evidence: wrong code → closed, no result (`pairing_wrong_code`); right code afterwards → refused at TLS; a non-pair first message → closed at once; silent with --pair-wait 1 → closed at 1.0 s (neither spent the code); --code-ttl 1 → `pairing_declined`; stdin `n` / --confirm no → `pairing_declined`, pins/ empty
+    - [x] interactive confirm + terminal QR  <!-- status: FAILED-cosmetic (accepted by the operator at verify-human, 2026-12-18): the stdin confirm reads a line (`y` + Enter), not a single keypress as the outcome says; under a pty a bare `y` waited until the code ran out (declined at 9 s), `y` + Enter confirmed at once; piped lines work and the label is counted, never printed. --qr-terminal: 28 block-character lines, no code or fp; off by default -->
+    - [x] self-test + gate — evidence: test-fake-claudesk.sh ×2 → 90/90 (29.5 s); `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"
+    - [x] qr.png mode (in-place shortcut, see Discoveries) — evidence (fresh runner): qr.png and payload.uri both mode 600, decode still byte-identical (149 B), the URI never on stdout; test-fake-claudesk.sh ×2 → 90/90
+  - [x] verify-human — 1 leaf, approved
+    - [x] P3.verify-human.1: (decision, from the FAILED-cosmetic leaf) the stand-in's stdin Confirm reads a line (`y` + Enter), not one keypress — operator 2026-12-18: **keep y + Enter** (accepted as-is; the outcome wording is corrected below)
+  - [x] verify-codify — 2 cases added to test-fake-claudesk.sh for what verify-self drove by hand: a stdin `n` → pairing_declined, nothing pinned; the paired phone survives a restart without --pair (its pin in pins/). Everything else verified in this phase is pinned by the 24 pairing cases written in build. One test-ordering triage (see "Test Triage"), no stand-in code changed.
+    Test scope: full — last phase
+    — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 92 passed, 0 failed (×2); `bash probes/test-check-probes.sh` → 0, 401 s, "96 passed, 0 failed" incl. "ok - m5wp3: test-fake-claudesk.sh passes"; `zsh -lc './scripts/verify-auto.sh'` → 0, "verify-auto: OK"
 
 ## Reconcile at WP9 (stand-in choices the reply leaves open)
 Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/product/arch/companion-link.md` §D–§F, read-only): every message has a `type`; a line over 64 KiB closes the connection; a wrong pairing code closes with no `result` (Cancel or the 120 s timeout → `pairing_declined`); `picker` with no picker open → `surface_absent`; Claudesk pings every 10 s and drops after 25 s of silence. Still stand-in choices:
@@ -124,8 +139,8 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 - `picker enter` opens a workspace named `picked-N` and makes it center stage.
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1
+- **Path:** Feature > ship
+- **Active scope:** all phases complete; next: ship
 - **Blocked:** none
 - **Unvisited:** none (Phase 3 is the last)
 - **Open discoveries:** none
@@ -133,7 +148,16 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+- [SHORTCUT-2026-12-18] P3.1 — verify-self's runner noted qr.png was written mode 644 while payload.uri (the same code as text) is 600. Extended P3.1's `open_pairing` with `os.chmod(png, 0o600)`; the mode case in test-fake-claudesk.sh now covers both files and fails on the unfixed code (89/90); re-verified by a fresh `feature-verify-self-runner` (2/2 PASS, 90/90 ×2).
+- [NOTE-2026-12-18] Phase 3 build — the accept-any hook first resolved `SSL_CTX_set_verify` with `ctypes.CDLL(None)`, which found the macOS system LibreSSL (`/usr/lib/libssl.48.dylib`, loaded alongside Homebrew's OpenSSL 3): the startup self-check caught it and pairing mode refused to start, as designed. Fixed by taking the loaded libssl image whose `OpenSSL_version(0)` equals `ssl.OPENSSL_VERSION`.
+- [NOTE-2026-12-18] Phase 3 build — a pairing client (`link-client.py --pairing`) doesn't read before `pair`, so a handshake refusal reaches it as `closed reason=TLSV1_ALERT_UNKNOWN_CA (no result)` on that first read, not as `refused`; the self-test asserts that plus the stand-in's own `conn refused` line. Decisions taken from Claudesk §D where the plan was silent: a non-`pair` first message or a silent pairing connection does **not** spend the code (only a `pair` attempt does); a `pair` on an already-paired connection → `not_in_pairing_mode`; one code per run (restart with --pair for a new one, as Claudesk's "New code" click).
 - [SHORTCUT-2026-12-18] P2.1 — verify-self's runner saw a connection thread die with an uncaught `OSError` (Errno 9) when a client hangs up right after the handshake, printing a traceback with the file's home-directory path (the account name) to the stand-in's log; the listener kept serving. Fixed in place as an extension of P2.1's `Conn.read_loop` (return if already closed; catch the `settimeout` OSError) plus a one-line `threading.excepthook` (type only, no traceback); a regression case in test-fake-claudesk.sh fails 3/3 on the unfixed code and passes on the fix; re-verified by a fresh `feature-verify-self-runner` (2/2 PASS, self-test 63/63 ×2).
 - [NOTE-2026-12-18] Phase 2 build — pairing mode's accept-any client certificate (Phase 3) needs a verify callback Python's `ssl` doesn't expose (`CERT_OPTIONAL` still fails `CERTIFICATE_VERIFY_FAILED`, tried). Probed: installing a return-1 callback with libssl's `SSL_CTX_set_verify` through `ctypes` on the context accepts an unpinned P-256 certificate and still refuses a client with none (OpenSSL still checks CertificateVerify, so key possession is proven, as in Claudesk §D). Phase 3 uses it behind a startup self-check (the context pointer must read back the verify mode Python set), else pairing mode refuses to start.
 - [NOTE-2026-12-18] Phase 2 build — link-client.py's first draft dropped messages of other types while waiting (a `focus` broadcast racing its `result` was lost) and kept the 10 s connect timeout on the reader; fixed (a pending list + `expect-where`, a blocking reader) before the self-test went green.
 - [NOTE-2026-12-18] Phase 1 build — outcome (c)'s "missing probe.log → exit 6" is pinned at the helper level (`probes/test-lib-link-hygiene.sh`: missing and empty files fail) rather than through the driver, whose run can't reach the hygiene step without a probe.log. The driver-level case is the empty listener check (`test-drive-link.sh` case 11). All 8 new cases (7 driver + the fd case) were run against the pre-fix code and fail there.
+
+## Test Triage — test-fake-claudesk.sh: "pairing: once the code is spent, an unpinned phone is refused at the handshake"
+Classification: Obsolete test ordering — the test is still correct, but the codify case added just before it (restart p1 without --pair) moved p1 to a new port while `pclient` reads the port from p1's old `payload.uri`, so the client failed to connect (exit 1) instead of reaching the stand-in.
+Confidence: high
+Evidence: `start()` assigns a fresh port on every start; the failing case is the first `pclient p1` after the new `start p1`.
+Action: move the restart case to after the spent-code case (end of the p1 block), so the spent-code case runs against the pairing-mode server as before; no stand-in code changed.

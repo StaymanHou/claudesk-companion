@@ -30,9 +30,11 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 400s (2026-12-18), all guard self-tests (95), M5 WP3 Phase 1 verify-self.
+- **Last:** 401s (2026-12-18), all guard self-tests (96), M5 WP3 last-phase codify. ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy).
 - **Use timeout:** 600000
 - **History:**
+  - 401s — 2026-12-18 (M5 WP3 P3 codify, 96 cases)
+  - 429s — 2026-12-18 (M5 WP3 P2 verify-self, 96 cases)
   - 400s — 2026-12-18 (M5 WP3 P1 verify-self, 95 cases)
   - 374s — 2026-12-18 (M5 WP3 P1 build, 95 cases)
   - 343s — 2026-12-18 (M21 reply fold, 93 cases)

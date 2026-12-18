@@ -3,6 +3,10 @@
 
     python3 -I probes/m5wp3/link-client.py --port <p> [--host 127.0.0.1] --pin-file <server.sha256> \\
         [--cert <pem> --key <key>] [--tls12] [--no-auto-pong] < script
+    python3 -I probes/m5wp3/link-client.py --payload <payload.uri> --pairing --cert <pem> --key <key> < script
+
+With --payload, the host, port, pin (fp) and pairing code come from the pairing QR's URI, as the phone gets them.
+With --pairing the client doesn't wait for a first message (a pairing connection is silent until `pair`).
 
 Mutual TLS: it presents the given certificate (none without --cert) and accepts the server only if the SHA-256 of
 its certificate equals the pin. It answers the server's `ping` with `pong` unless --no-auto-pong. The script is one
@@ -15,6 +19,8 @@ command per line (`#` comments):
     req-text <ws> <char> <count>  deliver_text of <char> × <count> to <ws> (sized payloads); print as `req`
     send <raw text>               send one raw line as-is (malformed input)
     sendbytes <n>                 send one line of <n> bytes ("x" × n)
+    pair [<code>|-] [<label>]     send `pair` with the payload's code (or <code>), wait for its result or the close;
+                                  print `result pair ok=… [code=…]` or `closed reason=… (no result)`
     pipeline <n> <json>…          send n requests back to back (each a json object; req_ids assigned), then print
                                   `order <type,type,…>` in the order their results arrived
     wait <secs>                   idle (still answering pings)
@@ -45,7 +51,18 @@ class Closed(Exception):
 class Client:
     def __init__(self, a):
         self.a = a
-        self.pin = open(a.pin_file).read().strip().lower()
+        self.code = None
+        if a.payload:
+            from urllib.parse import parse_qs, urlsplit
+            u = urlsplit(open(a.payload).read().strip())
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            hostport = q["ts"]
+            host, _, port = hostport.rpartition(":")
+            a.host, a.port = host.strip("[]"), int(port)
+            self.pin = q["fp"].lower()
+            self.code = q["code"]
+        else:
+            self.pin = open(a.pin_file).read().strip().lower()
         self.n = 0
         self.connect()
 
@@ -76,6 +93,10 @@ class Client:
         self.t0 = time.monotonic()
         self.wlock = threading.Lock()
         threading.Thread(target=self.reader, daemon=True).start()
+        if self.a.pairing:
+            self.q_front = []
+            print("connected pairing", flush=True)
+            return
         # In TLS 1.3 the server's verdict on our certificate arrives with the first read: wait for the first message.
         first = self.next_msg(5)
         if first is None:
@@ -182,6 +203,27 @@ class Client:
             elif cmd == "req":
                 typ, _, body = rest.partition(" ")
                 self.req(typ, json.loads(body) if body.strip() else {})
+            elif cmd == "pair":
+                parts = rest.split(maxsplit=1)
+                code = parts[0] if parts and parts[0] != "-" else self.code
+                label = parts[1] if len(parts) > 1 else "Pixel test"
+                rid = self.fresh_id()
+                self.send({"type": "pair", "req_id": rid, "code": code, "phone_label": label})
+                end = time.monotonic() + 15
+                while True:
+                    m = self.next_msg(max(0.05, end - time.monotonic()))
+                    if m == "timeout":
+                        print("timeout waiting for the pair result", flush=True)
+                        sys.exit(5)
+                    if m is None:
+                        print(f"closed reason={self.close_reason} (no result)", flush=True)
+                        break
+                    if m.get("type") == "result" and m.get("req_id") == rid:
+                        c = (m.get("error") or {}).get("code")
+                        print("result pair ok=" + str(m.get("ok")).lower() + (f" code={c}" if c else ""), flush=True)
+                        break
+                    if m.get("type") != "ping":
+                        self.pending.append(m)
             elif cmd == "req-text":
                 ws, ch, count = rest.split()
                 self.req("deliver_text", {"workspace_id": ws, "text": ch * int(count)})
@@ -241,13 +283,17 @@ class Client:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, required=True)
-    ap.add_argument("--pin-file", required=True)
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--pin-file")
+    ap.add_argument("--payload")
+    ap.add_argument("--pairing", action="store_true")
     ap.add_argument("--cert")
     ap.add_argument("--key")
     ap.add_argument("--tls12", action="store_true")
     ap.add_argument("--no-auto-pong", action="store_true")
     a = ap.parse_args()
+    if not a.payload and (a.port is None or not a.pin_file):
+        ap.error("give --port and --pin-file, or --payload")
     c = Client(a)
     c.run(sys.stdin.read().splitlines())
 
