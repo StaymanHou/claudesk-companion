@@ -24,7 +24,7 @@ class UsageCountsTest {
     }
 
     @Test
-    fun `the screen order is the shortcut row, the tiles, New workspace, the typing keys, the arrows as laid out, then Dictate and the sends`() {
+    fun `the screen order is the shortcut row, the tiles, New workspace, the typing keys, the arrows as laid out, Dictate, the sends`() {
         assertEquals(
             listOf("esc", "cmdTab", "cmdSpace", "missionControl", "cmdC", "cmdV", "cmdZ") + (1..9).map { "agent$it" } + "newWorkspace" +
                 listOf("tok1", "tok2", "tok3", "tok4", "tok5", "tokA", "tokB", "tokC", "enter") +

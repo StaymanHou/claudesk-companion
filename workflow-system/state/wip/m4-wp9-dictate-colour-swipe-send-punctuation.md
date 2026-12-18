@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** build (Phase 1 complete)
+**State:** verify-auto (Phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -96,7 +96,10 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - `UsageNames.top()` = `SHORTCUTS + TILES` (SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES);
     - existing tests pin both.
     <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-17 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"; ktlint, lint 0 errors / 0 warnings, 813 unit tests / 0 failures, merged-manifest permission guard OK, input-safety pins: 10 scripts OK). First run exit 1: one test name over ktlint's 140-character limit (`UsageCountsTest.kt:27`), shortened and re-run (F9 → build → F8, same session).
+    — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0 ("35 passed, 0 failed", including 12 new `logcheck.py --send/--cancelled` cases).
+    — evidence: `bash probes/test-check-probes.sh` → exit 0 ("84 passed, 0 failed").
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; operator-only checks carried to the one WP9 sitting at Phase 3 (operator time) unless verify-self finds a reason to ask sooner -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -155,8 +158,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto (`./scripts/verify-auto.sh`)
+- **Path:** Feature > Phase 1 > verify-self
+- **Active scope:** Phase 1 verify-self (`drive-dictation.sh all`, `drive-companion.sh usage`, safe area)
 - **Blocked:** none
 - **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
 - **Open discoveries:** none
