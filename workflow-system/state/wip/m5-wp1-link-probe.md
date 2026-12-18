@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** verify-codify (phase 4 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -202,7 +202,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — not codified: `LinkProbe.discover` (probe code, no unit seam; driven live twice and on the hotspot); the no-upstream / cellular network behaviour (needs the operator's hotspot; recorded in the visit runs)
     — evidence: test-drive-link 26/26; `verify-auto.sh` → OK; `lintProbe` → 0; test-tls-echo PASS; `check-probes.sh` → 0
 
-- [ ] Phase 5: Verdicts — `probes.md` §M5 WP1, arch and WBS  <!-- status: in-progress -->
+- [x] Phase 5: Verdicts — `probes.md` §M5 WP1, arch and WBS
   **Observable outcomes:**
   - CLI: `probes.md` has a `## M5 WP1:` section with one verdict line (go / workaround / no-go) for each of the five questions, each citing its measured numbers.
   - CLI: arch's "Probes first" says probed with the date, and every bullet a verdict changes is updated (permission set and when it's asked, StrongBox vs TEE for `LinkKey`, leg discovery). WBS WP4.2/4.3/4.4 and WP8 point to the verdicts. CLAUDE.md lists the probe app and its drivers.
@@ -238,11 +238,15 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     - [x] align: the arch changes that verdicts made — evidence: (1) D2 Tailscale wording (agent reading); (2) Wi-Fi address Bonjour first then last-known (operator, P4.vh.2); (3) `ACCESS_LOCAL_NETWORK` for the Wi-Fi leg only (agent reading), asked at the first Wi-Fi-leg attempt + "permission needed" on a timeout (agent design); (4) LinkKey = StrongBox, TEE only if generation fails (agent reading); (5) the scanner: module handling + telemetry accepted (operator, P3.vh.1/2, P4.vh.1); (6) zh `cmn-Hans-CN` (agent reading) + go bar (operator, P2.vh.1)
   - [x] verify-human  <!-- status: done 2026-12-18 -->
     - [x] P5.verify-human.1 (a): the arch changes that are the agent's reading of the data (`ACCESS_LOCAL_NETWORK` asked at the first Wi-Fi-leg use + "permission needed"; StrongBox, TEE fallback; `cmn-Hans-CN` from the recognizer's list; the measured Tailscale wording). Operator, 2026-12-18: "good".
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: full — last phase
+    — new: the `m5wp1-p5` pin in `probes/check-probes.sh`: the §M5 WP1 heading, six `go` verdicts, and the facts WP4/WP5/WP8 build on (the tailnet leg doesn't need the grant, `cmn-Hans-CN`, Bonjour first). Listed in `probes/completed-phases`, so every check run enforces it. The raw runs are gitignored (they hold the listener's key), so the figures stay pinned by verify-self's recount, not by the pin.
+    — new cases in `probes/test-check-probes.sh`: the real tree passes; a missing verdict, the tag reverted to `zh-CN`, and the tailnet verdict dropped are each caught.
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "93 passed, 0 failed" (316 s)
 
 ## Current Node
-- **Path:** Feature > Phase 5 > verify-codify
-- **Active scope:** Phase 5 verify-codify (last phase: full test scope), then ship
+- **Path:** Feature > ship
+- **Active scope:** /feature-ship
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none

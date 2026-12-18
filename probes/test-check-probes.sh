@@ -239,6 +239,15 @@ run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 missing capture choice caug
 fresh; rm "$scratch/probes/m4wp2/results/default-seg-nobias.log"
 run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 quoted row without its raw log caught" 1 $?
 
+# M5 WP1 (m5wp1-p5): the link probe's section, its six go verdicts and the facts WP4/WP5/WP8 build on.
+fresh; run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 on the real tree passes" 0 $?
+fresh; sed -i '' '/^6\. \*\*zh-CN: go\*\*/d' "$scratch/workflow-system/product/probes.md"
+run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 missing verdict caught" 1 $?
+fresh; sed -i '' 's/\*\*`cmn-Hans-CN`\*\*/**`zh-CN`**/' "$scratch/workflow-system/product/probes.md"
+run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 Mandarin tag reverted to zh-CN caught" 1 $?
+fresh; sed -i '' "s/\*\*The tailnet leg doesn't\*\*/The tailnet leg also does/" "$scratch/workflow-system/product/probes.md"
+run --complete m5wp1-p5 >/dev/null; expect "m5wp1-p5 tailnet-permission verdict dropped caught" 1 $?
+
 # 15–18. Release-signing guard (WP3.4) on synthetic apksigner output.
 rs="$here/../scripts/check-release-signing.sh"
 pin="$(tr -d '[:space:]' <"$here/../scripts/release-cert.sha256")"

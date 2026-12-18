@@ -33,7 +33,7 @@ complete=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2]..." >&2; exit 2 ;;
+    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2|m5wp1-p5]..." >&2; exit 2 ;;
   esac
 done
 
@@ -309,6 +309,18 @@ else
         else
           err "missing probes/m4wp2/score-all.sh or probes/m4wp2/results/"
         fi
+        ;;
+      m5wp1-p5)
+        # M5 WP1: the link probe's verdicts, which WP4/WP5/WP8 build on. The section, its six numbered
+        # verdict lines (each a go), and the facts the link core depends on. The raw runs are gitignored
+        # (they hold a listener key), so the figures are pinned by the recount at verify-self, not here.
+        need_heading "M5 WP1: the link's network legs, Keystore TLS, Bonjour, the code scanner, zh-CN \(2026-12-18\)"
+        wsect="$(sed -n "/^## M5 WP1: /,/^## /p" "$notes")"
+        nv="$(grep -cE '^[1-6]\. \*\*[^*]+: go' <<<"$wsect" || true)"
+        [[ "$nv" == 6 ]] || err "the M5 WP1 section has $nv go verdicts (want 6)"
+        grep -qF '**The tailnet leg doesn'"'"'t**' <<<"$wsect" || err "the M5 WP1 verdicts lack 'the tailnet leg doesn't need ACCESS_LOCAL_NETWORK'"
+        grep -qF '**`cmn-Hans-CN`**' <<<"$wsect" || err "the M5 WP1 verdicts lack the recognizer's Mandarin tag cmn-Hans-CN"
+        grep -qF 'Bonjour first' <<<"$wsect" || err "the M5 WP1 verdicts lack the operator's Wi-Fi address order (Bonjour first)"
         ;;
       *) echo "unknown phase id: $c" >&2; exit 2 ;;
     esac
