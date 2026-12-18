@@ -669,6 +669,11 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 3. Work a real day from the phone: agent keys, Prompt, Dictate (tap to start, tap to stop), swipe up on Dictate to Send, arrows/⏎/Esc for `AskUserQuestion`. Keyboard & mouse mode is one tap away for anything else.
 4. Afterwards: **⋯ → Usage → Copy** and paste it, and say: what you missed or found awkward; any moment a keyboard or headset was needed; notable mishearings (for `VocabularyFixups`).
 
+**Re-install on the WP7–WP9 code (2026-12-18):** WP6 was held open after the first release run (2026-12-17) so the day runs on the fixes it asked for. The release build of 774ee2c is signed by the pinned key, requests the same 8 permissions, installed in place (data kept, SHA-256 match, no Play Protect dialog) and re-adopted the Mac ("ready in 1070 ms"). Its UI shows WP9's Dictate key. The debug app's keyboard service wasn't running. A new capture streams to `probes/m4wp6/run-2026-12-18/companion.log` (the 2026-12-17 one died with the Mac's restart). What's new for the day:
+- **Keyboard & mouse:** "Type here" is a plain text field, so Gboard's mic (voice typing) and glide work (WP7).
+- **Companion:** a **+** tile after Workspace 9 opens Claudesk's project picker (⌘⇧N); the project is still chosen on the Mac (WP8).
+- **Dictate:** the key is blue while listening, amber while the last words type, and green while a send waits; red only marks untyped words. A **swipe up while dictating stops and sends** once the last words have typed (a tap still only stops, and a tap while it's green cancels the send). Dictated text arrives punctuated (WP9).
+
 **Day report:** pending.
 
 **Usage counts (used / never touched):** pending (from the operator's Copy; the capture's `companion key=` counts as a cross-check).
