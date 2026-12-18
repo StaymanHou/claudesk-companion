@@ -55,6 +55,8 @@ class SpeechProbe(
         val trace: Boolean,
         val biasing: Boolean,
         val preferOffline: Boolean,
+        /** M4 WP9: `off`, or `quality` / `latency` for `EXTRA_ENABLE_FORMATTING` (punctuation and capitals). */
+        val formatting: String = "off",
         val audioPrefix: String,
         val from: Int,
         val to: Int,
@@ -323,6 +325,7 @@ class SpeechProbe(
             "seg" to (if (r.config.segmented) r.config.segMode else "restart"),
             "bias" to r.config.biasing,
             "offline" to r.config.preferOffline,
+            "fmt" to r.config.formatting,
             "voice" to r.config.audioPrefix,
             "idx" to r.idx,
             "ms" to SystemClock.elapsedRealtime() - r.started,
@@ -390,6 +393,10 @@ class SpeechProbe(
             }
         }
         if (c.biasing) i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(BIASING))
+        when (c.formatting) {
+            "quality" -> i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+            "latency" -> i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_LATENCY)
+        }
         return i
     }
 

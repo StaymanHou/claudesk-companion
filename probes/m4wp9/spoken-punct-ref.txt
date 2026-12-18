@@ -1,0 +1,3 @@
+Check the build first, then run the tests. After that, send me the summary.
+Did the soak pass? If it did, close the work package.
+Write the handoff note. Keep it short, and list the open questions.

@@ -73,5 +73,13 @@ grep -q 'network=t recognizer=ondevice idx=1' "$d/results/t.log" && ! grep -q 'o
 printf 'apk2' >"$d/app.apk"; run ok
 grep -q '^install' "$d/calls"; expect "changed APK → reinstalled" $?
 
+# M4 WP9: formatting defaults to off and passes FORMATTING through to the probe's intent.
+run ok
+grep -q -- '--es formatting off' "$d/calls"; expect "formatting off by default" $?
+: >"$d/calls"
+STUB_MODE=ok STUB_DIR="$d" PATH="$d/bin:$PATH" APK="$d/app.apk" RESULTS_DIR="$d/results" STAMP="$d/stamp" \
+  INSTALL_TIMEOUT=2 START_WAIT=1 FORMATTING=quality bash "$here/run-probe.sh" dictate t ondevice true false false p 1 1 >"$d/out" 2>&1
+grep -q -- '--es formatting quality' "$d/calls"; expect "FORMATTING=quality reaches the probe intent" $?
+
 echo "test-run-probe: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

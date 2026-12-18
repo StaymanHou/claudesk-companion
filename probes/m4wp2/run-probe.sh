@@ -4,7 +4,8 @@
 #   bash probes/m4wp2/run-probe.sh caps
 #   bash probes/m4wp2/run-probe.sh dictate <label> <recognizer> <segmented> <biasing> <preferOffline> <audio> <from> <to>
 #     e.g. dictate ondevice-seg-nobias ondevice true false false p 1 10
-#   env: SEGMODE=audio|silence (what ends a segmented session), SILENCE_MS=4000, TRACE=true (callback lines)
+#   env: SEGMODE=audio|silence (what ends a segmented session), SILENCE_MS=4000, TRACE=true (callback lines),
+#        FORMATTING=off|quality|latency (M4 WP9: EXTRA_ENABLE_FORMATTING; logged as fmt=)
 #
 # The probe is a debug-only activity (app/src/debug), so it never starts the debug app's HID service
 # and the release app keeps the Mac link. It sends no input to the phone (no `adb shell input`).
@@ -120,7 +121,8 @@ case "$1" in
     done
     ash am start -W -f 0x10008000 -n "$act" --es probe dictate --es label "$label" --es recognizer "$3" \
       --ez segmented "$4" --ez biasing "$5" --ez preferOffline "$6" --es audio "$7" --ei from "$8" --ei to "$9" \
-      --es segMode "${SEGMODE:-audio}" --ei silenceMs "${SILENCE_MS:-4000}" --ez trace "${TRACE:-false}" >/dev/null
+      --es segMode "${SEGMODE:-audio}" --ei silenceMs "${SILENCE_MS:-4000}" --ez trace "${TRACE:-false}" \
+      --es formatting "${FORMATTING:-off}" >/dev/null
     # The probe logs a start line at once; without it the intent never landed (e.g. the activity was
     # recreated without extras behind another app), so abort now instead of waiting out the whole run.
     if ! wait_for "PROBE dictate network=$label start=" "$START_WAIT"; then

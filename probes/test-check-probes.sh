@@ -219,6 +219,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m4wp3/test-drive-companion.sh" >/dev/null; expect "m4wp3: test-drive-companion.sh passes (Compose control nodes, log checks, usage sheet + DataStore decoder, driver shape)" 0 $?
 "$here/m4wp4/test-drive-textrun.sh" >/dev/null; expect "m4wp4: test-drive-textrun.sh passes (release app refused before any adb call, seed only with the dry run or a stopped service)" 0 $?
 "$here/m4wp5/test-drive-dictation.sh" >/dev/null; expect "m4wp5: test-drive-dictation.sh passes (logcheck pairs segments with runs, release app refused before any adb call, dry-run-only relaunches, nothing played aloud)" 0 $?
+"$here/m4wp2/test-score-punct.sh" >/dev/null; expect "m4wp2: test-score-punct.sh passes (M4 WP9 punctuation scorer: marks after aligned words, WER without punctuation)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
 fresh; run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 on the real tree passes" 0 $?

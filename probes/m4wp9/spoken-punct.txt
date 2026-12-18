@@ -1,0 +1,3 @@
+Check the build first comma then run the tests period [[slnc 1000]] After that comma send me the summary period
+Did the soak pass question mark [[slnc 1000]] If it did comma close the work package period
+Write the handoff note period [[slnc 1000]] Keep it short comma and list the open questions period

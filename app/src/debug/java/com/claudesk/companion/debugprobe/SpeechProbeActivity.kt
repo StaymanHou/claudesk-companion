@@ -29,7 +29,7 @@ import com.claudesk.companion.ui.theme.CompanionTheme
  *     --es probe caps
  *   am start … --es probe dictate --es recognizer ondevice|default --ez segmented true|false \
  *    --ez biasing true|false --ez preferOffline true|false --es audio p --ei from 1 --ei to 10 --es label <cfg>
- *     [--es segMode audio|silence] [--ei silenceMs 4000] [--ez trace true]
+ *     [--es segMode audio|silence] [--ei silenceMs 4000] [--ez trace true] [--es formatting off|quality|latency]
  *
  * `audio` is the file prefix under `files/speech/` (`p01.pcm` …). Results: `files/probe.log` and logcat.
  */
@@ -77,10 +77,12 @@ class SpeechProbeActivity : ComponentActivity() {
                 val offline = intent.getBooleanExtra("preferOffline", false)
                 val audio = intent.getStringExtra("audio") ?: "p"
                 val segMode = intent.getStringExtra("segMode") ?: "audio"
+                val formatting = intent.getStringExtra("formatting") ?: "off"
                 val label =
                     intent.getStringExtra("label")
                         ?: listOf(recognizer, if (segmented) "seg-$segMode" else "restart", if (biasing) "bias" else "nobias")
                             .plus(if (offline) listOf("offline") else emptyList())
+                            .plus(if (formatting != "off") listOf("fmt-$formatting") else emptyList())
                             .joinToString("-")
                 probe.dictate(
                     SpeechProbe.Config(
@@ -91,6 +93,7 @@ class SpeechProbeActivity : ComponentActivity() {
                         trace = intent.getBooleanExtra("trace", false),
                         biasing = biasing,
                         preferOffline = offline,
+                        formatting = formatting,
                         audioPrefix = audio,
                         from = intent.getIntExtra("from", 1),
                         to = intent.getIntExtra("to", 1),

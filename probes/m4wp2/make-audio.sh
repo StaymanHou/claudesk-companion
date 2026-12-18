@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # M4 WP2: renders the WP4 dictation prompts to raw PCM for the Pixel's recognizers, silently.
 #
-#   bash probes/m4wp2/make-audio.sh [voice] [prefix]
+#   bash probes/m4wp2/make-audio.sh [voice] [prefix] [prompts-file]
 #     voice   a macOS `say` voice (default Samantha); prefix = file prefix (default p)
+#     prompts-file  one prompt per line (default the WP4 prompts; M4 WP9 passes probes/m4wp9/spoken-punct.txt)
 #
 # `say -o` writes to a file: no sound is played and no app is activated (the Mac is shared).
 # A 1.2 s silence ([[slnc 1200]]) follows each sentence, so the recognizers meet real pauses,
@@ -12,9 +13,9 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-prompts="$here/../wp4/assets/dictation-prompts.txt"
 voice="${1:-Samantha}"
 prefix="${2:-p}"
+prompts="${3:-$here/../wp4/assets/dictation-prompts.txt}"
 out="$here/audio"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
