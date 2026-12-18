@@ -227,7 +227,8 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m4wp2/test-score-punct.sh" >/dev/null; expect "m4wp2: test-score-punct.sh passes (M4 WP9 punctuation scorer: marks after aligned words, WER without punctuation)" 0 $?
 "$here/m5wp1/test-tls-echo.sh" >/dev/null; expect "m5wp1: test-tls-echo.sh passes (no wildcard bind, mutual TLS with a pinned client certificate, no address printed)" 0 $?
 "$here/m5wp1/test-score-cer.sh" >/dev/null; expect "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)" 0 $?
-"$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene)" 0 $?
+"$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)" 0 $?
+"$here/m5wp1/test-manifest-sources.sh" >/dev/null; expect "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
 fresh; run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 on the real tree passes" 0 $?

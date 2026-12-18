@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (phase 3 complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -108,7 +108,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — not codified: `SpeechProbe.status()`'s exact-tag match (debug-only probe code, no unit seam; verified on the device by the shortcut re-verify) and the 。？！ pause in `make-audio.sh` (needs `say`; verified by verify-self's render lengths)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "88 passed, 0 failed" (288 s)
 
-- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: in-progress -->
+- [x] Phase 3: The code scanner's manifest and module (agent side)
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. The scanner is a `probeImplementation` dependency only, so the debug APK's permission list is unchanged.
   - CLI: `aapt2 dump permissions` on the probe APK, diffed against Phase 1's list, shows exactly what the scanner injects. **`android.permission.CAMERA` is absent.** Every other injected permission is named in the results.
@@ -135,10 +135,16 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     - [x] O1 gate — evidence: `./scripts/verify-auto.sh` → exit 0, debug APK "checked 8 requested permission(s)"; the scanner only as `probeImplementation` (app/build.gradle.kts:87); the debug/release merger reports mention neither code-scanner nor datatransport (0/0)
     - [x] O2 what the scanner injects — evidence: `manifest-sources.py` → `INTERNET <- app/src/probe, transport-backend-cct:2.3.3`; `ACCESS_NETWORK_STATE <- app/src/probe, transport-backend-cct:2.3.3, transport-runtime:2.2.6`, confirmed in the cached AAR manifests (code-scanner, barcode-scanning-common and transport-api declare none); CAMERA = 0 in the probe/debug/release manifests, the merger report and every cached scanner/mlkit/transport/play-services/firebase AAR; no camera feature; the plain aapt2 diff is empty by construction
     - [x] O3 module — evidence: `drive-link.sh scanner` → exit 0, `PROBE scanner module=available ms=46` (also in logcat); `test-drive-link.sh` → 15/15 (the existing wifi path, the consuming surface)
-  - [ ] verify-human  <!-- status: in-progress -->
-    - [ ] P3.verify-human.1 (decision, tradeoff): the code scanner ships Google's datatransport telemetry (INTERNET + ACCESS_NETWORK_STATE, a JobScheduler service): keep it for WP5's QR pairing?  <!-- status: NOT-STARTED -->
-    - [ ] P3.verify-human.2 (decision, evidence gap): the scanner module's first-use download time can't be measured (already on this Pixel): accept?  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-18 -->
+    - [x] P3.verify-human.1 (decision, tradeoff): the code scanner ships Google's datatransport telemetry (INTERNET + ACCESS_NETWORK_STATE, a JobScheduler service). Operator, 2026-12-18: **A, keep it** for WP5's QR pairing; the scan payload stays out of logs (length only).
+    - [x] P3.verify-human.2 (decision, evidence gap): the first-use download time can't be measured (the module is already on this Pixel). Operator, 2026-12-18: **A, accept**. WP5 handles a missing module anyway ("Getting the scanner ready…" + `installModules`).
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: nearby — long suite (runtimes.md: verify-auto 17s + bash probes/test-check-probes.sh 288s = 305s ≥ 300s)
+    — new: `probes/m5wp1/test-manifest-sources.sh` (fixture merger report: our manifest + a merging library, a stripped permission → `[removed]`, a library-only CAMERA printed, non-permission blocks skipped, usage/missing exit 2). PASS.
+    — new cases in `probes/m5wp1/test-drive-link.sh` (the consuming CLI): `scanner` mode with module available → 0, missing → installed → 0, failed → 1, no grant change and no listener. 19/19.
+    — wired `test-manifest-sources.sh` into `probes/test-check-probes.sh` (the full suite runs at the last phase)
+    — not codified: the scanner staying out of the debug APK. The gate's merged-manifest guard already fails if it leaks (its datatransport brings INTERNET into any APK it reaches)
+    — evidence: `verify-auto.sh` → OK; test-drive-link 19/19; test-manifest-sources PASS; test-tls-echo PASS; `check-probes.sh` → 0; `bash -n test-check-probes.sh` → ok
 
 - [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: NOT-STARTED; depends on Phase 3; BLOCKED: operator installs Tailscale on the Pixel (same tailnet, no other always-on VPN) -->
   **Observable outcomes:**
@@ -176,10 +182,10 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-human
-- **Active scope:** P3.verify-human.1, P3.verify-human.2
+- **Path:** Feature > Phase 4 > P4.1
+- **Active scope:** P4.1 (`discover` command), P4.2 (driver modes); P4.3 is the operator visit
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
-- **Unvisited:** Phase 4, Phase 5
+- **Unvisited:** Phase 5
 - **Open discoveries:** none
 
 ## Test Triage — test-drive-link.sh "no denied cell run without a control"

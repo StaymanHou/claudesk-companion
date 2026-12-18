@@ -5,7 +5,8 @@
 #   2. the positive control: with no granted cell connecting, exit 1 and NO denied cell is run;
 #   3. the grant state found at the start is restored on exit (denied -> revoke last; granted -> grant last);
 #   4. a locked phone aborts (exit 5) before any install or intent;
-#   5. an address in the probe's lines fails the hygiene check (exit 6).
+#   5. an address in the probe's lines fails the hygiene check (exit 6);
+#   6. `scanner` mode: available → exit 0, missing → installed → exit 0, failed → exit 1; no listener, no grant change.
 # Exit 0 = all cases pass.
 set -uo pipefail
 
@@ -59,6 +60,16 @@ case "$*" in
     case "$probe" in
       key) echo "$T PROBE key run=$run ks=$ks ok=true level=$ks gen_ms=1 sign_ms=1" >>"$STUB_DIR/plog" ;;
       export) echo "$T PROBE export run=$run ks=$ks ok=true level=$ks" >>"$STUB_DIR/plog" ;;
+      scanner-module)
+        if [[ "$STUB_MODE" == scanfail ]]; then
+          echo "$T PROBE scanner run=$run module=failed phase=check err=ApiException" >>"$STUB_DIR/plog"
+        elif [[ "$STUB_MODE" == scanmissing ]]; then
+          echo "$T PROBE scanner run=$run module=missing ms=5" >>"$STUB_DIR/plog"
+          echo "$T PROBE scanner run=$run install_state=4 ms=900" >>"$STUB_DIR/plog"
+          echo "$T PROBE scanner run=$run module=installed ms=901" >>"$STUB_DIR/plog"
+        else
+          echo "$T PROBE scanner run=$run module=available ms=46" >>"$STUB_DIR/plog"
+        fi ;;
       connect)
         g="$(cat "$STUB_DIR/grant")"; perm=denied; [[ "$g" == true ]] && perm=granted
         ok=false; [[ "$STUB_MODE" != nocontrol && "$perm" == granted ]] && ok=true
@@ -76,6 +87,11 @@ STUB
 chmod +x "$d/bin/adb" "$d/bin/ipconfig"
 cp "$d/phone.pem" "$d/phone.pem.src"
 
+srun() { # <stub mode> → exit code of `drive-link.sh scanner`; output in $d/out
+  rm -f "$d/plog" "$d/calls"; : >"$d/calls"; echo false >"$d/grant"; rm -rf "$d/out-dir"; mkdir -p "$d/out-dir"
+  STUB_MODE="$1" STUB_DIR="$d" PATH="$d/bin:$PATH" APK="$d/app.apk" START_WAIT=2 INSTALL_TIMEOUT=5 SCANNER_WAIT=5 \
+    bash "$here/drive-link.sh" scanner "$d/out-dir" >"$d/out" 2>&1
+}
 run() { # <mode> <initial grant> [locked] → exit code; output in $d/out
   rm -f "$d/plog" "$d/calls"; : >"$d/calls"
   echo "$2" >"$d/grant"
@@ -125,6 +141,16 @@ if grep -E '^install|am start' "$d/calls" >/dev/null; then false; else true; fi;
 run leak false; rc=$?
 [[ $rc == 6 ]]; expect "an address in probe.log → exit 6 (got $rc)" $?
 if grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}' "$d/out" >/dev/null; then false; else true; fi; expect "the hygiene report doesn't print the address" $?
+
+# 6. Scanner mode.
+srun ok; rc=$?
+[[ $rc == 0 ]] && grep -F 'module=available' "$d/out-dir/probe.log" >/dev/null; expect "scanner: module available → exit 0, saved (got $rc)" $?
+if grep -E 'pm (grant|revoke)' "$d/calls" >/dev/null || pgrep -f "$d/out-dir/server" >/dev/null; then false; else true; fi
+expect "scanner: no grant change, no listener" $?
+srun scanmissing; rc=$?
+[[ $rc == 0 ]] && grep -F 'module=installed' "$d/out-dir/probe.log" >/dev/null; expect "scanner: missing → installed → exit 0 (got $rc)" $?
+srun scanfail; rc=$?
+[[ $rc == 1 ]]; expect "scanner: module failed → exit 1 (got $rc)" $?
 
 restore_stamp
 echo "test-drive-link: $pass passed, $failn failed"
