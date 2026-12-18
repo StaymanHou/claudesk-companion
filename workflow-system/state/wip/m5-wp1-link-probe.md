@@ -108,7 +108,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — not codified: `SpeechProbe.status()`'s exact-tag match (debug-only probe code, no unit seam; verified on the device by the shortcut re-verify) and the 。？！ pause in `make-audio.sh` (needs `say`; verified by verify-self's render lengths)
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "88 passed, 0 failed" (288 s)
 
-- [ ] Phase 3:- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: in-progress -->
+- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. The scanner is a `probeImplementation` dependency only, so the debug APK's permission list is unchanged.
   - CLI: `aapt2 dump permissions` on the probe APK, diffed against Phase 1's list, shows exactly what the scanner injects. **`android.permission.CAMERA` is absent.** Every other injected permission is named in the results.
