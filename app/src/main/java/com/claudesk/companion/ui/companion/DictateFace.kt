@@ -101,3 +101,43 @@ fun dictateTone(v: DictationView): DictateTone =
         v.unsent != null -> DictateTone.NotTyped
         else -> DictateTone.Idle
     }
+
+/**
+ * The Dictate key's colours per [DictateTone], as ARGB (dark only; pure, so a JVM test pins the rule). **Red is for
+ * errors only** (operator, 2026-12-18): listening, the state seen most, is the strongest fill, blue; amber while the
+ * last words type; green while a send waits for them; untyped words after a drop get a red edge and title and no
+ * fill. Fills composited on the 0xFF121214 background stay >= 60 apart (summed RGB) pairwise, as the device check's
+ * screenshot samples measure.
+ */
+object DictatePalette {
+    const val LISTENING: Long = 0xFF3D7BE0
+    const val TYPING: Long = 0xFFE69A3C
+    const val SEND_ARMED: Long = 0xFF4CC23A
+
+    /** The key's one red: untyped words after a drop (an error). */
+    const val ERROR_RED: Long = 0xFFE5534B
+
+    /** The fill, with its alpha, or null for none (idle; untyped words show only an edge). */
+    fun fill(tone: DictateTone): Long? =
+        when (tone) {
+            DictateTone.Idle, DictateTone.NotTyped -> null
+            DictateTone.Listening -> withAlpha(LISTENING, 0.40f)
+            DictateTone.Typing -> withAlpha(TYPING, 0.34f)
+            DictateTone.SendArmed -> withAlpha(SEND_ARMED, 0.30f)
+        }
+
+    /** The edge, or null for the theme's outline (idle). */
+    fun edge(tone: DictateTone): Long? =
+        when (tone) {
+            DictateTone.Idle -> null
+            DictateTone.Listening -> LISTENING
+            DictateTone.Typing -> TYPING
+            DictateTone.SendArmed -> SEND_ARMED
+            DictateTone.NotTyped -> ERROR_RED
+        }
+
+    fun withAlpha(
+        argb: Long,
+        alpha: Float,
+    ): Long = (Math.round(alpha * 255).toLong() shl 24) or (argb and 0xFFFFFF)
+}

@@ -344,21 +344,27 @@ stopsend() {
 
 dropsend() {
   push_audio
-  local m first t0
+  local m first t0 spid
   m="$(mark)"
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --es dictationAudio p07.pcm --ei dryRunTextScale 20 --ez dictationDropNext true || { echo "cannot start $pkg" >&2; exit 2; }
   wait_label "$BANNER" 16 || { no "dropsend: no dry-run banner"; return; }
   wait_log "$m" "dictation: dropNext=true" 10 || { no "dropsend: no 'dictation: dropNext=true' (see $out/last.log)"; return; }
   to_companion || return
-  listen_from dropsend || return
+  # At 20x the leg can outlast the phone's log ring buffer (verify-self 2026-12-18: `logcat -d -T <mark>` then began
+  # at the drop), so the whole leg is also streamed to a file; the final logcheck reads that file once the stream
+  # has stopped (stopped, so nothing is left unflushed). Mid-run waits still read `logcat -d`.
+  adb logcat -s 'Companion:*' -T "$(mark)" </dev/null >"$out/dropsend.stream" 2>/dev/null &
+  spid=$!
+  listen_from dropsend || { kill "$spid" 2>/dev/null; return; }
   # The first segment arrives ~8 s in, and its run (at 20x, ~30 s) drops halfway: swipe at once, so the swipe
   # (~3–5 s of dumps first) lands while that run types, never after the drop (an idle swipe sends at once).
-  swipe_up || return
-  if wait_log "$first" "dictation: send cancelled reason=" 120; then ok "dropsend: the drop cancelled the armed send"; else no "dropsend: no 'dictation: send cancelled' within 60 s (see $out/last.log)"; return; fi
+  swipe_up || { kill "$spid" 2>/dev/null; return; }
+  if wait_log "$first" "dictation: send cancelled reason=" 120; then ok "dropsend: the drop cancelled the armed send"; else no "dropsend: no 'dictation: send cancelled' within 60 s (see $out/last.log)"; kill "$spid" 2>/dev/null; return; fi
   wait_log "$first" "dictation: idle" 20 || no "dropsend: no idle after the drop"
   sleep 10
   since "$first" >"$out/dropsend.log"
-  leg_check dropsend "$out/dropsend.log" --cancelled drop
+  kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null
+  leg_check dropsend "$out/dropsend.stream" --cancelled drop
   [[ "$(face | head -1)" == "Not typed — say it again:" ]] && ok "dropsend: the key reads 'Not typed — say it again:'" || no "dropsend: face titled '$(face | head -1)'"
 }
 

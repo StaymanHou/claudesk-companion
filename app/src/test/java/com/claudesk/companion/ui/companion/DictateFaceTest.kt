@@ -136,4 +136,80 @@ class DictateFaceTest {
                 .size,
         )
     }
+
+    // ---------- the palette (operator 2026-12-18: red for errors only, listening blue) ----------
+
+    private val background = 0xFF121214
+
+    private fun rgb(argb: Long) = Triple((argb shr 16 and 0xFF).toInt(), (argb shr 8 and 0xFF).toInt(), (argb and 0xFF).toInt())
+
+    /** Hue in degrees (0–360) of an opaque colour. */
+    private fun hue(argb: Long): Double {
+        val (r, g, b) = rgb(argb)
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        if (max == min) return 0.0
+        val d = (max - min).toDouble()
+        val h =
+            when (max) {
+                r -> 60 * (((g - b) / d) % 6)
+                g -> 60 * ((b - r) / d + 2)
+                else -> 60 * ((r - g) / d + 4)
+            }
+        return (h + 360) % 360
+    }
+
+    private fun isRed(argb: Long) = hue(argb).let { it <= 15 || it >= 345 } && rgb(argb).let { (r, g, b) -> r > g && r > b }
+
+    /** The fill as it lands on the background (what the device check's screenshot samples measure). */
+    private fun onBackground(tone: DictateTone): Triple<Int, Int, Int> {
+        val f = DictatePalette.fill(tone) ?: return rgb(background)
+        val a = (f ushr 24 and 0xFF) / 255.0
+        val (fr, fg, fb) = rgb(f)
+        val (br, bg, bb) = rgb(background)
+        return Triple(
+            Math.round(a * fr + (1 - a) * br).toInt(),
+            Math.round(a * fg + (1 - a) * bg).toInt(),
+            Math.round(a * fb + (1 - a) * bb).toInt(),
+        )
+    }
+
+    @Test
+    fun `red marks errors only - the untyped-words edge, never another state's fill or edge`() {
+        assertTrue(isRed(DictatePalette.ERROR_RED))
+        assertEquals(DictatePalette.ERROR_RED, DictatePalette.edge(DictateTone.NotTyped))
+        for (t in DictateTone.entries.filter { it != DictateTone.NotTyped }) {
+            DictatePalette.fill(t)?.let { assertTrue(!isRed(it or 0xFF000000), "$t fill is red") }
+            DictatePalette.edge(t)?.let { assertTrue(!isRed(it), "$t edge is red") }
+        }
+    }
+
+    @Test
+    fun `listening, the dominant state, is blue and the strongest fill`() {
+        val listening = checkNotNull(DictatePalette.fill(DictateTone.Listening))
+        assertTrue(hue(listening or 0xFF000000) in 200.0..240.0, "blue hue")
+        val alphas = DictateTone.entries.mapNotNull { DictatePalette.fill(it) }.map { it ushr 24 }
+        assertEquals(listening ushr 24, alphas.max())
+    }
+
+    @Test
+    fun `fills on the background stay at least 60 apart pairwise, idle included`() {
+        val tones = listOf(DictateTone.Idle, DictateTone.Listening, DictateTone.Typing, DictateTone.SendArmed)
+        for (a in tones) {
+            for (b in tones) {
+                if (a.ordinal >= b.ordinal) continue
+                val (ar, ag, ab) = onBackground(a)
+                val (br, bg, bb) = onBackground(b)
+                val d = kotlin.math.abs(ar - br) + kotlin.math.abs(ag - bg) + kotlin.math.abs(ab - bb)
+                assertTrue(d >= 60, "$a vs $b: $d")
+            }
+        }
+    }
+
+    @Test
+    fun `untyped words show only an edge, idle only the outline`() {
+        kotlin.test.assertNull(DictatePalette.fill(DictateTone.NotTyped))
+        kotlin.test.assertNull(DictatePalette.fill(DictateTone.Idle))
+        kotlin.test.assertNull(DictatePalette.edge(DictateTone.Idle))
+    }
 }

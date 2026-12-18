@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-human (Phase 2 approved)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -123,7 +123,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
     — evidence: `CompanionDictationFlowTest` gained two consuming-surface tests (`CompanionController.swipeSend` → real `DictationController`/`DictationSession`/`HidClaudeskActions`): the end timeout cancels the send (operator D2) and a recognizer error cancels it; drop, tap (D3) and leave (D4) were already pinned there in build. `zsh -lc './scripts/verify-auto.sh'` → exit 0, 815 tests / 0 failures (first run: one test name over ktlint's 140-character limit, shortened).
 
-- [ ] Phase 2: The Dictate key's colour by state  <!-- status: in-progress -->
+- [x] Phase 2: The Dictate key's colour by state
   **Relevance check (before Phase 2):**
   - Requester still needs this: yes — the operator asked for it in the first release run (WBS WP9)
   - Requirements unchanged: yes — Phase 1's decisions (all as built) add only the armed state, which the plan already lists
@@ -162,10 +162,12 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     - [x] P2.3 — evidence: tile corner crops show the hairline inside the rounded corners; dry: Workspace 1 / Workspace new / ⌘Tab disabled while listening, enabled once idle.
     - [x] align: D6 colours — evidence: `…/scratchpad/vs2/tone-{idle,listening,typing,sendarmed}.png`, `crop-nottyped.png`. Runner notes for the operator: the not-typed face survives an app relaunch (the process keeps the dictation, as WP5 designed: shown until the next tap), and with the link down the whole key is dimmed, so its error edge reads grey rather than red.
     - [x] re-verify after the F12 palette fix (subagent, 2026-12-18) — evidence: tags idle → listening → idle (dry), sendarmed + typing (tapcancel), nottyped (after a drop, dry-run relaunch); samples idle 18/18/20, listening 35/60/102 (blue-dominant), typing 90/65/33, armed 36/72/32; pairs 141/132/84/129/83/62 (closest armed–typing 62, ≥ 60); safe area 83 nodes (listening) and 99 (at rest) OK; crops looked at: red only on the not-typed crop (`…/scratchpad/vs3/crop-*.png`).
-    - [ ] dropsend's log checks lost to the ring buffer  <!-- status: SURFACED: at 20× text runs the dropsend leg outlasts the phone's 256 KiB main log buffer, so `adb logcat -d -T <mark>` began at the drop (4 logcheck lines missing: tap, start, dictateSend, send armed); the app's behaviour checks passed. Fix in Phase 2 codify: a lower scale (the drop only needs the swipe to land before half of segment 1) or a bigger buffer for the run. -->
+    - [x] dropsend's log checks lost to the ring buffer (fixed in codify: the leg is streamed and checked after the stream stops)  <!-- status: was SURFACED: at 20× text runs the dropsend leg outlasts the phone's 256 KiB main log buffer, so `adb logcat -d -T <mark>` began at the drop (4 logcheck lines missing: tap, start, dictateSend, send armed); the app's behaviour checks passed. Fix in Phase 2 codify: a lower scale (the drop only needs the swipe to land before half of segment 1) or a bigger buffer for the run. -->
   - [x] verify-human  <!-- status: done 2026-12-18 (operator approved the palette from screenshots) -->
     - [x] P2.verify-human.1: the colours — first look FAILED (operator 2026-12-18: "avoid red, reserve it for errors only; listening … blue"); palette fixed (c231fed) and re-verified; operator on the new crops: **"Yes, keep it"** (listening blue, typing amber, armed green, red only for untyped words)
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
+    — evidence: the palette moved into the pure `DictatePalette` (`DictateFace.kt`); `DictateFaceTest` pins the operator's rule: red only on the untyped-words edge (hue check over every fill and edge), listening blue and the strongest fill, composited fills ≥ 60 apart pairwise incl. idle, untyped words edge-only. `drive-dictation.sh dropsend` now streams its leg to a file and logchecks it after the stream stops (re-run on the phone: 0 failures, no stray logcat). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 822 tests / 0 failures; `bash probes/test-check-probes.sh` → 85 passed.
 
 - [ ] Phase 3: Punctuation — probe, then apply  <!-- status: NOT-STARTED; depends on Phase 1 (segment joining) -->
   **Observable outcomes:**
@@ -195,10 +197,10 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-codify
-- **Active scope:** Phase 2 verify-codify (pin the palette rule; fix dropsend's log-buffer loss)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (probe support: done ahead in c74c559 except the on-phone run) → P3.2 (run the matrix)
 - **Blocked:** none
-- **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
+- **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).
