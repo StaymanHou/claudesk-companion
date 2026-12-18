@@ -212,7 +212,7 @@
   - (c) a layout rework for two strips.
 - **Suggested action:** at Phase 2 verify-human, once the operator has felt the left strip, ask whether to build it in WP3 and which shape. Draw a mockup if the operator wants (a) vs (c).
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
+- **Status:** planned — M5 WBS WP7 (7.3, the ◧/◨ toggle) (2026-12-18); resolved when that WP ships
 
 ## SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5
 - **Source:** operator (M4 WP3 Phase 2 verify-human, 2026-12-16)
@@ -226,7 +226,7 @@
   - **Margin:** flush with the 16 dp padding (operator: "remove the margin"); the default inset is now 0. Exclusion from the back gesture is honoured for ≤ 200 dp of the strip, and a flush drag in the zone scrolled with no back navigation (WP3 verify-self).
 - **Suggested action:** at M5's planning, design both-panel scrolling through Claudesk's listener; if it's wanted sooner, the once-per-session homing variant above.
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
+- **Status:** planned — M5 WBS WP7 (7.3) (2026-12-18); resolved when that WP ships
 
 ## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
 - **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
@@ -286,7 +286,7 @@
   - **Pending from the day:** used / never touched (from the Usage Copy; `dictateSend` is new since WP9), the missed list.
 - **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
+- **Status:** planned — M5 WBS WP7 (7.1) (2026-12-18); resolved when that WP ships
 
 ## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
 - **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
@@ -299,7 +299,7 @@
   - **M5 removes the blocker:** the network link delivers text to Claudesk's Prompt panel directly (M5 `feature-request`: "deliver text to the Prompt panel"), so any Unicode arrives intact.
 - **Suggested action:** plan it in M5, with Dictate's language picker (English / 中文) and the zh-CN on-device model check. If wanted sooner, a silent probe of zh-CN on-device recognition can run in M4 so M5 starts with the facts.
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18); routed to M5 (operator, 2026-12-17: "M5")
+- **Status:** planned — M5 WBS WP1 (1.6) + WP8 (2026-12-18); resolved when that WP ships
 
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
 - **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
