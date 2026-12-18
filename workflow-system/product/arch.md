@@ -371,6 +371,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **M7 remote:** the same link over Tailscale only.
 - **For M5's Claudesk `feature-request`** (noted 2026-12-13, M4 arch): ask that ⌘⇧O (or the link's focus-prompt call) always focus the Prompt editor, even when the panel is already in front. M4 works around it with probe 1's sequence. Text delivered over the link also removes M4's HID typing time.
 - **For M5's Claudesk `feature-request`** (operator, 2026-12-17): a call that runs `/clear` or `/session-restore` in a named workspace, for two phone keys, Clear and Restore. Claudesk has no chord for either (checked `chordRegistry.ts` and the app menu, 2026-12-17); its header buttons type the command into the session. An M4 version over HID (press the last agent key again, then type the command and Enter) was offered and **declined**: it depends on the Mac's focus, so it could act on the wrong workspace.
+- **For M5's Claudesk `feature-request`** (operator, 2026-12-17): a vertical divider in the filmstrip between tile 5 and tile 6, so the filmstrip matches the phone's agent grid (row 1 = ⌘⇧1–5, row 2 = ⌘⇧6–9 then New workspace). Positional: it follows the slot, not a workspace, so it stays put through drag-reordering, and it shows only once a 6th workspace is open. Claudesk's filmstrip has no separator today (`Filmstrip.tsx`, checked 2026-12-17).
 - None of this constrains M2–M4 beyond keeping `ClaudeskActions` the only path from companion UI to the Mac.
 
 ## Key Decisions
