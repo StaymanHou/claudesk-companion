@@ -68,6 +68,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 **Goal:** live status on the agent keys and direct prompt delivery, over a paired, authenticated link to Claudesk.
 **Deliverables:**
 - A `feature-request` to Claudesk's inbox for a companion listener: workspace list + live four-state status stream, focus-a-workspace, deliver-text-to-Prompt-panel, all behind explicit pairing and authentication, never on an open network.
+- **Clear and Restore keys** (operator, 2026-12-17): run `/clear` and `/session-restore` in a workspace, the two header buttons the operator uses most, often back to back. Claudesk has no shortcut for either (its buttons type the command into the session), so the M5 `feature-request` asks for a run-this-command-in-workspace-N call; the phone shows them as two separate keys.
 - Phone side: pairing flow; agent keys showing each open workspace's **name + status dot**, matching Claudesk's filmstrip; press to focus; dictation streamed over the link segment by segment (HID typing as the fallback when the link is down).
 - Transport for the local case (Bluetooth LE alongside HID vs. LAN/hotspot vs. Tailscale-even-locally) is a research/arch decision.
 **Exit Criteria:** a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, and a security check that an unpaired device on the same network cannot reach the listener.

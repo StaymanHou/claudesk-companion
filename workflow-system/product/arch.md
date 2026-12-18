@@ -369,6 +369,7 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - **M6 session mode:** a renderer for one workspace's CC pane (**D3**: xterm.js in a WebView vs. a native terminal view; decided at M6). Requires a Claudesk-side pane stream.
 - **M7 remote:** the same link over Tailscale only.
 - **For M5's Claudesk `feature-request`** (noted 2026-12-13, M4 arch): ask that ⌘⇧O (or the link's focus-prompt call) always focus the Prompt editor, even when the panel is already in front. M4 works around it with probe 1's sequence. Text delivered over the link also removes M4's HID typing time.
+- **For M5's Claudesk `feature-request`** (operator, 2026-12-17): a call that runs `/clear` or `/session-restore` in a named workspace, for two phone keys, Clear and Restore. Claudesk has no chord for either (checked `chordRegistry.ts` and the app menu, 2026-12-17); its header buttons type the command into the session. An M4 version over HID (press the last agent key again, then type the command and Enter) was offered and **declined**: it depends on the Mac's focus, so it could act on the wrong workspace.
 - None of this constrains M2–M4 beyond keeping `ClaudeskActions` the only path from companion UI to the Mac.
 
 ## Key Decisions
