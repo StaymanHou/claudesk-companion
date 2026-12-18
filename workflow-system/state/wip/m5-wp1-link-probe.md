@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -245,8 +245,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "93 passed, 0 failed" (316 s)
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** /feature-ship
+- **Path:** Feature > review-quality
+- **Active scope:** /feature-review-quality against the ship commit
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
@@ -262,6 +262,12 @@ Classification: test defect in the case just written: its check `pgrep -f "sleep
 Confidence: high
 Evidence: nothing matched `sleep 300` seconds later, and the driver's real-`dns-sd` run left none (`pgrep -fl "dns-sd -R companion-probe"` → none after the home run)
 Action: the stub writes its own PID to `$STUB_DIR/dnssd.pid` before `exec sleep`; the case checks `kill -0` on that PID
+
+## Ship (2026-12-18)
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `test-check-probes.sh` 93/93 + gate OK); only cleanup since (a stray `probes/m5wp1/__pycache__/`, never tracked).
+- Fast checks at ship: `verify-auto.sh` OK, `lintProbe` 0, `check-probes.sh` 0.
+- Release: the repo has no remote (private/local), so the ship is the commit on `main`. The probe build is a debug-signed probe app, not a release: nothing is installed for the operator.
+- A Claudesk reply arrived in `workflow-system/inbox/` (untracked, unread; read on "read the inbox").
 
 ## Discoveries
 [SHORTCUT-2026-12-18] P5.verify-self O1/O2 — the doc figures and wording verify-self found off: the Keystore ranges (all 15 runs per store), the Wi-Fi home tcp/tls range, verdict 4's cellular-relay claim (now hotspot-only, as measured), numbers in verdicts 3 and 5, WBS WP1 tasks checked, arch's always-on claim attributed to the operator; the WIP's cellular note too. Re-verified by a fresh verify-self subagent (all PASS; check-probes 0).
