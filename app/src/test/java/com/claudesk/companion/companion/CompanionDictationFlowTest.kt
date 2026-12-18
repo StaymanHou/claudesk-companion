@@ -277,4 +277,16 @@ class CompanionDictationFlowTest {
         assertEquals(focusPrompt, chords())
         assertEquals("error", session.view.value.sendCancelled)
     }
+
+    @Test
+    fun `punctuated segments type as the recognizer formatted them, a leading comma joining the word before (M4 WP9)`() {
+        controller.dictate()
+        port.say("Check the log cut.")
+        port.say(", then run the tests.")
+        port.say("Did it pass?")
+        repeat(3) { typeNext() }
+        assertEquals(listOf(" Check the logcat.", ", then run the tests.", " Did it pass?"), runs)
+        assertTrue(logged.any { it.endsWith("fixups=1 marks=1") }, "marks counted, text never logged: $logged")
+        assertTrue(logged.none { it.contains("logcat", ignoreCase = true) })
+    }
 }

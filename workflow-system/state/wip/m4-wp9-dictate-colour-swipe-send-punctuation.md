@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-human (Phase 3 approved; WP9 sitting done)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -169,7 +169,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
     — evidence: the palette moved into the pure `DictatePalette` (`DictateFace.kt`); `DictateFaceTest` pins the operator's rule: red only on the untyped-words edge (hue check over every fill and edge), listening blue and the strongest fill, composited fills ≥ 60 apart pairwise incl. idle, untyped words edge-only. `drive-dictation.sh dropsend` now streams its leg to a file and logchecks it after the stream stops (re-run on the phone: 0 failures, no stray logcat). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 822 tests / 0 failures; `bash probes/test-check-probes.sh` → 85 passed.
 
-- [ ] Phase 3: Punctuation — probe, then apply  <!-- status: in-progress -->
+- [x] Phase 3: Punctuation — probe, then apply
   **Relevance check (before Phase 3):** requester still needs it: yes (WBS WP9, first release run); requirements unchanged: yes; feasible: yes (probe below); no superior alternative: yes. **Verdict:** proceed.
   **Probe result (2026-12-18, `probes.md` §M4 WP9):** case **(a)** — formatting is honoured: periods 34/43 matched, commas 26/58, question marks 2/4, WER 1.8 % unchanged, latency unchanged; spoken "comma"/"period" are not converted either way. So no spoken-punctuation fixups, and the case-(b) decision below is moot.
   **Observable outcomes:**
@@ -207,13 +207,15 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [x] verify-human  <!-- status: done 2026-12-18 (the WP9 sitting: operator's own dictation, debug app live over HID) -->
     - [x] P3.verify-human.1: (carried from P1) swipe up mid-speech = stop, the last words land, then send — operator: **"Yes, works as meant"**. Phone log (counts only): segments 1–2 typed while speaking (24/24, 31/31); swipe → `send armed`, `stop reason=send`, `companion key=dictateSend`; segment 3 typed 27/27; `idle` → `dictation: send` → `companion key=send`. The prompt was sent to the operator's own Claudesk workspace (this repo's session) rather than `claudesk-scratch`: harmless.
     - [x] P3.verify-human.2: punctuation in action — operator: **"Good enough, keep it"** (marks per segment 1, 2, 3; the boundary quirk accepted).
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: full — last phase
+    — evidence: new tests: `CompanionDictationFlowTest` (consuming surface: punctuated segments through `CompanionController` → the real session → `HidClaudeskActions` type verbatim, a leading comma joins the word before, marks counted, text never logged); `VocabularyFixupsTest` (fixups next to punctuation); `RecognizerFormattingPinTest` (the intent keeps `EXTRA_ENABLE_FORMATTING` = quality, no biasing, no spoken-punctuation fixups). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 828 tests / 0 failures.
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-codify
-- **Active scope:** Phase 3 verify-codify (last phase: full gate)
+- **Path:** Feature > ship
+- **Active scope:** ship (all three phases complete)
 - **Blocked:** none
-- **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
+- **Unvisited:** ship → review-quality → finalize
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).

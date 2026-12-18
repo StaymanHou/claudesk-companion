@@ -71,4 +71,13 @@ class VocabularyFixupsTest {
         assertEquals("", fix(""))
         assertEquals("nothing to fix here", fix("nothing to fix here"))
     }
+
+    @Test
+    fun `fixups still match next to the recognizer's punctuation (M4 WP9 formatting)`() {
+        assertEquals(
+            "Check the logcat. Then the FileVault, please.",
+            VocabularyFixups.apply("Check the log cut. Then the file vault, please."),
+        )
+        assertEquals("Logcat, then Tailscale?", VocabularyFixups.apply("Log cut, then tail scale?"))
+    }
 }
