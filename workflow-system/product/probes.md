@@ -665,7 +665,7 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 | Leg × condition | `ACCESS_LOCAL_NETWORK` granted | denied | Per connect (tcp / tls / echo, medians) |
 |---|---|---|---|
-| Wi-Fi, home (2 runs) | 20/20 | **0/20, TCP timeout (5 s), no errno** | 10 / 15–18 / 58–65 ms |
+| Wi-Fi, home (2 runs) | 20/20 | **0/20, TCP timeout (5 s), no errno** | 10–12 / 13–18 / 58–65 ms |
 | Wi-Fi, home, Tailscale up | 6/6 | 0/6, TCP timeout | 10–12 / 15 / 59–60 ms |
 | Wi-Fi, the Pixel's hotspot (phone also on home Wi-Fi) | 6/6 | 0/6, TCP timeout | 5–6 / 10 / 50–51 ms |
 | Wi-Fi, hotspot, phone on cellular | 6/6 | 0/6, TCP timeout | 5–6 / 13–67 / 51–52 ms |
@@ -675,8 +675,8 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 | Tailnet, no upstream at all | 5/6 | 6/6 | first connect timed out, then direct: 5–12 / 8–52 / 36–55 ms |
 
 - **Keystore TLS client key** (EC P-256, Keystore's own self-signed certificate, `X509ExtendedKeyManager` + an exact-SHA-256 `TrustManager`, Conscrypt):
-  - **StrongBox:** generation 113–133 ms, a SHA256withECDSA signature 36–50 ms;
-  - **TEE:** generation 15–24 ms, a signature 2–6 ms.
+  - **StrongBox:** generation 112–162 ms, a SHA256withECDSA signature 36–52 ms (median of 9 per key; 15 key runs in all);
+  - **TEE:** generation 8–50 ms, a signature 2–8 ms.
   - Both report the level asked for (`KeyInfo.securityLevel`), and both handshake with no difference a connect can see.
   - In TLS 1.3 the client's `startHandshake()` returns before the server has checked the client certificate, so only the first application read proves acceptance.
 - **Bonjour** (`NsdManager` discover + `registerServiceInfoCallback`, `_claudesk-link._tcp`, advertised by `dns-sd -R`):
@@ -696,12 +696,12 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 **Verdicts:**
 1. **`ACCESS_LOCAL_NETWORK`: go, needed for the Wi-Fi leg only.** The **Wi-Fi leg and Bonjour need it**, and a missing grant is a silent timeout or an empty discovery. **The tailnet leg doesn't** (40/40 denied connects across every network). So WP4 asks for it at first need of the Wi-Fi leg (a trusted network), not at install, and treats a Wi-Fi-leg timeout with the grant missing as "permission needed", not "Claudesk down".
 2. **Keystore TLS: go, StrongBox.** A StrongBox signature costs ~40 ms and the connect still lands at ~90 ms total on Wi-Fi. TEE remains the fallback if StrongBox key generation fails.
-3. **Bonjour on the hotspot: go.** Operator choice (verify-human): **Bonjour first; if it finds nothing, the last address Claudesk reported** (over the tailnet, or in the pairing QR).
+3. **Bonjour on the hotspot: go** (found + resolved in 181 ms, 3/3 pinned connects; nothing without the grant). Operator choice (verify-human): **Bonjour first; if it finds nothing, the last address Claudesk reported** (over the tailnet, or in the pairing QR).
 4. **Tailscale everywhere tried: go, with two facts for WP4.**
-   - Away from home it ran **through a relay** (DERP: ~300 ms on the hotspot, ~400 ms on cellular).
+   - Away from home it was slower: **through a relay on the hotspot** (DERP confirmed by `tailscale ping`, ~300 ms a connect), and ~400 ms on cellular (relay not confirmed there: that check printed nothing).
    - With no upstream, an already-up Tailscale **found a direct path after one 5 s timeout**; a cold start offline is untested.
    - So trying both legs together (arch D2) matters: on a trusted hotspot the Wi-Fi leg is ~5× faster.
-5. **Code scanner: go** (operator, verify-human: keep it, its Google telemetry transport accepted; "good enough" as the pairing step). WP5 handles a missing module ("Getting the scanner ready…" + `installModules`).
+5. **Code scanner: go** (no `CAMERA`; one real scan read first time, `len=83`; operator, verify-human: keep it, its Google telemetry transport accepted; "good enough" as the pairing step). WP5 handles a missing module ("Getting the scanner ready…" + `installModules`).
 6. **zh-CN: go** at 5.8 % CER (operator bar: ≤ 10 % = go). WP8 passes **`cmn-Hans-CN`**, the recognizer's own tag, taken from `checkRecognitionSupport`, never a hard-coded `zh-CN`. The model is a one-time ~4-minute download. An English term inside Mandarin speech can drop (one sample).
 
 ## M4 acceptance (WP6, 2026-12-17)

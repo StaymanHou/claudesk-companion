@@ -183,7 +183,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Order: WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → WP9 → WP10.
 - **Facts (2026-12-18):**
   - Tailscale runs on the Mac, on a tailnet with ~27 peers, so **mutual TLS is the real gate on the tailnet leg**.
-  - **Tailscale is installed on the Pixel** (WP1, 2026-12-18). Android runs one VPN at a time, so Pixel VPN must not hold always-on. Away from home the tailnet leg is relayed (~300–400 ms a connect); with no upstream, an already-up Tailscale goes direct after one timeout.
+  - **Tailscale is installed on the Pixel** (WP1, 2026-12-18). Android runs one VPN at a time, so Pixel VPN must not hold always-on. Away from home the tailnet leg is slower (~300 ms relayed on the hotspot, ~400 ms on cellular); with no upstream, an already-up Tailscale goes direct after one timeout.
   - Target SDK 37 blocks local-network TCP (and Bonjour) without `ACCESS_LOCAL_NETWORK`, and a missing grant shows up as a **timeout** (or an empty discovery), not an error. The tailnet leg is exempt (WP1).
 - **M5 rules:**
   - **No addresses, device names, fingerprints, pairing codes or dictated text in logs**: the leg (`tailnet`/`wifi`) and counts only.

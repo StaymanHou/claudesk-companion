@@ -172,7 +172,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - Wi-Fi leg on the hotspot (`wifi-hotspot/`): granted 3/3 + 3/3 (tcp 5–6 / tls 10 / rtt 50–51); denied 0/3 + 0/3 TCP timeout.
   - Tailnet leg on the hotspot, mobile data on (`tailnet-hotspot-data-on/`) and off (`…-data-off/`): 12/12 each, granted and denied alike, but **~3× slower** (tcp 52–115 / tls 67–80 / rtt 153–174 ms). `tailscale ping` from the Mac: **3/3 via a DERP relay**, no direct path. Mobile data off changed nothing because the phone still reached the internet over home Wi-Fi; **the no-upstream case is not yet measured.**
   **Visit step 2b (operator OK, 2026-12-18): the Pixel's Wi-Fi client off (`svc wifi disable`); the hotspot stayed up and the Mac stayed on it. Restored afterwards (Wi-Fi + mobile data on):**
-  - **Cellular only** (`tailnet-cell-data-on/`, `net=cell+vpn`): tailnet 12/12, granted and denied alike, ~**400 ms** a connect (tcp 65–109 / tls 83–158 / rtt 194–234). Relayed (the DERP check printed nothing this time).
+  - **Cellular only** (`tailnet-cell-data-on/`, `net=cell+vpn`): tailnet 12/12, granted and denied alike, ~**400 ms** a connect (tcp 65–109 / tls 83–158 / rtt 194–234). Relay not confirmed (the DERP check printed nothing this time).
   - **No upstream at all** (mobile data off too; `tailnet-no-upstream/`, `net=vpn`): tailnet 11/12. **The first connect timed out (5 s)**, then every connect went through at ~70 ms (tcp 5–12 / tls 8–52 / rtt 36–55): Tailscale fell back to a **direct path over the hotspot**. Caveat: Tailscale was already up before the upstream went away; a cold start offline is untested.
   - Wi-Fi leg with the phone on cellular (`wifi-hotspot-phone-cell/`): granted 3/3 + 3/3 (tcp 5–6 / rtt 51–52).
   **The scan (operator, 2026-12-18; `scan/`):** a CoreImage QR (83-char dummy payload, 4-module quiet zone) opened on the Mac; the scanner read it: `PROBE scan ok=true ms=45489 len=83`, length matches. The 45 s runs from the scanner opening to the read, including the operator getting to the screen: not a UX figure. The phone came off USB during the scan; the result was in `probe.log` and the driver read it on reconnect.
@@ -226,14 +226,22 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - `CLAUDE.md`: the WP1 line with verdicts and tools (incl. how WP4 removes the probe build type), the Tailscale and local-network facts, `m5wp1/` in the tree.
   - `research.md`: the two unknowns are marked resolved.
   - `test-check-probes.sh` → 89/89 (309 s).
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `bash probes/check-probes.sh` → exit 0 (the new `probes.md` section passes the real-name scan)
+    — evidence: `probes.md` §M5 WP1 → 6 numbered verdict lines
+    — evidence: the diff's added lines in CLAUDE.md + workflow-system/product → 0 IPv4 / 64-hex matches; 0 matches for the Mac's ComputerName, LocalHostName and account name (read at runtime, never printed)
+    — evidence: `bash probes/test-check-probes.sh` → 89/89 (P5.3, after the rewording)
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent + a shortcut re-verify) -->
+    - [x] O1 the probes.md section — evidence: 6 numbered verdicts, all matching the operator's WIP decisions. Every figure was recounted from the raw summaries: the tallies, the per-leg ranges, 40/40 denied tailnet, Bonjour 376–566 / 181 ms, scanner 46–274 ms + `len=83`, zh 5.8 % (3 runs), 240268 ms. Four cosmetic mismatches were fixed by the shortcut (see Discoveries) and re-verified exactly against all 30 key lines and the Wi-Fi medians.
+    - [x] O2 arch/WBS/CLAUDE.md — evidence: arch "Probed 2026-12-18" + D2, LinkKey, pairing step 2 and Languages updated; WBS 4.2/4.3/4.4/5.2/8.2 cite WP1; CLAUDE.md lists the probe build type and drivers; no stale phrase left ("can't make a new connection", "if handshake time allows", "if WP1 says so"). Two cosmetic fixes by the shortcut: WBS WP1 tasks now `[x]`, and the always-on claim attributed to the operator.
+    - [x] O3 guards — evidence: `check-probes.sh` → 0 (after the fixes too); added lines 0 IPv4/64-hex/ts.net; `test-check-probes.sh` 89/89 at P5.3, re-run after the fixes (see verify-codify)
+    - [x] align: the arch changes that verdicts made — evidence: (1) D2 Tailscale wording (agent reading); (2) Wi-Fi address Bonjour first then last-known (operator, P4.vh.2); (3) `ACCESS_LOCAL_NETWORK` for the Wi-Fi leg only (agent reading), asked at the first Wi-Fi-leg attempt + "permission needed" on a timeout (agent design); (4) LinkKey = StrongBox, TEE only if generation fails (agent reading); (5) the scanner: module handling + telemetry accepted (operator, P3.vh.1/2, P4.vh.1); (6) zh `cmn-Hans-CN` (agent reading) + go bar (operator, P2.vh.1)
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 5 > verify-auto
-- **Active scope:** Phase 5 verify-auto
+- **Path:** Feature > Phase 5 > verify-human
+- **Active scope:** Phase 5 verify-human
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
@@ -251,6 +259,7 @@ Evidence: nothing matched `sleep 300` seconds later, and the driver's real-`dns-
 Action: the stub writes its own PID to `$STUB_DIR/dnssd.pid` before `exec sleep`; the case checks `kill -0` on that PID
 
 ## Discoveries
+[SHORTCUT-2026-12-18] P5.verify-self O1/O2 — the doc figures and wording verify-self found off: the Keystore ranges (all 15 runs per store), the Wi-Fi home tcp/tls range, verdict 4's cellular-relay claim (now hotspot-only, as measured), numbers in verdicts 3 and 5, WBS WP1 tasks checked, arch's always-on claim attributed to the operator; the WIP's cellular note too. Re-verified by a fresh verify-self subagent (all PASS; check-probes 0).
 [SHORTCUT-2026-12-18] P2.verify-self O2 — `SpeechProbe.status()` matched the language family, so `LANG_TAG=zh-CN caps` read `installed` for a tag the recognizer refuses; it now matches the exact tag (and the unused `sameLanguage` went). `score-cer.py` printed `heard=` = result lines; it now prints `lines=` and `heard=` = non-empty transcripts (self-test updated). Both extend code written in P2.1/P2.3; re-verified by a fresh verify-self subagent (caps zh-CN → `none`, cmn-Hans-CN → `installed`, en-US unchanged; scorer `lines=5 heard=0` on the refused run, `heard=5` on the good one; test-run-probe 13/13; gate OK).
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
