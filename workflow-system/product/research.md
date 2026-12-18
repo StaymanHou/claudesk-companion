@@ -81,12 +81,12 @@ Confidence labels: **HIGH** = official docs or our own measurement; **MED** = co
 - **Claudesk must accept the work:** a `btleplug` dependency, a Bluetooth TCC prompt, a link module, a pairing sheet, and the five call groups. Claudesk owns Claudesk, so the feature request proposes and Claudesk decides. If Claudesk rejects BLE, D2 reopens (this research's (D) or (C)).
 - **Unaudited Noise libraries** on both sides. Mitigation: one pinned suite, spec test vectors in unit tests on both sides, and an interop test that runs the phone's JVM implementation against `snow`.
 - **M6 bandwidth:** a CC-pane stream over BLE (tens of KB/s in practice with DLE and 2M PHY, *LOW*) may be thin. The carrier-agnostic protocol lets M6 move to TCP if BLE can't keep up. Flag for M6 research; it doesn't change M5.
-- **Android 17 `ACCESS_LOCAL_NETWORK` and 100.64/10** is undocumented. It matters only at M7 (probe then).
+- **Android 17 `ACCESS_LOCAL_NETWORK` and 100.64/10** is undocumented. It matters only at M7 (probe then). *Resolved by M5 WP1 (2026-12-18): the tailnet leg works without the grant (`probes.md` §M5 WP1).*
 - **The M4 dogfood day is still owed** (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). The button-set findings for M5's key layout arrive with it, which feeds the WBS but not this transport decision.
 
 ## Known unknowns (carried to arch / probes)
 1. Pixel 8a BLE peripheral + Classic HID coexistence, and its latency effect on the trackpad. *(probe)*
-2. Whether the zh-CN on-device model is installed or installable on the Pixel 8a. *(silent probe)*
+2. Whether the zh-CN on-device model is installed or installable on the Pixel 8a. *(silent probe)* *Resolved by M5 WP1: installable as `cmn-Hans-CN` (`zh-CN` is refused), mean CER 5.8 %.*
 3. `btleplug` on a hardened-runtime, notarized Tauri app: the TCC prompt and the Info.plist key path in Tauri 2's bundle config. *(Claudesk's side; ask in the feature request)*
 4. The Noise JVM library choice and licence. *(arch)*
 5. The exact DTO set and Claudesk's appetite for the picker-navigation and scroll calls. *(the feature request, then Claudesk's reply)*

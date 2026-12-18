@@ -44,7 +44,7 @@ claudesk-companion/
 │   ├── state/                    # wip/, archive/, backlog.md, .session.md (gitignored)
 │   ├── inbox/                    # messages FROM other workspaces (e.g. Claudesk) + archive/
 │   └── outbox/                   # copies of messages SENT to other workspaces
-├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver), m2wp6/ (`soak.sh`, the link-soak counter, and its self-test; raw captures in gitignored `run-*/`), m3wp3/ (`drive-sheet.sh`, the Mac password sheet's phone-only driver, + `secure_windows.py` and its self-test), m3wp4/ (`drive-unlock.sh keys|empty|capture`, the Unlock key's phone-only driver, + its self-test), m4wpN/ (M4's probes and drivers, from WP1); the M1 harness app is archived at tag m1-probe-harness
+├── probes/                       # probe notes' checks (check-probes.sh), M1 probe material, m2wp2/ (the WP2 call log; its Gboard driver is a stub, the original is at commit 646a112), m2wp4/ (the Option-layer check + golden, the keyboard device driver), m2wp5/ (the pointer device driver), m2wp6/ (`soak.sh`, the link-soak counter, and its self-test; raw captures in gitignored `run-*/`), m3wp3/ (`drive-sheet.sh`, the Mac password sheet's phone-only driver, + `secure_windows.py` and its self-test), m3wp4/ (`drive-unlock.sh keys|empty|capture`, the Unlock key's phone-only driver, + its self-test), m4wpN/ (M4's probes and drivers, from WP1), m5wp1/ (the link probe's driver, listener, scorers and self-tests; raw runs in gitignored `run-*/`); the M1 harness app is archived at tag m1-probe-harness
 ├── app/                          # the Android app (from Milestone 2)
 │   └── src/main/java/com/claudesk/companion/
 │       ├── hid/        HidService (foreground, one HID thread), HidHub (process-wide handle), LinkController / HostPolicy / IdleStopPolicy / UiPresence (pure), HidDescriptor, HidItem, KeyMapper (WP4)
@@ -164,7 +164,13 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **No Bluetooth for the link.**
 - **Pairing:** Claudesk shows a QR code (address(es), its certificate fingerprint, a 2-minute single-use code); the phone scans it with Google's code scanner, and the operator clicks **Confirm** on the Mac. Then **mutual TLS 1.3 with pinned certificates**. One phone ↔ one Claudesk; Unpair confirms first.
 - **WPs:**
-  - WP1 probe (network legs × `ACCESS_LOCAL_NETWORK`, Keystore TLS timing, Bonjour on the phone's hotspot, the code scanner's permissions, zh-CN on-device);
+  - **WP1 probe** — ✅ done 2026-12-18, verdicts in `probes.md` §M5 WP1:
+    - only the Wi-Fi leg and Bonjour need `ACCESS_LOCAL_NETWORK` (the tailnet leg doesn't);
+    - the Wi-Fi address is Bonjour first, else the last one Claudesk reported (operator);
+    - the link key is StrongBox;
+    - the code scanner stays (no `CAMERA`; its Google telemetry transport accepted, operator);
+    - Mandarin is `cmn-Hans-CN` (both recognizers refuse `zh-CN`), 5.8 % CER = go.
+    - Tools: the **`probe` build type** (`com.claudesk.companion.probe`, `app/src/probe/`, the only APK with `INTERNET` until WP4, which removes it: delete the build type, `app/src/probe/` and the `probeImplementation` line). Driver: `probes/m5wp1/drive-link.sh wifi|tailnet|discover|scanner|scan <out>` (phone unlocked; `MOBILE_DATA=off` for tailnet), with `tls-echo.py` (one address, mutual TLS, pinned). Zh: `LANG_TAG=cmn-Hans-CN bash probes/m4wp2/run-probe.sh caps|download|dictate …` + `score-cer.py`.
   - **WP2: the `feature-request` to Claudesk** — ✅ sent 2026-12-18 (commit 3f80d1d): `workflow-system/outbox/2026-12-18-claudesk-companion-m5-companion-link.md`; WP9 waits on Claudesk's reply (read it on "read the inbox");
   - WP3: a Python stand-in listener (`probes/m5wp3/fake-claudesk`) so the phone side is verified with no Claudesk build and no Mac input;
   - WP4: link core;
@@ -177,8 +183,8 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - Order: WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → WP9 → WP10.
 - **Facts (2026-12-18):**
   - Tailscale runs on the Mac, on a tailnet with ~27 peers, so **mutual TLS is the real gate on the tailnet leg**.
-  - **Tailscale is not yet installed on the Pixel** (operator step, WP1), and Android runs one VPN at a time (Pixel VPN must not hold always-on).
-  - Target SDK 37 blocks local-network TCP without `ACCESS_LOCAL_NETWORK`, and a missing grant shows up as a **timeout**, not an error.
+  - **Tailscale is installed on the Pixel** (WP1, 2026-12-18). Android runs one VPN at a time, so Pixel VPN must not hold always-on. Away from home the tailnet leg is relayed (~300–400 ms a connect); with no upstream, an already-up Tailscale goes direct after one timeout.
+  - Target SDK 37 blocks local-network TCP (and Bonjour) without `ACCESS_LOCAL_NETWORK`, and a missing grant shows up as a **timeout** (or an empty discovery), not an error. The tailnet leg is exempt (WP1).
 - **M5 rules:**
   - **No addresses, device names, fingerprints, pairing codes or dictated text in logs**: the leg (`tailnet`/`wifi`) and counts only.
   - **Never bind a listener (probe or stand-in) to `0.0.0.0`**: one named address only.

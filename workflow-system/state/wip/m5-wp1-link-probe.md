@@ -209,17 +209,31 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - CLI: `bash probes/test-check-probes.sh` passes after the arch rewording (CLAUDE.md rule). `probes/check-probes.sh` passes on the new `probes.md` section (no real names).
   **Alignment questions:**
   - Any verdict that changes the arch's design (e.g. TEE instead of StrongBox, no Bonjour, `ACCESS_LOCAL_NETWORK` asked for on the tailnet leg too): agree with the change?
-  - [ ] P5.1 Write `probes.md` §M5 WP1.  <!-- status: NOT-STARTED -->
-  - [ ] P5.2 Update `arch.md` (Probes first + affected bullets), `wbs.md` (WP1 ✅ + WP4/WP8 notes), CLAUDE.md (tools line; the probe build type and how to remove it in WP4).  <!-- status: NOT-STARTED -->
-  - [ ] P5.3 Run `bash probes/test-check-probes.sh` (~4.5 min).  <!-- status: NOT-STARTED -->
+  - [x] P5.1 Write `probes.md` §M5 WP1.  <!-- status: done -->
+  - [x] P5.2 Update `arch.md` (Probes first + affected bullets), `wbs.md` (WP1 ✅ + WP4/WP8 notes), CLAUDE.md (tools line; the probe build type and how to remove it in WP4).  <!-- status: done -->
+  - [x] P5.3 Run `bash probes/test-check-probes.sh` (~4.5 min).  <!-- status: done -->
+  **Build notes (2026-12-18):**
+  - `probes.md` §M5 WP1 has method, a results table (the connect tallies recounted from every run's `summary.txt`), and six verdicts.
+  - `arch.md`:
+    - D2 now covers relayed versus direct Tailscale and the Wi-Fi address order;
+    - the permission is scoped to the Wi-Fi leg;
+    - StrongBox for the link key;
+    - the scanner module and its telemetry;
+    - `cmn-Hans-CN`;
+    - Probes first is marked probed;
+    - a revision note.
+  - `wbs.md`: WP1 ✅; 4.2, 4.3, 4.4, 5.2 and 8.2 carry the verdicts; the Tailscale fact updated.
+  - `CLAUDE.md`: the WP1 line with verdicts and tools (incl. how WP4 removes the probe build type), the Tailscale and local-network facts, `m5wp1/` in the tree.
+  - `research.md`: the two unknowns are marked resolved.
+  - `test-check-probes.sh` → 89/89 (309 s).
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 5 > P5.1
-- **Active scope:** P5.1 (`probes.md` §M5 WP1)
+- **Path:** Feature > Phase 5 > verify-auto
+- **Active scope:** Phase 5 verify-auto
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none

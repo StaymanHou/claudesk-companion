@@ -28,7 +28,7 @@ updated: 2026-12-18
 
 **Facts read at WBS time (2026-12-18, read-only):**
 - **Tailscale is installed and running on the Mac.** Its tailnet has 27 peers, so at the network level the tailnet leg is reachable from many devices, and **mutual TLS is the real gate there**, not the tailnet. Tightening the tailnet's ACLs to phone → Mac is the operator's option, not a requirement.
-- **Tailscale is not installed on the Pixel** (operator step in WP1). The Pixel has its system VPN configuration (Pixel VPN): it must not hold the always-on slot, because Android runs one VPN at a time.
+- **Tailscale is installed on the Pixel** (WP1, 2026-12-18; was the operator step). The Pixel has its system VPN configuration (Pixel VPN): it must not hold the always-on slot, because Android runs one VPN at a time.
 - **macOS has zh_CN voices** (`say -v Eddy`, …), so the zh-CN recognizer probe can run silently from files, like M4 WP2.
 
 **Revised 2026-12-18 (operator, M5 WP2 verify-human):** Companion talks to Claudesk, not the OS. WP6/WP7/WP8 lose the HID fallback and the focus-aware refusals, and gain `keys` (terminal or Prompt), a Focus Claudesk key (`activate`) and link-only dictation. The shortcut row stays HID.
@@ -49,7 +49,7 @@ updated: 2026-12-18
 
 ---
 
-### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition
+### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition ✅ DONE 2026-12-18 (verdicts: `probes.md` §M5 WP1)
 **Type:** probe
 **Milestone:** 5
 **Dependencies:** none (operator step: install Tailscale on the Pixel and log in to the same tailnet; make sure no other VPN holds always-on)
@@ -117,14 +117,14 @@ updated: 2026-12-18
 **Size:** L
 **Tasks:**
 - [ ] 4.1 `LinkProtocol` (pure): every v1 message both ways, unknown fields ignored, `req_id` matching with a timeout, the version check → `Refused(protocol)`. Unit-tested on fixture lines.
-- [ ] 4.2 `LinkKey`: the Keystore EC key and its self-signed certificate, the `X509ExtendedKeyManager`, the server-fingerprint `TrustManager` (exact SHA-256 match, nothing else trusted), and the StrongBox/TEE choice per WP1.
+- [ ] 4.2 `LinkKey`: the Keystore EC key and its self-signed certificate, the `X509ExtendedKeyManager`, the server-fingerprint `TrustManager` (exact SHA-256 match, nothing else trusted), and **StrongBox** (WP1: a signature ~40 ms; the TEE only if StrongBox key generation fails). Keep `drive-link.sh`/`tls-echo.py`'s pinning shape (WP1): in TLS 1.3 only the first read proves the server accepted the client certificate.
 - [ ] 4.3 `LinkHub`:
-  - **Legs:** tailnet, plus Wi-Fi from Bonjour or the last-known address per WP1. Both are tried together and the first completed handshake wins.
+  - **Legs:** tailnet, plus Wi-Fi: **Bonjour first, else the last address Claudesk reported** (over the tailnet or in the pairing QR; operator, WP1). Both are tried together and the first completed handshake wins. Away from home the tailnet leg is relayed (~300–400 ms a connect, WP1), so on a trusted hotspot the Wi-Fi leg usually wins. Never hand `NsdManager` an executor you shut down (WP1: it crashed the probe).
   - **Lifecycle:** reconnect with backoff while the UI is in front; `ConnectivityManager` callbacks; the 10-minute idle stop shared with HID (`UiPresence`/`IdleStopPolicy`).
   - **Health:** ping/pong.
   - **State:** `state: StateFlow<LinkState>`.
   - **Logs:** the leg name and counts only.
-- [ ] 4.4 Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (asked at first need with a one-line reason; on the tailnet leg too if WP1 says so). Update `scripts/check-manifest-permissions.sh`'s allow-list and its self-test in the same change, with a negative case: `CAMERA` must fail.
+- [ ] 4.4 Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (asked at the first Wi-Fi-leg attempt with a one-line reason; **the tailnet leg doesn't need it**, WP1; a Wi-Fi-leg timeout with the grant missing reads "permission needed"). Update `scripts/check-manifest-permissions.sh`'s allow-list and its self-test in the same change, with a negative case: `CAMERA` must fail.
 - [ ] 4.5 The connection strip shows the link: `Link: tailnet` / `Link: Wi-Fi` / `Claudesk link: off` (Companion's keys disabled, shortcut row excepted) / `Link refused: <reason>`, beside the HID state. Safe-area check after.
 - [ ] 4.6 Verify-self against the WP3 stand-in (pins seeded by a debug extra until WP5): connect on each leg, the drop → reconnect, the ping timeout, the version refusal, no `INTERNET`-dependent library sneaking in (the merged-manifest guard).
 
@@ -138,7 +138,7 @@ updated: 2026-12-18
 **Size:** M
 **Tasks:**
 - [ ] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent → awaiting Confirm → paired (pins stored) / refused / expired / cancelled. Each end state has its message. Unit-tested.
-- [ ] 5.2 Google code scanner (`play-services-code-scanner`, version pinned) behind a `QrScanner` port, so tests use a fake.
+- [ ] 5.2 Google code scanner (`play-services-code-scanner` 16.1.0 as WP1 pinned it, moved from the probe build into `implementation`) behind a `QrScanner` port, so tests use a fake. A missing module shows "Getting the scanner ready…" while `ModuleInstallClient.installModules` runs (WP1: already on this Pixel, so the first download is unmeasured). Its `datatransport` telemetry is accepted (operator, WP1). Log the payload's length only.
 - [ ] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", no names or addresses on screen), and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`) and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog.
 - [ ] 5.4 Verify-self with the stand-in's `--auto-confirm` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
 
@@ -175,7 +175,7 @@ updated: 2026-12-18
 **Size:** M
 **Tasks:**
 - [ ] 8.1 Link path: Dictate pins `focus.workspace_id` at start (no ⌘⇧O). Each committed segment → `deliver_text`, chained on its `result` (M4's one-at-a-time ordering kept). Swipe-to-send → `send_prompt` to the pinned workspace. A leg drop ends the dictation the M4 way. **Companion's HID dictation path (`TextRun`, ⌘⇧O) retires:** dictation is link-only. `DictationSession` delivers through a port; unit-tested.
-- [ ] 8.2 Language: a long-press on Dictate switches English / 中文 (shown on the key face). (Dictation is link-only, so 中文 needs nothing extra.) `AndroidRecognizer` takes the locale. Before the first 中文 use, the zh-CN model is checked or downloaded per WP1 1.6. `VocabularyFixups` and the punctuation counts stay English-only.
+- [ ] 8.2 Language: a long-press on Dictate switches English / 中文 (shown on the key face). (Dictation is link-only, so 中文 needs nothing extra.) `AndroidRecognizer` takes the locale. Before the first 中文 use, the model is checked or downloaded with the recognizer's own tag **`cmn-Hans-CN`** (WP1: both recognizers refuse `zh-CN`; download ~4 min; mean CER 5.8 %). `VocabularyFixups` and the punctuation counts stay English-only.
 - [ ] 8.3 Verify-self: the M4 file-audio path (`--es dictationAudio`) against the stand-in for both languages. The stand-in logs `deliver_text` lengths in order and the `send_prompt`, plus the drop case.
 
 ---

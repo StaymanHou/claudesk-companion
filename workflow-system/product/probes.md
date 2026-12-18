@@ -649,6 +649,61 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 **Choice for WP9:** **formatting on** (`EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`) in `AndroidRecognizer`; no spoken-punctuation fixups. `DictationSession` joins a segment that starts with a mark without a space (none seen in this run, but kept so a leading mark never floats).
 
+## M5 WP1: the link's network legs, Keystore TLS, Bonjour, the code scanner, zh-CN (2026-12-18)
+
+**Questions (WBS M5 WP1):** which legs need `ACCESS_LOCAL_NETWORK` (target SDK 37)? Can a Keystore EC key do the TLS 1.3 client handshake, StrongBox vs TEE, and how fast? Does Bonjour find the Mac on the phone's hotspot? Does Google's code scanner keep `CAMERA` out of the merged manifest? Is zh-CN usable on the on-device recognizer?
+
+**Method:**
+- **A separate `probe` build type** (`com.claudesk.companion.probe`, `app/src/probe/`): it requests `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK`, so the debug and release APKs stay `INTERNET`-free until M5 WP4. `LinkProbeActivity` runs `key`/`export`/`connect`/`discover`/`scanner-module`/`scan` from intent extras and logs `PROBE …` lines: leg, counts, timings and exception class names, never an address, port, name or fingerprint.
+- **The Mac side** is `probes/m5wp1/tls-echo.py`: mutual TLS 1.3, bound to one named address (wildcards refused), and trusting only the phone's exported certificates, pinned by SHA-256. The phone pins the listener's certificate the same way. Driver: `probes/m5wp1/drive-link.sh wifi|tailnet|discover|scanner|scan <out>` (self-tests: `test-tls-echo.sh`, `test-drive-link.sh`).
+  - Each connect cell runs granted first as the positive control, and a denied cell's failure counts as a block only after that.
+  - Each run restores the grant, and a hygiene grep runs over every log.
+- **zh-CN** uses the M4 WP2 file path: 5 Mandarin prompts, Tingting `say -o` → `EXTRA_AUDIO_SOURCE` in the product's settings (on-device, segmented audio session, formatting quality, no biasing). Driver: `LANG_TAG=… probes/m4wp2/run-probe.sh caps|download|dictate`; score: `probes/m5wp1/score-cer.py`.
+- **Networks:** home Wi-Fi; the Pixel's hotspot with the Mac joined (an operator step); and the same hotspot with the Pixel's Wi-Fi client off, on cellular, then with no upstream (operator OK). Raw runs are in gitignored `probes/m5wp1/run-2026-12-18/`.
+
+**Results:**
+
+| Leg × condition | `ACCESS_LOCAL_NETWORK` granted | denied | Per connect (tcp / tls / echo, medians) |
+|---|---|---|---|
+| Wi-Fi, home (2 runs) | 20/20 | **0/20, TCP timeout (5 s), no errno** | 10 / 15–18 / 58–65 ms |
+| Wi-Fi, home, Tailscale up | 6/6 | 0/6, TCP timeout | 10–12 / 15 / 59–60 ms |
+| Wi-Fi, the Pixel's hotspot (phone also on home Wi-Fi) | 6/6 | 0/6, TCP timeout | 5–6 / 10 / 50–51 ms |
+| Wi-Fi, hotspot, phone on cellular | 6/6 | 0/6, TCP timeout | 5–6 / 13–67 / 51–52 ms |
+| Tailnet, home (2 runs) | 16/16 | **16/16** | 8–14 / 11–71 / 59–64 ms |
+| Tailnet, hotspot, mobile data on and off (relayed, DERP; phone also on home Wi-Fi) | 12/12 | 12/12 | 52–115 / 67–80 / 153–174 ms |
+| Tailnet, phone on cellular only | 6/6 | 6/6 | 65–109 / 83–158 / 194–234 ms |
+| Tailnet, no upstream at all | 5/6 | 6/6 | first connect timed out, then direct: 5–12 / 8–52 / 36–55 ms |
+
+- **Keystore TLS client key** (EC P-256, Keystore's own self-signed certificate, `X509ExtendedKeyManager` + an exact-SHA-256 `TrustManager`, Conscrypt):
+  - **StrongBox:** generation 113–133 ms, a SHA256withECDSA signature 36–50 ms;
+  - **TEE:** generation 15–24 ms, a signature 2–6 ms.
+  - Both report the level asked for (`KeyInfo.securityLevel`), and both handshake with no difference a connect can see.
+  - In TLS 1.3 the client's `startHandshake()` returns before the server has checked the client certificate, so only the first application read proves acceptance.
+- **Bonjour** (`NsdManager` discover + `registerServiceInfoCallback`, `_claudesk-link._tcp`, advertised by `dns-sd -R`):
+  - with the grant: found and resolved to IPv4 in 376–566 ms at home and **181 ms on the hotspot**, then 3/3 pinned connects to the resolved service every time;
+  - without the grant: **nothing found** (15 s, no error).
+  - **Never hand NsdManager an executor you shut down:** it delivers `onServiceInfoCallbackUnregistered` after you unregister, and a terminated executor crashes the process.
+- **Google code scanner** (`play-services-code-scanner` 16.1.0, probe build only):
+  - **no `CAMERA`** anywhere;
+  - it adds **`INTERNET` and `ACCESS_NETWORK_STATE`** through Google's telemetry transport (`com.google.android.datatransport:transport-backend-cct` / `transport-runtime`), plus ML Kit's delegate activity, discovery service, init provider and datatransport's scheduler service and receiver (read with `probes/m5wp1/manifest-sources.py`);
+  - the module was already on the Pixel (`areModulesAvailable` in 46–274 ms), so a first-use download couldn't be timed;
+  - one real scan of an 83-character dummy QR shown on the Mac read first time (`ok=true len=83`).
+- **zh-CN:**
+  - both recognizers **refuse the tag `zh-CN`** (`LANGUAGE_NOT_SUPPORTED`, for download and dictation alike). Their own tag is **`cmn-Hans-CN`**, listed by `checkRecognitionSupport`;
+  - on-device it was `supported`, not installed; `triggerModelDownload(cmn-Hans-CN)` → success in **240 s** on Wi-Fi;
+  - dictation: **mean CER 5.8 %** in two runs (per prompt 3.3 / 0 / 0 / 21.2 / 4.5 %), with full-width punctuation. The 21 % prompt lost its leading English identifier ("把 README"); the others are one homophone each. The default recognizer scored the same.
+
+**Verdicts:**
+1. **`ACCESS_LOCAL_NETWORK`: go, needed for the Wi-Fi leg only.** The **Wi-Fi leg and Bonjour need it**, and a missing grant is a silent timeout or an empty discovery. **The tailnet leg doesn't** (40/40 denied connects across every network). So WP4 asks for it at first need of the Wi-Fi leg (a trusted network), not at install, and treats a Wi-Fi-leg timeout with the grant missing as "permission needed", not "Claudesk down".
+2. **Keystore TLS: go, StrongBox.** A StrongBox signature costs ~40 ms and the connect still lands at ~90 ms total on Wi-Fi. TEE remains the fallback if StrongBox key generation fails.
+3. **Bonjour on the hotspot: go.** Operator choice (verify-human): **Bonjour first; if it finds nothing, the last address Claudesk reported** (over the tailnet, or in the pairing QR).
+4. **Tailscale everywhere tried: go, with two facts for WP4.**
+   - Away from home it ran **through a relay** (DERP: ~300 ms on the hotspot, ~400 ms on cellular).
+   - With no upstream, an already-up Tailscale **found a direct path after one 5 s timeout**; a cold start offline is untested.
+   - So trying both legs together (arch D2) matters: on a trusted hotspot the Wi-Fi leg is ~5× faster.
+5. **Code scanner: go** (operator, verify-human: keep it, its Google telemetry transport accepted; "good enough" as the pairing step). WP5 handles a missing module ("Getting the scanner ready…" + `installModules`).
+6. **zh-CN: go** at 5.8 % CER (operator bar: ≤ 10 % = go). WP8 passes **`cmn-Hans-CN`**, the recognizer's own tag, taken from `checkRecognitionSupport`, never a hard-coded `zh-CN`. The model is a one-time ~4-minute download. An English term inside Mandarin speech can drop (one sample).
+
 ## M4 acceptance (WP6, 2026-12-17)
 
 **What was run:** the release build of the M4 code on the `<pixel>`: b43c124 on 2026-12-17 (the first release run), then **774ee2c** with WP7–WP9 on 2026-12-18 (see "Re-install" below), and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
