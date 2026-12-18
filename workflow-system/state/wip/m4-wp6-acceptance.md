@@ -104,11 +104,17 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
     — no new tests: WP6 changed no product code (only `probes.md`, backlog, this WIP, `.gitignore`). The record's hygiene is checked by `bash probes/check-probes.sh` → OK (2 s). Test scope: full — last phase; the gate last ran on the identical code (WP9 codify 500e3eb, `./scripts/verify-auto.sh` 828/0), with no app change since.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (all phases complete; M4: go, provisional)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality (docs-only diff)
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize → `/product-finalize` (M4 cycle close)
+- **Unvisited:** review-quality → finalize → `/product-finalize` (M4 cycle close)
 - **Open discoveries:** none
+
+## Ship (2026-12-18)
+- Cleanup: nothing to remove; tree clean.
+- Full suite: reused (`Test scope: full — last phase`; no app or script change since WP9's codify run, 828/0: `git diff --stat abdf013 HEAD -- app scripts` is empty).
+- Fast checks: `ktlintCheck` exit 0; `check-adb-input-safety.sh` OK; `check-probes.sh` OK.
+- Release: the release build of 774ee2c is installed on the phone (Phase 1 re-run); local repo, no remote.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
