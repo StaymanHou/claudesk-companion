@@ -126,9 +126,18 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - **The scanner adds `INTERNET` and `ACCESS_NETWORK_STATE`** through Google's telemetry transport (`com.google.android.datatransport:transport-backend-cct` 2.3.3 / `transport-runtime` 2.2.6, which the scanner's POM depends on). Both are on WP4's planned allow-list anyway, but the scanner ships Google's logging transport ("CCT" / Firelog).
   - It also adds components: `GmsBarcodeScanningDelegateActivity`, `MlKitComponentDiscoveryService`, `MlKitInitProvider`, `GoogleApiActivity`, datatransport's `TransportBackendDiscovery` + `JobInfoSchedulerService` + `AlarmManagerSchedulerBroadcastReceiver`, and Firebase component-registrar meta-data.
   - Module: `drive-link.sh scanner` → `module=available ms=274`. The scanner module was already on this Pixel, so a first-use download time **can't be measured here** (Play services modules can't be uninstalled from adb).
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK"; debug APK still "checked 8 requested permission(s)"
+    — evidence: `./gradlew lintProbe assembleRelease` → exit 0 (`ScannerProbe` lints clean)
+    — evidence: `aapt2 dump xmltree` manifests: debug and release have 0 `GmsBarcodeScanningDelegateActivity` and 0 `datatransport`; probe has 1 and 4. The probe APK has 0 `CAMERA`
+    — evidence: `bash probes/m5wp1/test-drive-link.sh` → 15/15 (the scanner branch didn't disturb the wifi/tailnet path); `py_compile manifest-sources.py` → ok
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent) -->
+    - [x] O1 gate — evidence: `./scripts/verify-auto.sh` → exit 0, debug APK "checked 8 requested permission(s)"; the scanner only as `probeImplementation` (app/build.gradle.kts:87); the debug/release merger reports mention neither code-scanner nor datatransport (0/0)
+    - [x] O2 what the scanner injects — evidence: `manifest-sources.py` → `INTERNET <- app/src/probe, transport-backend-cct:2.3.3`; `ACCESS_NETWORK_STATE <- app/src/probe, transport-backend-cct:2.3.3, transport-runtime:2.2.6`, confirmed in the cached AAR manifests (code-scanner, barcode-scanning-common and transport-api declare none); CAMERA = 0 in the probe/debug/release manifests, the merger report and every cached scanner/mlkit/transport/play-services/firebase AAR; no camera feature; the plain aapt2 diff is empty by construction
+    - [x] O3 module — evidence: `drive-link.sh scanner` → exit 0, `PROBE scanner module=available ms=46` (also in logcat); `test-drive-link.sh` → 15/15 (the existing wifi path, the consuming surface)
+  - [ ] verify-human  <!-- status: in-progress -->
+    - [ ] P3.verify-human.1 (decision, tradeoff): the code scanner ships Google's datatransport telemetry (INTERNET + ACCESS_NETWORK_STATE, a JobScheduler service): keep it for WP5's QR pairing?  <!-- status: NOT-STARTED -->
+    - [ ] P3.verify-human.2 (decision, evidence gap): the scanner module's first-use download time can't be measured (already on this Pixel): accept?  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: NOT-STARTED; depends on Phase 3; BLOCKED: operator installs Tailscale on the Pixel (same tailnet, no other always-on VPN) -->
@@ -167,8 +176,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-auto
-- **Active scope:** Phase 3 verify-auto
+- **Path:** Feature > Phase 3 > verify-human
+- **Active scope:** P3.verify-human.1, P3.verify-human.2
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
 - **Unvisited:** Phase 4, Phase 5
 - **Open discoveries:** none
