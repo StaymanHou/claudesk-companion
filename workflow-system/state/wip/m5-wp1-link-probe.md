@@ -236,12 +236,13 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     - [x] O2 arch/WBS/CLAUDE.md — evidence: arch "Probed 2026-12-18" + D2, LinkKey, pairing step 2 and Languages updated; WBS 4.2/4.3/4.4/5.2/8.2 cite WP1; CLAUDE.md lists the probe build type and drivers; no stale phrase left ("can't make a new connection", "if handshake time allows", "if WP1 says so"). Two cosmetic fixes by the shortcut: WBS WP1 tasks now `[x]`, and the always-on claim attributed to the operator.
     - [x] O3 guards — evidence: `check-probes.sh` → 0 (after the fixes too); added lines 0 IPv4/64-hex/ts.net; `test-check-probes.sh` 89/89 at P5.3, re-run after the fixes (see verify-codify)
     - [x] align: the arch changes that verdicts made — evidence: (1) D2 Tailscale wording (agent reading); (2) Wi-Fi address Bonjour first then last-known (operator, P4.vh.2); (3) `ACCESS_LOCAL_NETWORK` for the Wi-Fi leg only (agent reading), asked at the first Wi-Fi-leg attempt + "permission needed" on a timeout (agent design); (4) LinkKey = StrongBox, TEE only if generation fails (agent reading); (5) the scanner: module handling + telemetry accepted (operator, P3.vh.1/2, P4.vh.1); (6) zh `cmn-Hans-CN` (agent reading) + go bar (operator, P2.vh.1)
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-18 -->
+    - [x] P5.verify-human.1 (a): the arch changes that are the agent's reading of the data (`ACCESS_LOCAL_NETWORK` asked at the first Wi-Fi-leg use + "permission needed"; StrongBox, TEE fallback; `cmn-Hans-CN` from the recognizer's list; the measured Tailscale wording). Operator, 2026-12-18: "good".
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 5 > verify-human
-- **Active scope:** Phase 5 verify-human
+- **Path:** Feature > Phase 5 > verify-codify
+- **Active scope:** Phase 5 verify-codify (last phase: full test scope), then ship
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
