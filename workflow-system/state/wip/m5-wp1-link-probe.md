@@ -78,10 +78,17 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - CLI: `bash probes/m4wp2/make-audio.sh Tingting z probes/m5wp1/zh-prompts.txt` writes 5 PCM files (a zh_CN voice; a sentence pause after `。？！`). `run-probe.sh dictate zh-ondevice ondevice false false true z 1 5` with `LANG_TAG=zh-CN` writes 5 result lines. `probes/m5wp1/score-cer.py` prints a per-prompt and mean character error rate against `zh-prompts.txt` (punctuation and spaces stripped).
   **Alignment questions:**
   - (decision) The zh-CN go bar: I've set **mean CER ≤ 10% on the 5 TTS prompts = go**, 10–25% = workaround (usable with correction by re-dictating), > 25% or unavailable = no-go (WP8 drops 中文 or uses the default recognizer online). Is that the bar you want?
-  - [ ] P2.1 `SpeechProbe`: a `lang` extra (default `en-US`) used for `EXTRA_LANGUAGE`, the caps status and `checkRecognitionSupport`; a `download` command (`triggerModelDownload`, logs the callback outcome and ms). `run-probe.sh`: a `LANG_TAG` env, passed through and logged in `lang=`, plus the `download` subcommand; `test-run-probe.sh` updated.  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `make-audio.sh`: also pause after `。？！` (today only `. ? !` + space). `probes/m5wp1/zh-prompts.txt`: 5 short Mandarin prompts in the operator's register (a coding instruction, a question, a list, one with an English identifier, one long sentence).  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `probes/m5wp1/score-cer.py` (+ `test-score-cer.sh`: identical → 0, one substitution in 10 chars → 0.1, empty hypothesis → 1.0).  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Run caps → (download) → dictate → score, and save the results.  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `SpeechProbe`: a `lang` extra (default `en-US`) used for `EXTRA_LANGUAGE`, the caps status and `checkRecognitionSupport`; a `download` command (`triggerModelDownload`, logs the callback outcome and ms). `run-probe.sh`: a `LANG_TAG` env, passed through and logged in `lang=`, plus the `download` subcommand; `test-run-probe.sh` updated.  <!-- status: done -->
+  - [x] P2.2 `make-audio.sh`: also pause after `。？！` (today only `. ? !` + space). `probes/m5wp1/zh-prompts.txt`: 5 short Mandarin prompts in the operator's register (a coding instruction, a question, a list, one with an English identifier, one long sentence).  <!-- status: done -->
+  - [x] P2.3 `probes/m5wp1/score-cer.py` (+ `test-score-cer.sh`: identical → 0, one substitution in 10 chars → 0.1, empty hypothesis → 1.0).  <!-- status: done -->
+  - [x] P2.4 Run caps → (download) → dictate → score, and save the results.  <!-- status: done -->
+  **Build notes (2026-12-18):**
+  - The caps result is on the existing `PROBE speech-support recognizer=… lang=<tag> langStatus=installed|pending|supported|online-only|none matches=<the recognizer's tags for that language>` line, not a new `PROBE caps …` line. en-US runs log `lang=en-US`, and `enUS=` stays for the M4 scorers.
+  - **Both recognizers refuse the tag `zh-CN`** (`triggerModelDownload` → `LANGUAGE_NOT_SUPPORTED` in 100 ms; dictation → `LANGUAGE_NOT_SUPPORTED` on all 5 prompts, on-device and default). Their own tag is **`cmn-Hans-CN`**, which `checkRecognitionSupport` lists. So the Phase 2 outcome's `LANG_TAG=zh-CN` runs became `cmn-Hans-CN` runs, with the `zh-CN` failures kept as a finding. `langStatus` matches `zh-CN` against `cmn-Hans-CN` through the probe's zh/cmn family rule, but the recognizer itself does not.
+  **Phase 2 results (run `probes/m5wp1/run-2026-12-18/zh/`, gitignored; voice Tingting, 5 prompts of 5–12 s; segmented audio session, `EXTRA_ENABLE_FORMATTING` quality, preferOffline, no biasing, the M4 product's settings):**
+  - Before: on-device `cmn-Hans-CN` = `supported` (not installed); default = `installed`. `download cmn-Hans-CN` → progress 5/27/50/81/100 → `success` in **240 s** (Wi-Fi); after it, on-device = `installed`.
+  - Dictation, on-device `cmn-Hans-CN`: **mean CER 0.058**. Per prompt: 0.033 (`值`→`直`, a homophone), 0, 0, **0.212** (the leading `把 README` was dropped: the prompt with an English identifier), 0.045. 5/5 heard, 1 segment each, no errors, full-width punctuation present. Latency ms ≈ audio + 1.6 s.
+  - Dictation, default `cmn-Hans-CN`: identical CERs (0.058). Default `zh-CN` and on-device `zh-CN`: 5/5 `LANGUAGE_NOT_SUPPORTED`.
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -138,8 +145,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (`SpeechProbe` `lang` extra + `download`)
+- **Path:** Feature > Phase 2 > verify-auto
+- **Active scope:** Phase 2 verify-auto
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
 - **Unvisited:** Phase 3, Phase 4, Phase 5
 - **Open discoveries:** none

@@ -68,7 +68,11 @@ class SpeechProbeActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         when (intent?.getStringExtra("probe")) {
-            "caps" -> probe.caps()
+            "caps" -> probe.caps(intent.getStringExtra("lang") ?: "en-US")
+            "download" ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    probe.download(intent.getStringExtra("lang") ?: "en-US")
+                }
             "dictate" -> {
                 probe.stop()
                 val recognizer = intent.getStringExtra("recognizer") ?: "default"
@@ -98,6 +102,7 @@ class SpeechProbeActivity : ComponentActivity() {
                         from = intent.getIntExtra("from", 1),
                         to = intent.getIntExtra("to", 1),
                         label = label,
+                        lang = intent.getStringExtra("lang") ?: "en-US",
                     ),
                 )
             }

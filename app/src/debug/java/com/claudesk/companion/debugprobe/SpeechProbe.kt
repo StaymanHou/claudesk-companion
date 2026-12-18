@@ -61,6 +61,8 @@ class SpeechProbe(
         val from: Int,
         val to: Int,
         val label: String,
+        /** M5 WP1: the BCP-47 tag for `EXTRA_LANGUAGE` (en-US unless the driver passes `--es lang`). */
+        val lang: String = EN_US,
     )
 
     /** The live transcript of the prompt being played, for the screen. */
@@ -89,8 +91,12 @@ class SpeechProbe(
         var done = false
     }
 
-    /** `probe=caps`: availability, and en-US support per recognizer (every callback logged and numbered). */
-    fun caps() {
+    /**
+     * `probe=caps`: availability, and en-US support per recognizer (every callback logged and numbered).
+     * M5 WP1: [lang] is the language asked about too (`lang=`, `langStatus=`, and `matches=`, the recognizer's own
+     * tags for that language, e.g. `cmn-Hans-CN` for zh-CN).
+     */
+    fun caps(lang: String = EN_US) {
         ProbeLog.result(
             "speech-caps",
             "sdk" to Build.VERSION.SDK_INT,
@@ -98,10 +104,10 @@ class SpeechProbe(
             "onDevice" to SpeechRecognizer.isOnDeviceRecognitionAvailable(activity),
             "mic" to micGranted(),
         )
-        support()
+        support(lang)
     }
 
-    private fun support() {
+    private fun support(lang: String) {
         val recognizers =
             buildList {
                 if (SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
@@ -123,6 +129,9 @@ class SpeechProbe(
                             "result" to "ok",
                             "first" to firstOk,
                             "enUS" to enUs(s),
+                            "lang" to lang,
+                            "langStatus" to status(s, lang),
+                            "matches" to matches(s, lang),
                             "installed" to s.installedOnDeviceLanguages.size,
                             "online" to s.onlineLanguages.size,
                         )
@@ -134,10 +143,63 @@ class SpeechProbe(
                         ProbeLog.result("speech-support", "recognizer" to name, "cb" to cb, "result" to "error", "err" to errorName(error))
                     }
                 }
-            rec.checkRecognitionSupport(baseIntent(), ContextCompat.getMainExecutor(activity), callback)
+            rec.checkRecognitionSupport(baseIntent(lang), ContextCompat.getMainExecutor(activity), callback)
             // Later callbacks are counted, never acted on (WP4b: error 14, then `ok` twice); destroy once they've had time.
             main.postDelayed({ rec.destroy() }, SUPPORT_WAIT_MS)
         }
+    }
+
+    /**
+     * M5 WP1 `probe=download`: asks the on-device recognizer to fetch [lang]'s model
+     * (`triggerModelDownload`, API 34). Logs `scheduled`, progress at each 25 % step, then `success` or `error`
+     * with the elapsed ms. Nothing is downloaded for a language that's already installed (it reports success).
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun download(lang: String) {
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
+            ProbeLog.result("speech-download", "lang" to lang, "result" to "ondevice-unavailable")
+            return
+        }
+        val rec = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity)
+        val t0 = SystemClock.elapsedRealtime()
+        var lastStep = -1
+        ProbeLog.result("speech-download", "lang" to lang, "result" to "start")
+        val done = { result: String, extra: Pair<String, Any?>? ->
+            ProbeLog.result(
+                "speech-download",
+                "lang" to lang,
+                "result" to result,
+                "ms" to SystemClock.elapsedRealtime() - t0,
+                *listOfNotNull(extra).toTypedArray(),
+            )
+            main.post { rec.destroy() }
+            Unit
+        }
+        rec.triggerModelDownload(
+            baseIntent(lang),
+            ContextCompat.getMainExecutor(activity),
+            object : android.speech.ModelDownloadListener {
+                override fun onProgress(completedPercent: Int) {
+                    val step = completedPercent / 25
+                    if (step != lastStep) {
+                        lastStep = step
+                        ProbeLog.result("speech-download", "lang" to lang, "result" to "progress", "pct" to completedPercent)
+                    }
+                }
+
+                override fun onSuccess() {
+                    done("success", null)
+                }
+
+                override fun onScheduled() {
+                    done("scheduled", null)
+                }
+
+                override fun onError(error: Int) {
+                    done("error", "err" to errorName(error))
+                }
+            },
+        )
     }
 
     /** `probe=dictate`. Indices are 1-based and inclusive. */
@@ -327,6 +389,7 @@ class SpeechProbe(
             "offline" to r.config.preferOffline,
             "fmt" to r.config.formatting,
             "voice" to r.config.audioPrefix,
+            "lang" to r.config.lang,
             "idx" to r.idx,
             "ms" to SystemClock.elapsedRealtime() - r.started,
             "audioMs" to r.feeder.audioMs,
@@ -366,17 +429,17 @@ class SpeechProbe(
         r.recognizer.destroy()
     }
 
-    private fun baseIntent() =
+    private fun baseIntent(lang: String = EN_US) =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, EN_US)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
 
     private fun intentFor(
         c: Config,
         audio: ParcelFileDescriptor,
     ): Intent {
         val i =
-            baseIntent()
+            baseIntent(c.lang)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, c.preferOffline)
@@ -412,8 +475,59 @@ class SpeechProbe(
             else -> "none"
         }
 
+    /** [lang]'s on-device status, counting the recognizer's own tags for the same language and region as a match. */
+    private fun status(
+        s: RecognitionSupport,
+        lang: String,
+    ): String {
+        fun has(list: List<String>) = list.any { sameLanguage(it, lang) }
+        return when {
+            has(s.installedOnDeviceLanguages) -> "installed"
+            has(s.pendingOnDeviceLanguages) -> "pending"
+            has(s.supportedOnDeviceLanguages) -> "supported"
+            has(s.onlineLanguages) -> "online-only"
+            else -> "none"
+        }
+    }
+
+    /** Every tag the recognizer lists for [lang]'s language (any region), comma-joined: tags only, no text. */
+    private fun matches(
+        s: RecognitionSupport,
+        lang: String,
+    ): String {
+        val want =
+            family(
+                java.util.Locale
+                    .forLanguageTag(lang)
+                    .language,
+            )
+        return (s.installedOnDeviceLanguages + s.pendingOnDeviceLanguages + s.supportedOnDeviceLanguages + s.onlineLanguages)
+            .filter {
+                family(
+                    java.util.Locale
+                        .forLanguageTag(it)
+                        .language,
+                ) == want
+            }.distinct()
+            .joinToString(",")
+            .ifEmpty { "none" }
+    }
+
     companion object {
         private const val EN_US = "en-US"
+
+        /** Mandarin is tagged `zh` or `cmn` depending on the recognizer: one family. */
+        private fun family(language: String) = if (language == "cmn") "zh" else language
+
+        fun sameLanguage(
+            tag: String,
+            lang: String,
+        ): Boolean {
+            val a = java.util.Locale.forLanguageTag(tag)
+            val b = java.util.Locale.forLanguageTag(lang)
+            return family(a.language) == family(b.language) && (b.country.isEmpty() || a.country.equals(b.country, true))
+        }
+
         private const val NEXT_PROMPT_GAP_MS = 1_500L
         private const val PROMPT_SLACK_MS = 45_000L
         private const val SUPPORT_WAIT_MS = 5_000L

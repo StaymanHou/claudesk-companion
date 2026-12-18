@@ -29,8 +29,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "${line// /}" ]] && continue
   i=$((i + 1))
   n="$(printf '%02d' "$i")"
-  # A pause after each sentence end (. ? !) followed by a space.
-  text="$(sed -E 's/([.?!]) +/\1 [[slnc 1200]] /g' <<<"$line")"
+  # A pause after each sentence end (. ? !) followed by a space, and (M5 WP1) after a full-width
+  # Chinese one (。？！), which no space follows. Alternation, not a bracket: these are multibyte.
+  text="$(sed -E 's/([.?!]) +/\1 [[slnc 1200]] /g; s/(。|？|！)/\1 [[slnc 1200]] /g' <<<"$line")"
   say -v "$voice" -o "$tmp/$n.aiff" -- "$text"
   afconvert -f WAVE -d LEI16@16000 -c 1 "$tmp/$n.aiff" "$tmp/$n.wav"
   python3 -I - "$tmp/$n.wav" "$out/$prefix$n.pcm" <<'PY'

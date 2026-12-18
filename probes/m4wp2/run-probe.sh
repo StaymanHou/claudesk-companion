@@ -2,10 +2,12 @@
 # M4 WP2: runs the debug speech probe on the phone and saves its result lines.
 #
 #   bash probes/m4wp2/run-probe.sh caps
+#   bash probes/m4wp2/run-probe.sh download            (M5 WP1: fetch LANG_TAG's on-device model, API 34+)
 #   bash probes/m4wp2/run-probe.sh dictate <label> <recognizer> <segmented> <biasing> <preferOffline> <audio> <from> <to>
 #     e.g. dictate ondevice-seg-nobias ondevice true false false p 1 10
 #   env: SEGMODE=audio|silence (what ends a segmented session), SILENCE_MS=4000, TRACE=true (callback lines),
 #        FORMATTING=off|quality|latency (M4 WP9: EXTRA_ENABLE_FORMATTING; logged as fmt=)
+#        LANG_TAG=en-US (M5 WP1: EXTRA_LANGUAGE for caps/download/dictate, e.g. zh-CN; logged as lang=)
 #
 # The probe is a debug-only activity (app/src/debug), so it never starts the debug app's HID service
 # and the release app keeps the Mac link. It sends no input to the phone (no `adb shell input`).
@@ -25,6 +27,8 @@ act="$pkg/com.claudesk.companion.debugprobe.SpeechProbeActivity"
 apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 results="${RESULTS_DIR:-$here/results}"
 START_WAIT="${START_WAIT:-20}"
+LANG_TAG="${LANG_TAG:-en-US}"
+DOWNLOAD_WAIT="${DOWNLOAD_WAIT:-600}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 
 ash() { adb shell "$@" </dev/null; }
@@ -100,15 +104,27 @@ save() {
   echo "saved $results/$label.log ($(grep -c 'PROBE dictate .* idx=' "$results/$label.log" || true) prompt lines)"
 }
 
-[[ $# -ge 1 ]] || { echo "usage: $0 caps | dictate <label> <recognizer> <seg> <bias> <offline> <audio> <from> <to>" >&2; exit 2; }
+[[ $# -ge 1 ]] || { echo "usage: $0 caps | download | dictate <label> <recognizer> <seg> <bias> <offline> <audio> <from> <to>" >&2; exit 2; }
 setup
 since="$(($(date +%s) * 1000))"
 case "$1" in
   caps)
-    ash am start -W -f 0x10008000 -n "$act" --es probe caps >/dev/null
+    ash am start -W -f 0x10008000 -n "$act" --es probe caps --es lang "$LANG_TAG" >/dev/null
     sleep 8
-    save caps "$since"
-    cat "$results/caps.log"
+    label=caps; [[ "$LANG_TAG" != en-US ]] && label="caps-$LANG_TAG"
+    save "$label" "$since"
+    cat "$results/$label.log"
+    ;;
+  download)
+    ash am start -W -f 0x10008000 -n "$act" --es probe download --es lang "$LANG_TAG" >/dev/null
+    if ! wait_for "PROBE speech-download lang=$LANG_TAG result=start" "$START_WAIT"; then
+      echo "ABORT: the probe never started the download (front: $(front))" >&2
+      exit 4
+    fi
+    if wait_for "PROBE speech-download lang=$LANG_TAG result=(success|scheduled|error|ondevice-unavailable)" "$DOWNLOAD_WAIT"; then rc=0; else rc=1; echo "timed out after ${DOWNLOAD_WAIT}s" >&2; fi
+    save "download-$LANG_TAG" "$since"
+    cat "$results/download-$LANG_TAG.log"
+    exit "$rc"
     ;;
   dictate)
     [[ $# -eq 9 ]] || { echo "dictate needs 8 arguments" >&2; exit 2; }
@@ -122,7 +138,7 @@ case "$1" in
     ash am start -W -f 0x10008000 -n "$act" --es probe dictate --es label "$label" --es recognizer "$3" \
       --ez segmented "$4" --ez biasing "$5" --ez preferOffline "$6" --es audio "$7" --ei from "$8" --ei to "$9" \
       --es segMode "${SEGMODE:-audio}" --ei silenceMs "${SILENCE_MS:-4000}" --ez trace "${TRACE:-false}" \
-      --es formatting "${FORMATTING:-off}" >/dev/null
+      --es formatting "${FORMATTING:-off}" --es lang "$LANG_TAG" >/dev/null
     # The probe logs a start line at once; without it the intent never landed (e.g. the activity was
     # recreated without extras behind another app), so abort now instead of waiting out the whole run.
     if ! wait_for "PROBE dictate network=$label start=" "$START_WAIT"; then
