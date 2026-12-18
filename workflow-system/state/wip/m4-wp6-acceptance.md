@@ -105,3 +105,6 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Session Handoff — 2026-12-18 09:56
+Handed off. See `workflow-system/state/.session.md` to restore.
