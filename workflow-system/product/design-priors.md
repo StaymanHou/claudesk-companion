@@ -88,8 +88,17 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **date:** 2026-12-18
 
 ## wait-for-the-claudesk-link-over-focus-dependent-workarounds
+- **superseded-by:** `companion-talks-to-claudesk-not-the-os` (2026-12-18). It covered only the interim (wait for M5 rather than ship a focus-dependent HID workaround); the new prior states the end state. Kept for its history.
 - **axis:** shipping a feature now as a Bluetooth-keystroke workaround vs. waiting for the M5 Claudesk link
 - **lean:** when a feature can only be done over HID by relying on where the Mac's focus happens to be (typing a slash command, arrow-picking in a picker, a layout tweak that needs Claudesk), wait for the M5 link rather than ship the workaround. Hotkeys Claudesk already defines, whose effect doesn't depend on focus, are fine now.
 - **inferred-why:** a focus-dependent keystroke can land in the wrong window, possibly another agent's prompt on the shared Mac; the link does the same thing reliably, so the workaround isn't worth its risk.
 - **source:** operator, 2026-12-17 (M4 WP8 era): declined typing `/clear` / `/session-restore` over HID as focus-dependent and put Clear/Restore keys in the M5 Claudesk request; arrow-key picking in the project picker and a filmstrip divider after tile 5 likewise wait for M5 ("wait for M5, don't send now"). The operator confirmed recording it with the inferred why as written (2026-12-18).
 - **date:** 2026-12-18
+
+## companion-talks-to-claudesk-not-the-os
+- **axis:** how Companion mode acts on Claudesk: keystrokes through macOS (Bluetooth HID) vs. direct calls into Claudesk over the link
+- **lean:** Companion acts on Claudesk **directly over the link, never through OS keystrokes**, so it works whether Claudesk is in front or not. A **Focus Claudesk** key brings the window forward when the operator wants to look. **Bluetooth HID is for Keyboard & mouse mode** (with Unlock and Launch Claudesk). **One exception, by the operator's choice:** Companion's shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z) stays as HID keystrokes. Link down → Companion's Claudesk keys are disabled, never falling back to keystrokes.
+- **inferred-why:** an OS keystroke lands wherever macOS focus happens to be, possibly another agent's prompt on the shared Mac; a direct call reaches the named workspace regardless of focus.
+- **source:** operator, M5 WP2 verify-human (2026-12-18), rejecting "refuse or warn when Claudesk isn't in front": "I don't want the mobile app to send any keystrokes that pass through the operating system … control the desktop app whether it's focused or not, and maybe add a key to focus it … this whole Bluetooth thing would only be used for the keyboard and mouse mode." Shortcut row: "they can stay … the exception." The operator confirmed recording it with the inferred why as written ("record the design prior").
+- **date:** 2026-12-18
+

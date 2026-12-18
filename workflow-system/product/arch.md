@@ -6,7 +6,7 @@ updated: 2026-12-18
 
 # Architecture — Claudesk Companion
 
-**Milestone:** **Milestone 5, the Claudesk link (local)**: designed 2026-12-18, see "Milestone 5 design detail". M1–M4 are closed: M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional; the dogfood day is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). Their design detail and the M2–M4 revision log are archived with their milestones (`archive/milestone-2-keyboard-and-mouse-mode/arch-m2-design-detail.md`, `archive/milestone-3-biometric-login-key/arch-m3-design-detail.md`, `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md` and `arch-revisions-m2-to-m4.md`). Through M4 the phone talks to the Mac **only over Bluetooth HID** (D1, 2026-12-09). **M5 adds a second channel, a mutually authenticated TLS link to Claudesk over Tailscale or a trusted Wi-Fi (D2, 2026-12-18)**, with HID kept as the fallback. M6 and M7 are not designed here: only their seams are reserved (see "Forward compatibility").
+**Milestone:** **Milestone 5, the Claudesk link (local)**: designed 2026-12-18, see "Milestone 5 design detail". M1–M4 are closed: M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional; the dogfood day is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). Their design detail and the M2–M4 revision log are archived with their milestones (`archive/milestone-2-keyboard-and-mouse-mode/arch-m2-design-detail.md`, `archive/milestone-3-biometric-login-key/arch-m3-design-detail.md`, `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md` and `arch-revisions-m2-to-m4.md`). Through M4 the phone talks to the Mac **only over Bluetooth HID** (D1, 2026-12-09). **M5 adds a second channel, a mutually authenticated TLS link to Claudesk over Tailscale or a trusted Wi-Fi (D2, 2026-12-18)**. **Companion mode moves onto it entirely:** it acts on Claudesk directly, never through OS keystrokes, with the shortcut row as the one HID exception (prior `companion-talks-to-claudesk-not-the-os`, 2026-12-18). Bluetooth HID stays for Keyboard & mouse, Unlock and Launch Claudesk. M6 and M7 are not designed here: only their seams are reserved (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -110,7 +110,7 @@ app/src/main/java/com/claudesk/companion/
   pointer/    Trackpad (UI), PointerSpeedSheet, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll / ScrollMapper / ReportPacer (pure), PointerController
   companion/  ClaudeskActions, HidClaudeskActions, KeyUsage (M4)
   speech/     DictationSession (pure), RecognizerPort, AndroidRecognizer, VocabularyFixups (pure)  (M4)
-  link/       LinkHub, LinkProtocol (pure), LinkClaudeskActions + the link/HID router, PairingFlow (pure), LinkKey (Keystore)  (M5)
+  link/       LinkHub, LinkProtocol (pure), LinkClaudeskActions, PairingFlow (pure), LinkKey (Keystore)  (M5)
   secrets/    PasswordVault, VaultKey (Keystore), VaultBlob (pure: file format), PasswordRule (pure: allowed characters)  (M3)
   unlock/     Unlocker, HidUnlocker (D1), UnlockKeys (pure: password → key items, never Enter)  (M3)
   ui/         ModeSwitcher, ConnectionStrip, keyboard/ (KeyboardMode, HidInputConnection, ImeTranslator, ModifierRow), unlock/ (UnlockKey, MacPasswordSheet) (M3), companion/ (CompanionMode, AgentKeys, NavCluster, DictationView, UsageView) (M4)
@@ -130,13 +130,18 @@ probes/       probe notes' checks and the per-WP device drivers (m2wp2/ … m2wp
 
 ## Milestone 4 design detail (archived)
 
-Companion mode over Bluetooth HID, as built through WBS WP9 (M4 closed go, provisional, 2026-12-18): `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md`. It stays the behaviour whenever the Claudesk link (M5) is down.
+Companion mode over Bluetooth HID, as built through WBS WP9 (M4 closed go, provisional, 2026-12-18): `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md`. From M5, Companion no longer falls back to it: with the link down, Companion's Claudesk keys are disabled (prior `companion-talks-to-claudesk-not-the-os`). Only the shortcut row still goes over HID.
 
 ## Milestone 5 design detail
 
-Scope: **the Claudesk link (local)**: live status on the agent keys, and direct calls into Claudesk (focus a workspace, deliver text, send, Clear, Restore, scroll a panel, drive the project picker). It runs over a **paired, mutually authenticated** connection. Source: `research.md` (2026-12-18, with its operator revision) and the four M5 backlog inputs (button-set findings, zh dictation, the two scroll items).
+Scope: **the Claudesk link (local)**: live status on the agent keys, and **every Companion key as a direct call into Claudesk** (focus a workspace, terminal keys, deliver text, send, Clear, Restore, scroll a panel, drive the project picker, bring Claudesk to the front). Shortcut row excepted. It runs over a **paired, mutually authenticated** connection. Source: `research.md` (2026-12-18, with its operator revision) and the four M5 backlog inputs (button-set findings, zh dictation, the two scroll items).
 - **Claudesk builds the listener, not this repo.** It goes as one `feature-request` to `../claudesk/workflow-system/inbox/` (copy in `workflow-system/outbox/`), carrying the protocol below as the proposal. Claudesk decides the implementation (vision principle 7).
-- **The HID link stays as it is**, and it is the fallback. Link down → Companion mode behaves exactly as in M4 (hotkeys, dictation typed as keys). Link up → the link carries what it can, and HID carries the rest (chords for other apps, Keyboard & mouse, Unlock).
+- **Companion talks to Claudesk, not the OS** (operator, 2026-12-18, M5 WP2 verify-human; prior `companion-talks-to-claudesk-not-the-os`). Every Companion key that acts on Claudesk is a link call that names its workspace, so it works **whether Claudesk is in front or not** and can't land in another window.
+  - **There is no HID fallback for those keys:** with the link down they are disabled ("Claudesk link is off").
+  - A **Focus Claudesk** key (`activate`) brings the window forward when the operator wants to look.
+  - **The one exception is the shortcut row** (⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z), which stays as HID keystrokes, by the operator's choice.
+  - Bluetooth HID otherwise serves Keyboard & mouse mode, Unlock and Launch Claudesk, unchanged.
+  - This replaces the arch's first draft (HID as Companion's fallback, plus "focus-aware" refusals while Claudesk isn't in front).
 
 ### D2: the transport is hybrid (operator, 2026-12-18)
 - **Tailscale, always.** Claudesk listens on its tailnet address (100.x), never on `0.0.0.0`. The phone reaches it through the Tailscale app's VPN. That path works on client-isolated conference or hotel Wi-Fi, and it is M7's transport already.
@@ -144,7 +149,7 @@ Scope: **the Claudesk link (local)**: live status on the agent keys, and direct 
   - **Claudesk identifies a network by its default gateway's MAC address + subnet**, read from the routing and ARP tables. No permission is needed. The Wi-Fi name (SSID) needs Location Services on macOS 14.4+ (research), so it isn't used. A spoofed gateway only opens the port: an unpaired device still fails the TLS handshake.
   - Trust is a per-network switch in Claudesk, **off by default**, with an "untrust" (confirm-free, since it is reversible). The listener **closes on the Wi-Fi address the moment the Mac's network changes**, and reopens only on a network trusted before.
 - **The phone tries both legs together** (tailnet address, plus the Bonjour-found or last-known Wi-Fi address on this network). The first leg to finish the mutual-TLS handshake wins. Both legs authenticate identically, so the carrier never changes what the phone trusts.
-- **With no leg up, the app shows "Link: off — keys go over Bluetooth"** on the connection strip, and the link-only keys (Clear, Restore, scroll, status dots, zh dictation) are disabled with that reason (prior `visible-block-over-silent-buffer`).
+- **With no leg up, the app shows "Claudesk link: off"** on the connection strip, and every Companion key except the shortcut row is disabled with that reason (prior `visible-block-over-silent-buffer`). Keyboard & mouse is unaffected.
 
 ### Pairing (QR, operator 2026-12-18) and authentication
 - **Mutual TLS 1.3 with pinned keys on both sides.** There's no CA and no PSK crypto: the QR code carries Claudesk's key fingerprint out of band, so Android's TLS (Conscrypt) and Rust's (`rustls`) do the cryptography. That takes the place of research's Noise `XXpsk3` (research → Revision).
@@ -167,12 +172,14 @@ Newline-delimited JSON over the TLS stream, the same shape as Claudesk's hook so
 | C → P | `hello {protocol, claudesk_version}` | first line; the phone refuses the link visibly on a protocol mismatch |
 | C → P | `workspaces {items: [{slot, workspace_id, name, display_state, remote}]}` | full ordered snapshot, on connect and on any change (open, close, reorder, rename) |
 | C → P | `status {workspace_id, display_state}` | from the status broadcaster through **`display_state`**, so the verify-human overlay reads blue as on the filmstrip |
-| C → P | `focus {claudesk_active, workspace_id?, panel}` | whether Claudesk is the frontmost app, the center-stage workspace, and which panel has keyboard focus (`prompt`/`terminal`/`other`); sent on every change |
+| C → P | `focus {claudesk_active, workspace_id?, panel}` | the center-stage workspace (Dictate's and the keys' target), where keys land inside it (`panel`: `prompt`/`terminal`/`picker`/`other`, shown on the phone), and whether Claudesk is in front (shown on the phone as information only, never gating a key); sent on every change |
 | P → C | `focus_workspace {workspace_id}` | bring Claudesk to the front and promote that workspace |
 | P → C | `deliver_text {workspace_id, text}` | append to that workspace's Prompt draft, with the caret at the end; **never sends**; UTF-8, so any language; capped at 16 KB |
 | P → C | `send_prompt {workspace_id}` | the Send button's action; only ever on a separate press |
 | P → C | `run_command {workspace_id, command: clear\|session_restore}` | what the header buttons do |
 | P → C | `scroll {workspace_id, panel: left\|right, lines}` | scroll a panel, no pointer involved |
+| P → C | `keys {workspace_id, keys}` | deliver keys to **whatever element has keyboard focus inside that workspace in Claudesk** (the CC terminal, left, or the Prompt editor, right), **not through macOS**: named keys (`up`/`down`/`left`/`right`/`enter`/`esc`/`tab`) and short text tokens (`"1"`…`"5"`, `"A"`…`"C"`). After an agent tile they answer `AskUserQuestion` in the terminal; after dictation the tokens go into the Prompt (operator: numbers and letters are hard to dictate). `deliver_text` makes the Prompt that workspace's focused element; `focus_workspace` focuses the terminal |
+| P → C | `activate {}` | bring Claudesk's window to the front (the Focus Claudesk key) |
 | P → C | `new_workspace {}` · `picker {action: up\|down\|enter\|cancel}` | open the project picker and move through it |
 | both | `ping` / `pong` every 10 s | a leg with no pong in 25 s counts as down |
 
@@ -181,17 +188,17 @@ Also in the request, with no protocol change: **the filmstrip divider after tile
 ### Phone side (`link/`, new package)
 - **`LinkHub`** (the one link, like `HidHub`): it runs while the UI is in front, plus the same 10-minute idle stop as HID (`UiPresence`/`IdleStopPolicy`), inside the existing process. **No new foreground-service type.** It owns the legs, the handshake, the reader loop and `state: StateFlow<LinkState>` (`Off`/`Connecting`/`Up(leg)`/`Refused(reason)`). Network changes come through `ConnectivityManager` callbacks.
 - **`LinkProtocol`** (**pure**): message encode/decode, `req_id` matching, protocol-version check, the snapshot → `AgentTiles` model. Unit-tested against fixture lines.
-- **`LinkClaudeskActions : ClaudeskActions`**: the M5 implementation behind the M2 seam. Companion UI keeps calling `ClaudeskActions`, and a router picks `LinkClaudeskActions` while the link is up and `HidClaudeskActions` while it's down. An action with no HID form (Clear, Restore, scroll, picker) is refused visibly with the link down.
+- **`LinkClaudeskActions : ClaudeskActions`**: the M5 implementation behind the M2 seam, and **the only one Companion's Claudesk keys use**. Companion UI keeps calling `ClaudeskActions`, which grows `terminalKeys`, `activate`, `runCommand`, `scroll` and `picker`. With the link down every call is refused visibly. `HidClaudeskActions` retires from Companion. The shortcut row keeps sending its chords through `HidHub` directly, a separate path (`ShortcutRow`).
 - **`PairingFlow`** (pure state machine + adapters): scan → connect → `pair` → wait for Claudesk's Confirm → store the pins. Cancelled or expired codes show why.
-- **Agent tiles** show **name + status dot** from `workspaces`/`status`, ordered as the filmstrip, with up to 9 tiles + New. The dot colours mirror Claudesk's `displayStateFor` palette (taken from `../claudesk` at WBS time, not invented here). Link down → the M4 slot tiles, no dots, unchanged.
-- **Focus-aware Companion keys** (operator question, 2026-12-18; flag if wrong): with the link up and `claudesk_active = false`, the keys that act on whatever the Mac has focused (tokens, ⏎, arrows, Esc, ⌘C/⌘V/⌘Z) are **refused**, and the strip says "Claudesk isn't in front — nothing sent". The link calls work regardless, because each names its workspace. ⌘Tab and ⌘Space are exempt, since their job is other apps. With the link down there's nothing to read, so M4 behaviour holds.
+- **Agent tiles** show **name + status dot** from `workspaces`/`status`, ordered as the filmstrip, with up to 9 tiles + New. The dot colours mirror Claudesk's `App.css` palette (running `#d97757`, idle `#6e7681`, awaiting `#539bf5`, background `#a371f7`, unknown `#484f58`; read 2026-12-18, confirmation asked in the request). Link down → the tiles are disabled (no ⌘⇧N fallback).
+- **Keys** (tokens, ⏎, arrows, Esc) → `keys` to the center-stage workspace (`focus.workspace_id`), landing wherever Claudesk has focus inside it (terminal or Prompt), with Claudesk in front or not. The phone shows the target from `focus.panel`. **An agent tile → `focus_workspace`, which also brings Claudesk to the front** (operator, 2026-12-18). **Focus Claudesk** → `activate`. With the link down, none of them sends anything.
 - **Dictation over the link:**
-  - Dictate pins the center-stage `workspace_id` when it starts. Each committed segment becomes one `deliver_text` to that workspace: no ⌘⇧O and no HID typing time, and the M4 one-run-at-a-time chaining is kept, now on the `result`.
+  - **Link only:** the HID typing path (`TextRun`, ⌘⇧O) retires from Companion. Dictate pins the center-stage `workspace_id` when it starts. Each committed segment becomes one `deliver_text` to that workspace, with the M4 one-run-at-a-time chaining kept, now on the `result`.
   - Swipe-to-send becomes `send_prompt` to the same workspace. Everything else about near-streaming stays as M4 built it (no draft, Send its own press).
-  - **A leg drop mid-dictation ends it exactly as an HID drop does** ("Not typed — say it again:"). It never fails over to HID mid-prompt, which could type into a different focus.
-- **Languages** (backlog SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH): a language switch on the Dictate key's long-press (English / 中文), only with the link up (CJK can't go over HID). `AndroidRecognizer` takes the locale, and a zh-CN model check (`checkRecognitionSupport`, `triggerModelDownload`) runs before the first use. `VocabularyFixups` and the punctuation counts stay English-only.
+  - **A leg drop mid-dictation ends it** the way an HID drop did in M4 ("Not typed — say it again:"). There is no HID path to fail over to.
+- **Languages** (backlog SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH): a language switch on the Dictate key's long-press (English / 中文); the link carries UTF-8, so no language limit. `AndroidRecognizer` takes the locale, and a zh-CN model check (`checkRecognitionSupport`, `triggerModelDownload`) runs before the first use. `VocabularyFixups` and the punctuation counts stay English-only.
 - **Scroll strip back on** while the link is up (`CompanionTuning.SCROLL_STRIP` becomes link-gated), with a left/right target toggle (backlog option (a), SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO). `PointerHoming` isn't used on the link path.
-- **The button set** is settled at the WBS from SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS and the dogfood day's Usage Copy, if it has arrived. New keys: Clear, Restore (separate keys, operator 2026-12-17), and picker ↑/↓/⏎ reusing the arrows and ⏎ while the picker is open (Claudesk reports it through `focus.panel`, value set in the request).
+- **The button set** is settled at the WBS from SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS and the dogfood day's Usage Copy, if it has arrived. New keys: **Focus Claudesk**, Clear, Restore (separate keys, operator 2026-12-17), and picker ↑/↓/⏎ reusing the arrows and ⏎ while the picker is open (Claudesk reports it through `focus.panel = picker`). The shortcut row stays as it is (HID).
 
 ### Probes first (WBS WP1, M1-style, before building on them)
 1. **The Android 17 local-network permission on both legs:** does a TCP connect to a 100.x tailnet address need `ACCESS_LOCAL_NETWORK` with target SDK 37 (undocumented), and does the Wi-Fi leg time out without it, as documented? A debug probe activity that connects to a `nc -l` on the Mac's tailnet and LAN addresses. No Claudesk needed.
@@ -200,7 +207,7 @@ Also in the request, with no protocol change: **the filmstrip divider after tile
 4. **Google code scanner:** its merged-manifest permissions (`CAMERA` must not appear) and the first-use module download.
 
 ### M5 verification additions
-- **verify-auto:** `LinkProtocol` (every message in both directions, unknown fields ignored, the version mismatch), `PairingFlow` states, the router's link/HID choice and its refusals, focus-aware key gating, the dictation link path (pinned workspace, chaining on `result`, a drop ending it), and the merged-manifest guard with M5's allow-list.
+- **verify-auto:** `LinkProtocol` (every message in both directions, unknown fields ignored, the version mismatch), `PairingFlow` states, every Companion key mapping to its link call (and to nothing with the link down), the shortcut row still on HID, the dictation link path (pinned workspace, chaining on `result`, a drop ending it), and the merged-manifest guard with M5's allow-list.
 - **verify-self (agent):**
   - **The phone against a fake listener before Claudesk ships its side:** a tiny local stand-in (`probes/m5wpN/fake-claudesk`, Python + `ssl`, pinned certificates) on the Mac's tailnet address, which logs requests and plays scripted `workspaces`/`status`/`focus`. No Mac input, no greenlight needed. Phone side: dry run, `dry_tap` drivers as in M4.
   - **The security exit check:** from the Mac itself (`openssl s_client` with no client certificate, or the wrong one) and from a second tailnet device if there is one: handshake refused. On an untrusted network, nothing listens on the Wi-Fi address (`nc -z` times out).
@@ -246,7 +253,6 @@ The exit criterion's security check runs on every leg (see "M5 verification addi
 
 - **M6 session mode:** a renderer for one workspace's CC pane (**D3**: xterm.js in a WebView vs. a native terminal view; decided at M6). It needs a Claudesk-side pane stream, which becomes protocol v2 messages on the same link (`pane_subscribe {workspace_id}` → `pane_frame …`). M5's line-JSON framing must not assume small messages: the 16 KB cap is on `deliver_text`, not on the frame.
 - **M7 remote:** the tailnet leg *is* M7's transport. M7 adds Tailscale-at-boot on the Mac, out-of-range behaviour and the "disconnected" state, not a new carrier.
-- **The M5 items for Claudesk's `feature-request`** (⌘⇧O, Clear/Restore, the filmstrip divider, picker arrows) are now in "Milestone 5 design detail" → Protocol v1. Their history: ⌘⇧O shipped in v0.11.3 at our M4 request; Clear/Restore over HID was declined as focus-dependent (operator, 2026-12-17; prior `wait-for-the-claudesk-link-over-focus-dependent-workarounds`).
 
 ## Key Decisions
 
@@ -279,21 +285,15 @@ The exit criterion's security check runs on every leg (see "M5 verification addi
 - **Mutual TLS 1.3 with pinned certificates, not Noise** (2026-12-18, arch): once QR pairing carries Claudesk's fingerprint out of band, a PSK handshake buys nothing. TLS keeps the cryptography in audited stacks (Conscrypt, rustls) rather than unaudited Noise libraries, and the phone's key can live in Keystore.
 - **QR pairing with a Confirm on the Mac, Google code scanner** (operator, 2026-12-18): no `CAMERA` permission. The HID-typed secret and a short code + PAKE were the alternatives.
 - **Trusted networks are keyed by gateway MAC + subnet, not SSID** (2026-12-18, arch): macOS 14.4+ hides the SSID without Location Services, and a spoofed gateway still meets mutual TLS.
-- **Dictation over the link never fails over to HID mid-prompt** (2026-12-18, arch): a switch could type into a different focus. A drop ends the dictation the M4 way.
+- **Companion talks to Claudesk, not the OS** (operator, 2026-12-18, M5 WP2 verify-human; prior `companion-talks-to-claudesk-not-the-os`): every Companion key that acts on Claudesk is a link call (keys via `keys` into whatever is focused inside the workspace, terminal or Prompt; dictation via `deliver_text`; an agent tile also brings Claudesk forward), with a Focus Claudesk key and **no HID fallback**. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) stays HID, the operator's exception. Bluetooth HID otherwise serves Keyboard & mouse, Unlock and Launch Claudesk. This replaces the first arch draft's HID fallback and its focus-aware refusals.
 
 ## Open decisions
 
 - ~~**D2 — M5 transport**~~ decided 2026-12-18 (Key Decisions).
 - **D3 — M6 renderer** (M6).
 
-## Revision 2026-12-18 (M4 cycle close)
-
-M4 closed **go, provisional**. "Milestone 4 design detail" is resynced through WBS WP7–WP9:
-- **WP7:** the plain text field (Key Decisions).
-- **WP8:** the New workspace tile, ⌘⇧N.
-- **WP9:** swipe while dictating = stop + send, with five cancel reasons; the key's colour by state, red for errors only; punctuation from `EXTRA_ENABLE_FORMATTING`.
-- **Archived:** the closed milestones' design detail and the revision log, to meet the size guard. Earlier revisions are in `archive/milestone-4-companion-mode-over-bluetooth/arch-revisions-m2-to-m4.md`.
-
 ## Revision 2026-12-18 (M5 arch)
 
 M5 designed ("Milestone 5 design detail"). **D2 = hybrid**: Tailscale always, direct Wi-Fi on trusted networks (operator; Bluetooth ruled out). Pairing is a QR code + a Confirm on the Mac, scanned with Google's code scanner. Authentication is mutual TLS 1.3 with pinned certificates, in place of research's Noise proposal. The M4 design detail is archived to `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md` (size guard). The permission allow-list grows by `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK` in M5.
+
+**Same day, at M5 WP2 verify-human (operator):** Companion talks to Claudesk, not the OS. Every Companion key is a link call that works whether Claudesk is in front or not; there is a Focus Claudesk key (`activate`) and no HID fallback; the shortcut row is the HID exception. The protocol gains `keys` (to the element focused inside the workspace: terminal or Prompt) and `activate`, an agent tile also brings Claudesk forward, and `focus` is narrowed to information. The router and the focus-aware refusals are gone. New prior `companion-talks-to-claudesk-not-the-os` (supersedes `wait-for-the-claudesk-link-over-focus-dependent-workarounds`).

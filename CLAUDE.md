@@ -9,7 +9,7 @@
 2. **Companion** (the core): a control surface inspired by Work Louder's Codex Micro. Agent keys per workspace, plus Prompt, Send, **Dictate** (phone-side speech-to-text), arrows, Enter and Esc. Through Milestone 4 it drives Claudesk purely via its **existing hotkeys** over Bluetooth.
 3. **Session** (Milestone 6): one workspace's Claude Code session full-screen on the phone, readable and typeable.
 
-Remote use from another room over Tailscale is Milestone 7. Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, and **`never-trade-mac-security-for-convenience`**.
+Remote use from another room over Tailscale is Milestone 7. Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
 
 Audience: the single operator. A personal tool, sideloaded, no Play Store. The repo is **private/local** for now, but kept public-ready (see "Repo hygiene").
 
@@ -114,7 +114,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 - **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` (lint warnings are errors; three version-nag checks are off so a library release can't turn the gate red overnight) and then the **merged-manifest permission guard** and the **input-safety pins** (`scripts/check-adb-input-safety.sh`).
 - **On-device layout is checked, not eyeballed.** Screens are edge-to-edge (enforced from target SDK 36), so after any UI change run `scripts/check-ui-safe-area.sh <package> "<expected text>"` with the app in front: every text-bearing or clickable node must sit inside the safe area read from `dumpsys window`.
 - **⚠️ Permission minimalism is enforced, not hoped for.** The merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE` and `POST_NOTIFICATIONS`. **`INTERNET` stays forbidden until M5 WP4**, which adds `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK` and updates `scripts/check-manifest-permissions.sh`'s allow-list in the same change. **`CAMERA` stays forbidden** (the QR scanner runs in Play services). Check the *merged* manifest, because libraries inject permissions.
-- **`ClaudeskActions` is the stable seam.** Companion UI never calls `HidService` directly. M5 adds `LinkClaudeskActions` behind it, and a router picks link (up) or HID (down).
+- **`ClaudeskActions` is the stable seam.** Companion UI never calls `HidService` directly. M5 makes `LinkClaudeskActions` the only implementation for Companion's Claudesk keys (no HID fallback); the shortcut row keeps its HID chords on a separate path.
 - **One serialized HID report queue.** Every key, chord, text and pointer report goes through `HidService`'s single queue, so a held modifier can never leak between chords.
 - **Dictation never auto-sends; unlock never auto-presses Enter.** Send (⌘↵) is always a separate press. A misrecognized prompt reaching a yolo-mode CC session is expensive.
 - **Pure logic stays pure and unit-tested** (`KeyMapper`, `PointerMotion` and the trackpad maths, descriptor bytes, `HidClaudeskActions` key sequences). Device behaviour is verified on the Pixel.
@@ -154,9 +154,9 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - live **name + status dot** on the agent tiles, matching the filmstrip;
 - dictation delivered as text into a named workspace (so **中文** works);
 - new link-only keys: **Clear, Restore, scroll both panels, arrow-picking in the project picker**;
-- Companion keys that type into the Mac's focus are **refused while Claudesk isn't in front**.
-
-Bluetooth HID stays as the fallback: link down → M4 behaviour, unchanged. Plan: `workflow-system/product/wbs.md` (WP1–WP10); design: `arch.md` → "Milestone 5 design detail"; research: `research.md` (and its operator revision). Exit: a working day with the tiles agreeing with the filmstrip, plus the security check (an unpaired device fails the TLS handshake on every leg; on an untrusted network nothing listens on the Mac's Wi-Fi address).
+- **Companion talks to Claudesk, not the OS** (operator, 2026-12-18; prior `companion-talks-to-claudesk-not-the-os`): every Companion key that acts on Claudesk is a link call, so it works whether Claudesk is in front or not. Keys (arrows, ⏎, Esc, tokens) land wherever Claudesk has focus inside the workspace, the CC terminal or the Prompt editor (`keys`), and a **Focus Claudesk** key brings the window forward (an agent tile does too). With the link down those keys are **disabled, never sent as keystrokes**.
+  - **The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) is the one HID exception.**
+  - Bluetooth HID otherwise serves Keyboard & mouse, Unlock and Launch Claudesk. Plan: `workflow-system/product/wbs.md` (WP1–WP10); design: `arch.md` → "Milestone 5 design detail"; research: `research.md` (and its operator revision). Exit: a working day with the tiles agreeing with the filmstrip, plus the security check (an unpaired device fails the TLS handshake on every leg; on an untrusted network nothing listens on the Mac's Wi-Fi address).
 - **D2 = hybrid** (operator, 2026-12-18):
   - Claudesk listens on its **tailnet address always**, and on its **Wi-Fi address only on networks marked trusted** in Claudesk (keyed by gateway MAC + subnet; the SSID would need Location Services), **never `0.0.0.0`**.
   - The phone tries both legs together.
@@ -168,7 +168,7 @@ Bluetooth HID stays as the fallback: link down → M4 behaviour, unchanged. Plan
   - WP3: a Python stand-in listener (`probes/m5wp3/fake-claudesk`) so the phone side is verified with no Claudesk build and no Mac input;
   - WP4: link core;
   - WP5: QR pairing;
-  - WP6: live tiles + router + focus-aware keys;
+  - WP6: live tiles + keys + Focus Claudesk;
   - WP7: Clear/Restore/scroll/picker + the button set;
   - WP8: dictation over the link + 中文;
   - WP9: integration once Claudesk ships;
@@ -182,7 +182,7 @@ Bluetooth HID stays as the fallback: link down → M4 behaviour, unchanged. Plan
   - **No addresses, device names, fingerprints, pairing codes or dictated text in logs**: the leg (`tailnet`/`wifi`) and counts only.
   - **Never bind a listener (probe or stand-in) to `0.0.0.0`**: one named address only.
   - **`deliver_text` never sends;** `send_prompt` only on a separate press.
-  - **A leg drop mid-dictation ends it the M4 way, never failing over to HID mid-prompt.**
+  - **Dictation is link-only:** a leg drop ends it the M4 way ("Not typed — say it again:"). Companion's HID dictation path (`TextRun`, ⌘⇧O) retires in WP8.
   - Claudesk-side work only goes through the inbox (WP2); reading `../claudesk` stays read-only.
 - The M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) is still owed. It isn't an M5 WP, and its Usage Copy feeds WP7.1 if it lands first.
 

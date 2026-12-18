@@ -83,3 +83,11 @@ Biometric prompt and UI resynced to the WP3 build:
 ## Revision 2026-12-12 (Milestone 3 detail)
 
 Added "Milestone 3 design detail" from the M3 research pass (`research.md`): a probe of our own app at the FileVault screen, riding on the operator's next natural restart, and a paced (40 ms/key) unlock burst instead of a burst probe; `PasswordVault` with a StrongBox per-use key plus `setUnlockedDeviceRequired`, a versioned blob file in `noBackupFilesDir`, and an `Invalidated` state; `androidx.biometric` 1.4.0's launcher API with a "Try face again" fallback; `PasswordRule` (printable ASCII only, so no Return or Tab can come from the password); `HidItem.Secret` (one redacted, zeroed queue item); the Unlock key and the Mac password sheet (`FLAG_SECURE`, Delete behind a dialog); M3's verify additions. Security model: condition 1 gains `setUnlockedDeviceRequired`, condition 5 the character rule. No change to the milestone boundaries, the permission allowlist or the forward-compatibility seams.
+
+## Revision 2026-12-18 (M4 cycle close)
+
+M4 closed **go, provisional**. "Milestone 4 design detail" is resynced through WBS WP7–WP9:
+- **WP7:** the plain text field (Key Decisions).
+- **WP8:** the New workspace tile, ⌘⇧N.
+- **WP9:** swipe while dictating = stop + send, with five cancel reasons; the key's colour by state, red for errors only; punctuation from `EXTRA_ENABLE_FORMATTING`.
+- **Archived:** the closed milestones' design detail and the revision log, to meet the size guard. Earlier revisions are in `archive/milestone-4-companion-mode-over-bluetooth/arch-revisions-m2-to-m4.md`.

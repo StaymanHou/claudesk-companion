@@ -8,11 +8,11 @@ updated: 2026-12-18
 
 **Scope:** Milestone 5 only. M6 and M7 are tracked in `roadmap.md` and get decomposed just-in-time when M5 closes.
 
-**Output of the whole milestone:** a **paired, mutually authenticated link** from the app to Claudesk, over Tailscale always and direct Wi-Fi on operator-trusted networks (D2), with Bluetooth HID kept as the fallback. Over it:
+**Output of the whole milestone:** a **paired, mutually authenticated link** from the app to Claudesk, over Tailscale always and direct Wi-Fi on operator-trusted networks (D2). **Companion mode moves onto it entirely** (prior `companion-talks-to-claudesk-not-the-os`, operator 2026-12-18): every Companion key that acts on Claudesk is a direct call that works whether Claudesk is in front or not. There is no HID fallback; the shortcut row is the one HID exception. Bluetooth HID stays for Keyboard & mouse, Unlock and Launch Claudesk. Over the link:
 - **agent tiles show each open workspace's name + status dot**, matching Claudesk's filmstrip; a press focuses that workspace;
 - **dictation is delivered as text** into a named workspace's Prompt panel (any language, so 中文 too), and Send goes over the link;
 - **new link-only keys:** Clear and Restore, scrolling either panel, arrow-picking in the project picker;
-- **Companion keys that type into the Mac's focus are refused while Claudesk isn't in front.**
+- **keys (arrows, ⏎, Esc, tokens) land wherever Claudesk has focus inside the workspace**, the CC terminal or the Prompt editor (`keys`), never through macOS. A **Focus Claudesk** key brings the window forward (`activate`), and so does an agent-tile press.
 
 **Exit (roadmap M5):** a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, plus a security check that an unpaired device can't reach the listener. For a hybrid transport that means: on any leg, an unpaired device fails the TLS handshake, and on an untrusted network nothing listens on the Mac's Wi-Fi address.
 
@@ -31,12 +31,16 @@ updated: 2026-12-18
 - **Tailscale is not installed on the Pixel** (operator step in WP1). The Pixel has its system VPN configuration (Pixel VPN): it must not hold the always-on slot, because Android runs one VPN at a time.
 - **macOS has zh_CN voices** (`say -v Eddy`, …), so the zh-CN recognizer probe can run silently from files, like M4 WP2.
 
+**Revised 2026-12-18 (operator, M5 WP2 verify-human):** Companion talks to Claudesk, not the OS. WP6/WP7/WP8 lose the HID fallback and the focus-aware refusals, and gain `keys` (terminal or Prompt), a Focus Claudesk key (`activate`) and link-only dictation. The shortcut row stays HID.
+
 **Design priors consulted:**
 - `[PRIOR: visible-block-over-silent-buffer]` agrees with:
-  - link-only keys disabled with a reason while the link is down (WP6, WP7);
-  - no failover to HID mid-dictation (WP8);
-  - a refused focus-dependent key saying "nothing sent" (WP6).
-- `[PRIOR: wait-for-the-claudesk-link-over-focus-dependent-workarounds]` agrees with Clear, Restore, scroll and the picker existing **only** over the link. No HID versions are built (WP7).
+  - Companion's Claudesk keys disabled with a reason while the link is down (WP6, WP7);
+  - a dictation that ends on a leg drop, with nothing typed elsewhere (WP8).
+- `[PRIOR: companion-talks-to-claudesk-not-the-os]` (operator, 2026-12-18; supersedes `wait-for-the-claudesk-link-over-focus-dependent-workarounds`) shapes WP6–WP8:
+  - every Companion key except the shortcut row is a link call;
+  - no HID fallback;
+  - a Focus Claudesk key.
 - `[PRIOR: confirm-destructive-actions]` agrees with Unpair asking first (WP5). Turning a trusted network off is reversible, so no dialog (Claudesk's side, proposed in WP2).
 - `[PRIOR: input-device-first]` agrees with status dots and names on the tiles (status, a selection), and with picking projects by arrows rather than a project list on the phone (WP7).
 - `[PRIOR: works-offline-over-marginal-accuracy]` agrees with the trusted-Wi-Fi leg on the phone's hotspot being proved, not assumed (WP1 probe 2, WP4).
@@ -76,14 +80,14 @@ updated: 2026-12-18
 **Milestone:** 5
 **Dependencies:** none (arch). Send on day one; WP1's verdicts follow as a short `note` if they change anything Claudesk-side (e.g. Bonjour not needed).
 **Size:** S
-**Description:** one self-contained `feature-request` to `../claudesk/workflow-system/inbox/` (`YYYY-MM-DD-claudesk-companion-m5-companion-link.md`), with a copy in `workflow-system/outbox/`. It proposes; Claudesk decides how.
+**Description:** one self-contained `feature-request` to `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/`: **`2026-12-18-claudesk-companion-m5-companion-link.md`** (drafted 2026-12-18; sent after the operator's review). It proposes; Claudesk decides how.
 **Tasks:**
 - [ ] 2.1 Write the request:
   - **Why:** M5 status parity, focus-independent delivery, the M4 deferrals.
   - **The listener:** tailnet address always; Wi-Fi address only on trusted networks keyed by gateway MAC + subnet; never `0.0.0.0`; closes on a network change.
   - **Mutual TLS 1.3 with pinned certificates.**
   - **The pairing sheet:** QR payload fields, a 2-minute single-use code, "Pair this phone?" Confirm, Unpair asking first.
-  - **Protocol v1 verbatim from arch:** messages, snake_case DTOs, `display_state` with the overlay, `focus.panel` including the picker, the 16 KB `deliver_text` cap, ping/pong.
+  - **Protocol v1 verbatim from arch:** messages, snake_case DTOs, `display_state` with the overlay, `keys` (to the element focused inside the workspace, not through macOS) and `activate`, `focus` (information + the picker), the 16 KB `deliver_text` cap, ping/pong.
   - **The filmstrip divider** after tile 5.
   - **What "done" looks like:** the WP3 stand-in's transcript as a conformance reference.
   - **The ask:** an ETA and any part they would change.
@@ -140,15 +144,15 @@ updated: 2026-12-18
 
 ---
 
-### WP6: Companion over the link — live tiles, router, focus-aware keys
+### WP6: Companion over the link — live tiles, keys, Focus Claudesk
 **Milestone:** 5
 **Dependencies:** WP4 (WP5 for the release path)
 **Size:** M
 **Tasks:**
-- [ ] 6.1 `LinkClaudeskActions : ClaudeskActions` and the router: link up → link calls; link down → `HidClaudeskActions` (M4, unchanged); an action with no HID form → refused with "needs the Claudesk link". Unit-tested.
+- [ ] 6.1 `LinkClaudeskActions : ClaudeskActions`, the only implementation for Companion's Claudesk keys. Link down → every call refused with "Claudesk link is off" (no HID fallback). `HidClaudeskActions` retires from Companion. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) keeps its HID chords through `HidHub` on a separate path. Unit-tested.
 - [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours taken from Claudesk's `displayStateFor` palette (WP2.2; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → M4's slot tiles. Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
-- [ ] 6.3 Focus-aware keys: with the link up and `claudesk_active = false`, refuse tokens, ⏎, arrows, Esc and ⌘C/⌘V/⌘Z with "Claudesk isn't in front — nothing sent" (logged as a refusal, not on the strip, per the driver rule). ⌘Tab and ⌘Space are exempt. Unit-tested gating table.
-- [ ] 6.4 Verify-self: a `drive-companion.sh`-style driver (`probes/m5wp6/`) against the stand-in's timelines asserts tile names, order and dots via test tags (memory `uiautomator-no-state-description-use-testtag`), the refusal while "not in front", and `focus_workspace` in the stand-in's log.
+- [ ] 6.3 Keys and Focus Claudesk: tokens, ⏎, arrows and Esc → `keys` to `focus.workspace_id`. They land in the terminal after a tile press and in the Prompt after dictation, with Claudesk in front or not, and the key area shows the target from `focus.panel`. An agent tile's `focus_workspace` brings Claudesk forward. A new **Focus Claudesk** key → `activate`. `focus.claudesk_active` is shown as information only and never gates a key. Unit-tested key → message table.
+- [ ] 6.4 Verify-self: a `drive-companion.sh`-style driver (`probes/m5wp6/`) against the stand-in's timelines asserts tile names, order and dots via test tags (memory `uiautomator-no-state-description-use-testtag`), each key's message in the stand-in's log (`focus_workspace`, `keys`, `activate`), the shortcut row's dry-run HID summaries, and every Claudesk key disabled with the stand-in stopped.
 
 ---
 
@@ -157,7 +161,7 @@ updated: 2026-12-18
 **Dependencies:** WP6
 **Size:** M
 **Tasks:**
-- [ ] 7.1 Button set: read SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS and, if the M4 dogfood day has reported, its Usage Copy. Propose the M5 layout (keep, demote, add) to the operator at the feature spec, with a mockup if the options are spatial (`/util-option-mockup`).
+- [ ] 7.1 Button set (Focus Claudesk joins it; the shortcut row stays as it is): read SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS and, if the M4 dogfood day has reported, its Usage Copy. Propose the M5 layout (keep, demote, add) to the operator at the feature spec, with a mockup if the options are spatial (`/util-option-mockup`).
 - [ ] 7.2 **Clear** and **Restore**: two separate keys (operator, 2026-12-17) → `run_command` on the center-stage workspace. Disabled with the link down. Usage counts `clear` and `restore`.
 - [ ] 7.3 Scroll strip on while the link is up (`CompanionTuning.SCROLL_STRIP` becomes link-gated), with a ◧/◨ panel toggle → `scroll {workspace_id, panel, lines}`, same `ScrollMapper` feel. `PointerHoming` is not used on this path. Move `CompanionTuning` out of `SendSwipe.kt` (deferred WP3 MINOR).
 - [ ] 7.4 Project picker: New workspace → `new_workspace`. While `focus.panel` says the picker is open, ↑/↓/⏎/Esc send `picker {action}`.
@@ -170,8 +174,8 @@ updated: 2026-12-18
 **Dependencies:** WP6, WP1 (1.6 verdict)
 **Size:** M
 **Tasks:**
-- [ ] 8.1 Link path: Dictate pins `focus.workspace_id` at start (no ⌘⇧O). Each committed segment → `deliver_text`, chained on its `result` (M4's one-at-a-time ordering kept). Swipe-to-send → `send_prompt` to the pinned workspace. A leg drop ends the dictation the M4 way, never by failing over to HID mid-prompt. `DictationSession` gains a delivery port; unit tests for both ports.
-- [ ] 8.2 Language: a long-press on Dictate switches English / 中文 (shown on the key face). 中文 is available only with the link up (refused with a reason otherwise). `AndroidRecognizer` takes the locale. Before the first 中文 use, the zh-CN model is checked or downloaded per WP1 1.6. `VocabularyFixups` and the punctuation counts stay English-only.
+- [ ] 8.1 Link path: Dictate pins `focus.workspace_id` at start (no ⌘⇧O). Each committed segment → `deliver_text`, chained on its `result` (M4's one-at-a-time ordering kept). Swipe-to-send → `send_prompt` to the pinned workspace. A leg drop ends the dictation the M4 way. **Companion's HID dictation path (`TextRun`, ⌘⇧O) retires:** dictation is link-only. `DictationSession` delivers through a port; unit-tested.
+- [ ] 8.2 Language: a long-press on Dictate switches English / 中文 (shown on the key face). (Dictation is link-only, so 中文 needs nothing extra.) `AndroidRecognizer` takes the locale. Before the first 中文 use, the zh-CN model is checked or downloaded per WP1 1.6. `VocabularyFixups` and the punctuation counts stay English-only.
 - [ ] 8.3 Verify-self: the M4 file-audio path (`--es dictationAudio`) against the stand-in for both languages. The stand-in logs `deliver_text` lengths in order and the `send_prompt`, plus the drop case.
 
 ---
@@ -203,7 +207,7 @@ updated: 2026-12-18
 
 ```
 WP1 (probe) ─┬─> WP3 (stand-in) ─> WP4 (link core) ─> WP5 (pairing)
-             │                                    └─> WP6 (tiles, router, focus) ─┬─> WP7 (new keys)
+             │                                    └─> WP6 (tiles, keys) ─┬─> WP7 (new keys)
              │                                                                    └─> WP8 (dictation + 中文) <─ WP1.6
 WP2 (request to Claudesk) ··· Claudesk builds ··················································> WP9 (integration) ─> WP10 (acceptance)
                                                                      WP5, WP7, WP8 ───────> WP9
