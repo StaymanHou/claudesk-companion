@@ -245,8 +245,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "93 passed, 0 failed" (316 s)
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** /feature-review-quality against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** /feature-finalize (review-quality done: 0 CRITICAL, 1 MAJOR + 9 MINOR auto-backlogged)
 - **Blocked:** none
 - **Unvisited:** none (Phase 5 is the last)
 - **Open discoveries:** none
@@ -268,6 +268,41 @@ Action: the stub writes its own PID to `$STUB_DIR/dnssd.pid` before `exec sleep`
 - Fast checks at ship: `verify-auto.sh` OK, `lintProbe` 0, `check-probes.sh` 0.
 - Release: the repo has no remote (private/local), so the ship is the commit on `main`. The probe build is a debug-signed probe app, not a release: nothing is installed for the operator.
 - A Claudesk reply arrived in `workflow-system/inbox/` (untracked, unread; read on "read the inbox").
+
+## Code-Quality Review — m5-wp1-link-probe
+
+Ship ee2f77c, base cd89d9a. Reviewer: code-quality-reviewer subagent, 2026-12-18.
+
+### Strengths
+- **The probe stays out of the shipped app.** The probe build type (separate app id, `app/src/probe/`, `probeImplementation`) keeps the debug and release APKs free of `INTERNET` and `CAMERA`, so the gate's guard still checks the real product. Removal at WP4 is written into both `build.gradle.kts` and CLAUDE.md.
+- **`tls-echo.py` enforces the M5 safety rules in code:** no wildcard bind, `CERT_REQUIRED` plus an exact SHA-256 match, no address or pin printed. `test-tls-echo.sh` tests each rule.
+- **The driver reads results carefully:** a positive control before any denied cell, the grant restored on exit, a locked phone refused, intent-only driving. `test-drive-link.sh` tests each against a stub adb and the real listener.
+- **Logging is safe:** exception class names and errno names only, never messages; host, port and pin never logged; `ipv4=` only.
+- **Hard-won lessons live in the code:** the NSD executor's lifetime, the TLS 1.3 client-certificate timing. The `m5wp1-p5` pin comes with negative tests.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/m5wp1/drive-link.sh:180-189] `MOBILE_DATA=off` turns mobile data off unconditionally, but restores it only when the saved state was exactly `1`. An empty or `null` reading leaves the phone's mobile data off after the run. Suggested fix: refuse unless the saved state is `0` or `1`, or restore to on when unknown. → backlog `SURFACE-2026-12-18-QUALITY-MOBILE-DATA-RESTORE-ASYMMETRIC`
+
+**MINOR**
+- [drive-link.sh:196,267] The log filter uses the Mac's clock against phone timestamps; filter on the run id instead. → `…-DRIVER-LOG-FILTER-MAC-CLOCK`
+- [drive-link.sh:218,293-297] The hygiene checks pass vacuously on an empty or missing file. → `…-DRIVER-HYGIENE-VACUOUS-PASS`
+- [drive-link.sh:295] The address regex misses IPv6 and `.local` names. → `…-DRIVER-HYGIENE-REGEX-NARROW`
+- [drive-link.sh:242,263] The positive control is run-wide, not per key store. → `…-DRIVER-CONTROL-NOT-PER-STORE`
+- [LinkProbeActivity.kt:55] `onCreate` replays the intent on recreate, and the old probe leaks. → `…-LINKPROBE-ONCREATE-REPLAYS-INTENT`
+- [drive-link.sh:55] `front()` pipes into `head` under pipefail (copied from m4wp2). → `…-DRIVER-FRONT-PIPES-INTO-HEAD`
+- [tls-echo.py:125-129] The `makefile` object isn't closed. → `…-TLS-ECHO-MAKEFILE-NOT-CLOSED`
+- [check-probes.sh:323] The m5wp1-p5 "Bonjour first" pin has no negative test. → `…-M5WP1-PIN-BONJOUR-UNTESTED`
+- [scripts/verify-auto.sh:15] The gate doesn't build or lint the probe variant. → `…-GATE-SKIPS-PROBE-VARIANT`
+
+### Assessment
+Well-built probe tooling. Its safety rules are enforced in code and tested with stubs, and the Kotlin is small and readable, a good first draft for WP4's link core. The weak spots are the driver's edge cases: mobile data restored asymmetrically, a log filter on the Mac's clock, and hygiene checks that pass when there's nothing to check. None affected this run's verdicts, but they're worth fixing before WP3 copies the pattern. Debt is low and time-bounded: everything probe-only is removed at WP4.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Discoveries
 [SHORTCUT-2026-12-18] P5.verify-self O1/O2 — the doc figures and wording verify-self found off: the Keystore ranges (all 15 runs per store), the Wi-Fi home tcp/tls range, verdict 4's cellular-relay claim (now hotspot-only, as measured), numbers in verdicts 3 and 5, WBS WP1 tasks checked, arch's always-on claim attributed to the operator; the WIP's cellular note too. Re-verified by a fresh verify-self subagent (all PASS; check-probes 0).

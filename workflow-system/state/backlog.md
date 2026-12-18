@@ -314,3 +314,11 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
+
+## Code-quality findings — m5-wp1-link-probe (2026-12-18)
+- **Pointer:** 10 open findings from the M5 WP1 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp1-link-probe — 2026-12-18`.
+  - 1 MAJOR: `drive-link.sh MOBILE_DATA=off` restores mobile data only when the saved state was exactly `1`.
+  - 9 MINOR: the log filter uses the Mac's clock, not the run id; the hygiene checks pass vacuously on empty/missing files; the address regex misses IPv6/`.local`; the positive control isn't per key store; `LinkProbeActivity` replays its intent on recreate; `front()` pipes into `head`; `tls-echo.py` doesn't close its `makefile`; the m5wp1-p5 'Bonjour first' pin is untested; the gate doesn't build or lint the probe variant.
+- **Priority:** medium (the MAJOR), low (the rest)
+- **Status:** pending
+- **Pickup shape:** one `drive-link.sh`/`tls-echo.py` robustness pass **before WP3 copies them** into the stand-in (restore-on-unknown, run-id log filter, non-vacuous hygiene with IPv6/`.local`, per-store control, `grep -m1`, `with makefile`) + one test-check-probes case. The two probe-app items die with the probe build type at WP4 (carry the recreate lesson into `LinkHub`).
