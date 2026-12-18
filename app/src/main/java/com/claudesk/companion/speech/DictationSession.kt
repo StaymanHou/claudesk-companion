@@ -209,10 +209,12 @@ class DictationSession(
         try {
             while (typing == null && waiting.isNotEmpty() && phase != Phase.Dropped) {
                 val (segment, fixups) = waiting.removeFirst()
-                val text = (if (atBreak) "" else " ") + segment
+                // No space after a line break, or before a segment that starts with punctuation (M4 WP9).
+                val text = (if (atBreak || segment.first() in CLOSING_PUNCTUATION) "" else " ") + segment
                 typing = text
                 segments++
-                log("dictation: segment $segments keys=${keyCount(text)} fixups=$fixups")
+                // marks: the punctuation the recognizer added (M4 WP9 formatting), a count only, never the text.
+                log("dictation: segment $segments keys=${keyCount(text)} fixups=$fixups marks=${text.count { it in MARKS }}")
                 sink.deliver(text) { r -> onDelivered(text, r) }
             }
         } finally {
@@ -315,6 +317,12 @@ class DictationSession(
         wasActive = v.active
     }
 }
+
+/** Marks that attach to the word before them: a segment starting with one is joined without a space. */
+private const val CLOSING_PUNCTUATION = ".,;:?!"
+
+/** The punctuation a segment's `marks=` count covers in the log. */
+private const val MARKS = ".,;:?!"
 
 /** Types one segment and reports its result once (on the session's thread, or synchronously). */
 fun interface TextSink {

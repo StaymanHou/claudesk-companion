@@ -397,7 +397,7 @@ class DictationSessionTest {
         for (word in listOf("secret", "plans", "Tailscale", "tail", "words")) {
             assertTrue(logs.none { it.contains(word, ignoreCase = true) }, "$word leaked: $logs")
         }
-        assertTrue("dictation: segment 1 keys=27 fixups=1" in logs, "the fixup is counted, its text never logged")
+        assertTrue("dictation: segment 1 keys=27 fixups=1 marks=0" in logs, "the fixup is counted, its text never logged")
     }
 
     // ---------- M4 WP9: stop, then send ----------
@@ -555,5 +555,25 @@ class DictationSessionTest {
         assertEquals("tap", session.view.value.sendCancelled)
         session.start()
         assertNull(session.view.value.sendCancelled)
+    }
+
+    @Test
+    fun `a segment starting with punctuation attaches to the word before it (M4 WP9)`() {
+        sink.auto = true
+        startReady()
+        port.segment("check the build")
+        port.segment(", then run the tests.")
+        port.segment("After that")
+        port.segment("? really")
+        assertEquals(listOf(" check the build", ", then run the tests.", " After that", "? really"), sink.delivered)
+    }
+
+    @Test
+    fun `the segment log line counts the punctuation the recognizer added, never the text`() {
+        sink.auto = true
+        startReady()
+        port.segment("Check the build, then run the tests. Did it pass?")
+        assertTrue("dictation: segment 1 keys=50 fixups=0 marks=3" in logs, logs.toString())
+        assertTrue(logs.none { it.contains("build", ignoreCase = true) })
     }
 }

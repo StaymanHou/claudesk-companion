@@ -17,7 +17,10 @@ import androidx.annotation.RequiresApi
  * - **our own audio piped in as `EXTRA_AUDIO_SOURCE`, in a segmented session ended by the audio source**: the
  *   only mode that holds one session across pauses. [stop] closes the pipe; segments arrive until
  *   `onEndOfSegmentedSession`;
- * - partials on, no biasing strings (no effect in WP2).
+ * - partials on, no biasing strings (no effect in WP2);
+ * - **formatting on** (M4 WP9, `EXTRA_ENABLE_FORMATTING` = quality): the on-device recognizer then punctuates and
+ *   capitalizes its segments, at the same accuracy and latency (`probes.md` §M4 WP9). Spoken "comma"/"period"
+ *   stay words either way.
  *
  * Main thread only (the platform's rule; its callbacks come there too). [destroy] releases the recognizer, the
  * audio and the pipe on every exit. Events carry text, which stays in memory: never logged.
@@ -158,6 +161,7 @@ class AndroidRecognizer(
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, AudioSource.SAMPLE_RATE)
             .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+            .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
 
     private companion object {
         const val EN_US = "en-US"

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** build (Phase 3 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -169,7 +169,9 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
     — evidence: the palette moved into the pure `DictatePalette` (`DictateFace.kt`); `DictateFaceTest` pins the operator's rule: red only on the untyped-words edge (hue check over every fill and edge), listening blue and the strongest fill, composited fills ≥ 60 apart pairwise incl. idle, untyped words edge-only. `drive-dictation.sh dropsend` now streams its leg to a file and logchecks it after the stream stops (re-run on the phone: 0 failures, no stray logcat). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 822 tests / 0 failures; `bash probes/test-check-probes.sh` → 85 passed.
 
-- [ ] Phase 3: Punctuation — probe, then apply  <!-- status: NOT-STARTED; depends on Phase 1 (segment joining) -->
+- [ ] Phase 3: Punctuation — probe, then apply  <!-- status: in-progress -->
+  **Relevance check (before Phase 3):** requester still needs it: yes (WBS WP9, first release run); requirements unchanged: yes; feasible: yes (probe below); no superior alternative: yes. **Verdict:** proceed.
+  **Probe result (2026-12-18, `probes.md` §M4 WP9):** case **(a)** — formatting is honoured: periods 34/43 matched, commas 26/58, question marks 2/4, WER 1.8 % unchanged, latency unchanged; spoken "comma"/"period" are not converted either way. So no spoken-punctuation fixups, and the case-(b) decision below is moot.
   **Observable outcomes:**
   - CLI (phone, silent; the debug speech probe, which never starts the HID service): `probes/m4wp2/run-probe.sh dictate ondevice-seg-fmt ondevice true false false p 1 10` with a new `FORMATTING=quality` env exits 0. The saved `results/ondevice-seg-fmt.log` has 10 prompt lines with `fmt=quality` and `err=none`. Plus the baseline re-run (`ondevice-seg-nobias`, formatting off) on the same build.
   - CLI: a new `probes/m4wp2/score-punct.py` compares each run's text with `probes/wp4/assets/dictation-prompts.txt` and prints, per config:
@@ -181,15 +183,15 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - CLI: `./scripts/verify-auto.sh` exits 0. Unit tests cover whichever is applied:
     - **(a) formatting honoured:** `AndroidRecognizer`'s intent carries `EXTRA_ENABLE_FORMATTING`; `DictationSession` joins without a space before a segment that starts with `.,;:?!`; fixups still match next to punctuation ("Log cut." → "Logcat.");
     - **(b) not honoured:** `VocabularyFixups`-style spoken-punctuation rules ("comma" → ",", "period"/"full stop" → ".", "question mark" → "?"), attached to the previous word, the next word capitalised after `.`/`?`, never applied inside a word ("periodic").
-  - CLI (phone, debug dry run): `drive-dictation.sh dry` passes. Prompt 7's segments now count punctuation keys: its `HID dry-run: text: N keys` total exceeds the formatting-off total by ≥ 2 keys (case a), or a spoken-punctuation file types its marks (case b).
+  - CLI (phone, debug dry run): `drive-dictation.sh dry` passes, and the punctuation arrives. Build, 2026-12-18: rather than compare key totals against a formatting-off run, each `dictation: segment k keys=N fixups=F` log line gains `marks=M` (a count of `.,;:?!`, never text), and the driver asserts the segments' marks sum to ≥ 2.
   **Alignment questions:**
   - Punctuation in action in `../claudesk-scratch`: dictate a two-sentence prompt with a pause, then read it on the Mac. Are the periods and commas where you'd put them, and is the spacing right between segments?
-  - (decision, only if case b) Saying "period" / "comma" out loud to punctuate: OK to turn those spoken words into marks? It means you can't dictate the word "period" literally.
+  - ~~(decision, only if case b) spoken "period"/"comma" as marks~~ — moot: the probe chose case (a).
   - The one WP9 sitting also asks Phase 1's and Phase 2's Alignment questions (swipe = stop + send; colours), on one debug install in `../claudesk-scratch`, ~5 min.
-  - [ ] P3.1 Probe support: `SpeechProbe`/`run-probe.sh` gain a `formatting` option (`EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`, API 33) logged as `fmt=`, plus a test-run-probe case. `make-audio.sh` takes a prompts-file argument for the spoken-punctuation fixture. <!-- status: NOT-STARTED -->
-  - [ ] P3.2 Run the matrix (formatting off/on × p1–10; formatting off/on × the spoken fixture); write `score-punct.py` + its self-test; record §M4 WP9 in `probes.md`. <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Apply the winner: (a) the intent extra + punctuation-aware joining, or (b) spoken-punctuation rules, but only after the operator's OK (ask at this node in autopilot; it's a product decision). Unit tests either way. Update arch → Dictation (`EXTRA_ENABLE_FORMATTING` or the spoken rules). <!-- status: NOT-STARTED -->
-  - [ ] P3.4 `drive-dictation.sh`: the punctuation-key assertion. <!-- status: NOT-STARTED -->
+  - [x] P3.1 Probe support: `SpeechProbe`/`run-probe.sh` gain a `formatting` option (`EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`, API 33) logged as `fmt=`, plus a test-run-probe case. `make-audio.sh` takes a prompts-file argument for the spoken-punctuation fixture. <!-- status: done -->
+  - [x] P3.2 Run the matrix (formatting off/on × p1–10; formatting off/on × the spoken fixture); write `score-punct.py` + its self-test; record §M4 WP9 in `probes.md`. <!-- status: done -->
+  - [x] P3.3 Apply the winner: (a) the intent extra + punctuation-aware joining, or (b) spoken-punctuation rules, but only after the operator's OK (ask at this node in autopilot; it's a product decision). Unit tests either way. Update arch → Dictation (`EXTRA_ENABLE_FORMATTING` or the spoken rules). <!-- status: done -->
+  - [x] P3.4 `drive-dictation.sh`: the punctuation-key assertion. <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
@@ -197,8 +199,8 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (probe support: done ahead in c74c559 except the on-phone run) → P3.2 (run the matrix)
+- **Path:** Feature > Phase 3 > verify-auto
+- **Active scope:** Phase 3 verify-auto
 - **Blocked:** none
 - **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
@@ -208,6 +210,12 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - A new debug extra, `--ei dryRunTextScale N` (`HidHub.debugDryRunTextScale`, read only by the dry-run links), slows dry-run text runs for `tapcancel` and `dropsend`.
   - On the phone, `stopsend`, `dropsend` and `tapcancel` each passed (tapcancel's idle wait was widened for 6× runs).
   - `stopsend`'s timing: the armed window was 2.6 s; `dictation: send` came 2 ms after idle; ⌘↵ and ⌘⇧K followed within 1 ms.
+- **Build notes (Phase 3):**
+  - `AndroidRecognizer` sets `EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`.
+  - `DictationSession` joins a segment that starts with `.,;:?!` with no space, and its segment log line counts `marks=` (counts only).
+  - Probe tooling: `run-probe.sh FORMATTING=`, `make-audio.sh <voice> <prefix> <prompts-file>`, `probes/m4wp9/spoken-punct*.txt`, `score-punct.py` + `test-score-punct.sh` (in the guard runner).
+  - On the phone, `drive-dictation.sh dry` saw 10 marks across 4 segments, and the FileVault fixup still applied.
+  - `bash probes/check-probes.sh` now takes over 300 s (it moved to the background once); its runtimes.md entry was added.
 - **Build notes (Phase 2):**
   - The colours: listening red `#D9534F` at 34 %, typing blue `#3D7BE0` at 34 %, armed green `#5CC24A` at 30 %, untyped words an error edge only. Edges are 2 dp, idle 1 dp.
   - The first try had typing in amber, which sat only 42 from red in the samples. The samples now read idle 18/18/20, listening 86/40/40, typing 33/54/89, armed 41/72/36, every pair ≥ 79.

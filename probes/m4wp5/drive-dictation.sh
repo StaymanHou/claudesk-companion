@@ -13,6 +13,7 @@
 #           `dictation: segment k keys=N`, in order, each typed N/N; `dictation: stop`, at least one segment
 #           after it (the final words), then `dictation: idle` and no text run for 10 s after it;
 #         - fixups: at least one segment counted `fixups>=1` ("file vault" → FileVault);
+#         - punctuation (M4 WP9): the segments' `marks=` counts sum to >= 2 (the recognizer's formatting is on);
 #         - hygiene: no log line holds a word of the prompt.
 #       And while it listens (Phase 2): the Dictate key's face reads "Listening · on-device" over a non-empty
 #       partial and "tap: stop · swipe up: stop + send"; Workspace 1, Workspace new and Shortcut ⌘Tab are disabled
@@ -52,7 +53,7 @@
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,52p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,53p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 [[ "$pkg" == *.debug ]] || { echo "drive-dictation: debug app only (got '$pkg'); nothing run" >&2; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -250,6 +251,9 @@ dry() {
   fix="$(sed -n 's/.* fixups=\([0-9]*\).*/\1/p' <<<"$summary" | head -1)"
   [[ "${after:-0}" -ge 1 ]] && ok "the final words typed after the stop tap ($after segment(s))" || no "no segment typed after the stop tap (stopped at ${stop_after}s of ${secs}s)"
   [[ "${fix:-0}" -ge 1 ]] && ok "fixups applied ($fix): 'file vault' → FileVault" || no "no fixup counted (want 'file vault' → FileVault)"
+  local marks
+  marks="$(sed -n 's/.* marks=\([0-9]*\).*/\1/p' <<<"$summary" | head -1)"
+  [[ "${marks:-0}" -ge 2 ]] && ok "punctuation from the recognizer's formatting: $marks mark(s) across the segments (M4 WP9)" || no "punctuation: ${marks:-0} mark(s), want >= 2 (formatting off?)"
   local w leaked=""
   for w in $prompt_words; do grep -iwF "$w" "$out/all.log" >/dev/null && leaked="$leaked $w"; done
   [[ -z "$leaked" ]] && ok "hygiene: no prompt word in the log ($(wc -l <"$out/all.log" | tr -d ' ') lines read)" || no "hygiene: prompt word(s) in the log:$leaked"
@@ -419,7 +423,7 @@ case "$mode" in
   dropsend) dropsend ;;
   tapcancel) tapcancel ;;
   all) dry; stopsend; dropsend; tapcancel; drop; left ;;
-  *) sed -n '2,52p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,53p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-dictation $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Runtime Registry
@@ -72,3 +72,10 @@ updated: 2026-12-16
 - **Use timeout:** 323000
 - **History:**
   - 175s — 2026-12-16
+
+## bash probes/check-probes.sh
+- **Last:** >300s (2026-12-18), the full probe-notes hygiene scan (the default 300 s Bash timeout moved it to the background; it finished OK). Exact time not measured: time it on the next run.
+- **Use timeout:** 600000
+- **History:**
+  - >300s — 2026-12-18
+

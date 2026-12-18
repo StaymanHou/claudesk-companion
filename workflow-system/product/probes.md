@@ -625,6 +625,30 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 **Decision (operator, 2026-12-17): "Drop it, get the mic."** The flags are `0x80001` / `0x10000001`. Gboard may learn typed words in this mode, as in any other app. The Mac password goes through Unlock, not Gboard. `scripts/check-ime-bridge.sh` now also fails if the mic key is missing or disabled.
 
+## M4 WP9: punctuation from the on-device recognizer (2026-12-18)
+
+**Question (WBS M4 WP9.1):** does the on-device recognizer punctuate dictation when asked (`EXTRA_ENABLE_FORMATTING`, API 33+), without costing accuracy or latency? If not, should spoken "comma" / "period" become marks through `VocabularyFixups`?
+
+**Method (silent, agent-only, as WP2):**
+- **The same 10 WP4 prompts** (Samantha, `say -o`), fed through `EXTRA_AUDIO_SOURCE` into the on-device recognizer in an audio-ended segmented session, with formatting **off** and **`FORMATTING_OPTIMIZE_QUALITY`**. Driver: `FORMATTING=off|quality bash probes/m4wp2/run-probe.sh dictate …`. Raw lines are in `probes/m4wp2/results/ondevice-seg-p-{off,fmt-quality}.log`.
+- **A spoken-punctuation fixture:** 3 short prompts with "comma", "period" and "question mark" spoken, plus 1 s pauses (`probes/m4wp9/spoken-punct.txt`, reference `spoken-punct-ref.txt`, audio `make-audio.sh Samantha s probes/m4wp9/spoken-punct.txt`). Raw lines: `results/ondevice-seg-s-{off,fmt-quality}.log`.
+- **Scorer:** `probes/m4wp2/score-punct.py` (self-test `test-score-punct.sh`). Each output word is aligned with the reference, and a mark counts as matched when the same mark follows the same word. WER is computed with punctuation and case stripped.
+
+**Results (matched / in the reference / heard):**
+
+| config | WER | periods | commas | question marks | first partial (median) | end after the audio (median) | segments |
+|---|---|---|---|---|---|---|---|
+| ondevice-seg-p-off | 1.8 % | 0 / 43 / 0 | 0 / 58 / 0 | 0 / 4 / 0 | 648 ms | 1,646 ms | 47 |
+| ondevice-seg-p-fmt-quality | 1.8 % | 34 / 43 / 55 | 26 / 58 / 46 | 2 / 4 / 4 | 660 ms | 1,675 ms | 53 |
+| ondevice-seg-s-off | 40.5 % | 0 / 5 / 0 | 0 / 4 / 0 | 0 / 1 / 0 | | | |
+| ondevice-seg-s-fmt-quality | 40.5 % | 0 / 5 / 5 | 0 / 4 / 2 | 0 / 1 / 2 | | | |
+
+- **Formatting is honoured, at no cost:** the same WER, the same latency, no errors (`err=none` on all 13 runs). The text gets sentence periods, most clause commas, question marks and capitals ("Can you check … again? I think …").
+- **Its one quirk is at segment boundaries.** A segment always ends with a mark and the next starts with a capital, so a pause mid-sentence can read "…things started, Most likely next session. We'll …". The extra periods (55 heard against 43 in the reference) come from there. The operator corrects by dictating, so this is accepted for now. Dropping the mark and the capital at a mid-sentence boundary would be guesswork, because the recognizer can't tell the phone a sentence goes on.
+- **Spoken punctuation is not converted**, with formatting on or off: "comma" and "period" stay words (hence the 40.5 % WER against the punctuated reference). So the fallback (spoken words as fixups) would be needed only if formatting weren't honoured.
+
+**Choice for WP9:** **formatting on** (`EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`) in `AndroidRecognizer`; no spoken-punctuation fixups. `DictationSession` joins a segment that starts with a mark without a space (none seen in this run, but kept so a leading mark never floats).
+
 ## M4 acceptance (WP6, 2026-12-17)
 
 **What was run:** the release build of the M4 code (b43c124) on the `<pixel>`, and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.

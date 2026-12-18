@@ -1,0 +1,5 @@
+PROBE dictate network=ondevice-seg-s-fmt-quality start=1-3
+PROBE dictate network=ondevice-seg-s-fmt-quality recognizer=ondevice seg=audio bias=false offline=false fmt=quality voice=s idx=1 ms=7922 audioMs=6279 segments=1 empties=0 lostMs=0 partials=38 firstPartialMs=628 heard=true lastPartialWords=18 err=none text=Check_the_build_first_comma,_then_run_the_tests_period_After_that_comma_sent_me_the_summary_period.
+PROBE dictate network=ondevice-seg-s-fmt-quality recognizer=ondevice seg=audio bias=false offline=false fmt=quality voice=s idx=2 ms=7111 audioMs=5475 segments=2 empties=0 lostMs=0 partials=33 firstPartialMs=419 heard=true lastPartialWords=9 err=none text=Did_the_soap_pass_question_mark?_If_it_did_{comma},_close_the_work_package_period.
+PROBE dictate network=ondevice-seg-s-fmt-quality recognizer=ondevice seg=audio bias=false offline=false fmt=quality voice=s idx=3 ms=7518 audioMs=5881 segments=3 empties=0 lostMs=0 partials=33 firstPartialMs=800 heard=true lastPartialWords=7 err=none text=Right?_A_handoff_note_period._Keep_it_short._{Comma}_and_list_the_open_questions_period.
+PROBE dictate network=ondevice-seg-s-fmt-quality done=3/3

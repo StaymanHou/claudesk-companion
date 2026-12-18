@@ -38,8 +38,10 @@ EOF
 }
 good >"$scratch/good.log"
 lc "$scratch/good.log"; expect "logcheck: a clean dictation passes" 0 $?
-grep -qx "recognizer=ondevice segments=3 fixups=1 after_stop=1 stop=yes idle=yes" "$scratch/lc.out"; expect "…and its summary counts segments, fixups and the final words after stop" 0 $?
+grep -qx "recognizer=ondevice segments=3 fixups=1 marks=0 after_stop=1 stop=yes idle=yes" "$scratch/lc.out"; expect "…and its summary counts segments, fixups and the final words after stop" 0 $?
 
+good | sed 's/fixups=1$/fixups=1 marks=2/; s/keys=31 fixups=0$/keys=31 fixups=0 marks=1/' >"$scratch/marks.log"
+lc "$scratch/marks.log"; grep -q " marks=3 " "$scratch/lc.out"; expect "logcheck: sums the segments' marks= counts (M4 WP9 formatting)" 0 $?
 good | sed 's/chords=1 waits=0 pointers=0)$/chords=1 waits=0 pointers=0)\n'"$L"' HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)/' >"$scratch/twofocus.log"
 lc "$scratch/twofocus.log"; expect "logcheck: two cmd-shift-O chords before listening fail" 1 $?
 

@@ -5,7 +5,7 @@
 Reads `adb logcat -s Companion:*` lines and checks, in order:
   - start: a `companion key=dictate` line, and exactly one dry-run send before `dictation: start
     recognizer=<name>`: the ⌘⇧O chord (`1 items (keys=0 chords=1 …)`). The log should begin at the tap;
-  - delivery: each `dictation: segment k keys=N fixups=F` (k = 1, 2, … in order) is followed by its own
+  - delivery: each `dictation: segment k keys=N fixups=F [marks=M]` (k = 1, 2, … in order) is followed by its own
     `HID dry-run: text: N keys` with the same N, and every run ends `HID dry-run: text: typed N/N`;
   - after `dictation: idle`, no further text run starts.
 M4 WP9, the swipe while dictating (stop, then send):
@@ -15,7 +15,7 @@ M4 WP9, the swipe while dictating (stop, then send):
   - `--cancelled <reason>`: `companion key=dictateSend`, `dictation: send cancelled reason=<reason>`, no
     `dictation: send` line, and no dry-run send after listening began (the ⌘⇧O is the only one). With
     `--cancelled drop` the delivery checks are skipped (the dropped run ends short by design).
-Prints one `key=value` summary line (recognizer, segments, fixups, after_stop, idle) and one `FAIL: …` line per
+Prints one `key=value` summary line (recognizer, segments, fixups, marks, after_stop, idle) and one `FAIL: …` line per
 problem. Exit 0 when every check holds, 1 otherwise, 2 on usage.
 """
 
@@ -25,7 +25,7 @@ import sys
 CHORD = re.compile(r"HID dry-run: 1 items \(keys=0 chords=1 waits=0 pointers=0\)")
 ANY_SEND = re.compile(r"HID dry-run: \d+ items ")
 START = re.compile(r"dictation: start recognizer=(\w+)")
-SEGMENT = re.compile(r"dictation: segment (\d+) keys=(\d+) fixups=(\d+)")
+SEGMENT = re.compile(r"dictation: segment (\d+) keys=(\d+) fixups=(\d+)(?: marks=(\d+))?")
 RUN = re.compile(r"HID dry-run: text: (\d+) keys")
 TYPED = re.compile(r"HID dry-run: text: typed (\d+)/(\d+)")
 ENDED = re.compile(r"HID dry-run: text: (stopped|dropped|refused|not running) ")
@@ -55,7 +55,7 @@ def check(lines, send=None):
     for i, l in enumerate(lines):
         m = SEGMENT.search(l)
         if m:
-            segs.append((i, int(m.group(1)), int(m.group(2)), int(m.group(3))))
+            segs.append((i, int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0)))
         m = RUN.search(l)
         if m:
             runs.append((i, int(m.group(1))))
@@ -70,7 +70,7 @@ def check(lines, send=None):
         fails.append(f"segment numbers out of order: {[s[1] for s in segs]}")
     if len(runs) != len(segs):
         fails.append(f"{len(segs)} segment line(s) but {len(runs)} text run(s)")
-    for (si, k, keys, _), (ri, n) in zip(segs, runs):
+    for (si, k, keys, _, _), (ri, n) in zip(segs, runs):
         if ri < si or keys != n:
             fails.append(f"segment {k}: keys={keys}, its run 'text: {n} keys' (line {ri} vs segment line {si})")
     if sorted(typed) != sorted((n, n) for _, n in runs):
@@ -81,7 +81,7 @@ def check(lines, send=None):
         fails.append("a text run started after 'dictation: idle'")
     after_stop = sum(1 for s in segs if stop is not None and s[0] > stop)
     summary = (
-        f"recognizer={recognizer} segments={len(segs)} fixups={sum(s[3] for s in segs)} "
+        f"recognizer={recognizer} segments={len(segs)} fixups={sum(s[3] for s in segs)} marks={sum(s[4] for s in segs)} "
         f"after_stop={after_stop} stop={'yes' if stop is not None else 'no'} idle={'yes' if idle is not None else 'no'}"
     )
     if send == "drop":
