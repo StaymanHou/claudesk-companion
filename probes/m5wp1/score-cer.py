@@ -7,6 +7,7 @@
 normalised before comparing: punctuation (Unicode P*) and whitespace/underscores (the probe log's space
 stand-in) are dropped and Latin letters are lower-cased, so the score is about the characters heard.
 CER = Levenshtein distance / reference length. A prompt with no result line scores 1.0 (missing).
+`lines=` counts result lines, `heard=` the ones with a non-empty transcript.
 Prints one line per prompt and a mean line; exit 0, or 2 on bad input.
 """
 import sys
@@ -60,7 +61,9 @@ def main():
             c = 1.0
             print(f"idx={i} ref_chars={len(norm(ref))} cer=1.000 missing")
         scores.append(c)
-    print(f"mean_cer={sum(scores) / len(scores):.3f} prompts={len(scores)} heard={len(hyps)}")
+    # heard = prompts with a non-empty transcript (a refused prompt has a result line but no text).
+    heard = sum(1 for t in hyps.values() if norm(t))
+    print(f"mean_cer={sum(scores) / len(scores):.3f} prompts={len(scores)} lines={len(hyps)} heard={heard}")
     return 0
 
 

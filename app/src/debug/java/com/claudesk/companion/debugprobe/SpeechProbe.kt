@@ -475,12 +475,16 @@ class SpeechProbe(
             else -> "none"
         }
 
-    /** [lang]'s on-device status, counting the recognizer's own tags for the same language and region as a match. */
+    /**
+     * [lang]'s status as the recognizer lists it: an **exact tag** match (case-insensitive). M5 WP1 verify-self: a
+     * family match (zh-CN ~ cmn-Hans-CN) read `installed` for a tag the recognizer then refused with
+     * LANGUAGE_NOT_SUPPORTED, so only the exact tag counts; `matches=` shows the family's tags.
+     */
     private fun status(
         s: RecognitionSupport,
         lang: String,
     ): String {
-        fun has(list: List<String>) = list.any { sameLanguage(it, lang) }
+        fun has(list: List<String>) = list.any { it.equals(lang, true) }
         return when {
             has(s.installedOnDeviceLanguages) -> "installed"
             has(s.pendingOnDeviceLanguages) -> "pending"
@@ -518,15 +522,6 @@ class SpeechProbe(
 
         /** Mandarin is tagged `zh` or `cmn` depending on the recognizer: one family. */
         private fun family(language: String) = if (language == "cmn") "zh" else language
-
-        fun sameLanguage(
-            tag: String,
-            lang: String,
-        ): Boolean {
-            val a = java.util.Locale.forLanguageTag(tag)
-            val b = java.util.Locale.forLanguageTag(lang)
-            return family(a.language) == family(b.language) && (b.country.isEmpty() || a.country.equals(b.country, true))
-        }
 
         private const val NEXT_PROMPT_GAP_MS = 1_500L
         private const val PROMPT_SLACK_MS = 45_000L

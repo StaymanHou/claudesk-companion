@@ -89,8 +89,16 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - Before: on-device `cmn-Hans-CN` = `supported` (not installed); default = `installed`. `download cmn-Hans-CN` → progress 5/27/50/81/100 → `success` in **240 s** (Wi-Fi); after it, on-device = `installed`.
   - Dictation, on-device `cmn-Hans-CN`: **mean CER 0.058**. Per prompt: 0.033 (`值`→`直`, a homophone), 0, 0, **0.212** (the leading `把 README` was dropped: the prompt with an English identifier), 0.045. 5/5 heard, 1 segment each, no errors, full-width punctuation present. Latency ms ≈ audio + 1.6 s.
   - Dictation, default `cmn-Hans-CN`: identical CERs (0.058). Default `zh-CN` and on-device `zh-CN`: 5/5 `LANGUAGE_NOT_SUPPORTED`.
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint + lintDebug over the changed `SpeechProbe`/`SpeechProbeActivity`, unit tests, assembleDebug; the debug APK still has 8 permissions; input-safety pins OK)
+    — evidence: `bash probes/m4wp2/test-run-probe.sh` → "13 passed, 0 failed" (the driver still works with `LANG_TAG` unset); `bash probes/m4wp2/test-score-all.sh` → exit 0 (the M4 scorers read the lines with the new `lang=` field)
+    — evidence: `bash probes/m5wp1/test-score-cer.sh` → PASS (8 checks); `bash -n make-audio.sh` → ok
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent + a shortcut re-verify) -->
+    - [x] O1 gate — evidence: `./scripts/verify-auto.sh` → exit 0, "verify-auto: OK" (and again after the shortcut fix, 3 s warm)
+    - [x] O2 caps — evidence (after the shortcut fix): `LANG_TAG=zh-CN run-probe.sh caps` → ondevice `lang=zh-CN langStatus=none matches=cmn-Hans-CN,cmn-Hant-TW,zh-Hant-TW,zh-TW`; `LANG_TAG=cmn-Hans-CN` → `langStatus=installed`; no LANG_TAG → `lang=en-US langStatus=installed`; `test-run-probe.sh` → 13/13. (The line is `PROBE speech-support …` not `PROBE caps …`: plan wording, recorded in the build notes.)
+    - [x] O3 download — evidence: the build log `zh/download-cmn-Hans-CN.log` → progress 5→100, `success ms=240268`; `zh/download-zh-CN.log` → `error ms=100 err=LANGUAGE_NOT_SUPPORTED`; caps after → on-device `installed` (not re-run, by design)
+    - [x] O4 audio + dictate + score — evidence: `make-audio.sh Tingting z …` → z01–z05 (8.4/5.0/7.4/7.8/12.3 s), the 。？！ pause adds 1.2 s per sentence (z01 8.4 s vs 7.25 s without); a fresh dictate `cmn-Hans-CN` → 5/5 lines, `mean_cer=0.058 lines=5 heard=5`; `zh-CN` → 5× `LANGUAGE_NOT_SUPPORTED`, `lines=5 heard=0`
+    - [x] align: the zh go bar (decision) — evidence: on-device `cmn-Hans-CN`, segmented, fmt quality, no biasing: #1 0.033 (值→直), #2 0, #3 0, #4 0.212 (the leading 把 README dropped), #5 0.045 (句→依据); mean 0.058 in both runs. `zh-CN` is refused at once (66–145 ms).
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -145,8 +153,8 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto
+- **Path:** Feature > Phase 2 > verify-human
+- **Active scope:** Phase 2 verify-human (the zh go-bar decision)
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
 - **Unvisited:** Phase 3, Phase 4, Phase 5
 - **Open discoveries:** none
@@ -158,5 +166,6 @@ Evidence: the abort check sat after the cell's `probe_cmd`/`wait_line` in the ce
 Action: moved the check before the cell runs; re-ran the self-test.
 
 ## Discoveries
+[SHORTCUT-2026-12-18] P2.verify-self O2 — `SpeechProbe.status()` matched the language family, so `LANG_TAG=zh-CN caps` read `installed` for a tag the recognizer refuses; it now matches the exact tag (and the unused `sameLanguage` went). `score-cer.py` printed `heard=` = result lines; it now prints `lines=` and `heard=` = non-empty transcripts (self-test updated). Both extend code written in P2.1/P2.3; re-verified by a fresh verify-self subagent (caps zh-CN → `none`, cmn-Hans-CN → `installed`, en-US unchanged; scorer `lines=5 heard=0` on the refused run, `heard=5` on the good one; test-run-probe 13/13; gate OK).
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
