@@ -163,7 +163,7 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - `discover` uses `registerServiceInfoCallback` (API 34) and prefers an IPv4 address. **First run crashed the probe:** NSD delivers `onServiceInfoCallbackUnregistered` after unregistering, and the callback executor had been shut down → `RejectedExecutionException` on NSD's handler thread → process death (`logcat -b crash`). Fixed with one long-lived executor. **WP4 note:** never hand NsdManager an executor you shut down.
   - `drive-link.sh`: `discover` (dns-sd -R `companion-probe` `_claudesk-link._tcp`, granted then denied), `scan` (CoreImage QR with a 4-module quiet zone, dummy 72-char payload, waits for the operator), `MOBILE_DATA=off` for `tailnet` (`svc data`, restored on exit), and the Wi-Fi leg now binds the Mac's Wi-Fi device (`networksetup`, `MAC_IF` overrides), not en0 (the Mac mini's Ethernet).
   **Home discovery (agent, before the visit; `probes/m5wp1/run-2026-12-18/discover-home/`):** granted → `found=1 found_ms=362 resolve_ms=376 ipv4=true`, then 3/3 pinned connects to the resolved service (tcp 10 / tls 15 / rtt 54 ms); denied → `found=0`, `timeout-none-found` after 15 s (silent, no error). Listener on one address; hygiene clean.
-  - [ ] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: NOT-STARTED -->
+  - [ ] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: in-progress: waiting on the operator (Tailscale on the Pixel, then the hotspot visit) -->
   - [ ] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: NOT-STARTED -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
@@ -186,9 +186,9 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 4 > P4.1
-- **Active scope:** P4.1 (`discover` command), P4.2 (driver modes); P4.3 is the operator visit
-- **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
+- **Path:** Feature > Phase 4 > P4.3
+- **Active scope:** P4.3 (operator visit); P4.4 runs as each step lands
+- **Blocked:** P4.4 waits on the operator: Tailscale on the Pixel (checked 2026-12-18 14:55: not installed), then the hotspot join and one QR scan
 - **Unvisited:** Phase 5
 - **Open discoveries:** none
 
