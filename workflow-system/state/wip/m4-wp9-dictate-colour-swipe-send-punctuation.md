@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-self (Phase 3 complete)
+**State:** verify-human (Phase 3 approved; WP9 sitting done)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -204,13 +204,14 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     - [x] punctuation on the phone — evidence: `drive-dictation.sh dry` → 0 failures, "9 mark(s)" (segments marks=2, 2, 1, 4); the live partial in `tone-listening.png` shows punctuation.
     - [x] last-phase regression — evidence: `drive-dictation.sh` dry, stopsend, dropsend, tapcancel, drop, left → each exit 0, 0 failures (first run, no flake); `drive-companion.sh dry` → exit 0, 30 keys incl. Workspace new, 31 checks.
     - [x] align: punctuation in action — evidence: probe counts above, the dry run's marks, the segment-boundary quirk (probes.md §M4 WP9).
-  - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
-    - [ ] P3.verify-human.1: (carried from P1) D1 in action in `../claudesk-scratch`: dictate a sentence, swipe up mid-speech; do the last words land and then the prompt send, in one move?  <!-- status: NOT-STARTED -->
+  - [x] verify-human  <!-- status: done 2026-12-18 (the WP9 sitting: operator's own dictation, debug app live over HID) -->
+    - [x] P3.verify-human.1: (carried from P1) swipe up mid-speech = stop, the last words land, then send — operator: **"Yes, works as meant"**. Phone log (counts only): segments 1–2 typed while speaking (24/24, 31/31); swipe → `send armed`, `stop reason=send`, `companion key=dictateSend`; segment 3 typed 27/27; `idle` → `dictation: send` → `companion key=send`. The prompt was sent to the operator's own Claudesk workspace (this repo's session) rather than `claudesk-scratch`: harmless.
+    - [x] P3.verify-human.2: punctuation in action — operator: **"Good enough, keep it"** (marks per segment 1, 2, 3; the boundary quirk accepted).
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-human (the one WP9 sitting)
-- **Active scope:** P3.verify-human: the WP9 sitting at the Mac (swipe = stop + send; punctuation; colours seen live)
+- **Path:** Feature > Phase 3 > verify-codify
+- **Active scope:** Phase 3 verify-codify (last phase: full gate)
 - **Blocked:** none
 - **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
