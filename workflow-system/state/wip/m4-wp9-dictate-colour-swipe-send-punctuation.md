@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-auto (Phase 3 complete)
+**State:** verify-self (Phase 3 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -195,14 +195,22 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [x] verify-auto  <!-- status: done 2026-12-18 -->
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"), 824 unit tests / 0 failures (incl. the leading-mark joining and `marks=` log tests).
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → 45 passed; `bash probes/m4wp2/test-score-punct.sh` → 6 passed; `bash probes/m4wp2/test-run-probe.sh` → 13 passed (FORMATTING default off and passed through).
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent; 7/7 PASS, 0 BLOCKING, 0 COSMETIC) -->
+    - [x] probe runs — evidence: committed raw logs: `ondevice-seg-p-fmt-quality.log` 10 lines fmt=quality, all err=none; `ondevice-seg-p-off.log` 10 lines fmt=off, all err=none.
+    - [x] scorer — evidence: re-scored = probes.md table: p-off WER 1.8 % `.=0/43/0 ,=0/58/0 ?=0/4/0`; p-fmt-quality WER 1.8 % `.=34/43/55 ,=26/58/46 ?=2/4/4` (formatting adds 0 WER points).
+    - [x] spoken fixture — evidence: s-off / s-fmt-quality WER 40.5 % both, 0 spoken marks converted either way.
+    - [x] probes.md §M4 WP9 — evidence: line 628, method, table (matches the re-score), the boundary quirk, the choice.
+    - [x] case (a) code — evidence: `AndroidRecognizer.kt:164` puts `EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`; gate 824/0.
+    - [x] punctuation on the phone — evidence: `drive-dictation.sh dry` → 0 failures, "9 mark(s)" (segments marks=2, 2, 1, 4); the live partial in `tone-listening.png` shows punctuation.
+    - [x] last-phase regression — evidence: `drive-dictation.sh` dry, stopsend, dropsend, tapcancel, drop, left → each exit 0, 0 failures (first run, no flake); `drive-companion.sh dry` → exit 0, 30 keys incl. Workspace new, 31 checks.
+    - [x] align: punctuation in action — evidence: probe counts above, the dry run's marks, the segment-boundary quirk (probes.md §M4 WP9).
   - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
     - [ ] P3.verify-human.1: (carried from P1) D1 in action in `../claudesk-scratch`: dictate a sentence, swipe up mid-speech; do the last words land and then the prompt send, in one move?  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-self
-- **Active scope:** Phase 3 verify-self
+- **Path:** Feature > Phase 3 > verify-human (the one WP9 sitting)
+- **Active scope:** P3.verify-human: the WP9 sitting at the Mac (swipe = stop + send; punctuation; colours seen live)
 - **Blocked:** none
 - **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
