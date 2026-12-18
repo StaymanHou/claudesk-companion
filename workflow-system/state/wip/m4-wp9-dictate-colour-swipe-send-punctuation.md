@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-human (Phase 1 complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -44,7 +44,7 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
 
 ## Work Tree
 
-- [ ] Phase 1: Swipe up while dictating stops, then sends  <!-- status: in-progress -->
+- [x] Phase 1: Swipe up while dictating stops, then sends
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests cover:
     - the swipe while listening → stop, then exactly one `sendPrompt` + `showDocs` after the last segment's `Typed`;
@@ -117,7 +117,9 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - [x] P1.verify-human.2: (decision) D3 — operator: **a tap cancels the armed send** (as built)
     - [x] P1.verify-human.3: (decision) D2 — operator: **the 8 s timeout cancels the send** (as built)
     - [x] P1.verify-human.4: (decision) D4 — operator: **leaving Companion mode cancels an armed send** (as built)
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-17 -->
+    Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
+    — evidence: `CompanionDictationFlowTest` gained two consuming-surface tests (`CompanionController.swipeSend` → real `DictationController`/`DictationSession`/`HidClaudeskActions`): the end timeout cancels the send (operator D2) and a recognizer error cancels it; drop, tap (D3) and leave (D4) were already pinned there in build. `zsh -lc './scripts/verify-auto.sh'` → exit 0, 815 tests / 0 failures (first run: one test name over ktlint's 140-character limit, shortened).
 
 - [ ] Phase 2: The Dictate key's colour by state  <!-- status: NOT-STARTED; depends on Phase 1 -->
   **Observable outcomes:**
@@ -174,10 +176,10 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-codify
-- **Active scope:** Phase 1 verify-codify (pin D2–D4 as the operator confirmed them)
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (`DictateTone`, pure, + tests)
 - **Blocked:** none
-- **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
+- **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).

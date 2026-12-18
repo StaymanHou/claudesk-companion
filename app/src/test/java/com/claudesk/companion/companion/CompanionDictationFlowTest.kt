@@ -57,8 +57,9 @@ class CompanionDictationFlowTest {
             },
         )
     private val session = DictationSession(port, TextSink { t, r -> actions.deliverText(t, r) }, log = { logged += it })
+    private val timers = mutableListOf<() -> Unit>()
     private val dictation =
-        DictationController(actions, session, micGranted = { true }, askMic = { true }, notice = {}, schedule = { _, _ -> })
+        DictationController(actions, session, micGranted = { true }, askMic = { true }, notice = {}, schedule = { _, f -> timers += f })
     private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it }, dictation = dictation)
 
     private fun typeNext() {
@@ -250,5 +251,30 @@ class CompanionDictationFlowTest {
         typeNext()
         assertEquals(focusPrompt, chords())
         assertEquals("left", session.view.value.sendCancelled)
+    }
+
+    @Test
+    fun `the end timeout cancels the send - the heard words type, no cmd-return (operator 2026-12-17)`() {
+        controller.dictate()
+        port.say("heard so far")
+        controller.swipeSend()
+        timers.single()() // the 8 s end timeout: no End ever came
+        typeNext()
+        assertEquals(listOf(" heard so far"), runs, "what was heard still types")
+        assertEquals(focusPrompt, chords(), "a possibly cut-off prompt is never sent")
+        assertEquals("timeout", session.view.value.sendCancelled)
+        assertFalse(session.view.value.active)
+        assertEquals(listOf("dictate", "dictateSend"), counted, "no send counted")
+    }
+
+    @Test
+    fun `a recognizer error after the swipe cancels the send`() {
+        controller.dictate()
+        port.say("words")
+        controller.swipeSend()
+        port.onEvent?.invoke(RecognizerEvent.Error("CLIENT"))
+        typeNext()
+        assertEquals(focusPrompt, chords())
+        assertEquals("error", session.view.value.sendCancelled)
     }
 }
