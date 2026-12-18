@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -212,10 +212,10 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     — evidence: new tests: `CompanionDictationFlowTest` (consuming surface: punctuated segments through `CompanionController` → the real session → `HidClaudeskActions` type verbatim, a leading comma joins the word before, marks counted, text never logged); `VocabularyFixupsTest` (fixups next to punctuation); `RecognizerFormattingPinTest` (the intent keeps `EXTRA_ENABLE_FORMATTING` = quality, no biasing, no spoken-punctuation fixups). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 828 tests / 0 failures.
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (all three phases complete)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality against the ship commit
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).
@@ -235,6 +235,12 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - The tag needed `testTagsAsResourceId` on an ancestor (Companion mode's root column), and it appears on a wrapper node one level above the Dictate node; `tone.py` searches same-bounds ancestors.
   - The tile clip fixes the hairline at the rounded corners (screenshot checked).
   - Backlog items to close at finalize: SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE and the three WP8 MINORs (QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY, -USAGE-TOP-RESTATES-TILES, -WORKSPACE-BY-ORDINAL).
+
+## Ship (2026-12-18)
+- Cleanup: no scratch files in the repo, no TODO/FIXME in the changed code, tree clean.
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `./scripts/verify-auto.sh` → 828 tests / 0 failures); nothing changed since.
+- Fast checks re-run: `ktlintCheck lintDebug` → exit 0; `check-adb-input-safety.sh` → OK (10 scripts); `check-manifest-permissions.sh` → OK.
+- Release process: local repo, no remote; the ship commit is on `main`. The release build + install is WP6's 6.1 (next).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
