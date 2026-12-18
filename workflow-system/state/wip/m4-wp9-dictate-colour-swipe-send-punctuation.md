@@ -153,6 +153,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [x] verify-auto  <!-- status: done 2026-12-17 -->
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"; lint 0 errors / 0 warnings; 818 unit tests / 0 failures including the 3 new `DictateFaceTest` tone cases; manifest guard and input-safety pins OK).
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0 ("44 passed, 0 failed", including 9 new `tone.py` cases: tag on the key and on Compose's same-bounds wrapper, 24/32-bit BMP samples, dist, no-input pin).
+    — evidence (after the F12 palette fix, 2026-12-18): `zsh -lc './scripts/verify-auto.sh'` → exit 0, 818 tests / 0 failures, lint 0 errors / 0 warnings.
   - [x] verify-self  <!-- status: done 2026-12-17 (subagent run; 0 BLOCKING, 0 COSMETIC) -->
     - [x] unit-test outcome — evidence: verify-auto (818/0, incl. the 3 tone cases).
     - [x] tone tags — evidence: `drive-dictation.sh dry` → 0 failures: dictate:idle → dictate:listening → dictate:idle; `tapcancel` → 0 failures: dictate:sendarmed, dictate:typing; `dropsend` → 0 failures, and `tone.py tag …/vs2/drop/ui.xml` → dictate:nottyped.
@@ -192,7 +193,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto (after the F12 palette fix)
+- **Path:** Feature > Phase 2 > verify-self (after the F12 palette fix)
 - **Active scope:** Phase 2 re-verify after the palette fix (verify-auto, verify-self tone samples, then P2.verify-human.1 again)
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
