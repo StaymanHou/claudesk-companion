@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-auto (Phase 1 complete)
+**State:** verify-self (Phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -54,8 +54,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - `notePromptSent` after the armed send;
     - usage: `dictateSend` counted on the gesture, `send` counted only when ⌘↵ went out.
   - CLI (phone, debug dry run, nothing reaches the Mac): `probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` still passes. Its old "swipe while listening is refused" check is gone, and a new **`stopsend`** mode carries the stop-send check (build, 2026-12-17: a separate mode, so `dry` keeps covering the tap-stop path). `dry_drag` 150 dp up on Dictate mid-audio, then from `adb logcat -d`, in order:
-    1. `companion key=dictateSend`;
-    2. `dictation: stop`;
+    1. `dictation: send armed` and `dictation: stop reason=send`, then `companion key=dictateSend` in the same millisecond (the controller records a press after its call returns; wording fixed at verify-self, which saw this order);
+    2. (merged into 1);
     3. one or more `HID dry-run: text: N keys`;
     4. `dictation: idle`;
     5. exactly one `chord ⌘↵`, then one `chord ⌘⇧K`, both after the last text run's summary;
@@ -100,7 +100,18 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"; ktlint, lint 0 errors / 0 warnings, 813 unit tests / 0 failures, merged-manifest permission guard OK, input-safety pins: 10 scripts OK). First run exit 1: one test name over ktlint's 140-character limit (`UsageCountsTest.kt:27`), shortened and re-run (F9 → build → F8, same session).
     — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0 ("35 passed, 0 failed", including 12 new `logcheck.py --send/--cancelled` cases).
     — evidence: `bash probes/test-check-probes.sh` → exit 0 ("84 passed, 0 failed").
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [x] verify-self  <!-- status: done 2026-12-17 (subagent run; 0 BLOCKING, 1 COSMETIC) -->
+    - [x] unit-test outcome — evidence: verify-auto (813/0); on the phone the Usage sheet shows `dictateSend 6` and `send 20` as separate rows (`…/scratchpad/vs1/dc/usage-after.txt`).
+    - [x] dry + stopsend — evidence: `drive-dictation.sh all` → dry 13/13 ok (listening hint "tap: stop · swipe up: stop + send", safe area OK while listening); stopsend 4/4 ok: "Sending after the last words…" shown, last segment typed 95/95, `dictation: idle` → `dictation: send` → exactly two single-chord items → `companion key=send`, nothing after. Swipe → send 2.9 s.  <!-- status: FAILED-cosmetic: the outcome listed `companion key=dictateSend` before `dictation: stop`; it is logged after it in the same ms (press recorded after the call returns). Behaviour correct; outcome wording fixed. -->
+    - [x] dropsend — evidence: `dropsend` 3/3 ok: run dropped 61/122 → `dictation: send cancelled reason=drop` → idle; logcheck `--cancelled drop` held (no chord after ⌘⇧O within 10 s); face "Not typed — say it again:".
+    - [x] tapcancel — evidence: `tapcancel` 3/3 ok: tap while "Sending after the last words…" → `send cancelled reason=tap`; segments 3–4 still typed in full (142/142, 95/95); no chord; idle face "Not sent · tap: dictate".
+    - [x] self-tests — evidence: 35/0 and 84/0 (verify-auto).
+    - [x] Usage rows — evidence: `drive-companion.sh usage` → exit 0, "Usage sheet: 34 rows", Copy logged lines=34.
+    - [x] extra: `left` 3/3 ok (run alone); `drop` 10/10 on a re-run. Inside `all`, `drop` aborted before its first tap (exit 3, "isn't showing its dry-run banner … nothing was sent"), although the dump saved just after showed the banner: the known blank-dump flake (memory `uiautomator-blank-dumps-and-clipping`). Idle safe area: `check-ui-safe-area.sh … "Dictate"` → OK (65 nodes).
+    - [x] align: D1 (swipe = stop + send) — evidence: `…/scratchpad/vs1/dd/stopsend.log` (swipe 20:13:04.859 → send 20:13:07.746), idle screenshot `…/scratchpad/vs1/idle.png`. Mac side is the operator's.
+    - [x] align: D3 (tap cancels an armed send) — evidence: `…/scratchpad/vs1/dd/tapcancel.log`, idle face "Not sent · tap: dictate".
+    - [x] align: D2 (timeout cancels) — evidence: unit tests only (no driver triggers the 8 s end timeout); nearest device path: dropsend's cancel.
+    - [x] align: D4 (leaving cancels) — evidence: unit tests; device `left` covers leaving while listening, not while armed.
   - [ ] verify-human  <!-- status: NOT-STARTED; operator-only checks carried to the one WP9 sitting at Phase 3 (operator time) unless verify-self finds a reason to ask sooner -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
@@ -158,8 +169,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-self
-- **Active scope:** Phase 1 verify-self (`drive-dictation.sh all`, `drive-companion.sh usage`, safe area)
+- **Path:** Feature > Phase 1 > verify-human
+- **Active scope:** Phase 1 verify-human (plan: operator-only checks carried to the one WP9 sitting at Phase 3)
 - **Blocked:** none
 - **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
 - **Open discoveries:** none
