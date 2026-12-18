@@ -8,6 +8,8 @@
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY — the tile grid now asks the controller per key whether each tile is enabled while dictating.
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES — the Usage sheet's first column is built from the shortcut row plus the tile grid's own list.
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL — each Companion key carries an explicit workspace number instead of one counted from the enum order.
+- **Feature shipped:** M4 WP6 acceptance: the release build of all M4 work (through WP9) is installed on the phone and live, and M4 closed as go, provisional, with the dogfood day carried by a backlog item, as M2 and M3 did.
+- **Milestone:** WP6: Acceptance — a working day from the phone (release build)
 
 ## 2026-12-17
 

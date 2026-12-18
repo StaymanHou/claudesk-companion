@@ -651,7 +651,7 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 ## M4 acceptance (WP6, 2026-12-17)
 
-**What was run:** the release build of the M4 code (b43c124) on the `<pixel>`, and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
+**What was run:** the release build of the M4 code on the `<pixel>`: b43c124 on 2026-12-17 (the first release run), then **774ee2c** with WP7–WP9 on 2026-12-18 (see "Re-install" below), and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
 
 **Release build:**
 - `assembleRelease`, signed by the pinned release key (`scripts/check-release-signing.sh`). The merged manifest requests the 7 allow-listed permissions (`RECORD_AUDIO` new since M3) plus AndroidX's own app-private receiver permission. No `INTERNET`, no `USE_FINGERPRINT`.
@@ -659,9 +659,9 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 - **Hand-over:** the debug app had no process (its service had idle-stopped), so no `hidDisconnect` launch was needed. Only the release `HidService` runs. The release app adopted the bonded `<mac-mini>` with no Pair step: "connect requested → ready in 1158 ms". Nothing was typed on the Mac.
 - The safe-area guard passes on the release app (Keyboard & mouse, 17 nodes), and its UI has the **Companion** tab.
 - `RECORD_AUDIO` was **not** pre-granted: the first Dictate tap shows Android's mic dialog, the designed flow.
-- The usage record starts at zero: it lives in the release app's own DataStore, and that app never had Companion mode before. The debug app's counts are separate.
+- The usage record started at zero on 2026-12-17: it lives in the release app's own DataStore, and that app never had Companion mode before. The debug app's counts are separate. **It is cumulative:** the first release run's presses (2026-12-17) are in it, and the 2026-12-18 in-place install kept them. So the day's Copy must be read against a baseline Copy taken before the day, or as a difference from the first run.
 
-**Passive capture:** `adb logcat -v threadtime -v uid -s 'Companion:*'` streams to `probes/m4wp6/run-2026-12-17/companion.log` (gitignored) from 17:34 while the phone stays on USB. It holds key names, counts and states only (`companion key=…`, `dictation: …`, `text: N keys`). It ends when the phone is unplugged or adb restarts, so the Usage view's **Copy** is the robust record.
+**Passive capture (2026-12-17):** `adb logcat -v threadtime -v uid -s 'Companion:*'` streamed to `probes/m4wp6/run-2026-12-17/companion.log` (gitignored) from 17:34 until the Mac restarted overnight. Since 2026-12-18 it streams to `run-2026-12-18/`. It holds key names, counts and states only (`companion key=…`, `dictation: …`, `text: N keys`). It ends when the phone is unplugged or adb restarts, so the Usage view's **Copy** is the robust record.
 
 **The day (instructions given to the operator):**
 1. Open **Claudesk Companion** (the release app, not "Companion DEBUG") → **Companion**.

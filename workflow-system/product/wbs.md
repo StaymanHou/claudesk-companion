@@ -188,22 +188,28 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 
 **WP5 → WP6 rationale:** acceptance needs the whole surface in a release build and a real day of use. Everything before it is checked on the phone or in the scratch workspace.
 
-### WP6: Acceptance — a working day from the phone (release build)
+### WP6: Acceptance — a working day from the phone (release build) ✅ CLOSED 2026-12-18 — go, provisional (commit 7d8f16a)
 **Description:** the M4 exit criterion in normal use: the release build on the phone, then one real working (or conference) day driving Claudesk with prompts by dictation, no headset or physical keyboard. Like M2, the verdict comes from **dogfood feedback** plus passive evidence (the usage record and logs), not a scheduled session.
 **Milestone:** 4
 **Dependencies:** WP5; since 2026-12-17 also WP7, WP8, WP9 (held open by the operator; the first release run on 2026-12-17 produced their findings)
 **Size:** S
-**Progress (2026-12-17):** the release build of b43c124 is installed and live, `probes.md` §M4 acceptance has the day's instructions, and the M5 and dogfood-day backlog items are seeded (WIP `m4-wp6-acceptance.md`). After WP7–WP9 ship, 6.1 is re-run on the new release build before the day.
+**Progress (2026-12-17):** the release build of b43c124 is installed and live, `probes.md` §M4 acceptance has the day's instructions, and the M5 and dogfood-day backlog items are seeded (WIP `m4-wp6-acceptance.md`). After WP7–WP9 ship, 6.1 is re-run on the new release build before the day. **2026-12-18:** after WP7–WP9 shipped, 6.1 was re-run: the release build of 774ee2c installed in place (ready in 1070 ms), and the capture restarted (`run-2026-12-18`).
 **Tasks:**
-- [ ] 6.1 Release build: `check-release-signing.sh`, the merged-manifest guard (still the M2–M4 allow-list, no `INTERNET`), install over adb. The release app keeps the bonded Mac and the stored password (same key, so no uninstall).
-- [ ] 6.2 Tell the operator what to do and what to report: use it for a day; afterwards, Copy the Usage view (or let the agent read the `companion key=` counts) and say what was missed or awkward.
-- [ ] 6.3 Record in `probes.md` §M4 acceptance:
+- [x] 6.1 Release build: `check-release-signing.sh`, the merged-manifest guard (still the M2–M4 allow-list, no `INTERNET`), install over adb. The release app keeps the bonded Mac and the stored password (same key, so no uninstall).
+- [x] 6.2 Tell the operator what to do and what to report: use it for a day; afterwards, Copy the Usage view (or let the agent read the `companion key=` counts) and say what was missed or awkward.
+- [x] 6.3 Record in `probes.md` §M4 acceptance:
   - the day (yes/no, with any moments a keyboard or headset was needed);
   - the usage counts: used, never touched;
   - the missed list;
   - dictation notes (recognizer, notable mishearings for the fixups list);
   - the verdict: go, or go provisional with a backlog item if the day hasn't happened by close.
-- [ ] 6.4 The button-set findings feed M5's planning: which keys earn a place, which candidates (Stage ⇧⌘↵, New workspace ⌘⇧N, hold-to-talk, an Approve key) were missed. Record them as a backlog item targeting M5's WBS.
+- [x] 6.4 The button-set findings feed M5's planning: which keys earn a place, which candidates (Stage ⇧⌘↵, New workspace ⌘⇧N, hold-to-talk, an Approve key) were missed. Record them as a backlog item targeting M5's WBS.
+
+**Outcome (2026-12-18): M4: go, provisional.** The operator closed WP6 before the dogfood day ("just do it then"), as M2 and M3 did.
+- **Built and installed:** every M4 deliverable is built, verified on the phone and installed in the release app (774ee2c).
+- **Real use so far:** the 2026-12-17 first release run (its feedback became WP7–WP9) and the WP9 sitting.
+- **Carried:** the day (6.2–6.3's report, usage and missed list) is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT. The Usage Copy is cumulative since 2026-12-17, so read the day as a difference.
+- **For M5:** the button-set input is SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS (6.4).
 
 ---
 

@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M4 WP6 — Acceptance (a working day from the phone, release build)
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** finalize (complete)
+**Completed:** 2026-12-18 (M4: go, provisional)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -83,7 +84,7 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [x] verify-self (subagent, read-only; nothing sent to the phone or Mac). No integration boundary: docs only.
     - [x] the day's instructions in probes.md — evidence: §M4 acceptance "The day (instructions given to the operator)" steps 1–4 (release app by name, mic once, the day, ⋯ → Usage → Copy + missed/awkward/keyboard-or-headset/mishearings); the chat copy goes out with verify-human
     - [x] §M4 acceptance slots + release facts — evidence: all slots present, day-dependent ones "pending"; SHA-256 ddc5fd14… installed == built; dumpsys 17:34:40 / 2026-12-09; capture has "ready in 1158 ms"; aapt2 7 allow-listed + AndroidX receiver perm; `git diff --stat b43c124 HEAD -- app/` empty; "no Companion before" holds (last release install 2026-12-13, Companion shipped 2026-12-16); `bash probes/check-probes.sh` OK. test-check-probes deferred to codify
-    - [ ] capture counts quoted in the record  <!-- status: UNVERIFIED: undrivable — the operator's dogfood day hasn't happened; now: capture alive (pid 5708), gitignored, 12 HID/state lines, companion key=/dictation:/text: 0/0/0; the record copies in no capture lines -->
+    - [x] capture counts quoted in the record — **carried to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT** (the day closed provisional, 2026-12-18; the 2026-12-17 capture died with the Mac restart, and the 2026-12-18 one streams to `run-2026-12-18`). Was:  <!-- status: UNVERIFIED: undrivable — the operator's dogfood day hasn't happened; now: capture alive (pid 5708), gitignored, 12 HID/state lines, companion key=/dictation:/text: 0/0/0; the record copies in no capture lines -->
     - [x] M5 button-set item — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS, target product:wbs (M5), the four candidates, cites both scroll items (present); key set matches `CompanionKeys.kt` (29 keys) + `UsageNames`; used/missed pending the day
     - [x] decision path drafted — evidence: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT lists what to collect; probes.md verdict line cites it (go, provisional as the path, pending the decision); wbs.md WP6 not marked shipped
     - [x] align: the working day — evidence: release pid 10046 live, debug none; capture's last line "HID state Connected" 17:35:02; no companion/dictation lines yet
@@ -91,30 +92,74 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
     - [x] align: M5 item as drafted — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS ("Known so far" / "Pending from the day")
     - [x] align: (decision) close as go, provisional — evidence: backlog.md SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT + probes.md verdict line
   - [x] verify-human  <!-- status: done 2026-12-18 (operator decided: go, provisional; the day carried by the backlog) -->
-    - [x] P2.verify-human.1 The working day from the release app — **carried to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT** (operator, 2026-12-18). Was: (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: in-progress: first release run seen, the day not yet reported -->
+    - [x] P2.verify-human.1 The working day from the release app — **carried to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT** (operator, 2026-12-18). Was: (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: carried (see text) -->
       - 2026-12-17 17:42–17:43, the first real use of the release app (capture, release uid 10395): agent2, agent1; Dictate's first tap → mic dialog (`dictate not-sent`), `mic permission granted` → listening at once (on-device); 2 segments, 28 + 24 keys, each `HID text: sent N/N`, 0 fixups; a swipe-to-send while dictating `refused` (as designed); stop; then `send`. The operator's next message reached this workspace as a labelled dictated block whose two segments match the counts (27 + 1 joining space, 24). Not yet the working day.
       - 2026-12-17 operator feedback after first use (dictated): "Otherwise feels like it's all good." Three findings:
         1. **Keyboard & mouse mode:** switch Gboard off the visible-password field so its built-in voice typing (mic key) is enabled; "since now we have the unlock feature" a password-style field isn't needed. (That variation was chosen at M2 WP2 to stop auto-correct, not for passwords: probes.md §M2 WP2, config B brought auto-correct, no number row, glide + emoji back.)
         2. **New workspace key (⌘⇧N)** wanted now; arrow-key selection in Claudesk's project picker can wait for M5 so Claudesk isn't changed for this alone.
         3. **Punctuation:** dictation gives none; period and comma wanted. (`AndroidRecognizer` sets no `EXTRA_ENABLE_FORMATTING`; WP2 never probed it.)
-    - [x] P2.verify-human.2 The M5 button-set item as drafted — answered as far as possible before the day (WP7–WP9 built from the first run; the used/missed lists carried by the backlog item). Was:: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: in-progress: partly answered 2026-12-17: New workspace wanted now (→ WBS WP8); arrow-key picking in Claudesk's picker → M5 (backlog item updated); the rest waits for the day -->
+    - [x] P2.verify-human.2 The M5 button-set item as drafted — answered as far as possible before the day (WP7–WP9 built from the first run; the used/missed lists carried by the backlog item). Was:: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: carried (see text) -->
     - [x] P2.verify-human.3 (decision) — **2026-12-18, operator: close now as go, provisional** ("just do it then", after the release build of WP7–WP9 was installed), replacing 2026-12-17's "hold open". Was: Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: decided 2026-12-17: **hold open** (operator); and build the findings first: "before M4 closes, replan the wbs" → WBS WP7 (plain text field, 'Plain text now'), WP8 (New workspace), WP9 (Dictate colour, swipe up stops and sends, punctuation); WP6 re-runs 6.1 on their release build -->
       - 2026-12-17 (operator, a 4th finding): colour-code the Dictate key by state, and let a swipe up while dictating stop and send (tap still stops only) → WBS WP9
   - [x] verify-codify  <!-- status: done 2026-12-18 -->
-    — no new tests: WP6 changed no product code (only `probes.md`, backlog, this WIP, `.gitignore`). The record's hygiene is checked by `bash probes/check-probes.sh` → OK (2 s). Test scope: full — last phase; the gate last ran on the identical code (WP9 codify 500e3eb, `./scripts/verify-auto.sh` 828/0), with no app change since.
+    — no new tests: WP6 changed no product code (only `probes.md`, backlog, this WIP, `.gitignore`). The record's hygiene is checked by `bash probes/check-probes.sh` → OK (2 s). Test scope: full — last phase; the gate last ran on the identical code (WP9 codify 500e3eb, `./scripts/verify-auto.sh` 828/0), with no app change since. Phase 2's outcome `bash probes/test-check-probes.sh` → exit 0, "85 passed, 0 failed" (252 s, 2026-12-18, at finalize after the review noted it unrecorded).
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (docs-only diff)
+- **Path:** Feature > complete (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize → `/product-finalize` (M4 cycle close)
+- **Unvisited:** `/product-finalize` (M4 cycle close)
 - **Open discoveries:** none
+
+## Code-Quality Review
+
+### Code-Quality Review — m4-wp6-acceptance (2026-12-18, ship 7d8f16a; WP6's own commits and files only)
+
+#### Strengths
+- The release facts match across the WIP, `probes.md` and the backlog: both builds, SHA matches, ready-in times, install times, permission count.
+- The verdict wording is consistent ("go, provisional (operator, 2026-12-18)", carried by the dogfood-day item), following M2 and M3.
+- Hygiene holds: placeholders only, and no capture text beyond key names and counts. Deviations from the plan, like the skipped `hidDisconnect` and the dead capture, are recorded with their reasons.
+
+#### Issues
+**CRITICAL** — none.
+**MAJOR**
+1. The WIP tree had an unchecked "capture counts" leaf under `[x]` parents, with stale status tags on P2.verify-human.1/.2. → **fixed at finalize** (carried to the dogfood-day item; tags cleaned).
+**MINOR**
+2. `probes.md` said the usage record "starts at zero", but the Copy will be cumulative since the 2026-12-17 first run. → **fixed** (noted in `probes.md` and the dogfood-day item: read the day as a difference).
+3. The `probes.md` lead named only b43c124, and the capture paragraph was in the present tense. → **fixed** (both builds in the lead; the 2026-12-17 capture in the past tense).
+4. The backlog key set said "WP3, 29 keys" without the + tile. → **fixed** (30 keys since WP8).
+5. `runtimes.md` lost the slow observation, which belongs to `test-check-probes.sh`. → **fixed** (timed run recorded).
+6. Phase 2's `test-check-probes.sh` outcome had no recorded evidence. → **fixed** (the timed run quoted in verify-codify).
+7. The WIP header was stale. → **fixed**.
+8. CLAUDE.md's WP6 line and `wbs.md`'s progress note were stale. → **fixed at finalize**.
+
+#### Assessment
+The record keeping is careful and accurate. The debt was staleness from WP6's two passes (a first run, a hold, a re-run on WP7–WP9), and it's corrected before archiving. The cumulative Usage Copy was the one item that could mislead M5 planning, and the dogfood-day item now says to read it as a difference.
+
+#### If you disagree
+Mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Ship (2026-12-18)
 - Cleanup: nothing to remove; tree clean.
 - Full suite: reused (`Test scope: full — last phase`; no app or script change since WP9's codify run, 828/0: `git diff --stat abdf013 HEAD -- app scripts` is empty).
 - Fast checks: `ktlintCheck` exit 0; `check-adb-input-safety.sh` OK; `check-probes.sh` OK.
 - Release: the release build of 774ee2c is installed on the phone (Phase 1 re-run); local repo, no remote.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The first release run was the most valuable part of acceptance. One short real use produced four product findings (Gboard's mic, a New workspace key, punctuation, the Dictate key's state and stop-and-send), which became WP7–WP9. Holding WP6 open so the day would run on the fixed build was the right call.
+  - The usage record is cumulative across installs, so a day's counts need a baseline.
+- **Assumptions that held:**
+  - An in-place release install keeps the bonded Mac and the stored password, twice over (same key).
+  - The passive capture and the Usage Copy are enough evidence without a scheduled session.
+  - The provisional close follows the M2/M3 precedent.
+- **Assumptions that were wrong:**
+  - The plan expected the day before close. The operator closed provisional instead, so the day is carried.
+  - The 2026-12-17 capture didn't survive the Mac's overnight restart.
+  - The usage record "starts at zero" was true only until the first run.
+- **Approach delta:**
+  - WP6 turned from a single acceptance step into a feedback gate. The first release run replanned the WBS (WP7–WP9), 6.1 was re-run on 774ee2c, and the close was provisional.
+  - Review-quality found only documentation staleness from the two passes, fixed before archiving.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

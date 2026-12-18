@@ -282,7 +282,7 @@
 - **Type:** gap
 - **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build is installed and live: b43c124 on 2026-12-17, then **774ee2c (WP7–WP9) on 2026-12-18** (`probes.md` §M4 acceptance). M4 is **go, provisional** (operator, 2026-12-18: closed before the day) until the operator reports the day.
 - **What to collect when the day happens:**
-  - the Usage view's **Copy** (⋯ → Usage → Copy: one `name count` line per key, zeros included);
+  - the Usage view's **Copy** (⋯ → Usage → Copy: one `name count` line per key, zeros included). **It is cumulative since the first release run (2026-12-17)**: take a baseline Copy before the day, or read the day as a difference;
   - what was missed or awkward, and any moment a keyboard or headset was needed;
   - notable mishearings, for `VocabularyFixups`;
   - optionally, the passive capture's counts if it was still streaming: `probes/m4wp6/run-2026-12-18/companion.log` (gitignored, started 11:12 on 2026-12-18; the 2026-12-17 one died with the Mac's restart). Use `grep -c 'companion key='` and the `dictation:` / `text: N keys` lines: key names and counts only, never dictated text.
@@ -296,7 +296,7 @@
 - **Type:** new-work
 - **Summary:** The input for M5's planning of the Companion key set: which keys earn their place, which are never touched, and which candidates were missed. **Seeded before the dogfood day**; the usage counts and the missed list arrive with SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT.
 - **Known so far:**
-  - **The key set (WP3, 29 keys):** shortcut row Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z; agent tiles 1–9 (⌘⇧1–9); tokens 1–5, A, B, C; ⏎; arrows ← ↑ ↓ →; Dictate; Send (swipe up on Dictate = ⌘↵ then ⌘⇧K), `sendShort`. The operator kept the shortcut set and the tile style "for now" (WP3 verify-human, 2026-12-16).
+  - **The key set (WP3, 29 keys; 30 since WP8, with the + New workspace tile):** shortcut row Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z; agent tiles 1–9 (⌘⇧1–9); tokens 1–5, A, B, C; ⏎; arrows ← ↑ ↓ →; Dictate; Send (swipe up on Dictate = ⌘↵ then ⌘⇧K), `sendShort`. The operator kept the shortcut set and the tile style "for now" (WP3 verify-human, 2026-12-16).
   - **Scrolling** was built and turned off (SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): M5's listener can scroll a panel with no pointer.
   - **Candidates to check against the day:** Stage (⇧⌘↵), hold-to-talk on Dictate, an Approve key. (New workspace ⌘⇧N moved into M4 as WBS WP8: the operator asked for it after the first release run, 2026-12-17.)
   - **For M5 from the first release run (operator, 2026-12-17):** after New workspace opens Claudesk's project picker, **pick the project with the phone's ↑/↓ keys and ⏎**. That needs a Claudesk change, so it waits for M5's `feature-request` rather than changing Claudesk for this alone.
