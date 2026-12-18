@@ -53,7 +53,7 @@ Confidence labels: **HIGH** = official docs or our own measurement; **MED** = co
 - **Security exit check, reworded for a Bluetooth carrier:** "an unpaired device in range (a second phone, a laptop) can't open a session or read status." The roadmap's "an unpaired device on the same network" wording is a refinement for arch or WBS to carry, not a back-loop.
 
 ### Text delivery and Chinese dictation
-- **Over the link, dictated text arrives as UTF-8 at Claudesk's Prompt panel**, which removes the HID blocker on Chinese recorded in SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH. HID typing stays the fallback when the link is down (roadmap). Under `[PRIOR: visible-block-over-silent-buffer]`, the fallback is a live switch, never a queue.
+- **Over the link, dictated text arrives as UTF-8 at Claudesk's Prompt panel**, which removes the HID blocker on Chinese recorded in SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH. ~~HID typing stays the fallback when the link is down (roadmap).~~ **Superseded 2026-12-18:** Companion has no HID fallback (prior `companion-talks-to-claudesk-not-the-os`; arch → M5 design detail). Under `[PRIOR: visible-block-over-silent-buffer]`, the fallback is a live switch, never a queue.
 - **Recognizing zh-CN on the phone:** the on-device recognizer reports supported versus installed languages through `checkRecognitionSupport`, and missing models are fetched with `triggerModelDownload` (API 33+). A missing model raises `ERROR_LANGUAGE_UNAVAILABLE` (download needed); a language the recognizer can't handle at all raises `ERROR_LANGUAGE_NOT_SUPPORTED`. *(HIGH: Android API.)* **Whether the Pixel 8a's on-device recognizer has a zh-CN model is unverified.** *(LOW.)* A silent WP2-style probe (`say -v Tingting -o …` → `EXTRA_AUDIO_SOURCE`) settles it. `VocabularyFixups` and punctuation (`EXTRA_ENABLE_FORMATTING`) are English-tuned today.
 - **Gboard voice typing in Chinese in Keyboard & mouse mode stays blocked.** That mode types into any Mac app over HID, and `KeyMapper` can't type CJK. Out of M5's scope; say so in the M5 plan.
 
@@ -67,7 +67,7 @@ Confidence labels: **HIGH** = official docs or our own measurement; **MED** = co
 - **Noise `XXpsk3` (25519 / ChaChaPoly / SHA-256), pinned static keys after pairing:** app-layer mutual authentication and encryption that is independent of the carrier, so M7 adds Tailscale TCP as a second carrier for the same protocol.
 - **Pairing secret typed by the phone over HID into a Claudesk pairing sheet** (fallback: a short code + PAKE).
 - **The protocol mirrors Claudesk's snake_case DTOs:** the workspace list + `display_state` stream; `focus_workspace`; `deliver_text` (to the Prompt panel, caret at the end, never sends); `run_command(workspace, clear|session_restore)`; `scroll(panel, delta)`; picker navigation. A `LinkClaudeskActions : ClaudeskActions` behind the existing seam.
-- **Dictation over the link**, with HID typing as the live fallback; **zh-CN after a silent recognizer probe**.
+- **Dictation over the link** (~~with HID typing as the live fallback~~: superseded 2026-12-18, link-only); **zh-CN after a silent recognizer probe**.
 
 ## Trade-offs
 - **BLE vs. Tailscale for local use:** BLE works offline and needs no listener, but it is a second carrier to build at M7. Tailscale is one carrier, but it fails exactly where the product travels (`[PRIOR: works-offline-over-marginal-accuracy]`).

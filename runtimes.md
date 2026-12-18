@@ -6,10 +6,10 @@ updated: 2026-12-18
 # Runtime Registry
 
 ## ./scripts/verify-auto.sh
-- **Last:** 2s (2026-12-18), warm, no Kotlin change (M5 WP2 close).
-- **Use timeout:** 63000
+- **Last:** 2s (2026-12-18), warm, no Kotlin change (M5 WP2 close). **Timeout kept at the cold figure** (53s cold, 2026-12-09: the first product build on this host). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
+- **Use timeout:** 140000
 - **History:**
-  - 2s — 2026-12-18
+  - 2s — 2026-12-18 (warm; timeout kept at the cold figure)
   - 4s — 2026-12-16 (warm, M4 WP4 Phase 2 codify, 706 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 2 codify, 656 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 1 codify, 633 tests; timeout kept at the cold figure)

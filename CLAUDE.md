@@ -52,7 +52,7 @@ claudesk-companion/
 │       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
 │       ├── companion/  ClaudeskActions (interface, `Press`), HidClaudeskActions, CompanionKeys (key table, controller, hub), SendSwipe + CompanionTuning, PointerHoming, UsageCounts  (M4 WP3), Dictation (DictationController, DictationHub: built once)  (M4 WP5)
 │       ├── speech/     DictationSession (pure), RecognizerPort, AndroidRecognizer (+ RecognizerErrors), AudioSource / MicSource, VocabularyFixups (pure)  (M4 WP5)
-│       ├── link/       (M5, planned) LinkHub, LinkProtocol (pure), LinkClaudeskActions + the link/HID router, PairingFlow (pure), LinkKey (Keystore)
+│       ├── link/       (M5, planned) LinkHub, LinkProtocol (pure), LinkClaudeskActions (Companion's only path to Claudesk, no HID fallback), PairingFlow (pure), LinkKey (Keystore)
 │       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots, sealed results), VaultHub (the one vault), VaultKey (Keystore), KeystoreFailures, FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2), BiometricGate / GatePort / PromptOutcome  (M3 WP3), PromptFlow (begin → prompt → use, pure) / SetSteps / VaultThreads  (M3 WP4)
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure), UnlockSteps  (M3 WP4); hid/ gained SecretRun + HidItem.Secret
 │       └── ui/         ModeSwitcher, keyboard/ (KeyboardMode, HidInputConnection, ModifierRow), password/ (MacPasswordSheet, PasswordSheetModel; M3 WP3), companion/, settings/

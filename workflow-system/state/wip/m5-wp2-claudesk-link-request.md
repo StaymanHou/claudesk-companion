@@ -11,7 +11,7 @@ drive_mode: autopilot
 ## Problem Statement
 M5's live status, focus-independent text delivery, and the link-only keys (Clear, Restore, scroll, picker) all need a listener inside Claudesk, which this repo never edits (vision principle 7). Claudesk's build is M5's critical path, so the request goes out on day one. It must be **self-contained**: the receiving session can't see this conversation. It carries, as a proposal, the arch's D2 transport (tailnet always + Wi-Fi on trusted networks keyed by gateway MAC + subnet, never `0.0.0.0`), mutual TLS 1.3 with pinned certificates, the QR pairing sheet with a Confirm on the Mac, protocol v1 verbatim, focus reporting, and the filmstrip divider after tile 5, plus what "done" looks like. **Writing into `../claudesk/workflow-system/inbox/` is sending**, so the draft lives in `workflow-system/outbox/` until the operator approves it at verify-human, and only then is it copied across (Phase 2). Source: `wbs.md` WP2, `arch.md` → "Milestone 5 design detail". No 3rd-party API (Claudesk is the operator's own app); no probe WP needed.
 
-[Updated 2026-12-18: operator at P1 verify-human — Companion talks to Claudesk, not the OS (prior `companion-talks-to-claudesk-not-the-os`). The request now also asks for `terminal_input` (keys written straight into a workspace's CC terminal) and `activate` (bring Claudesk forward), narrows `focus` to information, and drops "HID is the fallback". Arch, WBS, roadmap and CLAUDE.md were corrected the same session.]
+[Updated 2026-12-18: operator at P1 verify-human — Companion talks to Claudesk, not the OS (prior `companion-talks-to-claudesk-not-the-os`). The request now also asks for `keys` (renamed from `terminal_input` at the second correction: keys go to the element focused inside the workspace, terminal or Prompt) and `activate` (bring Claudesk forward), narrows `focus` to information, and drops "HID is the fallback". Arch, WBS, roadmap and CLAUDE.md were corrected the same session.]
 
 ## Work Tree
 
@@ -70,19 +70,52 @@ M5's live status, focus-independent text delivery, and the link-only keys (Clear
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"); `bash probes/test-check-probes.sh` → first run 84/85 (wp5-p2 INTERNET case: obsolete prose-anchored fixture, triaged + fixed), re-run → "85 passed, 0 failed", 257s
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto (draft written: `workflow-system/outbox/2026-12-18-claudesk-companion-m5-companion-link.md`; Claudesk facts read 2026-12-18: `WorkspaceStatusUpdate`/`display_state()`/`displayStateFor`, dot colours in `App.css`, `clearButton.ts` (ungated) and `skillButtons.ts` (restore, gated), `newWorkspaceChord.ts` + `ProjectPicker`/`PickerOverlay`, `Filmstrip.tsx`, `WindowEvent::Focused` in `lib.rs`; `../claudesk` status snapshot (empty) in the scratchpad)
+- **Path:** Feature > refactor (F40) → finalize next
+- **Active scope:** refactor of the review-quality findings: CRITICAL wbs 6.2; MAJOR wbs 4.5, CLAUDE.md `link/` line, runtimes verify-auto timeout, this Current Node; MINORs (triage attribution, Problem Statement name, fixture anchor, research.md note, WBS 9.1 ordering follow-up, diagram)
 - **Blocked:** none
-- **Unvisited:** Phase 2 (send)
-- **Open discoveries:** none
+- **Unvisited:** feature-finalize
+- **Open discoveries:** the Claudesk request is sent; WP9 waits on Claudesk's reply. Ship 3f80d1d.
+
+## Code-Quality Review — m5-wp2-claudesk-link-request (2026-12-18, ship 3f80d1d)
+
+**Counts:** 1 CRITICAL, 4 MAJOR, 6 MINOR → F40 (refactor). The full reviewer output is summarized here.
+
+### Strengths
+- The correction is propagated in one pass. The superseded prior is kept with a pointer. The outbox request is self-contained and grounded in real Claudesk identifiers. The cross-workspace send has before/after snapshots. The fixture repair is explained.
+
+### Issues
+**CRITICAL**
+- [wbs.md 6.2] "Link down → M4's slot tiles" (an HID ⌘⇧N fallback) contradicts arch and the new prior; it also cites `displayStateFor` instead of the `App.css` palette.
+
+**MAJOR**
+- [wbs.md 4.5] The strip text "Link: off — keys go over Bluetooth" should be "Claudesk link: off".
+- [CLAUDE.md Project Structure] The `link/` line still says "the link/HID router".
+- [runtimes.md] The verify-auto timeout dropped to 63000 on one 2 s warm run. The cold-run note and `zsh -lc` hint were lost, and the assembleRelease note now points at nothing.
+- [WIP Current Node] It still said Phase 1 / Unvisited Phase 2 when the review read it. The ship edit only appended a line.
+
+**MINOR**
+- [WIP Test Triage / LATE-REGRESSION] The rewording came from the product-arch commit (75b6e92), not from WP2 Phase 1.
+- [WIP Problem Statement] It still names `terminal_input`, which was renamed to `keys`.
+- [test-check-probes.sh] The "planted nothing" diagnostic isn't counted. An append would be anchor-free.
+- [research.md] "HID typing stays the fallback" has no superseded note.
+- [outbox request] It doesn't say whether `keys` is ordered with in-flight `deliver_text` calls (the request is already sent: follow-up note).
+- [wbs.md dependency diagram] The connector column is misaligned.
+
+### Assessment
+The deliverable is accurate and grounded. Three build-facing lines still describe the rejected design, and the bookkeeping slipped. Fix them before WP4/WP6 start.
+
+**Refactor (2026-12-18):** all fixed except the outbox ordering MINOR, which is now WBS 9.1's follow-up with Claudesk, since the request is already sent.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before finalize archives the WIP.
 
 ## Test Triage — test-check-probes.sh "wp5-p2 INTERNET conditional on D1 again caught"
 Classification: Obsolete test fixture. The test's intent (a doc making INTERNET conditional on D1 must be caught) is still valid, but its mutation is anchored to exact prose that Phase 1 reworded.
 Confidence: high
-Evidence: probes/test-check-probes.sh:131 seds `**\`INTERNET\` is forbidden through M4**` in a scratch arch.md, but Phase 1 changed that sentence to "was forbidden through M4", so the sed matched nothing, check-probes.sh correctly passed (exit 0), and the expect-1 case failed. The guard itself (check-probes.sh wp5-p2, its `unless (arch )?D1` grep) is unchanged and correct.
+Evidence: probes/test-check-probes.sh:131 seds `**\`INTERNET\` is forbidden through M4**` in a scratch arch.md, but the M5 product-arch commit (75b6e92, before this feature) had changed that sentence to "was forbidden through M4", so the sed matched nothing, check-probes.sh correctly passed (exit 0), and the expect-1 case failed. The guard itself (check-probes.sh wp5-p2, its `unless (arch )?D1` grep) is unchanged and correct.
 Action: plant the forbidden wording by inserting a line under `## Security model` (the same insertion style as case 4i's Open-decisions case), so the case no longer depends on the exact sentence; re-run the suite.
 
 ## Discoveries
-[LATE-REGRESSION-2026-12-18] Phase 1 — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — Phase 1's arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2 by an anchor-free insertion.
+[LATE-REGRESSION-2026-12-18] (before this feature: product-arch 75b6e92, not Phase 1, per review) — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — the M5 arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2, made anchor-free (append + counted plant check) in refactor. Lesson: product-skill edits to arch.md/roadmap/CLAUDE.md can break check-probes.sh wp5-p2 pins; run `bash probes/test-check-probes.sh` after them.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

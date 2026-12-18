@@ -125,7 +125,7 @@ updated: 2026-12-18
   - **State:** `state: StateFlow<LinkState>`.
   - **Logs:** the leg name and counts only.
 - [ ] 4.4 Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (asked at first need with a one-line reason; on the tailnet leg too if WP1 says so). Update `scripts/check-manifest-permissions.sh`'s allow-list and its self-test in the same change, with a negative case: `CAMERA` must fail.
-- [ ] 4.5 The connection strip shows the link: `Link: tailnet` / `Link: Wi-Fi` / `Link: off — keys go over Bluetooth` / `Link refused: <reason>`, beside the HID state. Safe-area check after.
+- [ ] 4.5 The connection strip shows the link: `Link: tailnet` / `Link: Wi-Fi` / `Claudesk link: off` (Companion's keys disabled, shortcut row excepted) / `Link refused: <reason>`, beside the HID state. Safe-area check after.
 - [ ] 4.6 Verify-self against the WP3 stand-in (pins seeded by a debug extra until WP5): connect on each leg, the drop → reconnect, the ping timeout, the version refusal, no `INTERNET`-dependent library sneaking in (the merged-manifest guard).
 
 **WP4 → WP5 rationale:** pairing is a client of the link core's TLS and pin storage; building it first would duplicate both.
@@ -150,7 +150,7 @@ updated: 2026-12-18
 **Size:** M
 **Tasks:**
 - [ ] 6.1 `LinkClaudeskActions : ClaudeskActions`, the only implementation for Companion's Claudesk keys. Link down → every call refused with "Claudesk link is off" (no HID fallback). `HidClaudeskActions` retires from Companion. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) keeps its HID chords through `HidHub` on a separate path. Unit-tested.
-- [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours taken from Claudesk's `displayStateFor` palette (WP2.2; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → M4's slot tiles. Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
+- [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours from Claudesk's `App.css` status-dot palette (running `#d97757`, idle `#6e7681`, awaiting `#539bf5`, background `#a371f7`, unknown `#484f58`; read at WP2.2, confirmation asked in the request; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → the tiles are disabled (no ⌘⇧N fallback, prior `companion-talks-to-claudesk-not-the-os`). Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
 - [ ] 6.3 Keys and Focus Claudesk: tokens, ⏎, arrows and Esc → `keys` to `focus.workspace_id`. They land in the terminal after a tile press and in the Prompt after dictation, with Claudesk in front or not, and the key area shows the target from `focus.panel`. An agent tile's `focus_workspace` brings Claudesk forward. A new **Focus Claudesk** key → `activate`. `focus.claudesk_active` is shown as information only and never gates a key. Unit-tested key → message table.
 - [ ] 6.4 Verify-self: a `drive-companion.sh`-style driver (`probes/m5wp6/`) against the stand-in's timelines asserts tile names, order and dots via test tags (memory `uiautomator-no-state-description-use-testtag`), each key's message in the stand-in's log (`focus_workspace`, `keys`, `activate`), the shortcut row's dry-run HID summaries, and every Claudesk key disabled with the stand-in stopped.
 
@@ -185,7 +185,7 @@ updated: 2026-12-18
 **Dependencies:** WP4–WP8, and **Claudesk's reply that its side has shipped** (external)
 **Size:** M
 **Tasks:**
-- [ ] 9.1 Read Claudesk's reply in the inbox (on the operator's "read the inbox"), and reconcile any protocol change into `LinkProtocol` and the stand-in.
+- [ ] 9.1 Read Claudesk's reply in the inbox (on the operator's "read the inbox"), and reconcile any protocol change into `LinkProtocol` and the stand-in. Settle with Claudesk whether `keys` is ordered with in-flight `deliver_text` calls (the request states the order only for `deliver_text`; WP2 review MINOR). If it isn't, the phone serializes them.
 - [ ] 9.2 The real QR ceremony with Claudesk's sheet (operator: scan + Confirm), against `../claudesk-scratch` workspaces only.
 - [ ] 9.3 End to end on both legs: tiles vs the filmstrip through open, close, reorder and a verify-human overlay; dictation into a workspace with Claudesk behind another app; Clear and Restore; scroll; picker. Anything that acts on the real Mac goes to verify-human or a greenlit window (CLAUDE.md: the Mac is shared).
 - [ ] 9.4 **The security exit check:** `openssl s_client` from the Mac with no client certificate and with a wrong one → refused on the tailnet and Wi-Fi addresses. On an untrusted network → `nc -z` on the Wi-Fi address times out. From a second tailnet device if available → refused.
@@ -208,7 +208,7 @@ updated: 2026-12-18
 ```
 WP1 (probe) ─┬─> WP3 (stand-in) ─> WP4 (link core) ─> WP5 (pairing)
              │                                    └─> WP6 (tiles, keys) ─┬─> WP7 (new keys)
-             │                                                                    └─> WP8 (dictation + 中文) <─ WP1.6
+             │                                                           └─> WP8 (dictation + 中文) <─ WP1.6
 WP2 (request to Claudesk) ··· Claudesk builds ··················································> WP9 (integration) ─> WP10 (acceptance)
                                                                      WP5, WP7, WP8 ───────> WP9
 ```
