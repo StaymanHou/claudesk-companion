@@ -1,0 +1,125 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-18
+
+## Problem Statement
+M5's link core (WP4) has to choose its permission requests, leg order, discovery and key storage. Five platform assumptions behind those choices are unverified on the Pixel 8a (API 37, target SDK 37):
+1. which legs need the runtime `ACCESS_LOCAL_NETWORK` grant (a missing grant shows up as a **timeout**, not an error, and its effect on 100.64/10 is undocumented);
+2. whether a Keystore EC key can do the TLS 1.3 client handshake through Conscrypt, StrongBox vs TEE, and how long it takes;
+3. whether Bonjour (`NsdManager`) finds the Mac on the phone's hotspot;
+4. whether Google's code scanner keeps `CAMERA` (and anything else unexpected) out of the merged manifest, and how long its module download takes;
+5. whether zh-CN is available to the on-device recognizer, and how well it does.
+
+The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdict per question, and arch updated where a verdict changes it. Source: `wbs.md` WP1, `arch.md` → "Milestone 5 design detail" → "Probes first", `research.md` (2026-12-18). 3rd-party pieces: Google's code scanner (Play services) and Tailscale on the phone. **This WP is itself the probe for both.**
+
+**Plan decisions (disclosed):**
+- **A separate `probe` build type, not `src/debug`** (deviates from WBS 1.1's wording). The probe needs `INTERNET`, which stays forbidden until WP4. The gate's merged-manifest guard checks the **debug** APK, so putting it in `src/debug` would turn the gate red or need an exemption. A `probe` build type (`initWith(debug)`, id `com.claudesk.companion.probe`, label "Companion PROBE", sources in `app/src/probe/`) keeps the debug and release APKs `INTERNET`-free. It's also a third app on the phone, with its own grants and Keystore, so it never touches the debug or release app's HID service, vault or pairing. The build type is removed in WP4, when `INTERNET` becomes legitimate.
+- **zh-CN lives in the debug app's existing `SpeechProbe`** (a `lang` extra), with no new permission. Its result lines carry the recognizer's transcript of **our own TTS fixture**, as M4 WP2 did. The WBS's "counts only" rule concerns the operator's speech, which never enters a probe.
+- **Order: everything the agent can do without Tailscale on the phone first** (Phases 1–3), then the operator visit (Phase 4: Tailscale tailnet leg, hotspot, one QR scan), batched into one visit.
+- **No Mac focus or typing anywhere.** The Mac-side pieces are a Python listener bound to one address, `dns-sd -R`, and `say -o` (writes a file, activates nothing).
+
+## Work Tree
+
+- [ ] Phase 1: The probe app and the Wi-Fi leg — Keystore TLS × `ACCESS_LOCAL_NETWORK`  <!-- status: in-progress -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. The debug APK's merged manifest is still `INTERNET`-free (the guard runs on it unchanged).
+  - CLI: `zsh -lc './gradlew assembleProbe'` exits 0. `scripts/check-manifest-permissions.sh app/build/outputs/apk/probe/app-probe.apk` lists exactly the debug set + `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (it exits 1 on `INTERNET`, as expected; the run is recorded). `aapt2 dump badging` on the release APK shows no `LinkProbeActivity`.
+  - CLI: `probes/m5wp1/tls-echo.py --bind 0.0.0.0` (and `::`, empty) exits 2 and listens on nothing. `test-tls-echo.sh` passes: bind refusal; `openssl s_client` with no client certificate → handshake refused; with a non-pinned client certificate → refused; with the pinned one → one echoed JSON line.
+  - CLI (state-changing, the probe app's own grant and Keystore): `probes/m5wp1/drive-link.sh wifi <out>` binds the listener to the Mac's LAN address only and runs {`ACCESS_LOCAL_NETWORK` granted, revoked} × {StrongBox, TEE}, 5 connects each. The **granted** cells run first as the positive control. The driver reads a revoked cell's failure as a block only if the granted control passed in the same run. Each cell writes `PROBE connect leg=wifi perm=… ks=… ok=… tcp_ms=… tls_ms=… reason=…` lines. `ks=` is the hardware the key actually got (`KeyInfo.securityLevel`), not what was asked for.
+  - CLI: `grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-f]{64}'` over the run's `Companion` logcat lines and `probe.log` finds nothing (no address, no fingerprint).
+  - CLI: during the run, `ps`/`lsof -nP -iTCP -sTCP:LISTEN` shows the listener on one named address, never `*:`.
+  **Alignment questions:**
+  - none (the verdicts are measured; their reading goes to Phase 5)
+  - [ ] P1.1 `probe` build type in `app/build.gradle.kts` (`initWith(debug)`, `applicationIdSuffix ".probe"`, `matchingFallbacks += "debug"`); `app/src/probe/AndroidManifest.xml` (`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `LinkProbeActivity` exported behind `android.permission.DUMP`, `singleTop`); `app/src/probe/res/values/strings.xml` ("Companion PROBE").  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 `LinkProbe` + `LinkProbeActivity` (`app/src/probe/java/…/linkprobe/`), with its own `ProbeLog` (or the debug one via a shared source dir), logging a `start` line at once. Commands from extras: `key ks=strongbox|tee` (EC P-256 `PURPOSE_SIGN`, Keystore's own self-signed certificate; logs the security level it got), `export` (the public certificate only, to `files/link-probe-client.pem`), `connect host= port= pin= leg= n=` (TLS 1.3 through Conscrypt, an `X509ExtendedKeyManager` over the Keystore key, a `TrustManager` that accepts only the exact pinned SHA-256; separate TCP and handshake timings; a timeout classified as `reason=timeout`; sends `{"probe":"hello"}` and expects one line back). It logs `perm=` from `checkSelfPermission(ACCESS_LOCAL_NETWORK)`. Host, port and pin go in by extra and are never logged.  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 `probes/m5wp1/tls-echo.py`: `ssl` server bound to the one `--bind` address (refuses wildcard/empty), its own throwaway server key + certificate made by `openssl` into gitignored `probes/m5wp1/run-*/`, `CERT_REQUIRED` with the phone's exported certificate as the only CA, and an exact SHA-256 check of the presented client certificate. It echoes `{"ok":true}` per line and logs counts only. Plus `probes/m5wp1/test-tls-echo.sh`.  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 `probes/m5wp1/drive-link.sh wifi|tailnet|discover|scanner|all <out>`: `install_if_changed` (copied from `probes/m4wp2/run-probe.sh`, with its Play Protect timeout), the probe app's `-f 0x24000000` start + `start`-line wait, `pm grant`/`revoke` `ACCESS_LOCAL_NETWORK`, cert export via `run-as`, listener start/stop with a trap, phone-clock log marks, results to `<out>`. No `adb shell input` (nothing to tap), so it doesn't need `lib-adb-guard`. Confirm that with `check-adb-input-safety.sh`.  <!-- status: NOT-STARTED -->
+  - [ ] P1.5 Run the Wi-Fi matrix; save the raw results under gitignored `probes/m5wp1/run-<date>/`, with a short summary for Phase 5.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: zh-CN on the on-device recognizer  <!-- status: NOT-STARTED; depends on Phase 1 (gate only) -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0.
+  - CLI: `LANG_TAG=zh-CN bash probes/m4wp2/run-probe.sh caps` writes a `PROBE caps lang=zh-CN ondevice=installed|pending|supported|online-only|unsupported` line. The en-US default is unchanged (`run-probe.sh caps` with no `LANG_TAG` still writes `lang=en-US`, and `test-run-probe.sh` passes).
+  - CLI (state-changing, the phone's recognizer models): if zh-CN is `supported` but not installed, `run-probe.sh download zh-CN` triggers `triggerModelDownload`, and a later `caps` reads `installed`. The time is recorded.
+  - CLI: `bash probes/m4wp2/make-audio.sh Tingting z probes/m5wp1/zh-prompts.txt` writes 5 PCM files (a zh_CN voice; a sentence pause after `。？！`). `run-probe.sh dictate zh-ondevice ondevice false false true z 1 5` with `LANG_TAG=zh-CN` writes 5 result lines. `probes/m5wp1/score-cer.py` prints a per-prompt and mean character error rate against `zh-prompts.txt` (punctuation and spaces stripped).
+  **Alignment questions:**
+  - (decision) The zh-CN go bar: I've set **mean CER ≤ 10% on the 5 TTS prompts = go**, 10–25% = workaround (usable with correction by re-dictating), > 25% or unavailable = no-go (WP8 drops 中文 or uses the default recognizer online). Is that the bar you want?
+  - [ ] P2.1 `SpeechProbe`: a `lang` extra (default `en-US`) used for `EXTRA_LANGUAGE`, the caps status and `checkRecognitionSupport`; a `download` command (`triggerModelDownload`, logs the callback outcome and ms). `run-probe.sh`: a `LANG_TAG` env, passed through and logged in `lang=`, plus the `download` subcommand; `test-run-probe.sh` updated.  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 `make-audio.sh`: also pause after `。？！` (today only `. ? !` + space). `probes/m5wp1/zh-prompts.txt`: 5 short Mandarin prompts in the operator's register (a coding instruction, a question, a list, one with an English identifier, one long sentence).  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `probes/m5wp1/score-cer.py` (+ `test-score-cer.sh`: identical → 0, one substitution in 10 chars → 0.1, empty hypothesis → 1.0).  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 Run caps → (download) → dictate → score, and save the results.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 3: The code scanner's manifest and module (agent side)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. The scanner is a `probeImplementation` dependency only, so the debug APK's permission list is unchanged.
+  - CLI: `aapt2 dump permissions` on the probe APK, diffed against Phase 1's list, shows exactly what the scanner injects. **`android.permission.CAMERA` is absent.** Every other injected permission is named in the results.
+  - CLI (state-changing, Play services module on the phone): `drive-link.sh scanner <out>` runs the probe's `scanner-module` command (`ModuleInstallClient.areModulesAvailable`, then `installModules` if missing). It logs `PROBE scanner module=available|installed|failed ms=…`.
+  **Alignment questions:**
+  - none (the scan itself is in Phase 4's operator visit)
+  - [ ] P3.1 Pin `play-services-code-scanner` (and `play-services-base` for `ModuleInstall` if separate) in `gradle/libs.versions.toml`; `probeImplementation` only.  <!-- status: NOT-STARTED -->
+  - [ ] P3.2 `LinkProbe`: `scanner-module` and `scan` commands (`GmsBarcodeScanning`, QR only; `scan` logs `ok=`, `ms=` and the decoded payload's **length** only).  <!-- status: NOT-STARTED -->
+  - [ ] P3.3 Run it; record the permission diff and the module timing.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 4: The operator visit — tailnet leg, Bonjour at home and on the hotspot, one QR scan  <!-- status: NOT-STARTED; depends on Phase 3; BLOCKED: operator installs Tailscale on the Pixel (same tailnet, no other always-on VPN) -->
+  **Observable outcomes:**
+  - CLI: `adb shell pm list packages` includes Tailscale, and `adb shell ip -4 addr` shows a `tun` interface with a 100.64/10 address (checked, not printed).
+  - CLI (state-changing, the probe app's grant and Keystore): `drive-link.sh tailnet <out>` binds the listener to the Mac's tailnet address only, and runs {granted, revoked} × {StrongBox, TEE} × 5, granted first as the control. Results as in Phase 1 with `leg=tailnet`.
+  - CLI: `drive-link.sh discover <out>` at home: the Mac runs `dns-sd -R <instance> _claudesk-link._tcp local <port>` (a placeholder instance name, never the machine's name). The probe's `NsdManager` discovery logs `PROBE discover found=N resolve_ms=…`, then connects to the resolved service (`ok=` as in Phase 1). Run with the grant and without.
+  - CLI (state-changing, the phone's mobile data via `svc data`, restored on exit): on the hotspot (the operator joins the Mac to it), `drive-link.sh discover` and `drive-link.sh wifi` (the hotspot address) once each, then `drive-link.sh tailnet` with the phone's mobile data on, then off.
+  - CLI: the operator's scan of a QR (a PNG the driver writes; the operator opens it on any screen) logs `PROBE scan ok=true len=…`, and the first-use time if the module wasn't already there.
+  - CLI: the hygiene grep from Phase 1 is clean over every run.
+  **Alignment questions:**
+  - The scanner as you met it: was opening it and scanning quick enough to be your pairing step (WP5), or did anything in its UI get in the way?
+  - (decision) If discovery fails on the hotspot, the planned workaround is: the Wi-Fi leg uses the last address Claudesk reported over the tailnet leg (arch "Probes first" 2). That works only while the tailnet leg is up at least once per network. Accept, or have the QR carry it?
+  - [ ] P4.1 `LinkProbe`: a `discover type= timeout= connect=` command (`NsdManager` discover + resolve; counts and timings only; with `connect=true` it connects to the resolved host using the pin passed in).  <!-- status: NOT-STARTED -->
+  - [ ] P4.2 `drive-link.sh`: `tailnet` and `discover` modes (`dns-sd -R` in the background, killed by the trap), the `svc data` toggle with a restore trap, and the QR PNG (`qrencode`, or Python if absent) for the scan.  <!-- status: NOT-STARTED -->
+  - [ ] P4.3 **Pause for the operator**: install Tailscale on the Pixel; then, in one visit, the hotspot join and the scan. Write the steps out first, with an estimate (~10 min).  <!-- status: NOT-STARTED -->
+  - [ ] P4.4 Run the tailnet matrix, home discovery, then the hotspot runs and the scan; save the results.  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 5: Verdicts — `probes.md` §M5 WP1, arch and WBS  <!-- status: NOT-STARTED; depends on Phases 1–4 -->
+  **Observable outcomes:**
+  - CLI: `probes.md` has a `## M5 WP1:` section with one verdict line (go / workaround / no-go) for each of the five questions, each citing its measured numbers.
+  - CLI: arch's "Probes first" says probed with the date, and every bullet a verdict changes is updated (permission set and when it's asked, StrongBox vs TEE for `LinkKey`, leg discovery). WBS WP4.2/4.3/4.4 and WP8 point to the verdicts. CLAUDE.md lists the probe app and its drivers.
+  - CLI: `bash probes/test-check-probes.sh` passes after the arch rewording (CLAUDE.md rule). `probes/check-probes.sh` passes on the new `probes.md` section (no real names).
+  **Alignment questions:**
+  - Any verdict that changes the arch's design (e.g. TEE instead of StrongBox, no Bonjour, `ACCESS_LOCAL_NETWORK` asked for on the tailnet leg too): agree with the change?
+  - [ ] P5.1 Write `probes.md` §M5 WP1.  <!-- status: NOT-STARTED -->
+  - [ ] P5.2 Update `arch.md` (Probes first + affected bullets), `wbs.md` (WP1 ✅ + WP4/WP8 notes), CLAUDE.md (tools line; the probe build type and how to remove it in WP4).  <!-- status: NOT-STARTED -->
+  - [ ] P5.3 Run `bash probes/test-check-probes.sh` (~4.5 min).  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (the `probe` build type)
+- **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
+- **Unvisited:** Phase 2, Phase 3, Phase 4, Phase 5
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
