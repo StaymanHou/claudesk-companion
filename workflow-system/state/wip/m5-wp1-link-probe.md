@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP1 — the link probe (network legs, Keystore TLS, hotspot discovery, code scanner, zh-CN)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -26,12 +26,12 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
 
 ## Work Tree
 
-- [ ] Phase 1: The probe app and the Wi-Fi leg — Keystore TLS × `ACCESS_LOCAL_NETWORK`  <!-- status: in-progress -->
+- [x] Phase 1: The probe app and the Wi-Fi leg — Keystore TLS × `ACCESS_LOCAL_NETWORK`
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. The debug APK's merged manifest is still `INTERNET`-free (the guard runs on it unchanged).
   - CLI: `zsh -lc './gradlew assembleProbe'` exits 0. `scripts/check-manifest-permissions.sh app/build/outputs/apk/probe/app-probe.apk` lists exactly the debug set + `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (it exits 1 on `INTERNET`, as expected; the run is recorded). `aapt2 dump badging` on the release APK shows no `LinkProbeActivity`.
   - CLI: `probes/m5wp1/tls-echo.py --bind 0.0.0.0` (and `::`, empty) exits 2 and listens on nothing. `test-tls-echo.sh` passes: bind refusal; `openssl s_client` with no client certificate → handshake refused; with a non-pinned client certificate → refused; with the pinned one → one echoed JSON line.
-  - CLI (state-changing, the probe app's own grant and Keystore): `probes/m5wp1/drive-link.sh wifi <out>` binds the listener to the Mac's LAN address only and runs {`ACCESS_LOCAL_NETWORK` granted, revoked} × {StrongBox, TEE}, 5 connects each. The **granted** cells run first as the positive control. The driver reads a revoked cell's failure as a block only if the granted control passed in the same run. Each cell writes `PROBE connect leg=wifi perm=… ks=… ok=… tcp_ms=… tls_ms=… reason=…` lines. `ks=` is the hardware the key actually got (`KeyInfo.securityLevel`), not what was asked for.
+  - CLI (state-changing, the probe app's own grant and Keystore): `probes/m5wp1/drive-link.sh wifi <out>` binds the listener to the Mac's LAN address only and runs {`ACCESS_LOCAL_NETWORK` granted, revoked} × {StrongBox, TEE}, 5 connects each. The **granted** cells run first as the positive control. The driver reads a revoked cell's failure as a block only if the granted control passed in the same run. Each cell writes `PROBE connect leg=wifi perm=… ks=… ok=… phase=… tcp_ms=… tls_ms=… rtt_ms=… err=… errno=…` lines (the failure reason is `phase`/`err`/`errno`; wording aligned to the build at P1 verify-human). `ks=` is the hardware the key actually got (`KeyInfo.securityLevel`), not what was asked for.
   - CLI: `grep -E '([0-9]{1,3}\.){3}[0-9]{1,3}|[0-9a-f]{64}'` over the run's `Companion` logcat lines and `probe.log` finds nothing (no address, no fingerprint).
   - CLI: during the run, `ps`/`lsof -nP -iTCP -sTCP:LISTEN` shows the listener on one named address, never `*:`.
   **Alignment questions:**
@@ -49,12 +49,28 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - denied × StrongBox and denied × TEE: 0/5, every attempt `phase=tcp err=timeout` (5 s), no errno. That's the documented symptom, confirmed against a positive control in the same run.
   - Keys: StrongBox gen 126 ms, a signature 37 ms (median of 9); TEE gen 15 ms, a signature 3 ms. Both report the level asked for.
   - The listener was on one address (`LISTEN one-address`); hygiene grep clean over probe.log, logcat, the listener log and the summary.
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint incl. `ktlintProbeSourceSetCheck`, lintDebug, unit tests, assembleDebug; merged-manifest guard "checked 8 requested permission(s) for com.claudesk.companion.debug / OK"; input-safety pins OK, 17 s)
+    — evidence: `./gradlew assembleRelease lintProbe` → exit 0 (the probe variant lints clean under warnings-as-errors)
+    — evidence: release APK: `aapt2 dump xmltree` has 0 `LinkProbeActivity`, `dump permissions` has 0 `INTERNET`; `check-manifest-permissions.sh <release apk>` → OK (8 permissions); `check-release-signing.sh` → OK
+    — evidence: `scripts/check-manifest-permissions.sh app-probe.apk` → exit 1 as expected: INTERNET, ACCESS_NETWORK_STATE, ACCESS_LOCAL_NETWORK are the only additions (11 permissions)
+    — evidence: `bash probes/m5wp1/test-tls-echo.sh` → "test-tls-echo: PASS" (12 checks); `bash -n drive-link.sh` → ok
+  - [x] verify-self  <!-- status: done 2026-12-18 (subagent) -->
+    - [x] O1 gate — evidence: `./scripts/verify-auto.sh` → exit 0, "verify-auto: OK"; debug APK 8 permissions, no INTERNET/ACCESS_NETWORK_STATE/ACCESS_LOCAL_NETWORK, no LinkProbe class
+    - [x] O2 probe APK — evidence: `assembleProbe` → exit 0; guard on app-probe.apk → exit 1 on exactly INTERNET, ACCESS_NETWORK_STATE, ACCESS_LOCAL_NETWORK (11 permissions); release APK badging/manifest/dex: 0 `LinkProbe`
+    - [x] O3 listener — evidence: `tls-echo.py --bind 0.0.0.0|::|""` → exit 2 each, nothing listening; `test-tls-echo.sh` → PASS (12 checks)
+    - [x] O4 Wi-Fi matrix  <!-- status: done (a cosmetic note on the field name was resolved as a plan-wording fix at verify-human: Assumed) -->
+      — evidence: `drive-link.sh wifi …/verify-self-wifi` → exit 0 in 60 s; granted×StrongBox 5/5 (tcp 10 / tls 13 ms), granted×TEE 5/5 (12 / 17 ms), denied×StrongBox 0/5 and denied×TEE 0/5 (`tcp/timeout`); `ks=` from `KeyInfo.securityLevel`; grant false before = false after (restored). This repeats the build run's result.
+    - [x] O5 hygiene — evidence: the address/fingerprint grep over probe.log, logcat.txt (40 Companion lines) and listener.log → 0/0/0
+    - [x] O6 one address — evidence: `lsof` during the run: 1 listening socket, not a wildcard, the Mac's en0 address; listen-check.txt "LISTEN one-address"; no listener left after
+  - [x] verify-human  <!-- status: done 2026-12-18 --> — zero admissible leaves (F11)
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    Test scope: full — suite not long (runtimes.md: verify-auto 17s + test-check-probes 257s = 274s < 300s)
+    — new: `probes/m5wp1/test-drive-link.sh` (stub adb + ipconfig, the real listener on 127.0.0.1): normal run, the positive control (no denied cell without it), grant restored both ways, locked phone refused, hygiene exit 6. 15/15. It caught one driver bug (triage above), fixed.
+    — wired `test-tls-echo.sh` and `test-drive-link.sh` into `probes/test-check-probes.sh` (and its scratch copy excludes `m5wp1/run-*/`)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → "verify-auto: OK"; `bash probes/test-check-probes.sh` → exit 0, "87 passed, 0 failed" (274 s)
 
-- [ ] Phase 2: zh-CN on the on-device recognizer  <!-- status: NOT-STARTED; depends on Phase 1 (gate only) -->
+- [ ] Phase 2: zh-CN on the on-device recognizer  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0.
   - CLI: `LANG_TAG=zh-CN bash probes/m4wp2/run-probe.sh caps` writes a `PROBE caps lang=zh-CN ondevice=installed|pending|supported|online-only|unsupported` line. The en-US default is unchanged (`run-probe.sh caps` with no `LANG_TAG` still writes `lang=en-US`, and `test-run-probe.sh` passes).
@@ -122,11 +138,17 @@ The output is a `probes.md` §M5 WP1 entry with a go / workaround / no-go verdic
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-auto
-- **Active scope:** Phase 1 verify-auto
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (`SpeechProbe` `lang` extra + `download`)
 - **Blocked:** Phase 4 waits on the operator installing Tailscale on the Pixel (checked 2026-12-18: not installed)
-- **Unvisited:** Phase 2, Phase 3, Phase 4, Phase 5
+- **Unvisited:** Phase 3, Phase 4, Phase 5
 - **Open discoveries:** none
+
+## Test Triage — test-drive-link.sh "no denied cell run without a control"
+Classification: code regression in the new driver (the test is correct): `drive-link.sh` checked the positive control *after* running a denied cell, so with a failed control it still ran one denied cell before aborting.
+Confidence: high
+Evidence: the abort check sat after the cell's `probe_cmd`/`wait_line` in the cell loop; the stub run logged one `…-wifi-denied-strongbox` intent.
+Action: moved the check before the cell runs; re-ran the self-test.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

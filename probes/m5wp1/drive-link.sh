@@ -153,6 +153,10 @@ pin="$(cat "$out/server/server.sha256")"
 control_ok=0
 for cell in $CELLS; do
   p="${cell%%:*}"; ks="${cell##*:}"
+  if [[ "$p" == denied && $control_ok -eq 0 ]]; then
+    echo "ABORT: no granted cell connected, so a denied cell's failure can't be read as a block" >&2
+    break
+  fi
   if [[ "$p" == granted ]]; then ash pm grant "$pkg" "$perm"; else ash pm revoke "$pkg" "$perm"; fi
   run="$base-$mode-$p-$ks"
   probe_cmd "$run" --es probe connect --es ks "$ks" --es host "$addr" --ei port "$port" --es pin "$pin" \
@@ -162,10 +166,6 @@ for cell in $CELLS; do
   okc="$(sed -nE 's/.*ok_count=([0-9]+).*/\1/p' <<<"$done_line")"
   echo "cell $mode $p $ks: ok $okc/$N"
   [[ "$p" == granted && "${okc:-0}" -gt 0 ]] && control_ok=1
-  if [[ "$p" == denied && $control_ok -eq 0 ]]; then
-    echo "ABORT: no granted cell connected, so a denied cell's failure can't be read as a block" >&2
-    break
-  fi
 done
 
 # --- save + hygiene ---

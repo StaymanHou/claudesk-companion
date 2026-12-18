@@ -6,9 +6,10 @@ updated: 2026-12-18
 # Runtime Registry
 
 ## ./scripts/verify-auto.sh
-- **Last:** 2s (2026-12-18), warm, no Kotlin change (M5 WP2 close). **Timeout kept at the cold figure** (53s cold, 2026-12-09: the first product build on this host). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
+- **Last:** 17s (2026-12-18), warm, new probe source set (M5 WP1 P1). **Timeout kept at the cold figure** (53s cold, 2026-12-09: the first product build on this host). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
 - **Use timeout:** 140000
 - **History:**
+  - 17s — 2026-12-18
   - 2s — 2026-12-18 (warm; timeout kept at the cold figure)
   - 4s — 2026-12-16 (warm, M4 WP4 Phase 2 codify, 706 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 2 codify, 656 tests)
@@ -29,9 +30,10 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 257s (2026-12-18), all guard self-tests (85), M5 WP2 close (a first run took 260s with 1 failure, fixed).
-- **Use timeout:** 446000
+- **Last:** 274s (2026-12-18), all guard self-tests (87), M5 WP1 Phase 1 codify (+ test-tls-echo, test-drive-link).
+- **Use timeout:** 471000
 - **History:**
+  - 274s — 2026-12-18 (M5 WP1 P1 codify, 87 cases)
   - 257s — 2026-12-18
   - 252s — 2026-12-18
   - over 300s — 2026-12-18 (chained with `check-probes.sh` under a 300 s Bash timeout, below this entry's own; backgrounded, unmeasured)
