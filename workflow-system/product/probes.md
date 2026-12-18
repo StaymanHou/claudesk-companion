@@ -674,16 +674,19 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 - **Companion:** a **+** tile after Workspace 9 opens Claudesk's project picker (⌘⇧N); the project is still chosen on the Mac (WP8).
 - **Dictate:** the key is blue while listening, amber while the last words type, and green while a send waits; red only marks untyped words. A **swipe up while dictating stops and sends** once the last words have typed (a tap still only stops, and a tap while it's green cancels the send). Dictated text arrives punctuated (WP9).
 
-**Day report:** pending.
+**Day report:** not yet. The operator chose to close WP6 before the day (2026-12-18: "just do it then"), so the day is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT. Real use so far:
+- **2026-12-17, the first release run** (b43c124): agent keys, a first Dictate (mic dialog once, then 2 segments typed in full, 0 fixups), a refused swipe while dictating (as designed then), stop, Send. Its feedback became WBS WP7–WP9.
+- **2026-12-18, the WP9 sitting** (debug app, the operator's own dictation, live over HID): 3 segments typed in full with punctuation (1, 2 and 3 marks), then a swipe up mid-speech: the last segment typed, then ⌘↵ went out. The operator: "works as meant", punctuation "good enough, keep it".
 
-**Usage counts (used / never touched):** pending (from the operator's Copy; the capture's `companion key=` counts as a cross-check).
+**Usage counts (used / never touched):** pending the day (the release app's Usage Copy; the capture `probes/m4wp6/run-2026-12-18/companion.log` as a cross-check).
 
-**Missed list:** pending.
+**Missed list:** from the first run: Gboard's mic in Keyboard & mouse, a New workspace key, punctuation, the Dictate state colour, and stop-and-send in one swipe. All five were built in WP7–WP9. Arrow-key picking in Claudesk's project picker waits for M5. The rest is pending the day.
 
-**Dictation notes:** pending.
+**Dictation notes:** on-device recognizer, now with formatting (punctuation). No mishearings reported yet.
 
 **Verdicts:**
 - **Release build installed and live:** go.
-- **The working day:** pending the operator's report.
+- **The first release run's findings (WP7–WP9):** go. Built, verified on the phone, and approved by the operator.
+- **The working day:** **not yet run.** The operator closed WP6 before it (2026-12-18).
 
-**M4 verdict:** pending the operator's decision at WP6's verify-human: **go, provisional** if WP6 closes before the day, carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.
+**M4 verdict: go, provisional** (operator, 2026-12-18). Every M4 deliverable is built, verified on the device and installed in the release app (774ee2c). The exit criterion that needs a real day of use is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT and closes on the operator's report, as M2's and M3's verdicts did. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.

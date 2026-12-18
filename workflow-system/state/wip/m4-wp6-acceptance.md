@@ -60,7 +60,7 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - [x] R1.4 The UI has the WP7–WP9 build: a fresh dump shows `Companion`, `Keyboard & mouse`, `Dictate` with `resource-id="dictate:idle"` (WP9's tone tag), and "Connected to the Mac". `check-ui-safe-area.sh com.claudesk.companion "Dictate"` → OK.
   - [x] R1.5 The passive capture restarted: `adb logcat -v threadtime -v uid -s 'Companion:*'` → `probes/m4wp6/run-2026-12-18/companion.log` (background; `git check-ignore` → `.gitignore:10`). The 2026-12-17 capture died with the Mac restart overnight.
 
-- [ ] Phase 2: The dogfood day, the acceptance record and M5's button-set findings  <!-- status: in-progress -->
+- [x] Phase 2: The dogfood day, the acceptance record and M5's button-set findings
   **Observable outcomes:**
   - CLI: the chat (and `probes.md`) carries the day's instructions (6.2): open the release app ("Claudesk Companion", not "Companion DEBUG") → Companion → first Dictate tap → allow the mic → work the day; afterwards ⋯ → Usage → **Copy** and paste it, plus what was missed or awkward, any moment a keyboard or headset was needed, and notable mishearings.
   - CLI: `workflow-system/product/probes.md` has a `## M4 acceptance (WP6, <date>)` section with: the release build facts from Phase 1; the day (yes/no, with the moments a keyboard or headset was needed); the usage counts split into used and never touched (from the operator's Copy, or from the capture's `companion key=` counts, labelled with its source); the missed list; dictation notes (recognizer, mishearings proposed for `VocabularyFixups`, counts from the capture's `dictation:` / `text:` lines); and the verdict (go, or go provisional with a backlog item). `bash probes/check-probes.sh` exits 0 (hygiene) and `bash probes/test-check-probes.sh` exits 0.
@@ -73,9 +73,9 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
   - The M5 button-set item as drafted from your report: are the "earned a place" and "missed" lists right?
   - (decision) If the day hasn't happened when Phase 2 is otherwise ready: close WP6 now as **go, provisional**, with a backlog item carrying the day's verdict (as M2 and M3 did)? Recommended: yes.
   - [x] P2.1 Post the day's instructions in chat and put them in `probes.md` §M4 acceptance with the Phase 1 release facts — section appended (release facts, capture, the day's 4 steps, pending slots, verdict pointer); `bash probes/check-probes.sh` OK; instructions go in chat with verify-human
-  - [ ] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings (as a list; adding them to `VocabularyFixups` is a separate task unless trivial and the operator asks)  <!-- status: BLOCKED: depends on the operator's dogfood day (P2.verify-human); the provisional path hands it to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT -->
+  - [x] P2.2 Record the operator's report + the usage counts + the capture's counts; propose fixups from mishearings — **handed to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT** (operator, 2026-12-18: close before the day). Real use so far recorded in `probes.md` §M4 acceptance (the first release run, the WP9 sitting).
   - [x] P2.3 Write the M5 button-set backlog item (6.4) — SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS, seeded (key set, scroll items, the four candidates); the used/never-touched/missed lists are pending the day
-  - [ ] P2.4 The verdict line (go / go provisional + the backlog item); stop the passive capture  <!-- status: in-progress: provisional path drafted (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT; probes.md verdict pointer), awaiting the operator's (decision) at verify-human; the capture keeps running for the day -->
+  - [x] P2.4 The verdict line: **M4: go, provisional** in `probes.md` §M4 acceptance, carried by SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT (refreshed: build 774ee2c, the 2026-12-18 capture path). The capture (`run-2026-12-18`) is left running for the day; the backlog item says to stop it when done.
   - [x] verify-auto — evidence (docs only: probes.md, backlog.md, this WIP):
     - `bash probes/check-probes.sh` → exit 0, "checked 9 runtime names against probes.md + probes/ OK" (hygiene)
     - `grep -c '^## M4 acceptance' probes.md` → 1; the two new SURFACE headings → 2 (unique)
@@ -90,23 +90,24 @@ M4's exit criterion is one real working (or conference) day driving Claudesk fro
     - [x] align: first Dictate on release — evidence: `dumpsys package` → RECORD_AUDIO granted=false, so the first tap shows the dialog
     - [x] align: M5 item as drafted — evidence: backlog.md SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS ("Known so far" / "Pending from the day")
     - [x] align: (decision) close as go, provisional — evidence: backlog.md SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT + probes.md verdict line
-  - [ ] verify-human  <!-- status: in-progress -->
-    - [ ] P2.verify-human.1 The working day from the release app (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: in-progress: first release run seen, the day not yet reported -->
+  - [x] verify-human  <!-- status: done 2026-12-18 (operator decided: go, provisional; the day carried by the backlog) -->
+    - [x] P2.verify-human.1 The working day from the release app — **carried to SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT** (operator, 2026-12-18). Was: (first Dictate → mic dialog once; prompts by dictation; Usage → Copy + missed/awkward/keyboard-or-headset moments/mishearings) (kind a + d; also feeds the capture-counts leaf)  <!-- status: in-progress: first release run seen, the day not yet reported -->
       - 2026-12-17 17:42–17:43, the first real use of the release app (capture, release uid 10395): agent2, agent1; Dictate's first tap → mic dialog (`dictate not-sent`), `mic permission granted` → listening at once (on-device); 2 segments, 28 + 24 keys, each `HID text: sent N/N`, 0 fixups; a swipe-to-send while dictating `refused` (as designed); stop; then `send`. The operator's next message reached this workspace as a labelled dictated block whose two segments match the counts (27 + 1 joining space, 24). Not yet the working day.
       - 2026-12-17 operator feedback after first use (dictated): "Otherwise feels like it's all good." Three findings:
         1. **Keyboard & mouse mode:** switch Gboard off the visible-password field so its built-in voice typing (mic key) is enabled; "since now we have the unlock feature" a password-style field isn't needed. (That variation was chosen at M2 WP2 to stop auto-correct, not for passwords: probes.md §M2 WP2, config B brought auto-correct, no number row, glide + emoji back.)
         2. **New workspace key (⌘⇧N)** wanted now; arrow-key selection in Claudesk's project picker can wait for M5 so Claudesk isn't changed for this alone.
         3. **Punctuation:** dictation gives none; period and comma wanted. (`AndroidRecognizer` sets no `EXTRA_ENABLE_FORMATTING`; WP2 never probed it.)
-    - [ ] P2.verify-human.2 The M5 button-set item as drafted: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: in-progress: partly answered 2026-12-17: New workspace wanted now (→ WBS WP8); arrow-key picking in Claudesk's picker → M5 (backlog item updated); the rest waits for the day -->
-    - [ ] P2.verify-human.3 (decision) Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: decided 2026-12-17: **hold open** (operator); and build the findings first: "before M4 closes, replan the wbs" → WBS WP7 (plain text field, 'Plain text now'), WP8 (New workspace), WP9 (Dictate colour, swipe up stops and sends, punctuation); WP6 re-runs 6.1 on their release build -->
+    - [x] P2.verify-human.2 The M5 button-set item as drafted — answered as far as possible before the day (WP7–WP9 built from the first run; the used/missed lists carried by the backlog item). Was:: the four candidates and the "keep used / drop never-touched" rule right? (kind a)  <!-- status: in-progress: partly answered 2026-12-17: New workspace wanted now (→ WBS WP8); arrow-key picking in Claudesk's picker → M5 (backlog item updated); the rest waits for the day -->
+    - [x] P2.verify-human.3 (decision) — **2026-12-18, operator: close now as go, provisional** ("just do it then", after the release build of WP7–WP9 was installed), replacing 2026-12-17's "hold open". Was: Close WP6 now as go, provisional (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT carries the day), or hold WP6 open until the day (kind c)  <!-- status: decided 2026-12-17: **hold open** (operator); and build the findings first: "before M4 closes, replan the wbs" → WBS WP7 (plain text field, 'Plain text now'), WP8 (New workspace), WP9 (Dictate colour, swipe up stops and sends, punctuation); WP6 re-runs 6.1 on their release build -->
       - 2026-12-17 (operator, a 4th finding): colour-code the Dictate key by state, and let a swipe up while dictating stop and send (tap still stops only) → WBS WP9
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] verify-codify  <!-- status: done 2026-12-18 -->
+    — no new tests: WP6 changed no product code (only `probes.md`, backlog, this WIP, `.gitignore`). The record's hygiene is checked by `bash probes/check-probes.sh` → OK (2 s). Test scope: full — last phase; the gate last ran on the identical code (WP9 codify 500e3eb, `./scripts/verify-auto.sh` 828/0), with no app change since.
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-human (the dogfood day)
-- **Active scope:** P2.verify-human.1 (the day on the release build of the WP7–WP9 code); P2.2/P2.4 after it
-- **Blocked:** P2.2, P2.4 depend on the operator's day; P2.verify-human.3 (hold vs provisional) stands as "hold open" until the operator says otherwise
-- **Unvisited:** Phase 2 verify-human (the day) → P2.2, P2.4 → verify-codify → ship → review-quality → finalize; then `/product-finalize` closes M4
+- **Path:** Feature > ship
+- **Active scope:** ship (all phases complete; M4: go, provisional)
+- **Blocked:** none
+- **Unvisited:** ship → review-quality → finalize → `/product-finalize` (M4 cycle close)
 - **Open discoveries:** none
 
 ## Discoveries

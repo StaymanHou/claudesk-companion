@@ -280,12 +280,12 @@
 - **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
 - **Target level:** product:wbs (M4 acceptance; read at M5 planning)
 - **Type:** gap
-- **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build (b43c124) is installed and live (`probes.md` §M4 acceptance), so M4 is **go, provisional** until the operator reports the day.
+- **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build is installed and live: b43c124 on 2026-12-17, then **774ee2c (WP7–WP9) on 2026-12-18** (`probes.md` §M4 acceptance). M4 is **go, provisional** (operator, 2026-12-18: closed before the day) until the operator reports the day.
 - **What to collect when the day happens:**
   - the Usage view's **Copy** (⋯ → Usage → Copy: one `name count` line per key, zeros included);
   - what was missed or awkward, and any moment a keyboard or headset was needed;
   - notable mishearings, for `VocabularyFixups`;
-  - optionally, the passive capture's counts if it was still streaming: `probes/m4wp6/run-2026-12-17/companion.log` (gitignored; `grep -c 'companion key='`, `dictation:` / `text: N keys` lines; key names and counts only, never dictated text).
+  - optionally, the passive capture's counts if it was still streaming: `probes/m4wp6/run-2026-12-18/companion.log` (gitignored, started 11:12 on 2026-12-18; the 2026-12-17 one died with the Mac's restart). Use `grep -c 'companion key='` and the `dictation:` / `text: N keys` lines: key names and counts only, never dictated text.
 - **Suggested action:** record the report in `probes.md` §M4 acceptance (day, used / never touched, missed, dictation notes) and set the verdict to go, final (or name the fix). Feed the button-set part into SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS. Stop the capture when done if it's still running.
 - **Priority:** medium
 - **Status:** pending
@@ -300,7 +300,8 @@
   - **Scrolling** was built and turned off (SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): M5's listener can scroll a panel with no pointer.
   - **Candidates to check against the day:** Stage (⇧⌘↵), hold-to-talk on Dictate, an Approve key. (New workspace ⌘⇧N moved into M4 as WBS WP8: the operator asked for it after the first release run, 2026-12-17.)
   - **For M5 from the first release run (operator, 2026-12-17):** after New workspace opens Claudesk's project picker, **pick the project with the phone's ↑/↓ keys and ⏎**. That needs a Claudesk change, so it waits for M5's `feature-request` rather than changing Claudesk for this alone.
-  - **Pending from the day:** used / never touched (from the Usage Copy), the missed list.
+  - **Built in M4 after the first run (WP7–WP9):** Gboard's mic in Keyboard & mouse, the New workspace + tile, the Dictate key's colour by state, swipe-while-dictating = stop + send, punctuation. Check on the day that each earns its place.
+  - **Pending from the day:** used / never touched (from the Usage Copy; `dictateSend` is new since WP9), the missed list.
 - **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
 - **Priority:** medium
 - **Status:** pending
