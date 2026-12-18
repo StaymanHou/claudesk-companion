@@ -98,7 +98,7 @@ updated: 2026-12-18
 
 ---
 
-### WP3: A stand-in Claudesk listener (`probes/m5wp3/fake-claudesk`) ✅ SHIPPED 2026-12-18 (phases fc1f2c4 / 7abcec7; `probes/m5wp3/fake-claudesk.py`, self-test 92 cases)
+### WP3: A stand-in Claudesk listener (`probes/m5wp3/fake-claudesk`) ✅ SHIPPED 2026-12-18 (commit 5ea05db; `probes/m5wp3/fake-claudesk.py`, self-test 92 cases; review findings: backlog "Code-quality findings — m5-wp3-fake-claudesk")
 **Milestone:** 5
 **Dependencies:** WP1 (its TLS server and certificate handling carry over)
 **Size:** S
@@ -106,7 +106,7 @@ updated: 2026-12-18
 **Tasks:**
 - [x] 3.0 First, the WP1 review's driver robustness pass, so the stand-in doesn't copy its flaws (backlog "Code-quality findings — m5-wp1-link-probe": the `MOBILE_DATA=off` restore when the state is unknown (MAJOR), a log filter by run id, non-vacuous hygiene checks plus IPv6/`.local`, per-store control, `with makefile` in `tls-echo.py`).
 - [x] 3.1 The server: pinned mutual TLS (TLS 1.3 only, client certificate mandatory, ECDSA P-256), `hello` with `identity` (`dev`/`prod`) and an optional `lan`, scripted `workspaces`/`status`/`focus` timelines from a fixture file (open, reorder, rename, close, a verify-human overlay as `awaiting_input`, Claudesk not in front, an `agy` workspace with `commands: []`, a Restore that comes and goes), per-launch `ws-N` ids that change on a simulated Claudesk restart, and a log of every request with its `req_id`, `ok` and error `code`. `deliver_text` logs a byte length only, never the text. It enforces the adopted limits (`keys` ≤ 64 entries, tokens ≤ 8 characters, `deliver_text` ≤ 16 KiB of bytes → `too_large`; `scroll` clamped ±500; a command absent from `commands` → `surface_absent`), answers errors as `{code, message}`, and takes `unpair {}` (answered, then the connection closes and the stand-in's key is replaced).
-- [x] 3.2 Pairing mode: it prints a QR code (terminal + PNG) with the adopted URI (`claudesk-companion://pair?v=1&ts=…&lan=…&fp=…&code=…`), takes `pair {code, phone_label}` as the only message, within 10 s of the handshake, and confirms by a keypress (the stand-in for Claudesk's Confirm click), or auto-confirms with `--auto-confirm` for agent runs. Any attempt spends the code; a wrong one closes the connection. After `result {ok: true}` the same connection carries on with `hello` + `workspaces` + `focus`.
+- [x] 3.2 Pairing mode: it prints a QR code (terminal + PNG) with the adopted URI (`claudesk-companion://pair?v=1&ts=…&lan=…&fp=…&code=…`), takes `pair {code, phone_label}` as the only message, within 10 s of the handshake, and confirms by a keypress (the stand-in for Claudesk's Confirm click), or confirms by itself with `--confirm yes` for agent runs. Any attempt spends the code; a wrong one closes the connection. After `result {ok: true}` the same connection carries on with `hello` + `workspaces` + `focus`.
 - [x] 3.3 Fault modes: drop the connection mid-stream, never answer a `ping`, send a protocol-version mismatch, reject a request with `ok: false` and a chosen error `code`, and a rotated key (the phone's stored `fp` no longer matches → its "Pair again" path).
 - [x] 3.4 It binds to one address given on the command line (tailnet, or the LAN address while at home) and refuses `0.0.0.0`. A self-test (`test-fake-claudesk.sh`) asserts that, plus the handshake refusal without a client certificate.
 
@@ -142,7 +142,7 @@ updated: 2026-12-18
 - [ ] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent (within Claudesk's 10 s) → awaiting Confirm → paired (pins stored, **the same connection carries on as the link**: no reconnect) / declined (`pairing_declined`: the code is spent, "click New code in Claudesk and scan again") / not in pairing mode / expired / cancelled. Each end state has its message. Unit-tested.
 - [ ] 5.2 Google code scanner (`play-services-code-scanner` 16.1.0 as WP1 pinned it, moved from the probe build into `implementation`) behind a `QrScanner` port, so tests use a fake. A missing module shows "Getting the scanner ready…" while `ModuleInstallClient.installModules` runs (WP1: already on this Pixel, so the first download is unmeasured). Its `datatransport` telemetry is accepted (operator, WP1). Log the payload's length only.
 - [ ] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", plus "(dev build)" when `hello.identity` is `dev`; no names or addresses on screen), "Pair again" when the stored pin no longer matches, and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`), sends `unpair {}` if the link is up, and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog. **No Pair Phone (⌘⇧M) key** (operator, 2026-12-18: pairing is one-time).
-- [ ] 5.4 Verify-self with the stand-in's `--auto-confirm` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
+- [ ] 5.4 Verify-self with the stand-in's `--confirm yes` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
 
 ---
 

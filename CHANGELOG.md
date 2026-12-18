@@ -19,6 +19,17 @@
 - **Milestone:** WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition
 - **Backlog resolved:** SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH (partly) — Mandarin recognition on the phone is confirmed as `cmn-Hans-CN` at 5.8 % CER; the language switch and link delivery remain for M5 WP8.
 - **Task closed:** Claudesk's reply to the companion-link request (its milestone M21: protocol v1 adopted with 11 changes, no Bonjour) is folded into M5's arch, WBS and CLAUDE.md, with the Wi-Fi address now reported by Claudesk in `hello.lan` and request ordering confirmed, both settled by a direct message to the Claudesk session.
+- **Feature shipped:** M5 WP3 stand-in Claudesk: `probes/m5wp3/fake-claudesk.py` speaks the companion link's protocol v1 as Claudesk adopted it and pairs the way Claudesk will, so the phone side of WP4–WP8 can be verified with no Claudesk build and no Mac input.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-MOBILE-DATA-RESTORE-ASYMMETRIC — drive-link.sh's MOBILE_DATA=off now turns mobile data back on unless it was exactly off before.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DRIVER-LOG-FILTER-MAC-CLOCK — drive-link.sh keeps a run's probe.log lines by run id, so a phone clock behind the Mac's loses nothing.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DRIVER-HYGIENE-VACUOUS-PASS — the driver's log checks now fail on a missing or empty log and require exactly one single-address listener.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DRIVER-HYGIENE-REGEX-NARROW — the shared lib-link-hygiene.sh catches IPv6 literals and .local names as well as IPv4 and fingerprints.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DRIVER-CONTROL-NOT-PER-STORE — the positive control is per key store, so a denied cell runs only after its own store's granted cell connected.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DRIVER-FRONT-PIPES-INTO-HEAD — front() in drive-link.sh and run-probe.sh uses grep -m1 instead of piping into head.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-TLS-ECHO-MAKEFILE-NOT-CLOSED — tls-echo.py closes each connection's makefile, leaving no fd behind.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-M5WP1-PIN-BONJOUR-UNTESTED — the m5wp1-p5 pin's 'Bonjour first' check now has a mutation case in test-check-probes.sh.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-WBS-STALE-AUTO-CONFIRM-FLAG — WBS 3.2 and 5.4 name the stand-in's shipped --confirm yes flag.
+- **Milestone:** WP3: A stand-in Claudesk listener (`probes/m5wp3/fake-claudesk`)
 
 ## 2026-12-17
 

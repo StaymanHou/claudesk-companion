@@ -717,51 +717,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m5-wp1-link-probe — 2026-12-18
 
-## SURFACE-2026-12-18-QUALITY-MOBILE-DATA-RESTORE-ASYMMETRIC
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MAJOR
-- **Location:** probes/m5wp1/drive-link.sh:180-189 (`MOBILE_DATA=off`)
-- **Summary:** Mobile data is turned off unconditionally, but restored only when the saved `settings get global mobile_data` was exactly `1`; an empty/`null` reading (per-SIM setting, failed adb shell) leaves the phone's mobile data off after the run.
-- **Why it matters:** a phone-wide setting the driver promises to restore; the pattern will be copied into the WP3/WP4 drivers.
-- **Suggested action:** refuse `MOBILE_DATA=off` unless the saved state is `0` or `1`, or restore to on when unknown; add the case to `test-drive-link.sh` (`STUB_DATA=`).
-- **Priority:** medium
-
-## SURFACE-2026-12-18-QUALITY-DRIVER-LOG-FILTER-MAC-CLOCK
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/drive-link.sh:196,267
-- **Summary:** The saved probe.log (and so summary.txt and the hygiene scan) is filtered by the Mac's clock against phone-clock timestamps; a phone clock behind the Mac's drops the run's first lines silently.
-- **Why it matters:** CLAUDE.md says mark logs by the phone's clock; every line already carries `run=$base-…`.
-- **Suggested action:** filter on the run-id prefix instead of the timestamp.
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-DRIVER-HYGIENE-VACUOUS-PASS
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/drive-link.sh:218,293-297
-- **Summary:** An empty listen-check.txt counts as clean (no 'wildcard' line), and `grep` on a missing log returns 2, also treated as clean.
-- **Why it matters:** an absence check that passes vacuously (CLAUDE.md warns about this).
-- **Suggested action:** require exactly one `LISTEN one-address` line; treat a missing file as a failure.
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-DRIVER-HYGIENE-REGEX-NARROW
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/drive-link.sh:295
-- **Summary:** The address/fingerprint backstop catches only dotted IPv4 and 64-hex, not IPv6 literals (`fe80::…`) or `.local` names.
-- **Why it matters:** the M5 rule is 'no addresses'; the regex will be copied into WP3/WP4.
-- **Suggested action:** extend to IPv6 and `.local` (and reuse one shared helper).
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-DRIVER-CONTROL-NOT-PER-STORE
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/drive-link.sh:242,263
-- **Summary:** `control_ok` is run-global, so a granted StrongBox pass also counts as the control for denied TEE even if granted TEE failed.
-- **Why it matters:** a denied failure on the other key store could be misread as a permission block (didn't happen: both granted cells always passed).
-- **Suggested action:** track the control per key store.
-- **Priority:** low
-
 ## SURFACE-2026-12-18-QUALITY-LINKPROBE-ONCREATE-REPLAYS-INTENT
 - **Source:** feature:review-quality (ship ee2f77c)
 - **Severity:** MINOR
@@ -769,33 +724,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `onCreate` runs `handle(intent)` without checking `savedInstanceState`; a configuration change would replay the last command (a repeated `key` regenerates the pinned key) and leak the old LinkProbe/executor.
 - **Why it matters:** confusing connect failures after a rotation mid-run.
 - **Suggested action:** skip `handle` when `savedInstanceState != null`; hold the probe in a process-wide object. (Probe code, removed at WP4: carry the lesson into WP4's LinkHub instead.)
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-DRIVER-FRONT-PIPES-INTO-HEAD
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/drive-link.sh:55 (`front()`, copied from m4wp2/run-probe.sh)
-- **Summary:** Pipes into `head -1` under pipefail, which CLAUDE.md's shell bullet forbids; harmless here (captured, `|| true`).
-- **Why it matters:** copying a forbidden pattern spreads it.
-- **Suggested action:** `grep -m1 -oE` instead, in both drivers.
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-TLS-ECHO-MAKEFILE-NOT-CLOSED
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/m5wp1/tls-echo.py:125-129
-- **Summary:** The `makefile("rwb")` object isn't closed, so the socket's fd lingers until the next connection.
-- **Why it matters:** a one-connection fd leak in a listener WP3's stand-in will copy.
-- **Suggested action:** `with s.makefile("rwb") as f:`.
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-M5WP1-PIN-BONJOUR-UNTESTED
-- **Source:** feature:review-quality (ship ee2f77c)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:323 (m5wp1-p5)
-- **Summary:** The 'Bonjour first' wording check has no negative case in test-check-probes.sh.
-- **Why it matters:** one pin never shown to fail.
-- **Suggested action:** add a mutation case.
 - **Priority:** low
 
 ## SURFACE-2026-12-18-QUALITY-GATE-SKIPS-PROBE-VARIANT
@@ -826,15 +754,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Why it matters:** "hello first" is a protocol rule the phone may rely on; a phone reconnecting during a running fixture (WP6's live-tile checks) would flake in a way that looks phone-side.
 - **Suggested action:** Hold `conn.wlock` across the add + the session sends (or add under `world.lock` together with building the snapshot); simply moving the add after the sends would lose updates.
 - **Priority:** medium
-
-## SURFACE-2026-12-18-QUALITY-WBS-STALE-AUTO-CONFIRM-FLAG
-- **Source:** feature:review-quality (ship 5ea05db)
-- **Severity:** MINOR
-- **Location:** workflow-system/product/wbs.md:109, 145
-- **Summary:** WBS 3.2 and the open 5.4 say `--auto-confirm`; the shipped flag is `--confirm yes|no|stdin`.
-- **Why it matters:** WP5's verify-self following the WBS text would fail with 'unrecognized arguments'.
-- **Suggested action:** Replace `--auto-confirm` with `--confirm yes` in both lines.
-- **Priority:** low
 
 ## SURFACE-2026-12-18-QUALITY-LINK-CLIENT-RECONNECT-SHARES-READER-STATE
 - **Source:** feature:review-quality (ship 5ea05db)

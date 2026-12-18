@@ -312,17 +312,26 @@
 - **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
 
 ## Code-quality findings — m5-wp1-link-probe (2026-12-18)
-- **Pointer:** 10 open findings from the M5 WP1 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp1-link-probe — 2026-12-18`.
-  - 1 MAJOR: `drive-link.sh MOBILE_DATA=off` restores mobile data only when the saved state was exactly `1`.
-  - 9 MINOR: the log filter uses the Mac's clock, not the run id; the hygiene checks pass vacuously on empty/missing files; the address regex misses IPv6/`.local`; the positive control isn't per key store; `LinkProbeActivity` replays its intent on recreate; `front()` pipes into `head`; `tls-echo.py` doesn't close its `makefile`; the m5wp1-p5 'Bonjour first' pin is untested; the gate doesn't build or lint the probe variant.
-- **Priority:** medium (the MAJOR), low (the rest)
+- **Pointer:** 2 open findings from the M5 WP1 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp1-link-probe — 2026-12-18`. (The driver/listener pass and the Bonjour-pin case were resolved by M5 WP3's Phase 1, 2026-12-18.)
+  - 2 MINOR: `LinkProbeActivity` replays its intent on recreate; the gate doesn't build or lint the probe variant.
+- **Priority:** low
 - **Status:** pending
-- **Pickup shape:** one `drive-link.sh`/`tls-echo.py` robustness pass **before WP3 copies them** into the stand-in (restore-on-unknown, run-id log filter, non-vacuous hygiene with IPv6/`.local`, per-store control, `grep -m1`, `with makefile`) + one test-check-probes case. The two probe-app items die with the probe build type at WP4 (carry the recreate lesson into `LinkHub`).
+- **Pickup shape:** both die with the probe build type at WP4 (carry the recreate lesson into `LinkHub`; nothing to fix in the probe itself).
 
 ## Code-quality findings — m5-wp3-fake-claudesk (2026-12-18)
-- **Pointer:** 8 open findings from the M5 WP3 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp3-fake-claudesk — 2026-12-18`.
+- **Pointer:** 7 open findings from the M5 WP3 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp3-fake-claudesk — 2026-12-18`.
   - 2 MAJOR: `handle()` has no catch-all (a non-hashable `picker` action kills the reader thread and leaves the connection half-open); session start isn't atomic against timeline broadcasts (`workspaces`/`status` can precede `hello`).
-  - 6 MINOR: WBS 3.2/5.4 still say `--auto-confirm`; link-client's `reconnect` shares reader state; main-thread tracebacks still carry the path (`sys.excepthook`); the ctypes self-check may crash rather than refuse on another CPython layout; two test pipes into `head`; `start()` silent when the ready file never appears.
+  - 5 MINOR: link-client's `reconnect` shares reader state; main-thread tracebacks still carry the path (`sys.excepthook`); the ctypes self-check may crash rather than refuse on another CPython layout; two test pipes into `head`; `start()` silent when the ready file never appears. (The stale `--auto-confirm` in WBS 3.2/5.4 was fixed at finalize.)
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
-- **Pickup shape:** one small `fake-claudesk.py` + `link-client.py` + `test-fake-claudesk.sh` robustness pass **before WP4 leans on the stand-in** (catch-all + str guard, atomic session start under `conn.wlock`, `sys.excepthook`, per-connection reader state, `start()` failing loudly, the two `head` pipes), plus the one-word WBS fix; best folded into WP4's plan as its first phase, as WP3 did with WP1's findings.
+- **Pickup shape:** one small `fake-claudesk.py` + `link-client.py` + `test-fake-claudesk.sh` robustness pass **before WP4 leans on the stand-in** (catch-all + str guard, atomic session start under `conn.wlock`, `sys.excepthook`, per-connection reader state, `start()` failing loudly, the two `head` pipes); best folded into WP4's plan as its first phase, as WP3 did with WP1's findings.
+
+## SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP
+- **Source:** feature:finalize (M5 WP3)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** `bash probes/test-check-probes.sh` now takes 401–429 s (96 cases, +~90 s from the stand-in's self-test since M5 WP1); the registry's 1.5× + 60 s rule gives ~700 s, past the Bash tool's 600 s cap, so the timeout is clamped and a slow run will auto-background.
+- **Context:** CLAUDE.md asks for a full run after any product-doc rewording, and every last-phase codify runs it; one more WP's self-test will push a typical run past 10 minutes.
+- **Suggested action:** run the guard self-tests in parallel groups (they use separate temp dirs and random ports), or split the suite into `fast` (pins) and `slow` (servers, stubs) with the slow half run only at codify; measure before and after in `runtimes.md`.
+- **Priority:** medium
+- **Status:** pending

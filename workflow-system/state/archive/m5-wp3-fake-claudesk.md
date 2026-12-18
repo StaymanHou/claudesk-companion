@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP3 — a stand-in Claudesk listener (`probes/m5wp3/fake-claudesk.py`)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-18 (finalize)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -144,8 +144,8 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 - `picker enter` opens a workspace named `picked-N` and makes it center stage.
 
 ## Current Node
-- **Path:** Feature > review-quality (complete)
-- **Active scope:** next: finalize
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none (archived)
 - **Blocked:** none
 - **Unvisited:** none (Phase 3 is the last)
 - **Open discoveries:** none
@@ -153,6 +153,7 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+- [SURFACED-2026-12-18] finalize — the guard suite (`bash probes/test-check-probes.sh`) is at 401–429 s, past the point where 1.5× + 60 s fits the Bash tool's 600 s cap → backlog SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP.
 - [SHORTCUT-2026-12-18] P3.1 — verify-self's runner noted qr.png was written mode 644 while payload.uri (the same code as text) is 600. Extended P3.1's `open_pairing` with `os.chmod(png, 0o600)`; the mode case in test-fake-claudesk.sh now covers both files and fails on the unfixed code (89/90); re-verified by a fresh `feature-verify-self-runner` (2/2 PASS, 90/90 ×2).
 - [NOTE-2026-12-18] Phase 3 build — the accept-any hook first resolved `SSL_CTX_set_verify` with `ctypes.CDLL(None)`, which found the macOS system LibreSSL (`/usr/lib/libssl.48.dylib`, loaded alongside Homebrew's OpenSSL 3): the startup self-check caught it and pairing mode refused to start, as designed. Fixed by taking the loaded libssl image whose `OpenSSL_version(0)` equals `ssl.OPENSSL_VERSION`.
 - [NOTE-2026-12-18] Phase 3 build — a pairing client (`link-client.py --pairing`) doesn't read before `pair`, so a handshake refusal reaches it as `closed reason=TLSV1_ALERT_UNKNOWN_CA (no result)` on that first read, not as `refused`; the self-test asserts that plus the stand-in's own `conn refused` line. Decisions taken from Claudesk §D where the plan was silent: a non-`pair` first message or a silent pairing connection does **not** spend the code (only a `pair` attempt does); a `pair` on an already-paired connection → `not_in_pairing_mode`; one code per run (restart with --pair for a new one, as Claudesk's "New code" click).
@@ -199,3 +200,11 @@ Classification: Obsolete test ordering — the test is still correct, but the co
 Confidence: high
 Evidence: `start()` assigns a fresh port on every start; the failing case is the first `pclient p1` after the new `start p1`.
 Action: move the restart case to after the spent-code case (end of the p1 block), so the spent-code case runs against the pairing-mode server as before; no stand-in code changed.
+
+## Retrospect
+- **What changed in our understanding:** Claudesk's own spec (`../claudesk/.../companion-link.md` §D–§F) answered most of what the reply left open — the `type` envelope, the 64 KiB line limit, a wrong code closing with no `result`, ids resetting to `ws-1` per launch — so reading the sibling repo (read-only) removed a planned operator decision and two guesses. Python's `ssl` can't accept an arbitrary client certificate (no verify callback; `CERT_OPTIONAL` still fails), so pairing mode needed libssl's own hook through `ctypes`, and macOS loads two libssl images (system LibreSSL and Homebrew OpenSSL), so the hook has to pick the one by version.
+- **Assumptions that held:** fixing WP1's driver findings first (3.0) was cheap and caught all 8 by regression cases that fail on the old code; a Python stand-in on 127.0.0.1 could verify the whole protocol surface with no phone and no Mac input; CoreImage covers both QR render and decode with nothing installed.
+- **Assumptions that were wrong:** "every id is new after a restart" (Claudesk resets to `ws-1`, so the faithful test is "a kept id names another workspace"); the test client's first draft dropped messages of other types while waiting and kept the connect timeout on its reader; a pairing client sees a TLS refusal on its first read, not at the handshake; the stand-in leaked a home-dir path through an uncaught thread traceback (verify-self caught it); the confirm was planned as "one keypress" and shipped as a line (operator accepted).
+- **Approach delta:** 3 phases as planned, plus two in-place verify-self fixes (thread hang-up crash, qr.png mode) with fresh-runner re-verification; the restart and request-log outcomes revised at build with reasons; WBS 7.1a (short-reply measurement) added mid-feature at the operator's request; a direct message to the Claudesk session (before the plan) settled `hello.lan` and request order.
+
+**Feature complete:** Requester = operator — closure notice for self-record. M5 WP3 has shipped: `probes/m5wp3/fake-claudesk.py` is a stand-in Claudesk that speaks protocol v1 as Claudesk adopted it and pairs the way Claudesk will, so WP4–WP8 can be verified on the phone with no Claudesk build and no Mac input. See its header for usage; `bash probes/m5wp3/test-fake-claudesk.sh` (92 cases, in the guard suite) shows it working.
