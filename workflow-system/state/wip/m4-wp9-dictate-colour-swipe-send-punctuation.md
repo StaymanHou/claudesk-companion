@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** build (Phase 2 palette fix for P2.verify-human.1)
+**State:** verify-self (Phase 2 palette fix green)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -161,6 +161,8 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     - [x] safe area — evidence: while listening 84 nodes OK; at rest 67 nodes OK (the key showed the not-typed face then, taller than idle, still inside the safe area).
     - [x] P2.3 — evidence: tile corner crops show the hairline inside the rounded corners; dry: Workspace 1 / Workspace new / ⌘Tab disabled while listening, enabled once idle.
     - [x] align: D6 colours — evidence: `…/scratchpad/vs2/tone-{idle,listening,typing,sendarmed}.png`, `crop-nottyped.png`. Runner notes for the operator: the not-typed face survives an app relaunch (the process keeps the dictation, as WP5 designed: shown until the next tap), and with the link down the whole key is dimmed, so its error edge reads grey rather than red.
+    - [x] re-verify after the F12 palette fix (subagent, 2026-12-18) — evidence: tags idle → listening → idle (dry), sendarmed + typing (tapcancel), nottyped (after a drop, dry-run relaunch); samples idle 18/18/20, listening 35/60/102 (blue-dominant), typing 90/65/33, armed 36/72/32; pairs 141/132/84/129/83/62 (closest armed–typing 62, ≥ 60); safe area 83 nodes (listening) and 99 (at rest) OK; crops looked at: red only on the not-typed crop (`…/scratchpad/vs3/crop-*.png`).
+    - [ ] dropsend's log checks lost to the ring buffer  <!-- status: SURFACED: at 20× text runs the dropsend leg outlasts the phone's 256 KiB main log buffer, so `adb logcat -d -T <mark>` began at the drop (4 logcheck lines missing: tap, start, dictateSend, send armed); the app's behaviour checks passed. Fix in Phase 2 codify: a lower scale (the drop only needs the swipe to land before half of segment 1) or a bigger buffer for the run. -->
   - [ ] verify-human  <!-- status: in-progress (operator looked at the screenshots, 2026-12-18) -->
     - [ ] P2.verify-human.1: the colours, from screenshots (crops opened for the operator). Fixed at build 2026-12-18: listening blue `#3D7BE0` 40 %, typing amber `#E69A3C` 34 %, armed green `#4CC23A` 30 %, untyped words red `#E5534B` edge + title (the key's only red); awaiting re-verify  <!-- status: FAILED (fix built, re-verify pending): operator 2026-12-18: "can we avoid red? reserve it for errors only. I think listening would be the dominating state, so use blue for that. can you adjust the other stuff accordingly?" -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -193,8 +195,8 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-self (after the F12 palette fix)
-- **Active scope:** Phase 2 re-verify after the palette fix (verify-auto, verify-self tone samples, then P2.verify-human.1 again)
+- **Path:** Feature > Phase 2 > verify-human (P2.verify-human.1 re-check)
+- **Active scope:** P2.verify-human.1 (the new palette, crops opened for the operator)
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
