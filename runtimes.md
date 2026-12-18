@@ -74,8 +74,8 @@ updated: 2026-12-18
   - 175s — 2026-12-16
 
 ## bash probes/check-probes.sh
-- **Last:** >300s (2026-12-18), the full probe-notes hygiene scan (the default 300 s Bash timeout moved it to the background; it finished OK). Exact time not measured: time it on the next run.
+- **Last:** over 300s (2026-12-18), not measured exactly: the full probe-notes hygiene scan outlasted the 300 s timeout passed to the Bash call and was moved to the background, where it finished OK. Time it on the next run and record it as `Ns`.
 - **Use timeout:** 600000
 - **History:**
-  - >300s — 2026-12-18
+  - over 300s (unmeasured) — 2026-12-18
 

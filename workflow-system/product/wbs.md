@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # WBS — Milestone 4: Companion mode over Bluetooth
@@ -226,7 +226,7 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 - [x] 8.1 `ClaudeskActions.newWorkspace()` = ⌘⇧N in `HidClaudeskActions` (unit-tested sequence); a `CompanionKey` with its usage name; a focus-moving key, so disabled while dictating.
 - [x] 8.2 Placement with the function keys (prior `group-keys-by-effect`); `drive-companion.sh` and the safe-area guard updated.
 
-### WP9: Dictate — state colour, swipe up stops and sends, punctuation
+### WP9: Dictate — state colour, swipe up stops and sends, punctuation ✅ SHIPPED 2026-12-18 (commit abdf013)
 **Description:** three changes to the Dictate key from the first release run (operator, 2026-12-17):
 - **Colour:** listening vs idle is clear at a glance ("currently it's not as easy to tell").
 - **Swipe up while dictating = stop, then send:** listening stops, the last words still type, and ⌘↵ (+ ⌘⇧K, as today) goes out only after every segment has typed in full. A link drop or an untyped rest cancels the send. A tap still stops without sending ("in case I'm just in the middle and going somewhere"). It's still never automatic: the swipe is the deliberate Send gesture (prior `next-step-under-the-thumb`). This reverses WP5's "Send refused while dictating".
@@ -235,9 +235,17 @@ The WER here is **relative** (a TTS voice, not the operator's); the operator's r
 **Dependencies:** none (after WP8, since both touch the Companion keys)
 **Size:** M
 **Tasks:**
-- [ ] 9.1 Punctuation probe (silent, `probes/m4wp2`-style): formatting on/off × the WP2 files; result in `probes.md`; then apply the winner in `AndroidRecognizer` / `VocabularyFixups`, with segment joining that keeps the spacing right around punctuation.
-- [ ] 9.2 Swipe up while dictating: `DictationController` stop-then-send (send after the last `TextRun` succeeds; cancelled on a drop or an untyped rest); unit tests; `drive-dictation.sh` covers it in the dry run.
-- [ ] 9.3 The key's colour by state (idle / listening / typing); a screenshot checked; the safe-area guard.
+- [x] 9.1 Punctuation probe (silent, `probes/m4wp2`-style): formatting on/off × the WP2 files; result in `probes.md`; then apply the winner in `AndroidRecognizer` / `VocabularyFixups`, with segment joining that keeps the spacing right around punctuation.
+- [x] 9.2 Swipe up while dictating: `DictationController` stop-then-send (send after the last `TextRun` succeeds; cancelled on a drop or an untyped rest); unit tests; `drive-dictation.sh` covers it in the dry run.
+- [x] 9.3 The key's colour by state (idle / listening / typing); a screenshot checked; the safe-area guard.
+
+**Outcome (2026-12-18):** shipped as planned in three phases. The operator approved it at one sitting: the swipe "works as meant", and the punctuation is "good enough, keep it".
+- **Swipe while dictating:** stops listening and arms one send. It runs only at a clean end: the recognizer finished, every segment typed in full and none waits. A drop, a recognizer error, the 8 s end timeout, a tap or leaving Companion mode each cancel it (operator-confirmed). Usage counts `dictateSend` for the swipe, and its ⌘↵ counts as `send`.
+- **Colour by state:** idle grey outline, listening blue, the last words typing amber, a send waiting green. **Red is for errors only** (operator, after a first palette with red for listening): untyped words get a red edge and title.
+- **Punctuation:** from the on-device recognizer's own `EXTRA_ENABLE_FORMATTING` (`probes.md` §M4 WP9: periods 34/43, commas 26/58, same WER and latency). Spoken "comma"/"period" aren't converted, so there are no fixups. A segment always ends with a mark (accepted quirk).
+- **Also paid:** WP8's three MINORs and the tile-corner nit.
+- **Review:** 0 CRITICAL, 0 MAJOR, 9 MINOR (6 backlogged, 3 doc drifts fixed at finalize).
+- **New debug and probe tooling:** `--ei dryRunTextScale N`; drivers `drive-dictation.sh stopsend|dropsend|tapcancel` with tone checks; `run-probe.sh FORMATTING=`; `score-punct.py`.
 
 ---
 
@@ -249,7 +257,7 @@ WP1 (probe: focus + burst, one greenlit Mac sitting) ──┬──→ WP3 (Com
 WP2 (probe: Pixel recognizer, silent TTS files) ───────────────────────────────────────────────────┴→ WP5 (Dictation) → WP6 (acceptance, dogfood day)
 ```
 
-- **Since 2026-12-17:** WP7, WP8 and WP9 come before WP6's day; WP6 re-runs 6.1 on their release build. Order: WP7 → WP8 → WP9 → WP6 (WP7 is independent; WP8 before WP9 because both touch the Companion keys).
+- **Since 2026-12-17:** WP7, WP8 and WP9 come before WP6's day; WP6 re-runs 6.1 on their release build. Order: WP7 → WP8 → WP9 → WP6 (WP7 is independent; WP8 before WP9 because both touch the Companion keys). WP7–WP9 shipped 2026-12-17/18; WP6 (re-run 6.1 on the new release build, then the day) is next.
 - **Critical path:** WP2 → WP5 → WP6. WP2 is the longest probe, and WP5 is the largest build.
 - **Parallel:** WP1 and WP2 start together. WP3 starts at once (only its `focusPrompt()` waits on WP1). WP4 starts once WP1 sets the pace.
 - **Operator touch points:**

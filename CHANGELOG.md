@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-18
+
+- **Feature shipped:** M4 WP9 Dictate: a swipe up while dictating now stops and sends the prompt once the last words have typed (a drop, recognizer error, timeout, tap or leaving Companion mode cancels it), the Dictate key shows its state by colour (listening blue, typing amber, send waiting green, red only for errors), and dictated text arrives punctuated by the on-device recognizer's own formatting.
+- **Milestone:** WP9: Dictate — state colour, swipe up stops and sends, punctuation
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-TILE-TITLEBAR-CORNERS — the agent tiles are clipped to their rounded shape, so the title-bar hairline no longer pokes past the corners.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY — the tile grid now asks the controller per key whether each tile is enabled while dictating.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES — the Usage sheet's first column is built from the shortcut row plus the tile grid's own list.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL — each Companion key carries an explicit workspace number instead of one counted from the enum order.
+
 ## 2026-12-17
 
 - **Feature shipped:** M4 WP7 Keyboard & mouse plain text field: the "Type here" surface now reports plain text with learning allowed, so Gboard's mic (voice typing) and glide work in Keyboard & mouse mode, with auto-correct reaching the Mac as Backspaces plus the fixed word (the operator accepted that and Gboard learning typed words after a device probe showed both the visible-password variation and the no-learning flag turn the mic off).

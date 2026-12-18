@@ -325,23 +325,6 @@
 - **Status:** pending
 - **Pickup shape:** the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner. (The arch-line finding was fixed at WP7 finalize.)
 
-## SURFACE-2026-12-17-QUALITY-TILE-TITLEBAR-CORNERS
-- **Source:** feature:verify-self (M4 WP8 Phase 1)
-- **Target level:** product:wbs
-- **Type:** tech-debt
-- **Summary:** each Companion agent tile's title-bar hairline (`CompanionMode.kt` `Tile`: a square-cornered `Box` with `border(Dp.Hairline)`) pokes past the tile's rounded top corners on all ten tiles.
-- **Context:** cosmetic, since M4 WP3; seen in the WP8 screenshot (`probes` capture, not kept). Not caused by WP8.
-- **Suggested action:** clip the tile to `TILE_SHAPE` (`Modifier.clip`) or give the title bar a top-rounded shape.
-- **Priority:** low
-- **Status:** pending
-
-## Code-quality findings — m4-wp8-new-workspace-key (2026-12-17)
-- **Pointer:** 3 open MINOR findings from the WP8 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp8-new-workspace-key — 2026-12-17`.
-  - 3 MINOR: the tile grid's enabled flag isn't per key; `UsageNames.top()` restates `TILES`; `CompanionKey.workspace` relies on enum order.
-- **Priority:** low (all)
-- **Status:** pending
-- **Pickup shape:** one small `CompanionKeys`/`CompanionMode`/`UsageCounts` touch; WP9 edits the Companion keys next, so it can take them on the way.
-
 ## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
 - **Pointer:** 6 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
   - 6 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends; duplicate punctuation constants; `dropsend`'s stream not killed by the EXIT trap; `tapcancel` exposed to the ring buffer; stale tone samples.

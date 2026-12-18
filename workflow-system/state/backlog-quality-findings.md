@@ -561,7 +561,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-
 # m4-wp3-companion-keys — 2026-12-16
 
 ## SURFACE-2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER
@@ -622,7 +621,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** gather the debug switches into one `internal` debug-hook object whose setters only `src/debug` calls (or a build-config-gated holder), across HidHub and DictationHub at once.
 - **Priority:** low
 
-
 # m4-wp7-plain-text-field — 2026-12-17
 
 ## SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC
@@ -668,35 +666,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** The exit trap relaunches the debug app with the dry run off, so its HID service is live afterwards; CLAUDE.md says one HID service at a time. Pre-existing, hit twice in WP7's runbook.
 - **Why it matters:** the next device check (or the release app) inherits a live debug HID service unknowingly.
 - **Suggested action:** end with `--ez hidDisconnect true` (or restore the previous link state) instead of a live relaunch.
-- **Priority:** low
-
-# m4-wp8-new-workspace-key — 2026-12-17
-
-## SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY
-- **Source:** feature:review-quality (ship 5e5513a)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/companion/CompanionMode.kt:123 (`AgentTiles(enabled && !dictating, …)`); CompanionControllerTest "New workspace is refused and shown disabled while dictating"
-- **Summary:** the tile grid is disabled as a block while dictating instead of asking `controller.enabled(k, dictating)` per tile, as the shortcut row does. New workspace shows disabled because it's in the grid, not because it's in `FOCUS_MOVING`; the test's "shown disabled" only checks `controller.enabled()`, which the grid never calls.
-- **Why it matters:** two sources of truth: if a tile ever left `FOCUS_MOVING`, its press would send while it still looked disabled. Only the on-device `drive-dictation.sh` gate would catch it.
-- **Suggested action:** pass `enabled && controller.enabled(k, dictating)` per tile in `AgentTiles`.
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES
-- **Source:** feature:review-quality (ship 5e5513a)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/companion/UsageCounts.kt:32
-- **Summary:** `UsageNames.top()` spells `SHORTCUTS + AGENTS + NewWorkspace` instead of `SHORTCUTS + TILES`.
-- **Why it matters:** the Usage sheet's first column and the tile grid restate the same list; `TILES` would keep them in step by construction.
-- **Suggested action:** `(CompanionKey.SHORTCUTS + CompanionKey.TILES).map { it.usageName }` (`UsageCountsTest` pins the result).
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL
-- **Source:** feature:review-quality (ship 5e5513a)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/companion/CompanionKeys.kt:61 (`workspace` = `ordinal <= Agent9.ordinal`)
-- **Summary:** `CompanionKey.workspace` depends on enum position, and a non-agent entry (`NewWorkspace`) now sits right after `Agent9`.
-- **Why it matters:** moving `NewWorkspace` above `Agent9` would silently make it "workspace 10" and misnumber `focusWorkspace`; today only the KDoc and one test guard the order.
-- **Suggested action:** an explicit `workspace` constructor field (or a set-based lookup) instead of the ordinal.
 - **Priority:** low
 
 # m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18

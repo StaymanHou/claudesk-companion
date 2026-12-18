@@ -5,7 +5,8 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** review-quality (complete)
+**State:** finalize (complete)
+**Completed:** 2026-12-18
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -212,10 +213,10 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     — evidence: new tests: `CompanionDictationFlowTest` (consuming surface: punctuated segments through `CompanionController` → the real session → `HidClaudeskActions` type verbatim, a leading comma joins the word before, marks counted, text never logged); `VocabularyFixupsTest` (fixups next to punctuation); `RecognizerFormattingPinTest` (the intent keeps `EXTRA_ENABLE_FORMATTING` = quality, no biasing, no spoken-punctuation fixups). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 828 tests / 0 failures.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review: 0 CRITICAL, 0 MAJOR, 9 MINOR: 6 backlogged, 3 doc fixes in finalize)
+- **Path:** Feature > complete (archived)
+- **Active scope:** none
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).
@@ -230,8 +231,8 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - On the phone, `drive-dictation.sh dry` saw 10 marks across 4 segments, and the FileVault fixup still applied.
   - `bash probes/check-probes.sh` now takes over 300 s (it moved to the background once); its runtimes.md entry was added.
 - **Build notes (Phase 2):**
-  - The colours: listening red `#D9534F` at 34 %, typing blue `#3D7BE0` at 34 %, armed green `#5CC24A` at 30 %, untyped words an error edge only. Edges are 2 dp, idle 1 dp.
-  - The first try had typing in amber, which sat only 42 from red in the samples. The samples now read idle 18/18/20, listening 86/40/40, typing 33/54/89, armed 41/72/36, every pair ≥ 79.
+  - **Superseded by the F12 palette fix (2026-12-18, operator: red for errors only):** the shipped palette is listening blue `#3D7BE0` 40 %, typing amber `#E69A3C` 34 %, armed green `#4CC23A` 30 %, untyped words a red `#E5534B` edge + title (`DictatePalette`). The first build's palette, kept for the record: listening red `#D9534F` 34 %, typing blue 34 %, armed green `#5CC24A` 30 %, untyped words an error edge. Edges are 2 dp, idle 1 dp.
+  - (First build, superseded.) Typing in amber sat 42 from red, so it became blue; those samples read every pair ≥ 79. Shipped palette samples: idle 18/18/20, listening 35/60/102, typing 90/65/33, armed 36/72/32, closest pair 62 (armed–typing).
   - The tag needed `testTagsAsResourceId` on an ancestor (Companion mode's root column), and it appears on a wrapper node one level above the Dictate node; `tone.py` searches same-bounds ancestors.
   - The tile clip fixes the hairline at the rounded corners (screenshot checked).
   - Backlog items to close at finalize: SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE and the three WP8 MINORs (QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY, -USAGE-TOP-RESTATES-TILES, -WORKSPACE-BY-ORDINAL).
@@ -262,7 +263,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
 4. `drive-dictation.sh:361`: `dropsend`'s background logcat stream isn't killed by the EXIT trap (a guard abort inside `swipe_up` orphans it). → backlog `SURFACE-2026-12-18-QUALITY-DROPSEND-STREAM-ORPHAN`
 5. `drive-dictation.sh:395`: `tapcancel` (6×, up to 160 s) still logchecks from `logcat -d`, exposed to the ring-buffer wrap `dropsend` hit. → backlog `SURFACE-2026-12-18-QUALITY-TAPCANCEL-RING-BUFFER`
 6. `drive-dictation.sh:147-158`: `tone_compare` compares stale `tone-*.rgb` from an earlier run in the same out-dir, and `tone_shot` swallows capture errors. → backlog `SURFACE-2026-12-18-QUALITY-TONE-SAMPLES-STALE`
-7. WIP Build notes (Phase 2) still describe the pre-F12 palette. → **fixed in finalize** (marked superseded)
+7. WIP Build notes (Phase 2) still describe the pre-F12 palette. → **fixed in finalize** (marked superseded; the shipped samples added)
 8. `arch.md:327`: the "view on the key's face" bullet lacks WP9's faces and lists only "a drop or an untyped rest" as cancelling. → **fixed in finalize**
 9. `runtimes.md:77`: `>300s` doesn't fit the registry shape, and the parenthetical's Bash default is wrong (120 s, not 300 s). → **fixed in finalize** (wording corrected; measure on the next run)
 
@@ -271,6 +272,27 @@ The implementation is well built. Stop-then-send is a small, well-bounded additi
 
 #### If you disagree
 Mark a finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:**
+  - The on-device recognizer punctuates well when asked (`EXTRA_ENABLE_FORMATTING`), at no accuracy or latency cost, so the planned spoken-word fallback wasn't needed.
+  - A uiautomator dump has no state-description attribute, so a device check reads UI state from a test tag exported as a resource-id. The tag lands on a same-bounds wrapper node one level up, and it needs `testTagsAsResourceId` on an ancestor.
+  - At slowed (N×) dry-run timing, a device leg can outlast the phone's 256 KiB log ring buffer, so long legs must stream their log.
+- **Assumptions that held:**
+  - The armed send fit the pure session as one nullable callback with a single clean-end check.
+  - Each cancel default (tap, timeout, leave) was confirmed as built.
+  - The swipe needed no new gesture code beyond lifting the "active" gate.
+  - One verify-human sitting for all three phases saved operator time.
+- **Assumptions that were wrong:**
+  - The palette. Red for listening (the recording convention) clashed with the operator's rule that red means errors only, and the first try's amber sat too close to red.
+  - The armed window at real timing (~2.6 s) is shorter than `dry_tap`'s ~3 s of dumps, so the tap-cancel check needed a slowed dry run (`dryRunTextScale`).
+  - The plan expected the drop check at 20× to fit the log buffer.
+- **Approach delta:**
+  - Stop-send got its own driver mode (`stopsend`) instead of replacing `dry`'s swipe check.
+  - The state is read from a test tag rather than `stateDescription`.
+  - Punctuation is checked through a `marks=` count in the segment log, not a key-total comparison.
+  - One F12 back-loop for the palette.
+  - The Phase 1 and 2 human checks were carried to the WP9 sitting, by the operator's choice (the colours were judged from screenshots, which were captured twice after the scratchpad was cleared).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

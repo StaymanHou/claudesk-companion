@@ -9,3 +9,4 @@
 - [Propagate design corrections now](propagate-design-corrections-immediately.md) — a product correction goes into arch/WBS/roadmap/CLAUDE.md that session, never a "decide later" backlog item
 - [uiautomator blank dumps and clipping](uiautomator-blank-dumps-and-clipping.md) — a dump can return every text=""; wait for the banner before dry_tap; safe-area guard misses clipping inside a control, screenshot it
 - [Operator may hold the phone](operator-may-hold-the-phone.md) — they dictate from the release app mid-session; check focus + recent dictation lines and ask before switching apps or stopping a HID service
+- [uiautomator: no state-description, use testTag](uiautomator-no-state-description-use-testtag.md) — dump lacks state-description; testTag as resource-id via testTagsAsResourceId on an ancestor; tag sits on a same-bounds wrapper one level up
