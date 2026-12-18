@@ -57,7 +57,7 @@ fun UsageSheet(
         }
     }
     val colors = MaterialTheme.colorScheme
-    // Fully expanded: the 16-row columns are taller than half the screen, and a half-open sheet would hide rows.
+    // Fully expanded: the 16- and 17-row columns are taller than half the screen, and a half-open sheet would hide rows.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),

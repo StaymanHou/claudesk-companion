@@ -181,6 +181,8 @@ class DictationControllerTest {
         object : ClaudeskActions {
             override fun focusWorkspace(n: Int) = Press.Sent
 
+            override fun newWorkspace() = Press.Sent
+
             override fun focusPrompt() = Press.Sent
 
             override fun deliverText(

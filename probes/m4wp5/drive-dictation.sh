@@ -15,7 +15,7 @@
 #         - fixups: at least one segment counted `fixups>=1` ("file vault" → FileVault);
 #         - hygiene: no log line holds a word of the prompt.
 #       And while it listens (Phase 2): the Dictate key's face reads "Listening · on-device" over a non-empty
-#       partial and "tap: stop"; Workspace 1 and Shortcut ⌘Tab are disabled (focus-moving keys), and enabled
+#       partial and "tap: stop"; Workspace 1, Workspace new and Shortcut ⌘Tab are disabled (focus-moving keys), and enabled
 #       again once idle; a swipe up (dry_drag, 150 dp) is refused (`companion key=send refused`, no chord), and
 #       sends once idle; `scripts/check-ui-safe-area.sh` passes.
 #   probes/m4wp5/drive-dictation.sh drop <package> <out-dir>
@@ -108,7 +108,7 @@ to_companion() { # select Companion mode (a mode tab sends nothing, but dry_tap 
 
 face() { ui; python3 -I "$here/face.py" "$out/ui.xml" "$pkg" 2>/dev/null; }  # the Dictate key's lines (never saved)
 px() { echo $(( $1 * $(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }') / 160 )); }
-gate_tsv() { printf 'agent1\tWorkspace 1\tchord\ncmdTab\tShortcut ⌘Tab\tchord\n' >"$out/gate.tsv"; }
+gate_tsv() { printf 'agent1\tWorkspace 1\tchord\nnewWorkspace\tWorkspace new\tchord\ncmdTab\tShortcut ⌘Tab\tchord\n' >"$out/gate.tsv"; }
 keys_state() { python3 -I "$root/probes/m4wp3/companion_nodes.py" "$out/ui.xml" "$pkg" "$out/gate.tsv" "$1" 1 >/dev/null 2>&1; }  # enabled|disabled
 
 swipe_up() { # 150 dp drag up from the Dictate key's centre (dry_drag: banner-gated)
@@ -136,7 +136,7 @@ listening_checks() { # while listening: the face, the disabled keys, a refused S
     no "face while listening: want 'Listening · on-device' / partial / 'tap: stop', got $(wc -l <<<"$lines" | tr -d ' ') line(s) titled '$(head -1 <<<"$lines")'"
   fi
   gate_tsv
-  if keys_state disabled; then ok "focus-moving keys disabled while listening (Workspace 1, Shortcut ⌘Tab)"; else no "Workspace 1 / Shortcut ⌘Tab not disabled while listening"; fi
+  if keys_state disabled; then ok "focus-moving keys disabled while listening (Workspace 1, Workspace new, Shortcut ⌘Tab)"; else no "Workspace 1 / Workspace new / Shortcut ⌘Tab not disabled while listening"; fi
   m="$(mark)"
   swipe_up || return
   if wait_log "$m" "companion key=send refused" 8; then
@@ -150,7 +150,7 @@ listening_checks() { # while listening: the face, the disabled keys, a refused S
 idle_checks() { # once idle: the keys come back, and Send works
   local m
   ui
-  if keys_state enabled; then ok "focus-moving keys enabled again once idle"; else no "Workspace 1 / Shortcut ⌘Tab still disabled after idle"; fi
+  if keys_state enabled; then ok "focus-moving keys enabled again once idle"; else no "Workspace 1 / Workspace new / Shortcut ⌘Tab still disabled after idle"; fi
   m="$(mark)"
   swipe_up || return
   if wait_log "$m" "companion key=send" 8 && grep -E 'HID dry-run: 1 items \(keys=0 chords=1' "$out/last.log" >/dev/null && ! grep -F "companion key=send refused" "$out/last.log" >/dev/null; then

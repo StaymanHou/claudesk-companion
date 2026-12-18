@@ -267,7 +267,7 @@ Scope: **Companion mode.** It has agent keys 1–9, Prompt, Send, arrows, Enter,
 ### Companion mode (`ui/companion/`)
 - **`Mode.Companion("Companion")`** joins the enum after Keyboard & mouse. The selected mode is remembered across launches (`CompanionSettings.lastMode`), which gives `Mode.fromName` its production caller (closes a WP1 MINOR).
 - **Layout (portrait, one thumb; exact sizes and spacing go to the feature spec, with a mockup if the options are spatial):**
-  - **Agent keys:** a 3×3 grid labelled 1–9 (slot labels; no status until M5).
+  - **Agent keys:** a 3×3 grid labelled 1–9 (slot labels; no status until M5). _[As built (WP3): tiles 5 + 4, unnumbered, read like Claudesk's filmstrip. Since WP8 (2026-12-17) the grid's 10th slot is the **New workspace** tile "+" (⌘⇧N), a focus-moving key, off while dictating.]_
   - **Nav cluster:** ↑ ↓ ← →, Enter, Esc. Arrows repeat while held (the M2 `KeyRepeat.during`, cancelled in a `finally`).
   - **Prompt row:** Prompt (`focusPrompt()`), **Dictate** (the largest key), Send (⌘↵).
   - Big, separated keys, because Enter and the agent keys are live input to yolo-mode CC sessions (common sense; `confirm-destructive-actions` does not govern a key that is undone by the next keystroke, so no dialog).
@@ -279,6 +279,7 @@ Scope: **Companion mode.** It has agent keys 1–9, Prompt, Send, arrows, Enter,
 | Action | Sequence |
 |---|---|
 | `focusWorkspace(n)` | ⌘⇧n (1–9). Claudesk then focuses that workspace's CC terminal, so the nav keys answer CC menus directly. |
+| `newWorkspace()` | **⌘⇧N** (WP8): Claudesk's New Workspace opens its project picker (`newWorkspaceChord.ts`, app-wide while a workspace is open). The project is picked on the Mac; arrow-key picking is an M5 request. |
 | `focusPrompt()` | **⌘⇧O** (WP1, 2026-12-16: on Claudesk ≥ v0.11.3 a bare ⌘⇧O focuses the Prompt editor, caret at the end, from every state tested, local and remote; the 2026-12-15 workaround ⌘⇧D, ⌘⇧O is retired; `probes.md` §M4 WP1) |
 | `sendPrompt()` | ⌘↵ (only works while the Prompt panel is in front; Claudesk ignores it elsewhere) |
 | `deliverText(text)` | one `HidItem.TextRun` (below) at the caret: one dictated segment. Dictation calls `focusPrompt()` once when it starts. Never followed by ⌘↵. |

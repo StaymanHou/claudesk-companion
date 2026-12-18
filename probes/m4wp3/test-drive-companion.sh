@@ -41,7 +41,7 @@ nested() { # <parent-enabled> <parent-clickable>: Compose 1.13's shape: an unlab
 }
 
 ui true 140; nodes enabled 126; expect "every key enabled and tall enough passes" 0 $?
-[[ $(wc -l <"$scratch/out") -eq 29 ]]; expect "it prints one centre per key (29)" 0 $?
+[[ $(wc -l <"$scratch/out") -eq $(grep -c . "$here/keys.tsv") ]]; expect "it prints one centre per key (keys.tsv rows)" 0 $?
 grep -q '^agent3 60 ' "$scratch/out"; expect "centres are the node's middle" 0 $?
 ui true 100; nodes enabled 126; expect "a key shorter than 48 dp caught" 1 $?
 ui false 140; nodes enabled 126; expect "a disabled key caught when enabled is wanted" 1 $?

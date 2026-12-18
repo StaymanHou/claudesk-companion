@@ -73,8 +73,9 @@ import kotlinx.coroutines.coroutineScope
 /**
  * Companion mode (M4 WP3; layout decided at spec review, `docs/reference/m4-wp3-companion-layout/` v4,
  * the WIP's "Layout decisions" govern):
- * - top: the shortcut row (Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯), then the agent tiles, 5 + 4, blank,
- *   read left to right like Claudesk's filmstrip (⌘⇧1…9); the last one sent is outlined;
+ * - top: the shortcut row (Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯), then the agent tiles, 5 + 4, read left to
+ *   right like Claudesk's filmstrip (⌘⇧1…9), the last one sent outlined, and in the 10th slot the New workspace
+ *   tile "+" (⌘⇧N, M4 WP8);
  * - middle: the typing keys `1`–`5` / `A B C ⏎` (prior `group-keys-by-effect`), and the arrows, ← and →
  *   two rows tall. The scroll strip (left thumb) is built but off until M5 (`CompanionTuning.SCROLL_STRIP`);
  * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
@@ -141,9 +142,10 @@ private fun AgentTiles(
     press: (CompanionKey, Boolean) -> Press,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (row in CompanionKey.AGENTS.chunked(TILES_PER_ROW)) {
+        // The 10th slot is the New workspace tile (M4 WP8): a workspace-level function key, next to the workspaces.
+        for (row in CompanionKey.TILES.chunked(TILES_PER_ROW)) {
             Row(Modifier.fillMaxWidth().height(TILE_HEIGHT), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (k in row) Tile(k, enabled, outlined = k.workspace == lastAgent, press, Modifier.weight(1f).fillMaxHeight())
+                for (k in row) Tile(k, enabled, k.outlinedAsLastSent(lastAgent), press, Modifier.weight(1f).fillMaxHeight())
                 repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -436,6 +438,17 @@ private fun Tile(
     ) {
         // A window's title bar: the tile reads as a screen, like a filmstrip thumbnail, with no number on it.
         Box(Modifier.fillMaxWidth().height(8.dp).border(Dp.Hairline, edge.copy(alpha = 0.5f)))
+        // New workspace's "+" (M4 WP8): a screen with a plus on it, a new one. Agent tiles have no cap.
+        if (key.cap.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    key.cap,
+                    color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                    fontSize = 26.sp,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

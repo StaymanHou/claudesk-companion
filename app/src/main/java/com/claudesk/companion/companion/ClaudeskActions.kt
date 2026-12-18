@@ -12,6 +12,12 @@ interface ClaudeskActions {
     /** Promote filmstrip tile [n] (1–9; ⌘⇧n). Claudesk then focuses that workspace's CC terminal. */
     fun focusWorkspace(n: Int): Press
 
+    /**
+     * Open Claudesk's project picker for a new workspace (⌘⇧N, `newWorkspaceChord.ts`; Claudesk listens for it while
+     * a workspace is open). The project is chosen on the Mac (M4 WP8; arrow-key picking is an M5 request).
+     */
+    fun newWorkspace(): Press
+
     /** Focus the Prompt editor, caret at the end (⌘⇧O on Claudesk ≥ v0.11.3, M4 WP1). Dictate's first step (WP5). */
     fun focusPrompt(): Press
 

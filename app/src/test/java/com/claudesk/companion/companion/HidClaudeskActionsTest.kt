@@ -72,6 +72,12 @@ class HidClaudeskActionsTest {
     }
 
     @Test
+    fun `newWorkspace is cmd shift N, one chord`() {
+        assertEquals(Press.Sent, actions.newWorkspace())
+        assertEquals(listOf(listOf<HidItem>(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('n')))), sent)
+    }
+
+    @Test
     fun `showDocs is cmd shift K`() {
         assertEquals(Press.Sent, actions.showDocs())
         assertEquals(listOf(listOf<HidItem>(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('k')))), sent)

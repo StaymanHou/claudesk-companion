@@ -28,8 +28,8 @@ object UsageNames {
     const val SEND_SHORT = "sendShort"
     const val SCROLL = "scroll"
 
-    /** The shortcut row and the agent tiles: the sheet's first column. */
-    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.AGENTS).map { it.usageName }
+    /** The shortcut row, the agent tiles and the New workspace tile: the sheet's first column. */
+    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.AGENTS + CompanionKey.NewWorkspace).map { it.usageName }
 
     /**
      * The strip (while it's on), the typing keys, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send

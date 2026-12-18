@@ -22,6 +22,8 @@ class CompanionControllerTest {
 
             override fun focusWorkspace(n: Int) = r("workspace $n")
 
+            override fun newWorkspace() = r("newWorkspace")
+
             override fun focusPrompt() = r("focusPrompt")
 
             override fun sendPrompt() = r("sendPrompt")
@@ -96,6 +98,7 @@ class CompanionControllerTest {
         for (k in CompanionKey.entries) controller.press(k)
         assertEquals(
             (1..9).map { "workspace $it" } +
+                listOf("newWorkspace") +
                 listOf("1", "2", "3", "4", "5", "A", "B", "C").map { "token $it" } +
                 listOf("enter", "arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
                 Shortcut.entries.map { "shortcut $it" },
@@ -197,9 +200,10 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `the focus-moving set is the agent keys, cmd-Tab, cmd-Space, Mission Control and Esc`() {
+    fun `the focus-moving set is the agent keys, New workspace, cmd-Tab, cmd-Space, Mission Control and Esc`() {
         assertEquals(
-            CompanionKey.AGENTS.toSet() + setOf(CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
+            CompanionKey.AGENTS.toSet() +
+                setOf(CompanionKey.NewWorkspace, CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
             CompanionKey.FOCUS_MOVING,
         )
     }
@@ -312,6 +316,43 @@ class CompanionControllerTest {
         result = Press.Refused
         controller.beginScroll()
         assertEquals(listOf("scroll"), counted)
+    }
+
+    @Test
+    fun `New workspace logs and counts its name, isn't an agent key, and leaves the last-sent outline alone`() {
+        controller.press(CompanionKey.Agent4)
+        controller.press(CompanionKey.NewWorkspace)
+        assertEquals(listOf("companion key=agent4", "companion key=newWorkspace"), logged)
+        assertEquals(listOf("agent4", "newWorkspace"), counted)
+        assertEquals(0, CompanionKey.NewWorkspace.workspace)
+        assertTrue(CompanionKey.NewWorkspace !in CompanionKey.AGENTS)
+        assertEquals(4, controller.lastAgent.value)
+    }
+
+    @Test
+    fun `New workspace is refused and shown disabled while dictating, so the picker can't take a segment`() {
+        dictating(DictationView(listening = true))
+        assertEquals(Press.Refused, controller.press(CompanionKey.NewWorkspace))
+        assertTrue(calls.isEmpty())
+        assertEquals(listOf("companion key=newWorkspace refused"), logged)
+        assertTrue(counted.isEmpty())
+        assertEquals(false, controller.enabled(CompanionKey.NewWorkspace, active = true))
+    }
+
+    @Test
+    fun `the tile grid is the nine agent keys then New workspace, two full rows of five`() {
+        assertEquals(CompanionKey.AGENTS + CompanionKey.NewWorkspace, CompanionKey.TILES)
+        assertEquals(listOf(5, 5), CompanionKey.TILES.chunked(5).map { it.size })
+        assertEquals("+", CompanionKey.NewWorkspace.cap)
+        assertTrue(CompanionKey.AGENTS.all { it.cap.isEmpty() }, "agent tiles carry no cap")
+    }
+
+    @Test
+    fun `only the agent tile sent last is outlined, never New workspace`() {
+        for (last in 0..9) {
+            for (k in CompanionKey.TILES) assertEquals(k.workspace > 0 && k.workspace == last, k.outlinedAsLastSent(last), "$k at $last")
+        }
+        assertEquals(false, CompanionKey.NewWorkspace.outlinedAsLastSent(0), "no agent sent yet: New workspace isn't outlined")
     }
 
     @Test

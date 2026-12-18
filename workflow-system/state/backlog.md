@@ -61,6 +61,7 @@
   - A positive check then fails noisily, but an **absence** check ("no prompt line", "no secret line") can pass **vacuously**.
   - drive-unlock.sh is fixed: its waits and `since` read `adb logcat -d`.
   - `probes/m3wp3/drive-sheet.sh` (its end-of-run greps run after `log_stop`, so they are probably safe) and `probes/m2wp4/drive-keyboard.sh` (its `wait_for` / `since` read the streamed file mid-run) use the same pattern.
+  - **Seen again 2026-12-17 (M4 WP8 verify-self):** `probes/m4wp5/drive-dictation.sh dry` failed once on `logcheck: no 'dictation: start recognizer=' line`: its streamed `all.log` began at `dictation: segment 1`, though the same run's live `adb logcat -d` check had seen `dictation: start recognizer=ondevice`. The re-run passed. So `logcheck.py` reading the streamed file is flaky at its start as well as its end.
 - **Suggested action:** move every mid-run read to `adb logcat -d` (keep the streamed file as the record), or stop the stream before each assertion; then audit the other drivers' absence checks (m2wp5 drive-pointer, m2wp6 soak).
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
@@ -323,3 +324,13 @@
 - **Priority:** low (all)
 - **Status:** pending
 - **Pickup shape:** the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner. (The arch-line finding was fixed at WP7 finalize.)
+
+## SURFACE-2026-12-17-QUALITY-TILE-TITLEBAR-CORNERS
+- **Source:** feature:verify-self (M4 WP8 Phase 1)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** each Companion agent tile's title-bar hairline (`CompanionMode.kt` `Tile`: a square-cornered `Box` with `border(Dp.Hairline)`) pokes past the tile's rounded top corners on all ten tiles.
+- **Context:** cosmetic, since M4 WP3; seen in the WP8 screenshot (`probes` capture, not kept). Not caused by WP8.
+- **Suggested action:** clip the tile to `TILE_SHAPE` (`Modifier.clip`) or give the title bar a top-rounded shape.
+- **Priority:** low
+- **Status:** pending

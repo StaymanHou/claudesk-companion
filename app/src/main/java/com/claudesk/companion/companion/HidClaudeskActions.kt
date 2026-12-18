@@ -24,6 +24,8 @@ class HidClaudeskActions(
 ) : ClaudeskActions {
     override fun focusWorkspace(n: Int): Press = sendOrNot(workspace(n))
 
+    override fun newWorkspace(): Press = sendOrNot(NEW_WORKSPACE)
+
     override fun focusPrompt(): Press = sendOrNot(FOCUS_PROMPT)
 
     override fun sendPrompt(): Press = sendOrNot(SEND_PROMPT)
@@ -84,6 +86,9 @@ class HidClaudeskActions(
     companion object {
         /** ⌘⇧n for n in 1–9 (Claudesk's `workspaceSwitchChord`); empty for any other n (spec Assumed 5: not a clamp). */
         fun workspace(n: Int): List<HidItem> = if (n in 1..9) listOf(HidItem.Chord(MOD_GUI or MOD_SHIFT, digit(n))) else emptyList()
+
+        /** ⌘⇧N: Claudesk's "New Workspace" (opens the project picker; M4 WP8). */
+        val NEW_WORKSPACE: List<HidItem> = listOf(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('n')))
 
         /** ⌘⇧O alone (M4 WP1: Claudesk ≥ v0.11.3 focuses the Prompt editor from every state). */
         val FOCUS_PROMPT: List<HidItem> = listOf(HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('o')))

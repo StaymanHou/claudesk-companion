@@ -32,6 +32,9 @@ enum class CompanionKey(
     Agent7("agent7", "", "Workspace 7"),
     Agent8("agent8", "", "Workspace 8"),
     Agent9("agent9", "", "Workspace 9"),
+
+    /** The agent grid's 10th slot (M4 WP8): ⌘⇧N opens Claudesk's project picker. Not an agent key ([workspace] is 0). */
+    NewWorkspace("newWorkspace", "+", "Workspace new"),
     Tok1("tok1", "1", "Type 1"),
     Tok2("tok2", "2", "Type 2"),
     Tok3("tok3", "3", "Type 3"),
@@ -54,14 +57,20 @@ enum class CompanionKey(
     CmdZ("cmdZ", Shortcut.Undo.cap, "Shortcut ⌘Z"),
     ;
 
-    /** 1–9 for an agent key, else 0. */
+    /** 1–9 for an agent key, else 0 ([NewWorkspace] sits right after [Agent9], so it gets 0). */
     val workspace: Int get() = if (ordinal <= Agent9.ordinal) ordinal + 1 else 0
+
+    /** Whether this tile shows the "last sent" outline: only an agent key, and only the one sent last (0 = none yet). */
+    fun outlinedAsLastSent(lastAgent: Int): Boolean = workspace > 0 && workspace == lastAgent
 
     /** Arrows repeat while held (M2 `KeyRepeat`); nothing else does. */
     val repeats: Boolean get() = this == Up || this == Down || this == Left || this == Right
 
     companion object {
         val AGENTS: List<CompanionKey> = entries.filter { it.workspace > 0 }
+
+        /** The tile grid, read left to right in rows of 5: the nine agent keys, then New workspace in the 10th slot (M4 WP8). */
+        val TILES: List<CompanionKey> = AGENTS + NewWorkspace
         val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
         val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
         val SHORTCUTS: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
@@ -71,7 +80,7 @@ enum class CompanionKey(
          * spec AC 8), so a segment can never land in a CC terminal or another app, and no segment needs another
          * ⌘⇧O.
          */
-        val FOCUS_MOVING: Set<CompanionKey> = AGENTS.toSet() + setOf(CmdTab, CmdSpace, MissionControl, Esc)
+        val FOCUS_MOVING: Set<CompanionKey> = AGENTS.toSet() + setOf(NewWorkspace, CmdTab, CmdSpace, MissionControl, Esc)
 
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
         val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter).toSet()
@@ -179,6 +188,7 @@ class CompanionController(
             CompanionKey.Agent1, CompanionKey.Agent2, CompanionKey.Agent3, CompanionKey.Agent4, CompanionKey.Agent5,
             CompanionKey.Agent6, CompanionKey.Agent7, CompanionKey.Agent8, CompanionKey.Agent9,
             -> actions.focusWorkspace(key.workspace)
+            CompanionKey.NewWorkspace -> actions.newWorkspace()
             CompanionKey.Tok1 -> actions.typeToken(Token.One)
             CompanionKey.Tok2 -> actions.typeToken(Token.Two)
             CompanionKey.Tok3 -> actions.typeToken(Token.Three)

@@ -5,7 +5,7 @@
 #       Relaunches the debug app in its dry run with its HID service stopped (`--ez hidDryRun true
 #       --ez hidDisconnect true`: the keys are enabled by the dry run, and the release app keeps the link),
 #       selects Companion mode, and checks from UI dumps and `adb logcat -d`:
-#         - all 29 keys (keys.tsv) are on screen, clickable, enabled, at least 48 dp tall;
+#         - all 30 keys (keys.tsv; 29 before M4 WP8's New workspace) are on screen, clickable, enabled, at least 48 dp tall;
 #         - each key, tapped with `dry_tap` (banner-gated), logs `companion key=<name>` and exactly one
 #           dry-run line of its kind (an agent key or shortcut: one chord; a token, ⏎, an arrow, Esc: one key);
 #         - Dictate isn't tapped here: since M4 WP5 a tap starts dictation (⌘⇧O, then the microphone), so it
@@ -14,7 +14,7 @@
 #       Mode memory: select Keyboard & mouse, relaunch → it opens there; select Companion, relaunch → it
 #       opens in Companion. Ends in Companion.
 #   probes/m4wp3/drive-companion.sh disabled <package> <out-dir>
-#       With the dry run off and the HID service stopped (no link), Companion's 29 keys are all disabled.
+#       With the dry run off and the HID service stopped (no link), Companion's 30 keys are all disabled.
 #       Taps nothing.
 #   probes/m4wp3/drive-companion.sh swipe <package> <out-dir>
 #       (Phase 2) The Dictate/Send key, with `dry_drag` (banner-gated): a swipe up of 150 dp logs
@@ -55,6 +55,7 @@ ok() { echo "ok   - $1"; }
 no() { echo "FAIL - $1"; fails=$((fails + 1)); }
 BANNER="Dry run — nothing reaches the Mac"
 KEYS="$here/keys.tsv"
+NKEYS="$(grep -c . "$KEYS")"  # one row per CompanionKey (DriverKeyTableTest pins it)
 
 ui() { # fresh dump of every window → $out/ui.xml (a failed dump leaves the old file, so delete it first)
   local w
@@ -105,7 +106,7 @@ dry() {
   px="$(px48)"
   ui
   if centres="$(python3 -I "$here/companion_nodes.py" "$out/ui.xml" "$pkg" "$KEYS" enabled "$px" 2>"$out/nodes.err")"; then
-    ok "29 Companion keys: clickable, enabled in the dry run, >= 48 dp ($px px)"
+    ok "$NKEYS Companion keys: clickable, enabled in the dry run, >= 48 dp ($px px)"
   else
     no "keys: $(tr '\n' ';' <"$out/nodes.err")"
   fi
@@ -221,7 +222,7 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 32 ]]; then ok "Usage sheet: 32 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 32"; fi
+  if [[ "$rows" -eq 33 ]]; then ok "Usage sheet: 33 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 33"; fi
   start_dry || return
   to_companion || return
   ui
@@ -280,7 +281,7 @@ disabled() {
   wait_label "Workspace 1" 8 || { no "the app didn't open in Companion mode (run 'mode' or 'dry' first)"; return; }
   ui
   if python3 -I "$here/companion_nodes.py" "$out/ui.xml" "$pkg" "$KEYS" disabled 1 >/dev/null 2>"$out/nodes.err"; then
-    ok "no link: all 29 Companion keys disabled"
+    ok "no link: all $NKEYS Companion keys disabled"
   else
     no "no link: $(tr '\n' ';' <"$out/nodes.err")"
   fi
