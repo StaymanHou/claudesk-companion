@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** build (Phase 3 complete)
+**State:** verify-auto (Phase 3 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -192,15 +192,17 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
   - [x] P3.2 Run the matrix (formatting off/on × p1–10; formatting off/on × the spoken fixture); write `score-punct.py` + its self-test; record §M4 WP9 in `probes.md`. <!-- status: done -->
   - [x] P3.3 Apply the winner: (a) the intent extra + punctuation-aware joining, or (b) spoken-punctuation rules, but only after the operator's OK (ask at this node in autopilot; it's a product decision). Unit tests either way. Update arch → Dictation (`EXTRA_ENABLE_FORMATTING` or the spoken rules). <!-- status: done -->
   - [x] P3.4 `drive-dictation.sh`: the punctuation-key assertion. <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-18 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"), 824 unit tests / 0 failures (incl. the leading-mark joining and `marks=` log tests).
+    — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → 45 passed; `bash probes/m4wp2/test-score-punct.sh` → 6 passed; `bash probes/m4wp2/test-run-probe.sh` → 13 passed (FORMATTING default off and passed through).
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
     - [ ] P3.verify-human.1: (carried from P1) D1 in action in `../claudesk-scratch`: dictate a sentence, swipe up mid-speech; do the last words land and then the prompt send, in one move?  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > verify-auto
-- **Active scope:** Phase 3 verify-auto
+- **Path:** Feature > Phase 3 > verify-self
+- **Active scope:** Phase 3 verify-self
 - **Blocked:** none
 - **Unvisited:** none after Phase 3 (its verify-human is the one WP9 sitting, carrying P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
