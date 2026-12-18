@@ -4,16 +4,23 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.system.ErrnoException
 import android.system.OsConstants
+import androidx.annotation.RequiresApi
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLSocket
 
 /**
@@ -25,12 +32,22 @@ import javax.net.ssl.SSLSocket
  *    sending one JSON line and reading one back (in TLS 1.3 the server checks the client certificate after the
  *    client's handshake returns, so only the echo proves the server accepted it).
  *
+ *  - `discover type= timeoutMs= [connect=true ks= pin= n=]` (M5 WP1 Phase 4): Bonjour discovery with `NsdManager`,
+ *    resolving the first service found (`registerServiceInfoCallback`, API 34), then optionally `connect` to it
+ *    with `leg=bonjour`. Logs counts, timings and whether an IPv4 address came back, never the address or name.
+ *
  * Host, port and pin arrive as intent extras and are never logged (M5 rule); `leg` is a label from the driver.
  */
 class LinkProbe(
     private val context: Context,
 ) {
     private val worker = Executors.newSingleThreadExecutor()
+
+    /**
+     * NsdManager's callbacks. Never shut down: NSD still delivers `onServiceInfoCallbackUnregistered` after we
+     * unregister, and a terminated executor rejects it, crashing the process (seen in the first Phase 4 run).
+     */
+    private val nsdCallbacks = Executors.newSingleThreadExecutor()
 
     fun submit(block: () -> Unit) {
         worker.execute {
@@ -120,6 +137,101 @@ class LinkProbe(
         LinkProbeLog.result("connect", *common, "done" to n, "ok_count" to okCount)
     }
 
+    /** Bonjour discovery + resolve; returns (host, port) of the first service found, or null. Blocks the worker. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun discover(
+        run: String,
+        type: String,
+        timeoutMs: Int,
+    ): Pair<String, Int>? {
+        val nsd = context.getSystemService(NsdManager::class.java)
+        val resolved = CountDownLatch(1)
+        val t0 = System.nanoTime()
+        var found = 0
+        var foundMs: Long? = null
+        var resolveMs: Long? = null
+        var err: String? = null
+        var result: Pair<String, Int>? = null
+        var v4 = false
+        var infoCallback: NsdManager.ServiceInfoCallback? = null
+        LinkProbeLog.result("discover", "run" to run, "perm" to localNetworkPermission(), "net" to transports(), "start" to 1)
+        val discovery =
+            object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(serviceType: String) = Unit
+
+                override fun onServiceFound(info: NsdServiceInfo) {
+                    found++
+                    if (infoCallback != null) return
+                    foundMs = ms(t0)
+                    val cb =
+                        object : NsdManager.ServiceInfoCallback {
+                            override fun onServiceUpdated(si: NsdServiceInfo) {
+                                val addrs = si.hostAddresses
+                                val pick = addrs.firstOrNull { it is Inet4Address } ?: addrs.firstOrNull()
+                                if (pick != null && result == null) {
+                                    v4 = pick is Inet4Address
+                                    resolveMs = ms(t0)
+                                    result = (pick.hostAddress ?: return) to si.port
+                                    resolved.countDown()
+                                }
+                            }
+
+                            override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                                err = "resolve-$errorCode"
+                                resolved.countDown()
+                            }
+
+                            override fun onServiceLost() = Unit
+
+                            override fun onServiceInfoCallbackUnregistered() = Unit
+                        }
+                    infoCallback = cb
+                    nsd.registerServiceInfoCallback(info, nsdCallbacks, cb)
+                }
+
+                override fun onServiceLost(info: NsdServiceInfo) = Unit
+
+                override fun onDiscoveryStopped(serviceType: String) = Unit
+
+                override fun onStartDiscoveryFailed(
+                    serviceType: String,
+                    errorCode: Int,
+                ) {
+                    err = "start-$errorCode"
+                    resolved.countDown()
+                }
+
+                override fun onStopDiscoveryFailed(
+                    serviceType: String,
+                    errorCode: Int,
+                ) = Unit
+            }
+        try {
+            nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, discovery)
+            if (!resolved.await(timeoutMs.toLong(), TimeUnit.MILLISECONDS) && err == null) {
+                err = if (found == 0) "timeout-none-found" else "timeout-resolve"
+            }
+        } catch (e: Exception) {
+            err = e.javaClass.simpleName
+        } finally {
+            runCatching { infoCallback?.let { nsd.unregisterServiceInfoCallback(it) } }
+            runCatching { nsd.stopServiceDiscovery(discovery) }
+        }
+        LinkProbeLog.result(
+            "discover",
+            "run" to run,
+            "perm" to localNetworkPermission(),
+            "net" to transports(),
+            "ok" to (result != null),
+            "found" to found,
+            "found_ms" to foundMs,
+            "resolve_ms" to resolveMs,
+            "ipv4" to v4,
+            "err" to err,
+        )
+        return result
+    }
+
     private data class Attempt(
         val ok: Boolean,
         val phase: String,
@@ -175,7 +287,7 @@ class LinkProbe(
 
     private fun ms(t0: Long) = (System.nanoTime() - t0) / 1_000_000
 
-    private fun localNetworkPermission(): String =
+    fun localNetworkPermission(): String =
         if (context.checkSelfPermission(ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) "granted" else "denied"
 
     /** The default network's transports, e.g. `wifi` or `wifi+vpn` (labels only). */
