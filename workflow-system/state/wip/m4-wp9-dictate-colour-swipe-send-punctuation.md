@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** verify-self (Phase 1 complete)
+**State:** verify-human (Phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -112,7 +112,11 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - [x] align: D3 (tap cancels an armed send) — evidence: `…/scratchpad/vs1/dd/tapcancel.log`, idle face "Not sent · tap: dictate".
     - [x] align: D2 (timeout cancels) — evidence: unit tests only (no driver triggers the 8 s end timeout); nearest device path: dropsend's cancel.
     - [x] align: D4 (leaving cancels) — evidence: unit tests; device `left` covers leaving while listening, not while armed.
-  - [ ] verify-human  <!-- status: NOT-STARTED; operator-only checks carried to the one WP9 sitting at Phase 3 (operator time) unless verify-self finds a reason to ask sooner -->
+  - [x] verify-human  <!-- status: done 2026-12-17 (operator answered the decisions; the Mac check carried to P3.verify-human by the operator's choice) -->
+    - [x] P1.verify-human.1: D1 in action on the Mac — **carried to P3.verify-human.1** (operator, 2026-12-17: "At the WP9 sitting")
+    - [x] P1.verify-human.2: (decision) D3 — operator: **a tap cancels the armed send** (as built)
+    - [x] P1.verify-human.3: (decision) D2 — operator: **the 8 s timeout cancels the send** (as built)
+    - [x] P1.verify-human.4: (decision) D4 — operator: **leaving Companion mode cancels an armed send** (as built)
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 - [ ] Phase 2: The Dictate key's colour by state  <!-- status: NOT-STARTED; depends on Phase 1 -->
@@ -166,11 +170,12 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
+    - [ ] P3.verify-human.1: (carried from P1) D1 in action in `../claudesk-scratch`: dictate a sentence, swipe up mid-speech; do the last words land and then the prompt send, in one move?  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > verify-human
-- **Active scope:** Phase 1 verify-human (plan: operator-only checks carried to the one WP9 sitting at Phase 3)
+- **Path:** Feature > Phase 1 > verify-codify
+- **Active scope:** Phase 1 verify-codify (pin D2–D4 as the operator confirmed them)
 - **Blocked:** none
 - **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
 - **Open discoveries:** none
