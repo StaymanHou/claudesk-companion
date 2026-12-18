@@ -334,3 +334,11 @@
 - **Suggested action:** clip the tile to `TILE_SHAPE` (`Modifier.clip`) or give the title bar a top-rounded shape.
 - **Priority:** low
 - **Status:** pending
+
+## Code-quality findings — m4-wp8-new-workspace-key (2026-12-17)
+- **Pointer:** 3 open MINOR findings from the WP8 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp8-new-workspace-key — 2026-12-17`.
+  - 3 MINOR: the tile grid's enabled flag isn't per key; `UsageNames.top()` restates `TILES`; `CompanionKey.workspace` relies on enum order.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** one small `CompanionKeys`/`CompanionMode`/`UsageCounts` touch; WP9 edits the Companion keys next, so it can take them on the way.
+

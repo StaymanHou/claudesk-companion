@@ -56,11 +56,40 @@ After the first release run (2026-12-17) the operator asked for a Companion key 
     — added: `CompanionKey.TILES` (agents + NewWorkspace) and `outlinedAsLastSent()` pulled out of `CompanionMode` so the grid rules are pure; tests "the tile grid is the nine agent keys then New workspace, two full rows of five" and "only the agent tile sent last is outlined, never New workspace". Already covered (not duplicated): ⌘⇧N sequence, log/count, refused + disabled while dictating, usage order and row count, driver key table. The Mac-side picker is outside the unit suite (operator-verified).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK", 787 unit tests, 0 failed
 
+## Code-Quality Review — m4-wp8-new-workspace-key
+
+(Ship 5e5513a, base 500118f; reviewer subagent, 2026-12-17. 0 CRITICAL, 0 MAJOR, 3 MINOR: auto-backlogged per drive_mode=autopilot.)
+
+### Strengths
+- The key goes only through the `ClaudeskActions` seam (`newWorkspace()`, `NEW_WORKSPACE` built like `FOCUS_PROMPT`, one exhaustive `act()` branch); the M5 link swap stays clean.
+- Grid order and the last-sent outline moved from the composable into pure, tested `CompanionKey.TILES` / `outlinedAsLastSent()`.
+- The drivers read the key count from `keys.tsv` (no pipe), tied to `CompanionKey.entries` by `DriverKeyTableTest`.
+- "Workspace new" falls under the existing `Workspace ` HID-label pin, so any driver tap on it is banner-gated.
+- Docs moved with the code; the driver flake was folded into the existing SURFACE.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- (none)
+
+**MINOR**
+- [CompanionMode.kt:123] the tile grid is disabled as a block while dictating, not per key through `controller.enabled` → SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY
+- [UsageCounts.kt:32] `top()` restates `TILES` → SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES
+- [CompanionKeys.kt:61] `workspace` relies on enum order next to a non-agent entry → SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL
+
+### Assessment
+A small, well-contained addition that leaves the code better than it found it: it follows every existing seam, pins the new behaviour, and moves two pieces of implicit layout knowledge into pure tested code. The only debt is two restated rules (`FOCUS_MOVING` in the grid's enabled flag, `TILES` in `UsageNames.top()`) and the ordinal `workspace`; none is a correctness problem today.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality
+- **Path:** Feature > finalize
+- **Active scope:** finalize
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize (then WBS WP9, then WP6)
+- **Unvisited:** finalize (then WBS WP9, then WP6)
 - **Open discoveries:** none (2 logged to backlog)
 
 ## Discoveries
