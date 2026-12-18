@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** build (Phase 2 complete)
+**State:** verify-auto (Phase 2 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -148,7 +148,9 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     <!-- status: done -->
   - [x] P2.3 Per-key enabled in `AgentTiles` (`enabled && controller.enabled(k, dictating)`, SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY), and the tile title-bar clipped to `TILE_SHAPE` (SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE, low, same file; checked in the screenshot). <!-- status: done -->
   - [x] P2.4 `drive-dictation.sh`: `stateDescription` checks per phase and the tone screenshots with the pixel sample (a small `tone.py` beside `face.py`, plus a self-test on a synthetic BMP). <!-- status: done -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [x] verify-auto  <!-- status: done 2026-12-17 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"; lint 0 errors / 0 warnings; 818 unit tests / 0 failures including the 3 new `DictateFaceTest` tone cases; manifest guard and input-safety pins OK).
+    — evidence: `bash probes/m4wp5/test-drive-dictation.sh` → exit 0 ("44 passed, 0 failed", including 9 new `tone.py` cases: tag on the key and on Compose's same-bounds wrapper, 24/32-bit BMP samples, dist, no-input pin).
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; carried to the Phase 3 sitting -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
@@ -181,8 +183,8 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > verify-auto
-- **Active scope:** Phase 2 verify-auto (`./scripts/verify-auto.sh`)
+- **Path:** Feature > Phase 2 > verify-self
+- **Active scope:** Phase 2 verify-self (tone tags + screenshot samples, safe area)
 - **Blocked:** none
 - **Unvisited:** Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting, which carries P3.verify-human.1 from Phase 1)
 - **Open discoveries:** none
