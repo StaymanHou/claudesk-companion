@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** review-quality (complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -212,10 +212,10 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     — evidence: new tests: `CompanionDictationFlowTest` (consuming surface: punctuated segments through `CompanionController` → the real session → `HidClaudeskActions` type verbatim, a leading comma joins the word before, marks counted, text never logged); `VocabularyFixupsTest` (fixups next to punctuation); `RecognizerFormattingPinTest` (the intent keeps `EXTRA_ENABLE_FORMATTING` = quality, no biasing, no spoken-punctuation fixups). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 828 tests / 0 failures.
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review: 0 CRITICAL, 0 MAJOR, 9 MINOR: 6 backlogged, 3 doc fixes in finalize)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none
 - **Build notes (Phase 1):**
   - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).
@@ -241,6 +241,36 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `./scripts/verify-auto.sh` → 828 tests / 0 failures); nothing changed since.
 - Fast checks re-run: `ktlintCheck lintDebug` → exit 0; `check-adb-input-safety.sh` → OK (10 scripts); `check-manifest-permissions.sh` → OK.
 - Release process: local repo, no remote; the ship commit is on `main`. The release build + install is WP6's 6.1 (next).
+
+## Code-Quality Review
+
+### Code-Quality Review — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18, ship abdf013)
+
+#### Strengths
+- The armed send is entirely inside the pure `DictationSession`: one clean-end check at the tail of `pump()` (cleared before `publish()`, run after), so it fires at most once. Every cancel goes through `dropSend(reason)` and is logged, and the generation-safe end timeout is kept.
+- Tests are layered at the session, the controller and the consuming surface (`CompanionDictationFlowTest` through the real controller, session and HID actions), with every cancel path covered. `RecognizerFormattingPinTest` guards the intent extra.
+- The palette is pulled out into the pure `DictatePalette`, and tests pin "red only for errors", listening as the strongest blue fill, and composited fills at least 60 apart.
+- The project rules hold: `marks=` is a count, the debug extra lives in `src/debug` and is clamped, drivers read `logcat -d` mid-run, `dropsend` streams its long leg, and no `grep -q` reads a pipe.
+- The three WP8 debts are paid. The new log checks and `tone.py` come with negative self-tests.
+
+#### Issues
+**CRITICAL** — none. **MAJOR** — none.
+**MINOR**
+1. `DictateFace.kt:82-104`: no error tone. A recognizer failure maps to `Idle`, although D6 named "not typed/error" and the palette doc says "red is for errors". → backlog `SURFACE-2026-12-18-QUALITY-NO-ERROR-TONE`
+2. `CompanionKeys.kt:158-163` / `DictationSession.kt:110`: `dictateSend` counts arms, not sends (Confirm haptic even if the send is later cancelled), and a second swipe while armed counts again. → backlog `SURFACE-2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS`
+3. `DictationSession.kt:322-325`: `CLOSING_PUNCTUATION` and `MARKS` duplicate `".,;:?!"`. → backlog `SURFACE-2026-12-18-QUALITY-DUPLICATE-PUNCTUATION-SETS`
+4. `drive-dictation.sh:361`: `dropsend`'s background logcat stream isn't killed by the EXIT trap (a guard abort inside `swipe_up` orphans it). → backlog `SURFACE-2026-12-18-QUALITY-DROPSEND-STREAM-ORPHAN`
+5. `drive-dictation.sh:395`: `tapcancel` (6×, up to 160 s) still logchecks from `logcat -d`, exposed to the ring-buffer wrap `dropsend` hit. → backlog `SURFACE-2026-12-18-QUALITY-TAPCANCEL-RING-BUFFER`
+6. `drive-dictation.sh:147-158`: `tone_compare` compares stale `tone-*.rgb` from an earlier run in the same out-dir, and `tone_shot` swallows capture errors. → backlog `SURFACE-2026-12-18-QUALITY-TONE-SAMPLES-STALE`
+7. WIP Build notes (Phase 2) still describe the pre-F12 palette. → **fixed in finalize** (marked superseded)
+8. `arch.md:327`: the "view on the key's face" bullet lacks WP9's faces and lists only "a drop or an untyped rest" as cancelling. → **fixed in finalize**
+9. `runtimes.md:77`: `>300s` doesn't fit the registry shape, and the parenthetical's Bash default is wrong (120 s, not 300 s). → **fixed in finalize** (wording corrected; measure on the next run)
+
+#### Assessment
+The implementation is well built. Stop-then-send is a small, well-bounded addition to the pure session, covered at three test layers, keeping the generation-safe timeout and the no-automatic-Send rule. The colour decisions moved into a pure, test-pinned palette, and the WP8 cleanups cut existing debt. What's left is small and at the edges: the meaning of a `Press` result for an armed send, a missing error tone, duplicated constants, driver robustness, and a little doc drift. None of it changes correctness at the ship SHA. `drive-dictation.sh` keeps growing as one multi-mode script, and it's where the next debt will collect.
+
+#### If you disagree
+Mark a finding `[DISMISSED]` in this section before `feature-finalize` archives the WIP.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

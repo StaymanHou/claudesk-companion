@@ -699,3 +699,59 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** an explicit `workspace` constructor field (or a set-based lookup) instead of the ordinal.
 - **Priority:** low
 
+# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18
+
+## SURFACE-2026-12-18-QUALITY-NO-ERROR-TONE
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/companion/DictateFace.kt:82-104 (`DictateTone`, `dictateTone`)
+- **Summary:** there's no error tone. A recognizer failure (face "Recognizer error: …") shows the Idle colour, while the plan's D6 named "not typed/error" and the palette doc says "red is for errors".
+- **Why it matters:** adding an error tone later means reworking the precedence and the palette test; today a recognizer error reads as idle at a glance.
+- **Suggested action:** an `Error` tone (red edge, like NotTyped) for `DictationView.error != null`, after NotTyped in the precedence; update the palette test and the driver's tag list. Check with the operator that a recognizer error should be red.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/companion/CompanionKeys.kt:158-163; speech/DictationSession.kt:110 (`armSend` returns true when already armed)
+- **Summary:** `stopAndSend` returns `Press.Sent` for an arm, so `dictateSend` counts arms (not sends) and the swipe gives the Confirm haptic even if the send is later cancelled. A second swipe while already armed is counted and logged again.
+- **Why it matters:** the WP6 usage record slightly over-counts `dictateSend`; `send` is still accurate.
+- **Suggested action:** a distinct result for "already armed" (record nothing), and perhaps a lighter haptic for the arm than for the send.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-DUPLICATE-PUNCTUATION-SETS
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/speech/DictationSession.kt:322-325
+- **Summary:** `CLOSING_PUNCTUATION` (the join rule) and `MARKS` (the log count) are two constants with the same `".,;:?!"`.
+- **Why it matters:** editing one (adding `)` or `…`) silently splits the join rule from the log count.
+- **Suggested action:** one constant, or derive one from the other.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-DROPSEND-STREAM-ORPHAN
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** probes/m4wp5/drive-dictation.sh:361 (`dropsend`'s `adb logcat … &`)
+- **Summary:** the background logcat stream is killed on the function's return paths but not by the EXIT trap. A guard abort (exit 3) inside `swipe_up` → `dry_drag` orphans it.
+- **Why it matters:** a stray `adb logcat` keeps writing into the out-dir until killed.
+- **Suggested action:** a script-level `spid` that the EXIT trap kills, pinned in the self-test.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-TAPCANCEL-RING-BUFFER
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** probes/m4wp5/drive-dictation.sh:395 (`tapcancel`'s final logcheck)
+- **Summary:** `tapcancel` runs at 6× and can wait up to 160 s, but its logcheck reads `logcat -d -T <mark>`, which `dropsend` showed can lose the leg's start to the ring buffer.
+- **Why it matters:** a flaky FAIL on a busy phone (missing tap/start lines), like `dropsend`'s on 2026-12-18.
+- **Suggested action:** stream the leg as `dropsend` does (a shared helper for both), or lower the scale. Related: SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-TONE-SAMPLES-STALE
+- **Source:** feature:review-quality (ship abdf013)
+- **Severity:** MINOR
+- **Location:** probes/m4wp5/drive-dictation.sh:147-158 (`tone_shot`, `tone_compare`)
+- **Summary:** `tone_compare` compares every `tone-*.rgb` in `$out`, including files from an earlier run into the same out-dir. `tone_shot` discards `screencap`/`sips` errors, so a failed capture just drops its pairs.
+- **Why it matters:** a standalone `tapcancel` can pass or fail against stale samples.
+- **Suggested action:** remove `tone-*.rgb` at each mode's start (or stamp them with a run id), and fail a tone check whose capture didn't produce a sample.
+- **Priority:** low
+

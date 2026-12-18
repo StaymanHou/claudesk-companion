@@ -342,3 +342,9 @@
 - **Status:** pending
 - **Pickup shape:** one small `CompanionKeys`/`CompanionMode`/`UsageCounts` touch; WP9 edits the Companion keys next, so it can take them on the way.
 
+## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
+- **Pointer:** 6 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
+  - 6 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends; duplicate punctuation constants; `dropsend`'s stream not killed by the EXIT trap; `tapcancel` exposed to the ring buffer; stale tone samples.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
