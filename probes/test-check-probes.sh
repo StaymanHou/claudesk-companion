@@ -127,8 +127,14 @@ run --complete wp5-p2 >/dev/null; expect "wp5-p2 D1 back under Open decisions ca
 fresh; sed -i '' 's/^\(- \*\*Build:\*\*.*\)\*\*minSdk 31\*\*/\1**minSdk 28**/' "$scratch/workflow-system/product/arch.md"
 run --complete wp5-p2 >/dev/null; expect "wp5-p2 arch minSdk drift caught" 1 $?
 fresh
+# Insert under the Security model heading rather than rewriting a sentence: arch.md's prose
+# changes as milestones close (M5 reworded "is forbidden through M4"), and a sed that no longer
+# matches would plant nothing, so the case would fail for the wrong reason.
 # shellcheck disable=SC2016 # the backticks are literal markdown, not command substitution
-sed -i '' 's/\*\*`INTERNET` is forbidden through M4\*\*/**`INTERNET` is forbidden unless D1 = SSH.**/' "$scratch/workflow-system/product/arch.md"
+sed -i '' '/^## Security model/a\
+**`INTERNET` is forbidden unless D1 = SSH.**
+' "$scratch/workflow-system/product/arch.md"
+grep -qF 'forbidden unless D1 = SSH' "$scratch/workflow-system/product/arch.md" || echo "FIXTURE - wp5-p2 INTERNET case planted nothing"
 run --complete wp5-p2 >/dev/null; expect "wp5-p2 INTERNET conditional on D1 again caught" 1 $?
 fresh; sed -i '' 's/\*\*Path (D1): Bluetooth HID\.\*\*//' "$scratch/workflow-system/product/roadmap.md"
 run --complete wp5-p2 >/dev/null; expect "wp5-p2 roadmap M3 path dropped caught" 1 $?

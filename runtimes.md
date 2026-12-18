@@ -6,9 +6,10 @@ updated: 2026-12-18
 # Runtime Registry
 
 ## ./scripts/verify-auto.sh
-- **Last:** 53s (2026-12-09), cold: the first product build on this host (Gradle 9.9.3 wrapper already cached by the M1 harness; the ktlint-gradle and JUnit downloads included). A warm run with small changes takes ~2–20s. Run as `zsh -lc './scripts/verify-auto.sh'`.
-- **Use timeout:** 140000
+- **Last:** 2s (2026-12-18), warm, no Kotlin change (M5 WP2 close).
+- **Use timeout:** 63000
 - **History:**
+  - 2s — 2026-12-18
   - 4s — 2026-12-16 (warm, M4 WP4 Phase 2 codify, 706 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 2 codify, 656 tests)
   - 5s — 2026-12-16 (warm, M4 WP3 Phase 1 codify, 633 tests; timeout kept at the cold figure)
@@ -28,9 +29,10 @@ updated: 2026-12-18
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 252s (2026-12-18), all guard self-tests (85), M4 WP6 close.
-- **Use timeout:** 438000
+- **Last:** 257s (2026-12-18), all guard self-tests (85), M5 WP2 close (a first run took 260s with 1 failure, fixed).
+- **Use timeout:** 446000
 - **History:**
+  - 257s — 2026-12-18
   - 252s — 2026-12-18
   - over 300s — 2026-12-18 (chained with `check-probes.sh` under a 300 s Bash timeout, below this entry's own; backgrounded, unmeasured)
   - 236s — 2026-12-16

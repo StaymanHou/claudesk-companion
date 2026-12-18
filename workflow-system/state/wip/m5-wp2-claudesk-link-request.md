@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP2 — the Claudesk companion-link `feature-request`
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** ship (complete)
 **Created:** 2026-12-18
 
 ## Problem Statement
@@ -50,18 +50,24 @@ M5's live status, focus-independent text delivery, and the link-only keys (Clear
   - [x] verify-codify — no new test: the deliverable is a one-off cross-workspace message, not code; its checks (structure, cited Claudesk names, hygiene, ../claudesk untouched) ran in verify-auto/verify-self
     Test scope: nearby — not the last phase; the phase touched docs only (outbox draft, arch/wbs/roadmap/CLAUDE.md/design-priors), no code or scripts, so the nearby set is empty (full suite: verify-auto.sh 53s + test-check-probes.sh 252s, runtimes.md)
 
-- [ ] Phase 2: Send — copy the approved draft into Claudesk's inbox  <!-- status: in-progress -->
+- [x] Phase 2: Send — copy the approved draft into Claudesk's inbox
   **Observable outcomes:**
   - CLI (state-changing, writes ONE file outside this repo, approved at Phase 1 verify-human): `cmp workflow-system/outbox/2026-12-18-claudesk-companion-m5-companion-link.md ../claudesk/workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md` exits 0.
   - CLI: `git -C ../claudesk status --porcelain` differs from the pre-send snapshot by exactly one line, `?? workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md`. No `git add`/commit in `../claudesk`.
   **Alignment questions:**
   - none
-  - [ ] P2.1 Snapshot `git -C ../claudesk status --porcelain`, copy the file (never overwrite; `-2` suffix if the name exists), and snapshot again.  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 Mark WBS WP2's tasks done and note "sent 2026-12-18" in `wbs.md`.  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 Snapshot `git -C ../claudesk status --porcelain`, copy the file (never overwrite; `-2` suffix if the name exists), and snapshot again. — done: `cmp` ok; status diff = exactly `?? workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md`
+  - [x] P2.2 Mark WBS WP2's tasks done and note "sent 2026-12-18" in `wbs.md`.
+  - [x] verify-auto
+    — evidence: `cmp outbox inbox` → exit 0 (identical)
+    — evidence: `git -C ../claudesk status --porcelain` → one line `?? workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md` (pre-send snapshot empty); nothing staged or committed in ../claudesk
+  - [x] verify-self (runner subagent, 2/2 PASS)
+    - [x] inbox copy byte-identical — evidence: `cmp outbox inbox` → exit 0 (12833 bytes)
+    - [x] ../claudesk changed by exactly one untracked file, nothing staged or committed — evidence: diff vs pre-send snapshot → `?? workflow-system/inbox/2026-12-18-claudesk-companion-m5-companion-link.md`; HEAD 14ec5af unchanged; `git diff --cached --name-only` empty
+  - [x] verify-human — zero admissible leaves (F11); the content was approved at P1 verify-human
+  - [x] verify-codify — no new product test (the send is a one-off); one existing self-test repaired (see Test Triage)
+    Test scope: full — last phase
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 ("verify-auto: OK"); `bash probes/test-check-probes.sh` → first run 84/85 (wp5-p2 INTERNET case: obsolete prose-anchored fixture, triaged + fixed), re-run → "85 passed, 0 failed", 257s
 
 ## Current Node
 - **Path:** Feature > Phase 1 > verify-auto
@@ -70,6 +76,13 @@ M5's live status, focus-independent text delivery, and the link-only keys (Clear
 - **Unvisited:** Phase 2 (send)
 - **Open discoveries:** none
 
+## Test Triage — test-check-probes.sh "wp5-p2 INTERNET conditional on D1 again caught"
+Classification: Obsolete test fixture. The test's intent (a doc making INTERNET conditional on D1 must be caught) is still valid, but its mutation is anchored to exact prose that Phase 1 reworded.
+Confidence: high
+Evidence: probes/test-check-probes.sh:131 seds `**\`INTERNET\` is forbidden through M4**` in a scratch arch.md, but Phase 1 changed that sentence to "was forbidden through M4", so the sed matched nothing, check-probes.sh correctly passed (exit 0), and the expect-1 case failed. The guard itself (check-probes.sh wp5-p2, its `unless (arch )?D1` grep) is unchanged and correct.
+Action: plant the forbidden wording by inserting a line under `## Security model` (the same insertion style as case 4i's Open-decisions case), so the case no longer depends on the exact sentence; re-run the suite.
+
 ## Discoveries
+[LATE-REGRESSION-2026-12-18] Phase 1 — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — Phase 1's arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2 by an anchor-free insertion.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

@@ -76,13 +76,13 @@ updated: 2026-12-18
 
 ---
 
-### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side)
+### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side) — sent 2026-12-18
 **Milestone:** 5
 **Dependencies:** none (arch). Send on day one; WP1's verdicts follow as a short `note` if they change anything Claudesk-side (e.g. Bonjour not needed).
 **Size:** S
-**Description:** one self-contained `feature-request` to `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/`: **`2026-12-18-claudesk-companion-m5-companion-link.md`** (drafted 2026-12-18; sent after the operator's review). It proposes; Claudesk decides how.
+**Description:** one self-contained `feature-request` to `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/`: **`2026-12-18-claudesk-companion-m5-companion-link.md`** (operator-reviewed and **sent 2026-12-18**; awaiting Claudesk's reply). It proposes; Claudesk decides how.
 **Tasks:**
-- [ ] 2.1 Write the request:
+- [x] 2.1 Write the request:
   - **Why:** M5 status parity, focus-independent delivery, the M4 deferrals.
   - **The listener:** tailnet address always; Wi-Fi address only on trusted networks keyed by gateway MAC + subnet; never `0.0.0.0`; closes on a network change.
   - **Mutual TLS 1.3 with pinned certificates.**
@@ -91,8 +91,8 @@ updated: 2026-12-18
   - **The filmstrip divider** after tile 5.
   - **What "done" looks like:** the WP3 stand-in's transcript as a conformance reference.
   - **The ask:** an ETA and any part they would change.
-- [ ] 2.2 Read `../claudesk` (read-only) to confirm what the request cites: the `WorkspaceStatusUpdate` fields, `displayStateFor`'s palette (for WP6), how the header's Clear/Restore buttons run their commands, the project picker's component. Write only the inbox file in `../claudesk`; never commit there.
-- [ ] 2.3 Cite the outbox filename from this WBS and the M5 WIP items.
+- [x] 2.2 Read `../claudesk` (read-only) to confirm what the request cites: the `WorkspaceStatusUpdate` fields, `displayStateFor`'s palette (for WP6), how the header's Clear/Restore buttons run their commands, the project picker's component. Write only the inbox file in `../claudesk`; never commit there.
+- [x] 2.3 Cite the outbox filename from this WBS and the M5 WIP items.
 
 **WP2 ∥ WP1 rationale:** Claudesk's build is the longest pole and needs nothing from WP1 except, possibly, a Bonjour detail, which can follow as a note.
 
