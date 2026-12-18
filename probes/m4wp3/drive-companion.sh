@@ -222,7 +222,7 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 33 ]]; then ok "Usage sheet: 33 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 33"; fi
+  if [[ "$rows" -eq 34 ]]; then ok "Usage sheet: 34 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 34"; fi
   start_dry || return
   to_companion || return
   ui

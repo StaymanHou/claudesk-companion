@@ -128,12 +128,11 @@ class CompanionDictationFlowTest {
     }
 
     @Test
-    fun `while dictating, an agent key and cmd-Tab send nothing, arrows still go, and Send is refused`() {
+    fun `while dictating, an agent key and cmd-Tab send nothing, and arrows still go`() {
         controller.dictate()
         val before = queued.size
         assertEquals(Press.Refused, controller.press(CompanionKey.Agent3))
         assertEquals(Press.Refused, controller.press(CompanionKey.CmdTab))
-        assertEquals(Press.Refused, controller.swipeSend())
         assertEquals(before, queued.size, "no chord: the caret stays in the Prompt editor, nothing sent")
         assertEquals(Press.Sent, controller.press(CompanionKey.Left))
         assertFalse(controller.enabled(CompanionKey.Agent3, session.view.value.active))
@@ -169,5 +168,87 @@ class CompanionDictationFlowTest {
         typeNext()
         assertEquals(listOf(" said before leaving"), runs)
         assertFalse(session.view.value.active)
+    }
+
+    private val sendChords =
+        listOf(
+            HidItem.Chord(MOD_GUI, Usage.ENTER),
+            HidItem.Chord(MOD_GUI or MOD_SHIFT, Usage.letter('k')),
+        )
+
+    private fun chords() = queued.flatten().filterIsInstance<HidItem.Chord>()
+
+    @Test
+    fun `swipe while listening - stop, the last words type, then exactly one cmd-return and Docs (M4 WP9)`() {
+        controller.dictate()
+        port.say("first part")
+        assertEquals(Press.Sent, controller.swipeSend())
+        assertTrue(session.view.value.finishing, "the swipe stopped listening")
+        assertTrue(session.view.value.sendArmed)
+        assertEquals(1, chords().size, "nothing sent yet: only the cmd-shift-O")
+        port.say("final words")
+        typeNext()
+        assertEquals(1, chords().size, "still typing the final words")
+        port.onEvent?.invoke(RecognizerEvent.End)
+        assertEquals(1, chords().size, "the final segment hasn't typed yet")
+        typeNext()
+        assertEquals(listOf(" first part", " final words"), runs)
+        assertEquals(focusPrompt + sendChords, chords())
+        assertFalse(session.view.value.active)
+        assertEquals(listOf("dictate", "dictateSend", "send"), counted)
+        assertTrue(logged.indexOf("dictation: idle") < logged.indexOf("dictation: send"))
+        assertTrue("dictation: stop reason=send" in logged)
+    }
+
+    @Test
+    fun `swipe after a tap stop, while the last words type - the same single send at the clean end`() {
+        controller.dictate()
+        port.say("words")
+        controller.dictate()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        assertEquals(Press.Sent, controller.swipeSend())
+        typeNext()
+        assertEquals(focusPrompt + sendChords, chords())
+    }
+
+    @Test
+    fun `a link drop after the swipe cancels the send - no cmd-return, the untyped words shown`() {
+        controller.dictate()
+        port.say("hello there")
+        controller.swipeSend()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        val (t, r) = pending.removeFirst()
+        r(TextResult.Dropped(6, t.length))
+        assertEquals(focusPrompt, chords(), "no cmd-return after a drop")
+        assertEquals("there", session.view.value.unsent)
+        assertEquals("drop", session.view.value.sendCancelled)
+        assertTrue("dictation: send cancelled reason=drop" in logged)
+    }
+
+    @Test
+    fun `a tap while the send is armed cancels it, and the words still type`() {
+        controller.dictate()
+        port.say("keep this")
+        controller.swipeSend()
+        assertEquals(Press.Sent, controller.dictate(), "the tap cancels the armed send")
+        port.onEvent?.invoke(RecognizerEvent.End)
+        typeNext()
+        assertEquals(listOf(" keep this"), runs)
+        assertEquals(focusPrompt, chords(), "a tap never sends")
+        assertEquals("tap", session.view.value.sendCancelled)
+        assertEquals(Press.Sent, controller.swipeSend(), "idle again: a swipe sends at once")
+        assertEquals(focusPrompt + sendChords, chords())
+    }
+
+    @Test
+    fun `leaving Companion mode with a send armed cancels it`() {
+        controller.dictate()
+        port.say("words")
+        controller.swipeSend()
+        controller.dictation.leave()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        typeNext()
+        assertEquals(focusPrompt, chords())
+        assertEquals("left", session.view.value.sendCancelled)
     }
 }

@@ -26,10 +26,13 @@ object UsageNames {
     const val DICTATE = "dictate"
     const val SEND = "send"
     const val SEND_SHORT = "sendShort"
+
+    /** A swipe up while dictating (M4 WP9): stop, then send once the last words typed. Its ⌘↵ counts as [SEND]. */
+    const val DICTATE_SEND = "dictateSend"
     const val SCROLL = "scroll"
 
     /** The shortcut row, the agent tiles and the New workspace tile: the sheet's first column. */
-    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.AGENTS + CompanionKey.NewWorkspace).map { it.usageName }
+    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.TILES).map { it.usageName }
 
     /**
      * The strip (while it's on), the typing keys, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send
@@ -38,7 +41,7 @@ object UsageNames {
     fun bottom(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> =
         (if (scrollStrip) listOf(SCROLL) else emptyList()) +
             (CompanionKey.TOKEN_ROW_1 + CompanionKey.TOKEN_ROW_2 + CompanionKey.Enter + ARROWS).map { it.usageName } +
-            listOf(DICTATE, SEND, SEND_SHORT)
+            listOf(DICTATE, SEND, DICTATE_SEND, SEND_SHORT)
 
     fun all(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> = top() + bottom(scrollStrip)
 

@@ -264,8 +264,9 @@ private fun ScrollStrip(
  * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate (M4 WP5): it focuses the Prompt editor
  * once and listens, and a second tap stops; each finished segment types on the Mac. A swipe up is Send ⌘↵
  * (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
- * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). Released short, it springs
- * back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
+ * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). While dictating, the same swipe
+ * stops and sends once the last words have typed (M4 WP9), and a tap then cancels that send. Released short, it
+ * springs back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
  */
 @Composable
 private fun DictateSendKey(
@@ -274,8 +275,6 @@ private fun DictateSendKey(
     modifier: Modifier,
 ) {
     val dictation by controller.dictation.view.collectAsState()
-    // Read inside the gesture: while dictating, a swipe neither fills nor arms (Send is refused, WP5 AC 9).
-    val active = rememberUpdatedState(dictation.active)
     val fill = remember { mutableFloatStateOf(0f) }
     val armed = remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -315,12 +314,9 @@ private fun DictateSendKey(
                                 break
                             }
                             val d = change.position - down.position
-                            val crossed = swipe.move(d.x, d.y)
-                            if (!active.value) {
-                                if (crossed) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                fill.floatValue = swipe.fill
-                                armed.value = swipe.armed
-                            }
+                            if (swipe.move(d.x, d.y)) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            fill.floatValue = swipe.fill
+                            armed.value = swipe.armed
                             change.consume()
                         }
                     } finally {

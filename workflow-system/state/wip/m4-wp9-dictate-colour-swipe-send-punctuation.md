@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** build (Phase 1 complete)
 **Created:** 2026-12-17
 
 ## Problem Statement
@@ -44,7 +44,7 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
 
 ## Work Tree
 
-- [ ] Phase 1: Swipe up while dictating stops, then sends  <!-- status: NOT-STARTED -->
+- [ ] Phase 1: Swipe up while dictating stops, then sends  <!-- status: in-progress -->
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests cover:
     - the swipe while listening → stop, then exactly one `sendPrompt` + `showDocs` after the last segment's `Typed`;
@@ -53,49 +53,49 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
     - the idle swipe unchanged (sends at once);
     - `notePromptSent` after the armed send;
     - usage: `dictateSend` counted on the gesture, `send` counted only when ⌘↵ went out.
-  - CLI (phone, debug dry run, nothing reaches the Mac): `probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` passes, with its old "swipe while listening is refused" check replaced by a **stop-send** check. `dry_drag` 150 dp up on Dictate mid-audio, then from `adb logcat -d`, in order:
+  - CLI (phone, debug dry run, nothing reaches the Mac): `probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` still passes. Its old "swipe while listening is refused" check is gone, and a new **`stopsend`** mode carries the stop-send check (build, 2026-12-17: a separate mode, so `dry` keeps covering the tap-stop path). `dry_drag` 150 dp up on Dictate mid-audio, then from `adb logcat -d`, in order:
     1. `companion key=dictateSend`;
     2. `dictation: stop`;
     3. one or more `HID dry-run: text: N keys`;
     4. `dictation: idle`;
     5. exactly one `chord ⌘↵`, then one `chord ⌘⇧K`, both after the last text run's summary;
     6. no text run after the ⌘↵.
-  - CLI (phone, debug dry run): a new `drive-dictation.sh dropsend` mode. `--ez dictationDropNext true`, then a swipe mid-audio: `dictation: send cancelled reason=drop`, **no** `chord ⌘↵` within 10 s of idle, and the key reads "Not typed — say it again:".
-  - CLI (phone, debug dry run): a new `drive-dictation.sh tapcancel` mode. Swipe mid-audio, then tap Dictate while "sending after the last words" shows: `dictation: send cancelled reason=tap`, the remaining segments still type, and no `chord ⌘↵`.
+  - CLI (phone, debug dry run): a new `drive-dictation.sh dropsend` mode. `--ez dictationDropNext true` with text runs at 20× (`--ei dryRunTextScale 20`, a new debug extra), then a swipe right after listening starts, so it lands while the first segment's run types: `dictation: send cancelled reason=drop`, **no** `chord ⌘↵` within 10 s of idle, and the key reads "Not typed — say it again:".
+  - CLI (phone, debug dry run): a new `drive-dictation.sh tapcancel` mode, with text runs at 6× so the armed window (~2.5 s at real timing) outlasts `dry_tap`'s ~3 s of dumps. Swipe mid-audio, then tap Dictate while "sending after the last words" shows: `dictation: send cancelled reason=tap`, the remaining segments still type, and no `chord ⌘↵`.
   - CLI: `bash probes/m4wp5/test-drive-dictation.sh` and `bash probes/test-check-probes.sh` pass.
   **Alignment questions:**
   - D1 in action, in `../claudesk-scratch` (operator's own dictation on the Mac): dictate a sentence and swipe up mid-speech. Did the last words land and then the prompt send, in one move? Still what you want?
   - (decision) D3: a tap while "sending after the last words" shows cancels the send. Is that right, or should the tap be ignored?
   - (decision) D2: the send is cancelled when the recognizer times out after the stop (8 s), even though the segments already received have typed. Cancel, or send what typed?
   - (decision) D4: leaving Companion mode while a send is armed cancels it. Agreed?
-  - [ ] P1.1 `DictationSession`/`DictationController`: an armed send (D1–D4) with one completion point.
+  - [x] P1.1 `DictationSession`/`DictationController`: an armed send (D1–D4) with one completion point.
     - Send only after `End` + last `Typed` + nothing waiting.
     - Cancel on drop, error, timeout, tap or leave, each logged with its reason.
     - `DictationView` gains `sendArmed` and a `sendCancelled` reason, shown until the next start.
     - The controller sends through `ClaudeskActions.sendPrompt()` then `showDocs()`, and calls `notePromptSent()`.
-    <!-- status: NOT-STARTED -->
-  - [ ] P1.2 `CompanionController.swipeSend()`:
+    <!-- status: done -->
+  - [x] P1.2 `CompanionController.swipeSend()`:
     - while active → `dictation.stopAndSend()` (logged/counted `dictateSend`; `Refused` only when nothing could arm, e.g. already dropped);
     - idle → unchanged;
     - the armed send's ⌘↵ counts `send` (D5);
     - the accessibility custom action "Send ⌘↵" follows the same path.
-    <!-- status: NOT-STARTED -->
-  - [ ] P1.3 `DictateSendKey`:
+    <!-- status: done -->
+  - [x] P1.3 `DictateSendKey`:
     - the swipe fills and arms while dictating too (the `active` gate goes);
     - the haptic is Confirm on arming, Reject on refusal;
     - `dictateFace`: armed → "Sending after the last words…" / "tap: don't send"; cancelled → its reason in the detail line, until the next tap;
     - the idle hint stays "tap: dictate · swipe up: send ⌘↵", and the listening hint becomes "tap: stop · swipe up: stop + send";
     - `DictateFaceTest` updated.
-    <!-- status: NOT-STARTED -->
-  - [ ] P1.4 Unit tests (`DictationSessionTest`, `DictationControllerTest`, `CompanionControllerTest`, `DictateFaceTest`) for every case in the first outcome.
-    <!-- status: NOT-STARTED -->
-  - [ ] P1.5 `probes/m4wp5/drive-dictation.sh`: the swipe check becomes stop-send; add the `dropsend` and `tapcancel` modes (also in `all`); update `logcheck.py`, the self-test and the header.
-    <!-- status: NOT-STARTED -->
-  - [ ] P1.6 WP8 MINORs in the touched code:
+    <!-- status: done -->
+  - [x] P1.4 Unit tests (`DictationSessionTest`, `DictationControllerTest`, `CompanionControllerTest`, `DictateFaceTest`) for every case in the first outcome.
+    <!-- status: done -->
+  - [x] P1.5 `probes/m4wp5/drive-dictation.sh`: the swipe check becomes stop-send; add the `dropsend` and `tapcancel` modes (also in `all`); update `logcheck.py`, the self-test and the header.
+    <!-- status: done -->
+  - [x] P1.6 WP8 MINORs in the touched code:
     - an explicit `workspace` constructor field on `CompanionKey` (SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL);
     - `UsageNames.top()` = `SHORTCUTS + TILES` (SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES);
     - existing tests pin both.
-    <!-- status: NOT-STARTED -->
+    <!-- status: done -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED; operator-only checks carried to the one WP9 sitting at Phase 3 (operator time) unless verify-self finds a reason to ask sooner -->
@@ -155,11 +155,17 @@ Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-s
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (armed send in DictationSession/DictationController)
+- **Path:** Feature > Phase 1 > verify-auto
+- **Active scope:** Phase 1 verify-auto (`./scripts/verify-auto.sh`)
 - **Blocked:** none
 - **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
 - **Open discoveries:** none
+- **Build notes (Phase 1):**
+  - The armed send lives in `DictationSession` (`armSend` / `cancelSend`, `DictationView.sendArmed` / `sendCancelled`), and the send itself is `CompanionController.sendNow` (⌘↵ + ⌘⇧K, counted `send`).
+  - The swipe logs and counts `dictateSend`, so the Usage sheet has 34 rows (`drive-companion.sh` updated).
+  - A new debug extra, `--ei dryRunTextScale N` (`HidHub.debugDryRunTextScale`, read only by the dry-run links), slows dry-run text runs for `tapcancel` and `dropsend`.
+  - On the phone, `stopsend`, `dropsend` and `tapcancel` each passed (tapcancel's idle wait was widened for 6× runs).
+  - `stopsend`'s timing: the armed window was 2.6 s; `dictation: send` came 2 ms after idle; ⌘↵ and ⌘⇧K followed within 1 ms.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

@@ -22,14 +22,17 @@ class DictateFaceTest {
         val f = face(DictationView(listening = true, recognizer = "ondevice", partial = "open the panel"))
         assertEquals("Listening · on-device", f.title)
         assertEquals("open the panel", f.body)
-        assertEquals("tap: stop", f.detail)
+        assertEquals("tap: stop · swipe up: stop + send", f.detail)
         assertEquals("Listening · default recognizer", face(DictationView(listening = true, recognizer = "default")).title)
         assertEquals("Listening", face(DictationView(listening = true)).title, "before the recognizer is ready")
     }
 
     @Test
     fun `segments waiting behind a typing run are counted`() {
-        assertEquals("2 waiting · tap: stop", face(DictationView(listening = true, typing = true, waiting = 2)).detail)
+        assertEquals(
+            "2 waiting · tap: stop · swipe up: stop + send",
+            face(DictationView(listening = true, typing = true, waiting = 2)).detail,
+        )
         assertEquals("1 waiting", face(DictationView(finishing = true, typing = true, waiting = 1)).detail)
     }
 
@@ -54,8 +57,32 @@ class DictateFaceTest {
     }
 
     @Test
-    fun `an armed swipe says releasing sends`() {
+    fun `an armed swipe says releasing sends, or stops and sends while dictating`() {
         assertEquals("release to send ⌘↵", face(DictationView(), armed = true).detail)
+        assertEquals("release to stop + send ⌘↵", face(DictationView(listening = true), armed = true).detail)
+        assertEquals("release to stop + send ⌘↵", face(DictationView(typing = true), armed = true).detail)
+    }
+
+    @Test
+    fun `an armed send says it waits for the last words, and how to cancel it (M4 WP9)`() {
+        assertEquals(DictateFace(SENDING, detail = "tap: don't send"), face(DictationView(finishing = true, sendArmed = true)))
+        assertEquals("1 waiting · tap: don't send", face(DictationView(typing = true, waiting = 1, sendArmed = true)).detail)
+        assertEquals(SENDING, face(DictationView(typing = true, sendArmed = true), armed = true).title, "a second swipe changes nothing")
+    }
+
+    @Test
+    fun `a cancelled send says it wasn't sent, until the next dictation`() {
+        assertEquals("Not sent · tap: dictate", face(DictationView(sendCancelled = "tap")).detail)
+        assertEquals("Not sent: the recognizer didn't finish · tap: dictate", face(DictationView(sendCancelled = "timeout")).detail)
+        assertEquals("Not sent: Companion was left · tap: dictate", face(DictationView(sendCancelled = "left")).detail)
+        assertEquals("not sent · the last words", face(DictationView(typing = true, sendCancelled = "tap")).detail)
+        val drop = face(DictationView(unsent = "there", sendCancelled = "drop"))
+        assertEquals(NOT_TYPED, drop.title)
+        assertEquals("not sent · tap: dictate", drop.detail)
+        assertEquals(
+            "Recognizer error: CLIENT · not sent · tap: dictate",
+            face(DictationView(error = "CLIENT", sendCancelled = "error")).detail,
+        )
     }
 
     @Test

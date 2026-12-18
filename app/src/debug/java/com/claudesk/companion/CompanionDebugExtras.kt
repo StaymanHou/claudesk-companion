@@ -27,6 +27,10 @@ import java.io.File
  *   am start … --ez dictationDropNext true  M4 WP5: the next dry-run text run ends Dropped after half its keys (a
  *                                    link drop mid-segment), **dry run only** (refused, and logged, otherwise).
  *
+ *   am start … --ei dryRunTextScale N  M4 WP9: the dry run's text runs take N times their real time (1–20; 1 or
+ *                                    less: real timing), so a device check can tap while a dictation's last
+ *                                    words type. Only the dry run's links read it.
+ *
  *   am start … --ei imeInputType N   M4 WP7: the next "Type here" session reports inputType N (negative: the
  *   am start … --ei imeOptions N     pinned `EditorFlags` value), so a probe can see what Gboard offers (its mic)
  *                                    under other flags. Logged on the session start line as usual.
@@ -63,6 +67,10 @@ object CompanionDebugExtras {
                     Log.i(AppInfo.LOG_TAG, "dictation: audio=file")
                 }
             }
+        }
+        if (intent.hasExtra(DRY_RUN_TEXT_SCALE)) {
+            HidHub.debugDryRunTextScale = intent.getIntExtra(DRY_RUN_TEXT_SCALE, 1).coerceIn(1, 20)
+            Log.i(AppInfo.LOG_TAG, "companion dryRunTextScale=${HidHub.debugDryRunTextScale}")
         }
         if (intent.hasExtra(SEND_SWIPE_DP)) {
             val dp = intent.getIntExtra(SEND_SWIPE_DP, 0)
@@ -118,6 +126,7 @@ object CompanionDebugExtras {
     private const val DICTATION_AUDIO = "dictationAudio"
     private const val DICTATION_DROP_NEXT = "dictationDropNext"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
+    private const val DRY_RUN_TEXT_SCALE = "dryRunTextScale"
     private const val STRIP_INSET_DP = "stripInsetDp"
     private const val IME_INPUT_TYPE = "imeInputType"
     private const val IME_OPTIONS = "imeOptions"

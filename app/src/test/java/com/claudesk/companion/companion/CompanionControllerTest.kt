@@ -67,10 +67,17 @@ class CompanionControllerTest {
         object : Dictation {
             val notes = mutableListOf<String>()
             var tapResult: Press = Press.Sent
+            var armResult: Press = Press.Sent
+            var armedSend: (() -> Unit)? = null
 
             override val view = MutableStateFlow(DictationView())
 
             override fun tap() = tapResult
+
+            override fun stopAndSend(send: () -> Unit): Press {
+                if (armResult.sent) armedSend = send
+                return armResult
+            }
 
             override fun onMicResult(granted: Boolean) = Unit
 
@@ -238,7 +245,7 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `Send is refused while dictation is active, so the final words are seen first`() {
+    fun `a swipe while dictation is active arms stop-then-send and sends nothing yet (M4 WP9)`() {
         for (v in listOf(
             DictationView(listening = true),
             DictationView(finishing = true),
@@ -246,11 +253,54 @@ class CompanionControllerTest {
             DictationView(waiting = 2),
         )) {
             dictating(v)
-            assertEquals(Press.Refused, controller.swipeSend(), v.toString())
+            dictation.armedSend = null
+            assertEquals(Press.Sent, controller.swipeSend(), v.toString())
+            kotlin.test.assertNotNull(dictation.armedSend, v.toString())
         }
-        assertEquals(emptyList(), calls, "no cmd-return, no Docs chord")
+        assertEquals(emptyList(), calls, "no cmd-return, no Docs chord until the last words typed")
+        assertEquals(List(4) { "companion key=dictateSend" }, logged)
+        assertEquals(List(4) { "dictateSend" }, counted)
+    }
+
+    @Test
+    fun `the armed send, when the dictation runs it, is cmd return then Docs, counted as send, and resets the spacing`() {
+        dictating(DictationView(listening = true))
+        controller.swipeSend()
         dictating(DictationView())
+        checkNotNull(dictation.armedSend)()
+        assertEquals(listOf("sendPrompt", "showDocs"), calls)
+        assertEquals(listOf("companion key=dictateSend", "companion key=send"), logged)
+        assertEquals(listOf("dictateSend", "send"), counted)
+        assertEquals(listOf("sent"), dictation.notes)
+    }
+
+    @Test
+    fun `an armed send whose cmd return doesn't go out sends no Docs chord and counts nothing`() {
+        dictating(DictationView(listening = true))
+        controller.swipeSend()
+        result = Press.NotSent
+        checkNotNull(dictation.armedSend)()
+        assertEquals(listOf("sendPrompt"), calls)
+        assertEquals("companion key=send not-sent", logged.last())
+        assertEquals(listOf("dictateSend"), counted)
+    }
+
+    @Test
+    fun `a swipe the dictation can't arm (dropped, failed) is refused and not counted`() {
+        dictating(DictationView(typing = true))
+        dictation.armResult = Press.Refused
+        assertEquals(Press.Refused, controller.swipeSend())
+        assertEquals(listOf("companion key=dictateSend refused"), logged)
+        assertEquals(emptyList(), counted)
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun `an idle swipe still sends at once, never through the dictation`() {
+        dictating(DictationView(sendCancelled = "tap"))
         assertEquals(Press.Sent, controller.swipeSend())
+        assertEquals(null, dictation.armedSend)
+        assertEquals(listOf("sendPrompt", "showDocs"), calls)
     }
 
     @Test

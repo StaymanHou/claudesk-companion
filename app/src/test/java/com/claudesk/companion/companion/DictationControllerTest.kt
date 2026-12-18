@@ -177,6 +177,59 @@ class DictationControllerTest {
         assertFalse(dictation.view.value.active)
     }
 
+    @Test
+    fun `stopAndSend while listening stops, schedules the end timeout, and sends at the clean end (M4 WP9)`() {
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("words"))
+        var sends = 0
+        calls.clear()
+        assertEquals(Press.Sent, dictation.stopAndSend { sends++ })
+        assertTrue("stop audio" in calls)
+        assertEquals(DictationController.END_TIMEOUT_MS, scheduled.single().first)
+        port.onEvent?.invoke(RecognizerEvent.End)
+        runs.single()(TextResult.Typed(6))
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun `stopAndSend after a tap stop schedules no second timeout, and is refused while idle`() {
+        var sends = 0
+        assertEquals(Press.Refused, dictation.stopAndSend { sends++ }, "idle: nothing to arm")
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("words"))
+        dictation.tap()
+        assertEquals(Press.Sent, dictation.stopAndSend { sends++ })
+        assertEquals(1, scheduled.size)
+        port.onEvent?.invoke(RecognizerEvent.End)
+        runs.single()(TextResult.Typed(6))
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun `a tap while the send is armed cancels it instead of being refused`() {
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("words"))
+        var sends = 0
+        dictation.stopAndSend { sends++ }
+        assertEquals(Press.Sent, dictation.tap())
+        assertEquals("tap", dictation.view.value.sendCancelled)
+        assertEquals(Press.Refused, dictation.tap(), "still typing, nothing armed: refused as before")
+        port.onEvent?.invoke(RecognizerEvent.End)
+        runs.single()(TextResult.Typed(6))
+        assertEquals(0, sends)
+    }
+
+    @Test
+    fun `leaving with the send armed cancels it, and the end timeout firing later sends nothing`() {
+        dictation.tap()
+        var sends = 0
+        dictation.stopAndSend { sends++ }
+        dictation.leave()
+        assertEquals("left", dictation.view.value.sendCancelled)
+        scheduled.single().second()
+        assertEquals(0, sends)
+    }
+
     private fun stubActions(): ClaudeskActions =
         object : ClaudeskActions {
             override fun focusWorkspace(n: Int) = Press.Sent

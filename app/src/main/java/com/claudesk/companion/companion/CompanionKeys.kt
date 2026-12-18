@@ -22,16 +22,18 @@ enum class CompanionKey(
     val usageName: String,
     val cap: String,
     val description: String,
+    /** 1–9 for an agent key (its ⌘⇧N), else 0. Explicit, so the enum's order can't renumber a workspace. */
+    val workspace: Int = 0,
 ) {
-    Agent1("agent1", "", "Workspace 1"),
-    Agent2("agent2", "", "Workspace 2"),
-    Agent3("agent3", "", "Workspace 3"),
-    Agent4("agent4", "", "Workspace 4"),
-    Agent5("agent5", "", "Workspace 5"),
-    Agent6("agent6", "", "Workspace 6"),
-    Agent7("agent7", "", "Workspace 7"),
-    Agent8("agent8", "", "Workspace 8"),
-    Agent9("agent9", "", "Workspace 9"),
+    Agent1("agent1", "", "Workspace 1", 1),
+    Agent2("agent2", "", "Workspace 2", 2),
+    Agent3("agent3", "", "Workspace 3", 3),
+    Agent4("agent4", "", "Workspace 4", 4),
+    Agent5("agent5", "", "Workspace 5", 5),
+    Agent6("agent6", "", "Workspace 6", 6),
+    Agent7("agent7", "", "Workspace 7", 7),
+    Agent8("agent8", "", "Workspace 8", 8),
+    Agent9("agent9", "", "Workspace 9", 9),
 
     /** The agent grid's 10th slot (M4 WP8): ⌘⇧N opens Claudesk's project picker. Not an agent key ([workspace] is 0). */
     NewWorkspace("newWorkspace", "+", "Workspace new"),
@@ -56,9 +58,6 @@ enum class CompanionKey(
     CmdV("cmdV", Shortcut.Paste.cap, "Shortcut ⌘V"),
     CmdZ("cmdZ", Shortcut.Undo.cap, "Shortcut ⌘Z"),
     ;
-
-    /** 1–9 for an agent key, else 0 ([NewWorkspace] sits right after [Agent9], so it gets 0). */
-    val workspace: Int get() = if (ordinal <= Agent9.ordinal) ordinal + 1 else 0
 
     /** Whether this tile shows the "last sent" outline: only an agent key, and only the one sent last (0 = none yet). */
     fun outlinedAsLastSent(lastAgent: Int): Boolean = workspace > 0 && workspace == lastAgent
@@ -151,13 +150,25 @@ class CompanionController(
     }
 
     /**
-     * A swipe up past the threshold on the Dictate/Send key: ⌘↵, then, only if that went out, ⌘⇧K to show the
-     * Docs tab (P2.5, operator: "after the prompt got sent out … automatically switch to the Docs tab"). Claudesk
-     * sends the draft inside the ⌘↵ keydown, so the panel switch right after can't lose it.
+     * A swipe up past the threshold on the Dictate/Send key. Idle: ⌘↵ now ([sendNow]). While dictation is active
+     * (M4 WP9; reverses WP5's refusal): stop, and send once every segment has typed in full, logged and counted
+     * as `dictateSend`; the ⌘↵ that follows counts as `send`. A drop, an error, the end timeout, a tap or leaving
+     * the mode cancels it ([Dictation.stopAndSend]).
      */
     fun swipeSend(): Press {
-        // Never while dictating (spec AC 9): the final segment is seen on the Mac before a Send.
-        val r = if (dictation.view.value.active) Press.Refused else actions.sendPrompt()
+        if (!dictation.view.value.active) return sendNow()
+        val r = dictation.stopAndSend { sendNow() }
+        record(UsageNames.DICTATE_SEND, r)
+        return r
+    }
+
+    /**
+     * ⌘↵, then, only if that went out, ⌘⇧K to show the Docs tab (P2.5, operator: "after the prompt got sent out …
+     * automatically switch to the Docs tab"). Claudesk sends the draft inside the ⌘↵ keydown, so the panel switch
+     * right after can't lose it.
+     */
+    private fun sendNow(): Press {
+        val r = actions.sendPrompt()
         if (r.sent) {
             actions.showDocs()
             dictation.notePromptSent()

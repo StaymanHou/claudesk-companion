@@ -399,4 +399,161 @@ class DictationSessionTest {
         }
         assertTrue("dictation: segment 1 keys=27 fixups=1" in logs, "the fixup is counted, its text never logged")
     }
+
+    // ---------- M4 WP9: stop, then send ----------
+
+    private var sends = 0
+
+    private fun arm() = session.armSend { sends++ }
+
+    @Test
+    fun `arming while listening stops, and the send runs once after End and the last segment typed`() {
+        startReady()
+        port.segment("one")
+        assertTrue(arm())
+        assertEquals(1, port.stops, "the swipe stops listening")
+        assertTrue(session.view.value.finishing)
+        assertTrue(session.view.value.sendArmed)
+        assertTrue("dictation: stop reason=send" in logs)
+        sink.typeNext()
+        port.segment("two")
+        assertEquals(0, sends)
+        port.emit(RecognizerEvent.End)
+        assertEquals(0, sends, "the last segment still types")
+        sink.typeNext()
+        assertEquals(1, sends)
+        assertFalse(session.view.value.sendArmed)
+        assertFalse(session.view.value.active)
+        assertTrue(logs.indexOf("dictation: idle") < logs.indexOf("dictation: send"), "send after idle: $logs")
+    }
+
+    @Test
+    fun `End with nothing typing or waiting sends at once`() {
+        startReady()
+        arm()
+        port.emit(RecognizerEvent.End)
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun `arming after a tap stop, while segments type, sends at the clean end too`() {
+        startReady()
+        port.segment("words")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        assertTrue(arm())
+        assertEquals(1, port.stops, "already stopped: no second stop")
+        sink.typeNext()
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun `a second arm keeps the first, and the send still runs once`() {
+        startReady()
+        arm()
+        var other = 0
+        assertTrue(session.armSend { other++ })
+        port.emit(RecognizerEvent.End)
+        assertEquals(1, sends)
+        assertEquals(0, other)
+    }
+
+    @Test
+    fun `nothing is armed while idle, dropped or failed`() {
+        assertFalse(arm(), "idle")
+        startReady()
+        port.segment("a")
+        session.linkLost()
+        assertTrue(session.view.value.active, "the dropped run hasn't reported yet")
+        assertFalse(arm(), "dropped")
+        sink.answerNext { TextResult.Dropped(0, it.length) }
+        session.start()
+        port.segment("b")
+        port.emit(RecognizerEvent.Error("CLIENT"))
+        assertTrue(session.view.value.active)
+        assertFalse(arm(), "failed")
+        sink.typeNext()
+        assertEquals(0, sends)
+    }
+
+    @Test
+    fun `a drop mid-segment cancels the send and shows the untyped words`() {
+        startReady()
+        port.segment("hello there")
+        arm()
+        port.emit(RecognizerEvent.End)
+        sink.answerNext { TextResult.Dropped(6, it.length) }
+        assertEquals(0, sends)
+        assertEquals("drop", session.view.value.sendCancelled)
+        assertEquals("there", session.view.value.unsent)
+        assertTrue("dictation: send cancelled reason=drop" in logs)
+    }
+
+    @Test
+    fun `a waiting segment dropped by link loss cancels the send`() {
+        startReady()
+        port.segment("one")
+        port.segment("two")
+        arm()
+        session.linkLost()
+        sink.typeNext()
+        assertEquals(0, sends)
+        assertEquals("drop", session.view.value.sendCancelled)
+        assertEquals("two", session.view.value.unsent)
+    }
+
+    @Test
+    fun `a recognizer error after the swipe cancels the send, and the received words still type`() {
+        startReady()
+        port.segment("said")
+        arm()
+        port.emit(RecognizerEvent.Error("CLIENT"))
+        sink.typeNext()
+        assertEquals(0, sends)
+        assertEquals("error", session.view.value.sendCancelled)
+        assertEquals(listOf(" said"), sink.delivered)
+    }
+
+    @Test
+    fun `the end timeout cancels the send - the last words may be missing`() {
+        startReady()
+        port.segment("partial prompt")
+        arm()
+        session.endTimeout(session.generation)
+        sink.typeNext()
+        assertEquals(0, sends)
+        assertEquals("timeout", session.view.value.sendCancelled)
+        assertEquals(1, sink.delivered.size, "what was received still types")
+    }
+
+    @Test
+    fun `an earlier dictation's end timeout neither sends nor cancels a later armed send`() {
+        startReady()
+        val first = session.generation
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        startReady()
+        arm()
+        session.endTimeout(first)
+        assertTrue(session.view.value.sendArmed)
+        port.emit(RecognizerEvent.End)
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun `cancelSend keeps the typing going, sends nothing, and the reason stays until the next start`() {
+        startReady()
+        port.segment("words")
+        arm()
+        session.cancelSend("tap")
+        port.emit(RecognizerEvent.End)
+        sink.typeNext()
+        assertEquals(0, sends)
+        assertEquals("tap", session.view.value.sendCancelled)
+        assertFalse(session.view.value.active)
+        session.cancelSend("left") // nothing armed: no change
+        assertEquals("tap", session.view.value.sendCancelled)
+        session.start()
+        assertNull(session.view.value.sendCancelled)
+    }
 }

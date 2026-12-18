@@ -30,8 +30,17 @@ import kotlinx.coroutines.launch
 interface Dictation {
     val view: StateFlow<DictationView>
 
-    /** A tap on Dictate: start (focus the Prompt editor once, then listen), or stop while listening. */
+    /**
+     * A tap on Dictate: start (focus the Prompt editor once, then listen), stop while listening, or cancel an
+     * armed send (M4 WP9: a tap never sends).
+     */
     fun tap(): Press
+
+    /**
+     * A swipe up while dictation is active (M4 WP9): stop if listening, and run [send] once every segment has
+     * typed in full. [Press.Sent] when armed, [Press.Refused] when nothing can be armed (idle, dropped, failed).
+     */
+    fun stopAndSend(send: () -> Unit): Press
 
     /** The answer to the microphone permission dialog a [tap] opened. */
     fun onMicResult(granted: Boolean)
@@ -55,6 +64,8 @@ object NoDictation : Dictation {
 
     override fun tap(): Press = Press.NotSent
 
+    override fun stopAndSend(send: () -> Unit): Press = Press.Refused
+
     override fun onMicResult(granted: Boolean) = Unit
 
     override fun leave() = Unit
@@ -70,8 +81,9 @@ object NoDictation : Dictation {
 
 /**
  * The Dictate tap's rules (spec AC 1, 3): the first tap asks for the microphone; with it, `focusPrompt()` is sent
- * **once** and listening starts (nothing more if ⌘⇧O didn't go out); a tap while listening stops; a tap while the
- * last segments still type is refused. After a stop, [endTimeoutMs] later the session is told to give up waiting
+ * **once** and listening starts (nothing more if ⌘⇧O didn't go out); a tap while listening stops; a tap while an
+ * armed send waits cancels it (M4 WP9); a tap while the last segments still type is otherwise refused. A swipe
+ * while active ([stopAndSend]) stops and arms one send for the clean end; leaving cancels an armed send. After a stop, [endTimeoutMs] later the session is told to give up waiting
  * for the recognizer's end. Pure apart from its injected ports; unit-tested.
  */
 class DictationController(
@@ -94,6 +106,10 @@ class DictationController(
                 stop("tap")
                 Press.Sent
             }
+            v.sendArmed -> {
+                session.cancelSend("tap")
+                Press.Sent
+            }
             v.active -> Press.Refused
             !micGranted() -> {
                 if (!askMic()) notice(MIC_NEEDED)
@@ -113,7 +129,17 @@ class DictationController(
         }
     }
 
+    override fun stopAndSend(send: () -> Unit): Press {
+        val listening = session.view.value.listening
+        if (!session.armSend(send)) return Press.Refused
+        // armSend stopped a listening session (reason=send): its end timeout starts here, as for a tap's stop.
+        if (listening) scheduleEndTimeout()
+        return Press.Sent
+    }
+
     override fun leave() {
+        // Nothing sends while the operator isn't on Companion mode; what was said still types.
+        session.cancelSend("left")
         if (session.view.value.listening) stop("left")
     }
 
@@ -140,6 +166,10 @@ class DictationController(
 
     private fun stop(reason: String) {
         session.stop(reason)
+        scheduleEndTimeout()
+    }
+
+    private fun scheduleEndTimeout() {
         // Tied to this dictation: a later one started within the timeout keeps its own recognizer.
         val gen = session.generation
         schedule(endTimeoutMs) { session.endTimeout(gen) }

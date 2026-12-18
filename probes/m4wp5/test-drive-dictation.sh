@@ -66,6 +66,58 @@ lc "$scratch/notap.log"; expect "logcheck: no Dictate tap line fails" 1 $?
 
 python3 -I "$here/logcheck.py" >/dev/null 2>&1; expect "logcheck: no argument is usage, exit 2" 2 $?
 
+# ---------- logcheck.py --send / --cancelled (M4 WP9) ----------
+C="HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)"
+stopsend() {
+  cat <<EOF
+$L $C
+$L dictation: listening
+$L companion key=dictate
+$L dictation: start recognizer=ondevice
+$L dictation: segment 1 keys=40 fixups=1
+$L HID dry-run: text: 40 keys
+$L HID dry-run: text: typed 40/40
+$L dictation: send armed
+$L dictation: stop reason=send
+$L companion key=dictateSend
+$L dictation: segment 2 keys=12 fixups=0
+$L HID dry-run: text: 12 keys
+$L HID dry-run: text: typed 12/12
+$L dictation: recognizer destroyed
+$L dictation: idle
+$L dictation: send
+$L $C
+$L $C
+$L companion key=send
+EOF
+}
+lcs() { python3 -I "$here/logcheck.py" "$@" >"$scratch/lc.out" 2>&1; }
+stopsend >"$scratch/ss.log"
+lcs "$scratch/ss.log" --send; expect "logcheck --send: a clean stop-then-send passes" 0 $?
+stopsend | grep -v "dictation: send$" >"$scratch/ss-nosend.log"
+lcs "$scratch/ss-nosend.log" --send; expect "logcheck --send: no 'dictation: send' fails" 1 $?
+stopsend | awk -v c="$L $C" '{ print } /dictation: send armed/ { print c }' >"$scratch/ss-early.log"
+lcs "$scratch/ss-early.log" --send; expect "logcheck --send: a chord before the clean end fails" 1 $?
+stopsend | awk -v c="$L $C" '{ print } /companion key=send$/ { print c }' >"$scratch/ss-three.log"
+lcs "$scratch/ss-three.log" --send; expect "logcheck --send: a third chord after the send fails" 1 $?
+stopsend | awk '/dictation: idle/ { idle = $0; next } { print } /dictation: send$/ { print idle }' >"$scratch/ss-order.log"
+lcs "$scratch/ss-order.log" --send; expect "logcheck --send: the send before idle fails" 1 $?
+stopsend | grep -v "companion key=dictateSend" >"$scratch/ss-noswipe.log"
+lcs "$scratch/ss-noswipe.log" --send; expect "logcheck --send: no dictateSend line fails" 1 $?
+cancelled() { # <reason>: the stop-send log cut before its send, with the cancel line before the recognizer's end
+  stopsend | sed '/dictation: send$/,$d' | awk -v c="$L dictation: send cancelled reason=$1" '/dictation: recognizer destroyed/ { print c } { print }'
+}
+cancelled tap >"$scratch/tc.log"
+lcs "$scratch/tc.log" --cancelled tap; expect "logcheck --cancelled tap: a cancelled send passes" 0 $?
+lcs "$scratch/tc.log" --cancelled drop; expect "logcheck --cancelled: the wrong reason fails" 1 $?
+{ cancelled tap; echo "$L $C"; } >"$scratch/tc-chord.log"
+lcs "$scratch/tc-chord.log" --cancelled tap; expect "logcheck --cancelled: a chord after listening fails" 1 $?
+{ cancelled tap; echo "$L dictation: send"; } >"$scratch/tc-sent.log"
+lcs "$scratch/tc-sent.log" --cancelled tap; expect "logcheck --cancelled: a 'dictation: send' line fails" 1 $?
+cancelled drop | sed 's/typed 12\/12/dropped 6\/12/' >"$scratch/dc.log"
+lcs "$scratch/dc.log" --cancelled drop; expect "logcheck --cancelled drop: a short run is expected, passes" 0 $?
+lcs "$scratch/dc.log" --cancelled tap; expect "…but fails the plain checks under another reason" 1 $?
+
 # ---------- face.py ----------
 P=com.claudesk.companion.debug
 cat >"$scratch/face.xml" <<EOF

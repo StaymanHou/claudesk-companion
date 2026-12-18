@@ -20,6 +20,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * `visible-block-over-silent-buffer`), and the words that weren't typed are kept in [DictationView.unsent] for
  * the screen to show until the next [start] (spec AC 10: show, don't retry).
  *
+ * **Stop, then send** (M4 WP9): [armSend] while dictation is active (stopping it first if it listens) holds one
+ * send, which runs only at a **clean end**: the recognizer's [RecognizerEvent.End] came, every segment typed in
+ * full and none waits. A drop or a short run, a recognizer error, the [endTimeout], or [cancelSend] (a tap, the
+ * mode left) cancels it, and the reason stays in [DictationView.sendCancelled] until the next [start]. Never an
+ * automatic Send: the operator's swipe armed it.
+ *
  * **One thread:** every call, and the sink's result callbacks, must come on one thread (the main thread: the
  * hub posts the HID thread's results there). The sink may also call back synchronously.
  *
@@ -41,6 +47,10 @@ class DictationSession(
     private var partial = ""
     private var error: String? = null
     private var unsent: String? = null
+
+    // The armed send (M4 WP9): run once at a clean end, or cancelled with a reason.
+    private var sendDue: (() -> Unit)? = null
+    private var sendCancelled: String? = null
 
     // Each waiting segment with its fixup count (for the log line when it types).
     private val waiting = ArrayDeque<Pair<String, Int>>()
@@ -71,6 +81,8 @@ class DictationSession(
         partial = ""
         error = null
         unsent = null
+        sendDue = null
+        sendCancelled = null
         segments = 0
         portLive = true
         log("dictation: listening")
@@ -89,12 +101,43 @@ class DictationSession(
     }
 
     /**
+     * The operator's swipe while dictation is active: hold [send] until a clean end (see the class doc), stopping
+     * first if it still listens. False (nothing armed) when idle, or once the dictation has dropped or failed,
+     * since it can no longer end cleanly. A second arm while one is held keeps the first.
+     */
+    fun armSend(send: () -> Unit): Boolean {
+        if (!_view.value.active || phase == Phase.Dropped || phase == Phase.Failed) return false
+        if (sendDue != null) return true
+        sendDue = send
+        sendCancelled = null
+        log("dictation: send armed")
+        if (phase == Phase.Listening) stop("send") else publish()
+        return true
+    }
+
+    /** Drop the armed send ([reason]: `tap`, `left`, …); whatever is typing still finishes. */
+    fun cancelSend(reason: String) {
+        if (dropSend(reason)) publish()
+    }
+
+    // Cancel the armed send without publishing (the caller publishes its own state change). True if one was armed.
+    private fun dropSend(reason: String): Boolean {
+        if (sendDue == null) return false
+        sendDue = null
+        sendCancelled = reason
+        log("dictation: send cancelled reason=$reason")
+        return true
+    }
+
+    /**
      * The dictation [generation] didn't end in time after [stop]: release the recognizer; segments already
      * received still type. Ignored when a later dictation has started since (its own timer covers it).
      */
     fun endTimeout(generation: Int) {
         if (generation != this.generation || phase != Phase.Finishing) return
         log("dictation: end timeout")
+        // The recognizer never finished, so the last words may be missing: never send a cut-off prompt.
+        dropSend("timeout")
         phase = Phase.Done
         destroyPort()
         publish()
@@ -148,6 +191,7 @@ class DictationSession(
                 error = e.name
                 phase = Phase.Failed
                 log("dictation: error=${e.name}")
+                dropSend("error")
                 destroyPort()
             }
         }
@@ -174,7 +218,15 @@ class DictationSession(
         } finally {
             pumping = false
         }
+        // The clean end (the recognizer ended, nothing types or waits) takes the armed send, so the idle view
+        // published here no longer shows it armed; the send runs once, after `idle`.
+        val due = sendDue?.takeIf { phase == Phase.Done && typing == null && waiting.isEmpty() }
+        if (due != null) sendDue = null
         publish()
+        if (due != null) {
+            log("dictation: send")
+            due()
+        }
     }
 
     private fun onDelivered(
@@ -203,6 +255,7 @@ class DictationSession(
         if (phase == Phase.Listening || phase == Phase.Finishing) destroyPort()
         phase = Phase.Dropped
         partial = ""
+        dropSend("drop")
     }
 
     // Keep what wasn't typed, in spoken order, for the screen: never typed, never retried.
@@ -254,6 +307,8 @@ class DictationSession(
                 typing = typing != null,
                 error = if (phase == Phase.Failed) error else null,
                 unsent = if (phase == Phase.Dropped) unsent else null,
+                sendArmed = sendDue != null,
+                sendCancelled = sendCancelled,
             )
         _view.value = v
         if (wasActive && !v.active) log("dictation: idle")
@@ -283,6 +338,10 @@ data class DictationView(
     val error: String? = null,
     /** The words a link drop left untyped, until the next start: shown, never typed. */
     val unsent: String? = null,
+    /** A swipe armed a send for the clean end (M4 WP9). */
+    val sendArmed: Boolean = false,
+    /** Why an armed send was cancelled (`drop`, `error`, `timeout`, `tap`, `left`), until the next start. */
+    val sendCancelled: String? = null,
 ) {
     /** Listening, finishing, or segments typing or waiting: focus-moving keys and Send are off. */
     val active: Boolean get() = listening || finishing || typing || waiting > 0

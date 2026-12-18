@@ -9,6 +9,7 @@ import com.claudesk.companion.speech.DictationView
  * - [body]: the live partial (its tail, bounded to two lines) or the words a link drop left untyped; never
  *   editable, never logged;
  * - [detail]: the gesture hint, the segments waiting, or the recognizer's error by name.
+ * M4 WP9: a swipe while dictating arms "send after the last words" ([SENDING]); a cancelled send says so.
  */
 data class DictateFace(
     val title: String,
@@ -23,20 +24,35 @@ fun dictateFace(
     armed: Boolean,
 ): DictateFace {
     val waiting = if (v.waiting > 0) "${v.waiting} waiting" else null
+    val notSent = if (v.sendCancelled != null) "not sent · " else ""
     return when {
-        armed -> DictateFace("Dictate", detail = "release to send ⌘↵")
+        armed && v.active && !v.sendArmed -> DictateFace("Dictate", detail = "release to stop + send ⌘↵")
+        armed && !v.active -> DictateFace("Dictate", detail = "release to send ⌘↵")
         v.listening ->
             DictateFace(
                 title = listOfNotNull("Listening", v.recognizer?.let(::recognizerLabel)).joinToString(" · "),
                 body = partialTail(v.partial),
-                detail = listOfNotNull(waiting, "tap: stop").joinToString(" · "),
+                detail = listOfNotNull(waiting, "tap: stop · swipe up: stop + send").joinToString(" · "),
             )
-        v.active -> DictateFace("Typing…", detail = waiting ?: "the last words")
-        v.unsent != null -> DictateFace(NOT_TYPED, body = v.unsent, detail = "tap: dictate", unsent = true)
-        v.error != null -> DictateFace("Dictate", detail = "Recognizer error: ${v.error} · tap: dictate")
+        v.sendArmed -> DictateFace(SENDING, detail = listOfNotNull(waiting, "tap: don't send").joinToString(" · "))
+        v.active -> DictateFace("Typing…", detail = notSent + (waiting ?: "the last words"))
+        v.unsent != null -> DictateFace(NOT_TYPED, body = v.unsent, detail = notSent + "tap: dictate", unsent = true)
+        v.error != null -> DictateFace("Dictate", detail = "Recognizer error: ${v.error} · ${notSent}tap: dictate")
+        v.sendCancelled != null -> DictateFace("Dictate", detail = "${cancelledWhy(v.sendCancelled)} · tap: dictate")
         else -> DictateFace("Dictate", detail = "tap: dictate · swipe up: send ⌘↵")
     }
 }
+
+/** Why the armed send didn't go out, as the idle key says it until the next dictation. */
+private fun cancelledWhy(reason: String): String =
+    when (reason) {
+        "timeout" -> "Not sent: the recognizer didn't finish"
+        "left" -> "Not sent: Companion was left"
+        "tap" -> "Not sent"
+        else -> "Not sent ($reason)"
+    }
+
+const val SENDING = "Sending after the last words…"
 
 /** The recognizer as the operator reads it: `ondevice` → "on-device". */
 fun recognizerLabel(name: String): String =

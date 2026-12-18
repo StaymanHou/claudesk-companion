@@ -201,6 +201,14 @@ object HidHub {
     @Volatile
     var debugDropNextTextRun: Boolean = false
 
+    /**
+     * Debug dry run only (M4 WP9, `--ei dryRunTextScale N`): the dry-run text run's sleeps are multiplied by N, so
+     * a device check has time to tap while the last words of a dictation type. 1 = real timing. Ignored outside
+     * the dry run (only the dry-run links read it).
+     */
+    @Volatile
+    var debugDryRunTextScale: Int = 1
+
     /** Debug dry run only: the dry-run text run's sleeps (real time on the phone); tests swap it. */
     internal var dryRunSleep: (Long) -> Unit = { Thread.sleep(it) }
 
@@ -292,7 +300,7 @@ object HidHub {
                 return presses <= after
             }
 
-            override fun sleep(ms: Long) = dryRunSleep(ms)
+            override fun sleep(ms: Long) = dryRunSleep(ms * debugDryRunTextScale)
         }
 
     private val dryRunLink =
@@ -302,7 +310,7 @@ object HidHub {
                 report: ByteArray,
             ) = true
 
-            override fun sleep(ms: Long) = dryRunSleep(ms)
+            override fun sleep(ms: Long) = dryRunSleep(ms * debugDryRunTextScale)
         }
 
     private fun outcomeWord(r: TextResult): String =
