@@ -1,0 +1,20 @@
+{
+  "_doc": "A compressed working day for the phone's tiles: open, reorder, rename, close, a verify-human pause (awaiting_input), Claudesk losing focus, Restore leaving and rejoining a workspace, then a Claudesk restart (ids renumbered from ws-1 in another order). Times are ms after the first hello.",
+  "workspaces": [
+    {"name": "alpha", "display_state": "idle", "agent": "claude", "commands": ["clear", "session_restore"]},
+    {"name": "beta", "display_state": "running", "agent": "claude", "commands": ["clear"]},
+    {"name": "gamma", "display_state": "idle", "agent": "agy", "commands": []}
+  ],
+  "focus": {"center": "alpha", "claudesk_active": true},
+  "timeline": [
+    {"at_ms": 300, "op": "open", "name": "delta", "display_state": "running", "commands": ["clear", "session_restore"]},
+    {"at_ms": 600, "op": "reorder", "order": ["beta", "alpha", "delta", "gamma"]},
+    {"at_ms": 900, "op": "rename", "name": "delta", "to": "delta-2"},
+    {"at_ms": 1200, "op": "close", "name": "gamma"},
+    {"at_ms": 1500, "op": "status", "name": "beta", "display_state": "awaiting_input"},
+    {"at_ms": 1800, "op": "focus", "claudesk_active": false},
+    {"at_ms": 2100, "op": "commands", "name": "alpha", "commands": ["clear"]},
+    {"at_ms": 2400, "op": "commands", "name": "alpha", "commands": ["clear", "session_restore"]},
+    {"at_ms": 2700, "op": "restart"}
+  ]
+}

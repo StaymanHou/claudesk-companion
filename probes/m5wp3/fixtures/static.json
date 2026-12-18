@@ -1,0 +1,10 @@
+{
+  "_doc": "Three workspaces, no timeline: the request/limit/key-target tests. alpha has both commands, beta Clear only, gamma is an agy workspace with none.",
+  "workspaces": [
+    {"name": "alpha", "display_state": "idle", "agent": "claude", "commands": ["clear", "session_restore"]},
+    {"name": "beta", "display_state": "running", "agent": "claude", "commands": ["clear"]},
+    {"name": "gamma", "display_state": "idle", "agent": "agy", "commands": [], "remote": true}
+  ],
+  "focus": {"center": "alpha", "claudesk_active": true},
+  "timeline": []
+}

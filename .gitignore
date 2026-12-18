@@ -44,3 +44,4 @@ probes/m4wp2/.installed-apk.sha256
 # M5 WP1: link-probe runs (listener key + certificates, raw logs; only verdicts and counts go into probes.md)
 probes/m5wp1/run-*/
 probes/m5wp1/.installed-probe-apk.sha256
+probes/m5wp3/run-*/

@@ -1,0 +1,721 @@
+#!/usr/bin/env python3
+"""M5 WP3: a stand-in Claudesk listener that speaks the companion link's protocol v1 as Claudesk adopted it (its M21:
+our arch.md "Protocol v1 (as adopted by Claudesk M21)", and Claudesk's own arch/companion-link.md §D–§F, read-only).
+It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk build, no Mac focus and no typing on the Mac.
+
+    python3 -I probes/m5wp3/fake-claudesk.py --bind <one address> --port <p> --dir <run dir> \\
+        [--pins <dir>] [--fixture <json>] [--identity dev|prod] [--lan <host:port>] \\
+        [--ping-interval 10] [--ping-timeout 25] [--fault <f>]... [--ready-file <f>]
+
+- Binds the one address given (the Mac's tailnet address, or its LAN address while at home) and refuses a wildcard,
+  an empty value or a host name: exit 2. There is no default port, so it never shadows Claudesk's own (47823 prod,
+  47824 dev) by accident.
+- Mutual TLS 1.3 only. Its throwaway server key (P-256, self-signed) lives in <run dir>; its SHA-256 (the phone's pin)
+  goes to <run dir>/server.sha256 and is never printed. Clients must present a certificate whose SHA-256 matches a
+  P-256 certificate in the pins dir (default <run dir>/pins/*.pem); a pin that isn't P-256 is skipped.
+- Protocol: one JSON object per line with a `type`; a line over 64 KiB closes the connection. On connect: `hello`,
+  `workspaces`, `focus`. Requests are answered strictly in arrival order with `result {req_id, ok, error?}`, where
+  `error` is `{code, message}`. Limits: `keys` ≤ 64 entries, text tokens ≤ 8 characters; `deliver_text` ≤ 16 KiB of
+  UTF-8 bytes; `scroll.lines` clamped to ±500. `unpair` answers, closes, removes the pin and replaces the server key.
+- Each workspace has a key target (`terminal` by default; `focus_workspace` sets `terminal`, `deliver_text` sets
+  `prompt`), and `focus.panel` reports the center-stage one's (or `picker` / `other`).
+- A fixture (JSON) gives the starting workspaces and a timeline of changes, played from the first hello: `open`,
+  `close`, `reorder`, `rename`, `status`, `commands`, `focus`, `picker`, and `restart` (Claudesk quits and comes
+  back: every connection drops and the ids are renumbered from ws-1, in reverse order, so a stale id names another
+  workspace or none).
+- Faults: `drop-after=N` (close after N received lines), `no-pong` (never answer a ping and send none),
+  `version=N` (hello.protocol N), `reject=<type>:<code>` (that request answered ok:false with that code),
+  `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake).
+- Logs (stdout and <run dir>/requests.jsonl) carry message types, request ids, ok/code, counts and byte sizes only:
+  never an address, a fingerprint, a pairing code or delivered text.
+"""
+
+import argparse
+import glob
+import hashlib
+import ipaddress
+import json
+import os
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+
+PROTOCOL = 1
+CLAUDESK_VERSION = "0.0.0-stand-in"
+MAX_LINE = 64 * 1024
+MAX_KEYS = 64
+MAX_TOKEN = 8
+MAX_TEXT = 16 * 1024
+SCROLL_CLAMP = 500
+NAMED_KEYS = {"up", "down", "left", "right", "enter", "esc", "tab", "backspace"}
+COMMANDS = ("clear", "session_restore")
+STATES = {"idle", "running", "awaiting_input", "background_work", "unknown"}
+PICKER_ACTIONS = {"up", "down", "enter", "cancel"}
+ERROR_CODES = {"unknown_workspace", "surface_absent", "too_large", "bad_request", "timeout",
+               "pairing_declined", "not_in_pairing_mode", "internal"}
+MESSAGES = {
+    "unknown_workspace": "That workspace isn't open in Claudesk.",
+    "surface_absent": "That isn't available in this workspace right now.",
+    "too_large": "Too much at once.",
+    "bad_request": "Claudesk didn't understand that request.",
+    "timeout": "Claudesk didn't answer in time.",
+    "internal": "Something went wrong in Claudesk.",
+}
+
+_out_lock = threading.Lock()
+
+
+def die(msg, code=2):
+    print(f"fake-claudesk: {msg}", file=sys.stderr, flush=True)
+    sys.exit(code)
+
+
+def say(msg):
+    """Stdout event line: types, counts and reasons only (the M5 log rule)."""
+    with _out_lock:
+        print(msg, flush=True)
+
+
+def one_address(s):
+    """A single literal IP address that isn't the unspecified (wildcard) one."""
+    if s is None or not s.strip() or s.strip() == "*":
+        die("refusing an empty or wildcard --bind: give one named address")
+    try:
+        ip = ipaddress.ip_address(s.strip())
+    except ValueError:
+        die("--bind must be a literal IP address")
+    if ip.is_unspecified:
+        die("refusing to bind a wildcard address (0.0.0.0 / ::)")
+    return ip
+
+
+def is_p256(pem_or_der, der=False):
+    args = ["openssl", "x509", "-noout", "-text"] + (["-inform", "der"] if der else [])
+    r = subprocess.run(args, input=pem_or_der, capture_output=True)
+    return r.returncode == 0 and b"prime256v1" in r.stdout and b"id-ecPublicKey" in r.stdout
+
+
+class KeyStore:
+    """The server key + certificate, and the pinned phone certificates."""
+
+    def __init__(self, run_dir, pins_dir):
+        self.dir = run_dir
+        self.pins_dir = pins_dir
+        self.key, self.crt, self.pin = (os.path.join(run_dir, n) for n in ("server.key", "server.crt", "server.sha256"))
+        self._cache = {}  # path -> (mtime, sha or None)
+        self.lock = threading.Lock()
+        os.makedirs(run_dir, exist_ok=True)
+        os.makedirs(pins_dir, exist_ok=True)
+
+    def ensure(self):
+        if not (os.path.exists(self.key) and os.path.exists(self.crt)):
+            self._generate()
+        self._write_pin()
+
+    def rotate(self):
+        with self.lock:
+            for p in (self.key, self.crt):
+                if os.path.exists(p):
+                    os.remove(p)
+            self._generate()
+            self._write_pin()
+
+    def _generate(self):
+        r = subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+             "-keyout", self.key, "-out", self.crt, "-days", "30", "-subj", "/CN=claudesk-stand-in"],
+            capture_output=True)
+        if r.returncode != 0:
+            die("openssl failed to make the server certificate")
+        os.chmod(self.key, 0o600)
+
+    def _write_pin(self):
+        with open(self.crt) as f:
+            der = ssl.PEM_cert_to_DER_cert(f.read())
+        with open(self.pin, "w") as f:
+            f.write(hashlib.sha256(der).hexdigest() + "\n")
+
+    def pins(self):
+        """{sha256: path} for the P-256 certificates in the pins dir (others skipped, once, with a count)."""
+        out = {}
+        for p in sorted(glob.glob(os.path.join(self.pins_dir, "*.pem"))):
+            try:
+                mt = os.path.getmtime(p)
+            except OSError:
+                continue
+            hit = self._cache.get(p)
+            if hit is None or hit[0] != mt:
+                try:
+                    with open(p, "rb") as f:
+                        pem = f.read()
+                    der = ssl.PEM_cert_to_DER_cert(pem.decode())
+                    sha = hashlib.sha256(der).hexdigest() if is_p256(pem) else None
+                except (OSError, ValueError, UnicodeDecodeError):
+                    sha = None
+                if sha is None:
+                    say("pin skipped reason=not_p256_certificate")
+                self._cache[p] = (mt, sha)
+                hit = self._cache[p]
+            if hit[1]:
+                out[hit[1]] = p
+        return out
+
+    def add_pin(self, der):
+        sha = hashlib.sha256(der).hexdigest()
+        path = os.path.join(self.pins_dir, f"phone-{sha[:12]}.pem")
+        with open(path, "w") as f:
+            f.write(ssl.DER_cert_to_PEM_cert(der))
+        return sha
+
+    def remove_pin(self, sha):
+        for s, p in self.pins().items():
+            if s == sha:
+                os.remove(p)
+                self._cache.pop(p, None)
+
+    def context(self):
+        """A fresh strict server context: TLS 1.3 only, the current key, the current pins as the only anchors."""
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+        with self.lock:
+            ctx.load_cert_chain(self.crt, self.key)
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        for p in self.pins().values():
+            ctx.load_verify_locations(cafile=p)
+        # A pinned phone certificate is a self-signed leaf: trust it as an anchor by itself.
+        ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        return ctx
+
+
+class World:
+    """Claudesk's side of the snapshot: the workspaces (filmstrip order), the center stage and the picker."""
+
+    def __init__(self, fixture):
+        self.lock = threading.RLock()
+        self.ws = []  # dicts: name, workspace_id, display_state, remote, agent, commands
+        self.next_id = 1
+        self.key_target = {}
+        self.center = None
+        self.claudesk_active = True
+        self.picker_open = False
+        self.panel_override = None
+        for w in fixture.get("workspaces", []):
+            self._open(w)
+        f = fixture.get("focus", {})
+        if f.get("center"):
+            self.center = self._id_of(f["center"])
+        elif self.ws:
+            self.center = self.ws[0]["workspace_id"]
+        self.claudesk_active = bool(f.get("claudesk_active", True))
+
+    def _open(self, w):
+        wid = f"ws-{self.next_id}"
+        self.next_id += 1
+        self.ws.append({
+            "name": w["name"], "workspace_id": wid, "display_state": w.get("display_state", "idle"),
+            "remote": bool(w.get("remote", False)), "agent": w.get("agent", "claude"),
+            "commands": [c for c in COMMANDS if c in w.get("commands", list(COMMANDS))],
+        })
+        self.key_target[wid] = "terminal"
+        return wid
+
+    def _id_of(self, name):
+        for w in self.ws:
+            if w["name"] == name:
+                return w["workspace_id"]
+        raise KeyError(name)
+
+    def by_id(self, wid):
+        for w in self.ws:
+            if w["workspace_id"] == wid:
+                return w
+        return None
+
+    def workspaces_msg(self):
+        with self.lock:
+            items = [{"slot": i + 1, **{k: w[k] for k in
+                                         ("workspace_id", "name", "display_state", "remote", "agent", "commands")}}
+                     for i, w in enumerate(self.ws)]
+        return {"type": "workspaces", "items": items}
+
+    def focus_msg(self):
+        with self.lock:
+            if self.picker_open:
+                panel = "picker"
+            elif self.panel_override:
+                panel = self.panel_override
+            elif self.center and self.by_id(self.center):
+                panel = self.key_target.get(self.center, "terminal")
+            else:
+                panel = "other"
+            m = {"type": "focus", "claudesk_active": self.claudesk_active, "panel": panel}
+            if self.center and self.by_id(self.center):
+                m["workspace_id"] = self.center
+        return m
+
+    # --- timeline ops (fixture) ---
+    def apply(self, op):
+        """Applies one timeline op; returns the message types to broadcast (or 'restart')."""
+        with self.lock:
+            kind = op["op"]
+            if kind == "open":
+                self._open(op)
+                return ["workspaces"]
+            if kind == "close":
+                wid = self._id_of(op["name"])
+                self.ws = [w for w in self.ws if w["workspace_id"] != wid]
+                self.key_target.pop(wid, None)
+                if self.center == wid:
+                    self.center = self.ws[0]["workspace_id"] if self.ws else None
+                return ["workspaces", "focus"]
+            if kind == "reorder":
+                order = {n: i for i, n in enumerate(op["order"])}
+                self.ws.sort(key=lambda w: order.get(w["name"], len(order)))
+                return ["workspaces"]
+            if kind == "rename":
+                self.by_id(self._id_of(op["name"]))["name"] = op["to"]
+                return ["workspaces"]
+            if kind == "status":
+                w = self.by_id(self._id_of(op["name"]))
+                w["display_state"] = op["display_state"]
+                return [("status", w["workspace_id"], op.get("link"))]
+            if kind == "commands":
+                self.by_id(self._id_of(op["name"]))["commands"] = [c for c in COMMANDS if c in op["commands"]]
+                return ["workspaces"]
+            if kind == "focus":
+                if "center" in op:
+                    self.center = self._id_of(op["center"]) if op["center"] else None
+                if "claudesk_active" in op:
+                    self.claudesk_active = bool(op["claudesk_active"])
+                self.panel_override = op.get("panel_override")
+                return ["focus"]
+            if kind == "picker":
+                self.picker_open = bool(op["open"])
+                return ["focus"]
+            if kind == "restart":
+                # A new launch: ids reset to ws-1, and the workspaces reopen in another order (reverse here), so an
+                # id kept from before names a different workspace or none.
+                self.ws.reverse()
+                self.next_id = 1
+                self.key_target = {}
+                for w in self.ws:
+                    w["workspace_id"] = f"ws-{self.next_id}"
+                    self.next_id += 1
+                    self.key_target[w["workspace_id"]] = "terminal"
+                self.center = self.ws[0]["workspace_id"] if self.ws else None
+                self.picker_open = False
+                self.panel_override = None
+                return "restart"
+            raise ValueError(f"unknown fixture op {kind}")
+
+
+class Err(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+class Server:
+    def __init__(self, a):
+        self.a = a
+        self.keys = KeyStore(a.dir, a.pins or os.path.join(a.dir, "pins"))
+        fixture = {}
+        if a.fixture:
+            with open(a.fixture) as f:
+                fixture = json.load(f)
+        self.timeline = fixture.get("timeline", [])
+        self.world = World(fixture)
+        self.conns = set()
+        self.conns_lock = threading.Lock()
+        self.timeline_started = threading.Event()
+        self.reqlog_lock = threading.Lock()
+        self.reqlog = os.path.join(a.dir, "requests.jsonl")
+        self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False}
+        for f in a.fault:
+            if f.startswith("drop-after="):
+                self.faults["drop_after"] = int(f.split("=", 1)[1])
+            elif f == "no-pong":
+                self.faults["no_pong"] = True
+            elif f.startswith("version="):
+                self.faults["version"] = int(f.split("=", 1)[1])
+            elif f.startswith("reject="):
+                t, _, code = f.split("=", 1)[1].partition(":")
+                if code not in ERROR_CODES:
+                    die(f"--fault reject: unknown error code (one of {sorted(ERROR_CODES)})")
+                self.faults["reject"][t] = code
+            elif f == "rotate-key":
+                self.faults["rotate_key"] = True
+            else:
+                die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key)")
+
+    # --- logging ---
+    def log_request(self, **rec):
+        with self.reqlog_lock, open(self.reqlog, "a") as f:
+            f.write(json.dumps(rec, ensure_ascii=True) + "\n")
+
+    # --- broadcast ---
+    def broadcast(self, what):
+        with self.conns_lock:
+            conns = [c for c in self.conns if c.authed]
+        for item in what:
+            if item == "workspaces":
+                m = self.world.workspaces_msg()
+            elif item == "focus":
+                m = self.world.focus_msg()
+            else:
+                _, wid, link = item
+                w = self.world.by_id(wid)
+                if w is None:
+                    continue
+                m = {"type": "status", "workspace_id": wid, "display_state": w["display_state"]}
+                if link:
+                    m["link"] = link
+            for c in conns:
+                c.send(m)
+
+    def run_timeline(self):
+        self.timeline_started.wait()
+        t0 = time.monotonic()
+        for op in self.timeline:
+            delay = op.get("at_ms", 0) / 1000 - (time.monotonic() - t0)
+            if delay > 0:
+                time.sleep(delay)
+            r = self.world.apply(op)
+            say(f"timeline op={op['op']}")
+            if r == "restart":
+                with self.conns_lock:
+                    conns = list(self.conns)
+                for c in conns:
+                    c.close("claudesk_restart")
+            else:
+                self.broadcast(r)
+
+    # --- requests ---
+    def handle(self, conn, msg, nbytes):
+        """One request → its result (strictly one at a time per connection)."""
+        t = msg.get("type") if isinstance(msg, dict) else None
+        req_id = msg.get("req_id") if isinstance(msg, dict) else None
+        rec = {"type": t if isinstance(t, str) else None, "req_id": req_id if isinstance(req_id, (str, int)) else None,
+               "bytes": nbytes}
+        if t == "ping":
+            rec.update(ok=True)
+            self.log_request(**rec)
+            if not self.faults["no_pong"]:
+                conn.send({"type": "pong", **({"req_id": req_id} if req_id is not None else {})})
+            return
+        if t == "pong":
+            return
+        after = None
+        try:
+            if not isinstance(t, str) or t not in {
+                    "activate", "focus_workspace", "deliver_text", "send_prompt", "run_command", "scroll", "keys",
+                    "new_workspace", "picker", "unpair"}:
+                raise Err("bad_request")
+            if not isinstance(req_id, (str, int)):
+                raise Err("bad_request")
+            if t in self.faults["reject"]:
+                raise Err(self.faults["reject"][t])
+            after = self.dispatch(conn, t, msg, rec)
+            rec["ok"] = True
+            conn.send({"type": "result", "req_id": req_id, "ok": True})
+        except Err as e:
+            rec.update(ok=False, code=e.code)
+            conn.send({"type": "result", "req_id": req_id, "ok": False,
+                       "error": {"code": e.code, "message": MESSAGES.get(e.code, "")}})
+        self.log_request(**rec)
+        say(f"req type={rec['type']} ok={str(rec['ok']).lower()}" + (f" code={rec['code']}" if "code" in rec else ""))
+        if after:
+            after()
+
+    def ws_of(self, msg):
+        wid = msg.get("workspace_id")
+        if not isinstance(wid, str):
+            raise Err("bad_request")
+        w = self.world.by_id(wid)
+        if w is None:
+            raise Err("unknown_workspace")
+        return w
+
+    def dispatch(self, conn, t, msg, rec):
+        world = self.world
+        changed = []
+        with world.lock:
+            if t == "activate":
+                world.claudesk_active = True
+                changed = ["focus"]
+            elif t == "focus_workspace":
+                w = self.ws_of(msg)
+                world.center = w["workspace_id"]
+                world.key_target[w["workspace_id"]] = "terminal"
+                world.claudesk_active = True
+                world.picker_open = False
+                world.panel_override = None
+                rec["ws"] = w["workspace_id"]
+                changed = ["focus"]
+            elif t == "deliver_text":
+                w = self.ws_of(msg)
+                text = msg.get("text")
+                if not isinstance(text, str):
+                    raise Err("bad_request")
+                n = len(text.encode("utf-8"))
+                rec.update(ws=w["workspace_id"], text_bytes=n)
+                if n > MAX_TEXT:
+                    raise Err("too_large")
+                if n:
+                    world.key_target[w["workspace_id"]] = "prompt"
+                    if world.center == w["workspace_id"]:
+                        changed = ["focus"]
+            elif t == "send_prompt":
+                rec["ws"] = self.ws_of(msg)["workspace_id"]
+            elif t == "run_command":
+                w = self.ws_of(msg)
+                cmd = msg.get("command")
+                rec.update(ws=w["workspace_id"], command=cmd if cmd in COMMANDS else None)
+                if cmd not in COMMANDS:
+                    raise Err("bad_request")
+                if cmd not in w["commands"]:
+                    raise Err("surface_absent")
+            elif t == "scroll":
+                w = self.ws_of(msg)
+                panel, lines = msg.get("panel"), msg.get("lines")
+                if panel not in ("left", "right") or not isinstance(lines, int) or isinstance(lines, bool):
+                    raise Err("bad_request")
+                rec.update(ws=w["workspace_id"], panel=panel, lines=max(-SCROLL_CLAMP, min(SCROLL_CLAMP, lines)),
+                           clamped=abs(lines) > SCROLL_CLAMP)
+            elif t == "keys":
+                w = self.ws_of(msg)
+                keys = msg.get("keys")
+                if not isinstance(keys, list) or not keys:
+                    raise Err("bad_request")
+                rec.update(ws=w["workspace_id"], n=len(keys), target=world.key_target.get(w["workspace_id"]))
+                if len(keys) > MAX_KEYS:
+                    raise Err("too_large")
+                for k in keys:
+                    if not isinstance(k, str) or not k:
+                        raise Err("bad_request")
+                    if k not in NAMED_KEYS and len(k) > MAX_TOKEN:
+                        raise Err("too_large")
+            elif t == "new_workspace":
+                world.picker_open = True
+                changed = ["focus"]
+            elif t == "picker":
+                action = msg.get("action")
+                if action not in PICKER_ACTIONS:
+                    raise Err("bad_request")
+                if not world.picker_open:
+                    raise Err("surface_absent")
+                rec["action"] = action
+                if action == "cancel":
+                    world.picker_open = False
+                    changed = ["focus"]
+                elif action == "enter":
+                    world.picker_open = False
+                    wid = world._open({"name": f"picked-{world.next_id}"})
+                    world.center = wid
+                    changed = ["workspaces", "focus"]
+            elif t == "unpair":
+                sha = conn.cert_sha
+
+                def after():
+                    conn.close("unpaired")
+                    if sha:
+                        self.keys.remove_pin(sha)
+                    self.keys.rotate()
+                    say("unpaired: pin removed, server key replaced")
+                return after
+        if changed:
+            return lambda: self.broadcast(changed)
+        return None
+
+    # --- connections ---
+    def serve(self):
+        ip = one_address(self.a.bind)
+        self.keys.ensure()
+        if self.faults["rotate_key"]:
+            self.keys.rotate()
+            say("fault: server key rotated at start")
+        fam = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
+        srv = socket.socket(fam, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            srv.bind((str(ip), self.a.port))
+        except OSError as e:
+            die(f"bind failed ({e.__class__.__name__}, errno {e.errno})")
+        srv.listen(8)
+        say(f"listening family=ipv{ip.version} pins={len(self.keys.pins())} identity={self.a.identity} "
+            f"workspaces={len(self.world.ws)} timeline={len(self.timeline)}")
+        if self.a.ready_file:
+            with open(self.a.ready_file, "w") as f:
+                f.write("ready\n")
+        threading.Thread(target=self.run_timeline, daemon=True).start()
+        while True:
+            sock, _peer = srv.accept()  # the peer address is never logged
+            threading.Thread(target=self.connection, args=(sock,), daemon=True).start()
+
+    def connection(self, sock):
+        sock.settimeout(15)
+        try:
+            tls = self.keys.context().wrap_socket(sock, server_side=True)
+        except (ssl.SSLError, OSError) as e:
+            say(f"conn refused reason={getattr(e, 'reason', None) or e.__class__.__name__}")
+            try:
+                sock.close()
+            except OSError:
+                pass
+            return
+        der = tls.getpeercert(binary_form=True)
+        sha = hashlib.sha256(der).hexdigest() if der else None
+        if sha is None or sha not in self.keys.pins():
+            say("conn refused reason=not_pinned")
+            tls.close()
+            return
+        conn = Conn(self, tls, sha)
+        conn.authed = True
+        with self.conns_lock:
+            self.conns.add(conn)
+        say(f"conn open authenticated conns={len(self.conns)}")
+        conn.start_session()
+        conn.read_loop()
+
+
+class Conn:
+    def __init__(self, server, tls, cert_sha):
+        self.s = server
+        self.tls = tls
+        self.cert_sha = cert_sha
+        self.authed = False
+        self.wlock = threading.Lock()
+        self.closed = threading.Event()
+        self.last_rx = time.monotonic()
+        self.lines = 0
+
+    def send(self, m):
+        data = (json.dumps(m, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        with self.wlock:
+            if self.closed.is_set():
+                return
+            try:
+                self.tls.sendall(data)
+            except OSError:
+                self.close("send_failed")
+
+    def close(self, reason):
+        if self.closed.is_set():
+            return
+        self.closed.set()
+        with self.s.conns_lock:
+            self.s.conns.discard(self)
+        try:
+            self.tls.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            self.tls.close()
+        except OSError:
+            pass
+        say(f"conn closed reason={reason} lines={self.lines}")
+
+    def start_session(self):
+        hello = {"type": "hello", "protocol": self.s.faults["version"], "claudesk_version": CLAUDESK_VERSION,
+                 "identity": self.s.a.identity}
+        if self.s.a.lan:
+            hello["lan"] = self.s.a.lan
+        self.send(hello)
+        self.send(self.s.world.workspaces_msg())
+        self.send(self.s.world.focus_msg())
+        self.s.timeline_started.set()
+        threading.Thread(target=self.heartbeat, daemon=True).start()
+
+    def heartbeat(self):
+        interval, timeout = self.s.a.ping_interval, self.s.a.ping_timeout
+        next_ping = time.monotonic() + interval
+        while not self.closed.wait(0.2):
+            now = time.monotonic()
+            if now - self.last_rx > timeout:
+                self.close("silent")
+                return
+            if now >= next_ping and not self.s.faults["no_pong"]:
+                self.send({"type": "ping"})
+                next_ping = now + interval
+
+    def read_loop(self):
+        if self.closed.is_set():  # hello/snapshot already failed: the phone hung up right after the handshake
+            return
+        try:
+            self.tls.settimeout(0.5)
+        except OSError:
+            self.close("peer_gone")
+            return
+        buf = b""
+        while not self.closed.is_set():
+            try:
+                chunk = self.tls.recv(16384)
+            except (socket.timeout, TimeoutError):
+                continue
+            except (ssl.SSLError, OSError):
+                self.close("read_error")
+                return
+            if not chunk:
+                self.close("eof")
+                return
+            buf += chunk
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                if len(line) > MAX_LINE:
+                    self.close("line_too_long")
+                    return
+                self.last_rx = time.monotonic()
+                self.lines += 1
+                if not line.strip():
+                    continue
+                try:
+                    msg = json.loads(line.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    msg = None
+                if not isinstance(msg, dict):
+                    self.s.log_request(type=None, req_id=None, bytes=len(line), ok=False, code="bad_request")
+                    self.send({"type": "result", "req_id": None, "ok": False,
+                               "error": {"code": "bad_request", "message": MESSAGES["bad_request"]}})
+                    say("req type=None ok=false code=bad_request")
+                else:
+                    self.s.handle(self, msg, len(line))
+                d = self.s.faults["drop_after"]
+                if d is not None and self.lines >= d:
+                    self.close("fault_drop_after")
+                    return
+                if self.closed.is_set():
+                    return
+            if len(buf) > MAX_LINE:
+                self.close("line_too_long")
+                return
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Stand-in Claudesk listener (M5 WP3)")
+    ap.add_argument("--bind")
+    ap.add_argument("--port", type=int)
+    ap.add_argument("--dir", required=True)
+    ap.add_argument("--pins")
+    ap.add_argument("--fixture")
+    ap.add_argument("--identity", choices=("dev", "prod"), default="dev")
+    ap.add_argument("--lan")
+    ap.add_argument("--ping-interval", type=float, default=10.0)
+    ap.add_argument("--ping-timeout", type=float, default=25.0)
+    ap.add_argument("--fault", action="append", default=[])
+    ap.add_argument("--ready-file")
+    a = ap.parse_args()
+    one_address(a.bind)
+    if a.port is None:
+        die("give --port (there is no default, so Claudesk's own 47823/47824 are never shadowed)")
+    signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    # A thread that dies anyway logs one line, never a traceback: those carry file paths (the account name).
+    threading.excepthook = lambda h: say(f"thread error type={h.exc_type.__name__}")
+    Server(a).serve()
+
+
+if __name__ == "__main__":
+    main()
