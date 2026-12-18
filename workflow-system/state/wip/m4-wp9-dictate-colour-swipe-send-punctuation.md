@@ -1,0 +1,167 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M4 WP9 — Dictate: state colour, swipe up stops and sends, punctuation
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-17
+
+## Problem Statement
+The first release run (operator, 2026-12-17) found three gaps in the Dictate key:
+- **State isn't readable at a glance.** Listening and idle look alike: "currently it's not as easy to tell".
+- **Sending after a dictation takes two moves.** You tap to stop, wait for the last words, then swipe. WP5 refused the swipe while dictating.
+- **Dictated text has no periods or commas.** The on-device recognizer, as configured in WP5, returns unpunctuated text. WP2's transcripts show capitals at segment starts but no punctuation.
+
+WBS WP9 asks for three changes:
+- the key's colour by state;
+- **a swipe up while dictating = stop, then send** once every segment has typed in full; a link drop or an untyped rest cancels the send, and a tap still only stops;
+- punctuation, decided by a silent probe of `EXTRA_ENABLE_FORMATTING` on WP2's `say -o` files, with spoken "period"/"comma" fixups as the fallback (the operator's OK needed for the fallback).
+
+Never an automatic Send: the swipe is the deliberate Send gesture (prior `next-step-under-the-thumb`). This reverses WP5's "Send refused while dictating", so arch → Dictation and CLAUDE.md's WP5 line change with it (memory `propagate-design-corrections-immediately`). WP9 also clears WP8's three MINOR review findings on the way, since it touches the same Companion key code.
+
+**Third-party check:** no third-party service. The platform `SpeechRecognizer` was probed in WP2 (complete). Phase 3 re-probes one extra (`EXTRA_ENABLE_FORMATTING`) before using it.
+
+**Plan decisions (no spec; WBS WP9 is the spec). Each one is raised again as an Alignment question where it first shows:**
+- **D1. A swipe while dictation is active arms "send when done"**, whether listening or already stopped with segments still typing. While listening, the swipe also stops. It is the same gesture in both cases; while idle, it sends at once as today.
+- **D2. The armed send fires only on a clean end:**
+  - the recognizer's `End` arrived;
+  - every segment typed `Typed`;
+  - nothing is waiting.
+  It is cancelled, and named on the key, by any of these:
+  - a link drop or a short run (an untyped rest);
+  - a recognizer error;
+  - the 8 s end timeout. The recognizer never finished, so the last words may be missing; sending a truncated prompt into a yolo session is the expensive case.
+- **D3. A tap while the send is armed cancels the send.** Typing continues and nothing is sent. This keeps "a tap never sends". Today a tap while typing is refused.
+- **D4. Leaving Companion mode (or the app) while a send is armed cancels the send.** The segments still finish typing, as in WP5. Nothing sends while the operator isn't looking at the phone's mode.
+- **D5. Usage and logs:**
+  - the gesture logs and counts `companion key=dictateSend`;
+  - the ⌘↵ it later sends logs `dictation: send` and counts `send`, as the idle swipe does;
+  - a cancelled send logs `dictation: send cancelled reason=<drop|error|timeout|tap|left>`.
+  No text in any of them (M4 rule).
+- **D6. Colour states:** idle, listening, finishing/typing, send armed, and not typed/error. Each state has its own fill and edge, and a matching accessibility `stateDescription` ("idle", "listening", "typing", "sending after the last words", "not typed"), so device checks read the state from a uiautomator dump as well as from pixels. Dark only.
+
+## Work Tree
+
+- [ ] Phase 1: Swipe up while dictating stops, then sends  <!-- status: NOT-STARTED -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. New unit tests cover:
+    - the swipe while listening → stop, then exactly one `sendPrompt` + `showDocs` after the last segment's `Typed`;
+    - the swipe while typing after a tap stop → the same;
+    - no send on a drop mid-segment, on a waiting segment dropped, on a recognizer error, on the end timeout (generation-safe), on a tap while armed, or on leave while armed;
+    - the idle swipe unchanged (sends at once);
+    - `notePromptSent` after the armed send;
+    - usage: `dictateSend` counted on the gesture, `send` counted only when ⌘↵ went out.
+  - CLI (phone, debug dry run, nothing reaches the Mac): `probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>` passes, with its old "swipe while listening is refused" check replaced by a **stop-send** check. `dry_drag` 150 dp up on Dictate mid-audio, then from `adb logcat -d`, in order:
+    1. `companion key=dictateSend`;
+    2. `dictation: stop`;
+    3. one or more `HID dry-run: text: N keys`;
+    4. `dictation: idle`;
+    5. exactly one `chord ⌘↵`, then one `chord ⌘⇧K`, both after the last text run's summary;
+    6. no text run after the ⌘↵.
+  - CLI (phone, debug dry run): a new `drive-dictation.sh dropsend` mode. `--ez dictationDropNext true`, then a swipe mid-audio: `dictation: send cancelled reason=drop`, **no** `chord ⌘↵` within 10 s of idle, and the key reads "Not typed — say it again:".
+  - CLI (phone, debug dry run): a new `drive-dictation.sh tapcancel` mode. Swipe mid-audio, then tap Dictate while "sending after the last words" shows: `dictation: send cancelled reason=tap`, the remaining segments still type, and no `chord ⌘↵`.
+  - CLI: `bash probes/m4wp5/test-drive-dictation.sh` and `bash probes/test-check-probes.sh` pass.
+  **Alignment questions:**
+  - D1 in action, in `../claudesk-scratch` (operator's own dictation on the Mac): dictate a sentence and swipe up mid-speech. Did the last words land and then the prompt send, in one move? Still what you want?
+  - (decision) D3: a tap while "sending after the last words" shows cancels the send. Is that right, or should the tap be ignored?
+  - (decision) D2: the send is cancelled when the recognizer times out after the stop (8 s), even though the segments already received have typed. Cancel, or send what typed?
+  - (decision) D4: leaving Companion mode while a send is armed cancels it. Agreed?
+  - [ ] P1.1 `DictationSession`/`DictationController`: an armed send (D1–D4) with one completion point.
+    - Send only after `End` + last `Typed` + nothing waiting.
+    - Cancel on drop, error, timeout, tap or leave, each logged with its reason.
+    - `DictationView` gains `sendArmed` and a `sendCancelled` reason, shown until the next start.
+    - The controller sends through `ClaudeskActions.sendPrompt()` then `showDocs()`, and calls `notePromptSent()`.
+    <!-- status: NOT-STARTED -->
+  - [ ] P1.2 `CompanionController.swipeSend()`:
+    - while active → `dictation.stopAndSend()` (logged/counted `dictateSend`; `Refused` only when nothing could arm, e.g. already dropped);
+    - idle → unchanged;
+    - the armed send's ⌘↵ counts `send` (D5);
+    - the accessibility custom action "Send ⌘↵" follows the same path.
+    <!-- status: NOT-STARTED -->
+  - [ ] P1.3 `DictateSendKey`:
+    - the swipe fills and arms while dictating too (the `active` gate goes);
+    - the haptic is Confirm on arming, Reject on refusal;
+    - `dictateFace`: armed → "Sending after the last words…" / "tap: don't send"; cancelled → its reason in the detail line, until the next tap;
+    - the idle hint stays "tap: dictate · swipe up: send ⌘↵", and the listening hint becomes "tap: stop · swipe up: stop + send";
+    - `DictateFaceTest` updated.
+    <!-- status: NOT-STARTED -->
+  - [ ] P1.4 Unit tests (`DictationSessionTest`, `DictationControllerTest`, `CompanionControllerTest`, `DictateFaceTest`) for every case in the first outcome.
+    <!-- status: NOT-STARTED -->
+  - [ ] P1.5 `probes/m4wp5/drive-dictation.sh`: the swipe check becomes stop-send; add the `dropsend` and `tapcancel` modes (also in `all`); update `logcheck.py`, the self-test and the header.
+    <!-- status: NOT-STARTED -->
+  - [ ] P1.6 WP8 MINORs in the touched code:
+    - an explicit `workspace` constructor field on `CompanionKey` (SURFACE-2026-12-17-QUALITY-WORKSPACE-BY-ORDINAL);
+    - `UsageNames.top()` = `SHORTCUTS + TILES` (SURFACE-2026-12-17-QUALITY-USAGE-TOP-RESTATES-TILES);
+    - existing tests pin both.
+    <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED; operator-only checks carried to the one WP9 sitting at Phase 3 (operator time) unless verify-self finds a reason to ask sooner -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: The Dictate key's colour by state  <!-- status: NOT-STARTED; depends on Phase 1 -->
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. A pure `DictateTone` (idle / listening / typing / sendArmed / notTyped) comes from `DictationView` in `dictateFace`, and its unit tests cover each state and the precedence: armed beats typing, and not typed beats idle.
+  - CLI (phone, debug dry run): `drive-dictation.sh dry` reads the Dictate node's `stateDescription` from the uiautomator dump in each phase:
+    - `idle` before the tap;
+    - `listening` mid-audio;
+    - `typing` after the stop tap while segments type;
+    - `sending after the last words` after a swipe (in the stop-send leg);
+    - `idle` again.
+  - CLI (phone, debug dry run): a screenshot per state (`adb exec-out screencap -p`), then `sips` to BMP and a pure-Python pixel sample at the key's centre-left. The idle, listening and typing fills differ pairwise by ≥ 60 in summed RGB distance, and the listening fill isn't the screen background. Screenshots are saved to `<out>/tone-*.png` as evidence.
+  - CLI (phone): `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Dictate"` passes while listening and while idle.
+  **Alignment questions:**
+  - D6 in action (screenshots `tone-idle/listening/typing/armed.png`, then live on the phone): can you tell listening from idle at a glance, even in your peripheral vision while looking at the Mac? Are the colours what you want?
+  - [ ] P2.1 `DictateTone` (pure) in `DictateFace.kt`, plus tests. <!-- status: NOT-STARTED -->
+  - [ ] P2.2 `DictateSendKey`:
+    - the background and edge come from the tone (Material 3 dark scheme roles: listening a strong `primaryContainer`-family fill, typing a quieter `secondaryContainer` fill, armed `tertiaryContainer`, not typed an `error` edge);
+    - the text colour follows each role's `on*` colour;
+    - the swipe fill still shows on top;
+    - `stateDescription` semantics carry the tone.
+    <!-- status: NOT-STARTED -->
+  - [ ] P2.3 Per-key enabled in `AgentTiles` (`enabled && controller.enabled(k, dictating)`, SURFACE-2026-12-17-QUALITY-TILE-GRID-ENABLED-NOT-PER-KEY), and the tile title-bar clipped to `TILE_SHAPE` (SURFACE-2026-12-17-TILE-TITLEBAR-HAIRLINE, low, same file; checked in the screenshot). <!-- status: NOT-STARTED -->
+  - [ ] P2.4 `drive-dictation.sh`: `stateDescription` checks per phase and the tone screenshots with the pixel sample (a small `tone.py` beside `face.py`, plus a self-test on a synthetic BMP). <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED; carried to the Phase 3 sitting -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 3: Punctuation — probe, then apply  <!-- status: NOT-STARTED; depends on Phase 1 (segment joining) -->
+  **Observable outcomes:**
+  - CLI (phone, silent; the debug speech probe, which never starts the HID service): `probes/m4wp2/run-probe.sh dictate ondevice-seg-fmt ondevice true false false p 1 10` with a new `FORMATTING=quality` env exits 0. The saved `results/ondevice-seg-fmt.log` has 10 prompt lines with `fmt=quality` and `err=none`. Plus the baseline re-run (`ondevice-seg-nobias`, formatting off) on the same build.
+  - CLI: a new `probes/m4wp2/score-punct.py` compares each run's text with `probes/wp4/assets/dictation-prompts.txt` and prints, per config:
+    - periods, commas and question marks (reference vs heard, matched by position after word alignment);
+    - WER with punctuation stripped (formatting must not raise it by more than 1 point over the baseline).
+    It has a self-test.
+  - CLI (phone, silent): a spoken-punctuation fixture (`make-audio.sh` on a new `probes/m4wp9/spoken-punct.txt`: sentences with "period", "comma", "question mark", "new line" spoken), run with formatting on and off, shows whether the recognizer turns spoken punctuation into marks by itself.
+  - `probes.md` gains §M4 WP9 punctuation: the method, the table and the choice.
+  - CLI: `./scripts/verify-auto.sh` exits 0. Unit tests cover whichever is applied:
+    - **(a) formatting honoured:** `AndroidRecognizer`'s intent carries `EXTRA_ENABLE_FORMATTING`; `DictationSession` joins without a space before a segment that starts with `.,;:?!`; fixups still match next to punctuation ("Log cut." → "Logcat.");
+    - **(b) not honoured:** `VocabularyFixups`-style spoken-punctuation rules ("comma" → ",", "period"/"full stop" → ".", "question mark" → "?"), attached to the previous word, the next word capitalised after `.`/`?`, never applied inside a word ("periodic").
+  - CLI (phone, debug dry run): `drive-dictation.sh dry` passes. Prompt 7's segments now count punctuation keys: its `HID dry-run: text: N keys` total exceeds the formatting-off total by ≥ 2 keys (case a), or a spoken-punctuation file types its marks (case b).
+  **Alignment questions:**
+  - Punctuation in action in `../claudesk-scratch`: dictate a two-sentence prompt with a pause, then read it on the Mac. Are the periods and commas where you'd put them, and is the spacing right between segments?
+  - (decision, only if case b) Saying "period" / "comma" out loud to punctuate: OK to turn those spoken words into marks? It means you can't dictate the word "period" literally.
+  - The one WP9 sitting also asks Phase 1's and Phase 2's Alignment questions (swipe = stop + send; colours), on one debug install in `../claudesk-scratch`, ~5 min.
+  - [ ] P3.1 Probe support: `SpeechProbe`/`run-probe.sh` gain a `formatting` option (`EXTRA_ENABLE_FORMATTING` = `FORMATTING_OPTIMIZE_QUALITY`, API 33) logged as `fmt=`, plus a test-run-probe case. `make-audio.sh` takes a prompts-file argument for the spoken-punctuation fixture. <!-- status: NOT-STARTED -->
+  - [ ] P3.2 Run the matrix (formatting off/on × p1–10; formatting off/on × the spoken fixture); write `score-punct.py` + its self-test; record §M4 WP9 in `probes.md`. <!-- status: NOT-STARTED -->
+  - [ ] P3.3 Apply the winner: (a) the intent extra + punctuation-aware joining, or (b) spoken-punctuation rules, but only after the operator's OK (ask at this node in autopilot; it's a product decision). Unit tests either way. Update arch → Dictation (`EXTRA_ENABLE_FORMATTING` or the spoken rules). <!-- status: NOT-STARTED -->
+  - [ ] P3.4 `drive-dictation.sh`: the punctuation-key assertion. <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED; the one WP9 sitting: Phases 1–3's Alignment questions -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1 (armed send in DictationSession/DictationController)
+- **Blocked:** none
+- **Unvisited:** Phase 2 (colour by state), Phase 3 (punctuation probe + apply, then the one WP9 verify-human sitting)
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
+- [SURFACED-2026-12-17] feature-plan — no backlog item is high priority for WP9. Related medium item: SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE (`drive-dictation.sh`'s `logcheck.py` reads the streamed file and flaked once at WP8). P1.5 touches that driver, so its new checks read `adb logcat -d`. Moving `logcheck.py` off the streamed file is in scope only if it flakes again during WP9.
