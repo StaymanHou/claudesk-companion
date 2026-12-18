@@ -113,3 +113,6 @@ Order is now M1 → M2 → M4 → M5 → M6 → M7 → **M3**. The biometric log
 ## Revision 2026-12-09 (WP5: Milestone 1 closed out)
 
 Every M1 premise has a verdict (`probes.md` §Milestone 1 verdicts): overall **go**, text fidelity a **workaround**, and the SSH and dongle probes not run because Bluetooth passed at the FileVault screen. The operator picked **D1 = Bluetooth HID** and kept product **minSdk 31** (arch.md → Key Decisions). M3 now names that one path; the SSH and dongle alternatives are gone from it. M3 also carries WP4b's design inputs: fingerprint or face, the prompt on an explicit tap, and a retry-face path. M2 gains WP1's carry-overs: a real ⌘ modifier, non-ASCII handling, reliable on-demand wake, window insets, and the soak and pointer-feel checks deferred from M1. Milestone order and count are unchanged.
+
+## Session Handoff — 2026-12-18 11:58
+Handed off. See `workflow-system/state/.session.md` to restore.
