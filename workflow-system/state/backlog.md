@@ -318,3 +318,11 @@
 - **Priority:** medium (the MAJOR), low (the rest)
 - **Status:** pending
 - **Pickup shape:** one `drive-link.sh`/`tls-echo.py` robustness pass **before WP3 copies them** into the stand-in (restore-on-unknown, run-id log filter, non-vacuous hygiene with IPv6/`.local`, per-store control, `grep -m1`, `with makefile`) + one test-check-probes case. The two probe-app items die with the probe build type at WP4 (carry the recreate lesson into `LinkHub`).
+
+## Code-quality findings — m5-wp3-fake-claudesk (2026-12-18)
+- **Pointer:** 8 open findings from the M5 WP3 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp3-fake-claudesk — 2026-12-18`.
+  - 2 MAJOR: `handle()` has no catch-all (a non-hashable `picker` action kills the reader thread and leaves the connection half-open); session start isn't atomic against timeline broadcasts (`workspaces`/`status` can precede `hello`).
+  - 6 MINOR: WBS 3.2/5.4 still say `--auto-confirm`; link-client's `reconnect` shares reader state; main-thread tracebacks still carry the path (`sys.excepthook`); the ctypes self-check may crash rather than refuse on another CPython layout; two test pipes into `head`; `start()` silent when the ready file never appears.
+- **Priority:** medium (the MAJORs), low (the rest)
+- **Status:** pending
+- **Pickup shape:** one small `fake-claudesk.py` + `link-client.py` + `test-fake-claudesk.sh` robustness pass **before WP4 leans on the stand-in** (catch-all + str guard, atomic session start under `conn.wlock`, `sys.excepthook`, per-connection reader state, `start()` failing loudly, the two `head` pipes), plus the one-word WBS fix; best folded into WP4's plan as its first phase, as WP3 did with WP1's findings.

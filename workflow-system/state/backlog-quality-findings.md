@@ -806,3 +806,77 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Why it matters:** probe sources can rot unnoticed until WP4 deletes them.
 - **Suggested action:** acceptable for throwaway code; or add `assembleProbe lintProbe` to the gate until WP4.
 - **Priority:** low
+
+# m5-wp3-fake-claudesk — 2026-12-18
+
+## SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MAJOR
+- **Location:** probes/m5wp3/fake-claudesk.py:597 (`handle()` 501-518)
+- **Summary:** A `picker` request whose `action` isn't hashable (`[]`, `{}`) raises `TypeError` on `action not in PICKER_ACTIONS`; `handle()` catches only `Err`, so the connection's reader thread dies without closing it: no `result`, pings continue, and the phone is dropped 25 s later as `reason=silent`.
+- **Why it matters:** The stand-in is the oracle WP4–WP8 check the phone's error handling against; a malformed request must get `bad_request` at once, not a timeout and a misleading drop.
+- **Suggested action:** Add a catch-all in `handle()` that answers `internal` (and logs the type only), plus `isinstance(action, str)`; a self-test case sending `{"type":"picker","action":[]}` expecting `bad_request`.
+- **Priority:** medium
+
+## SURFACE-2026-12-18-QUALITY-SESSION-START-RACES-BROADCAST
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MAJOR
+- **Location:** probes/m5wp3/fake-claudesk.py:683-688, 785-788
+- **Summary:** A connection joins `self.conns` with `authed=True` before `start_session()` sends `hello`, so a timeline broadcast in that window can put `workspaces`/`focus`/`status` on the wire before `hello` (a `status` for an id the phone hasn't seen yet).
+- **Why it matters:** "hello first" is a protocol rule the phone may rely on; a phone reconnecting during a running fixture (WP6's live-tile checks) would flake in a way that looks phone-side.
+- **Suggested action:** Hold `conn.wlock` across the add + the session sends (or add under `world.lock` together with building the snapshot); simply moving the add after the sends would lose updates.
+- **Priority:** medium
+
+## SURFACE-2026-12-18-QUALITY-WBS-STALE-AUTO-CONFIRM-FLAG
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** workflow-system/product/wbs.md:109, 145
+- **Summary:** WBS 3.2 and the open 5.4 say `--auto-confirm`; the shipped flag is `--confirm yes|no|stdin`.
+- **Why it matters:** WP5's verify-self following the WBS text would fail with 'unrecognized arguments'.
+- **Suggested action:** Replace `--auto-confirm` with `--confirm yes` in both lines.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-LINK-CLIENT-RECONNECT-SHARES-READER-STATE
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** probes/m5wp3/link-client.py:108-134, 270-275
+- **Summary:** Reader threads use the shared `self.q`/`self.closed_at`/`self.close_reason`; a `reconnect` on a live connection can let the old reader mark the new connection closed.
+- **Why it matters:** verify-self runners use this client, and the docstring offers `reconnect` without that limit.
+- **Suggested action:** Keep each reader's queue/close state local to its connection, or document that `reconnect` must follow `expect-close`.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-MAIN-THREAD-TRACEBACK-PATH
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** probes/m5wp3/fake-claudesk.py:963-965, 715-720
+- **Summary:** `threading.excepthook` covers worker threads only; a main-thread failure (bad fixture `KeyError`, `--qr-terminal` with a failed `matrix`, `accept()` EMFILE) still prints a traceback with the home path.
+- **Why it matters:** The no-path guarantee holds on some paths only.
+- **Suggested action:** Set `sys.excepthook` the same way.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-CTYPES-PTR-MAY-CRASH
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** probes/m5wp3/fake-claudesk.py:111-115, 141-143
+- **Summary:** The `_ptr` self-check reads `SSL_CTX_get_verify_mode` at an address computed from CPython's object layout; on another layout (debug/free-threaded build, a struct change) it is more likely to segfault than to return a wrong mode.
+- **Why it matters:** The docstring promises a clean refusal; a future crash would be a mystery.
+- **Suggested action:** Say 'refuses or crashes' in the docstring (the design itself is accepted).
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-TEST-PIPES-INTO-HEAD
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** probes/m5wp3/test-fake-claudesk.sh:42; probes/m5wp1/test-drive-link.sh:227
+- **Summary:** Pipes into `head` under `set -o pipefail`, which CLAUDE.md forbids; harmless today (statuses unchecked), but line 227 is new code copied from 221.
+- **Why it matters:** Copies of a forbidden pattern spread without anyone knowing which are safe.
+- **Suggested action:** Use `sed -n 1,30p` and `grep -m1`.
+- **Priority:** low
+
+## SURFACE-2026-12-18-QUALITY-TEST-START-SILENT-ON-NO-READY
+- **Source:** feature:review-quality (ship 5ea05db)
+- **Severity:** MINOR
+- **Location:** probes/m5wp3/test-fake-claudesk.sh:50-63
+- **Summary:** `newport()` doesn't check the port is free, and `start()` carries on silently if the ready file never appears.
+- **Why it matters:** A taken port makes every later case in that block fail with an unrelated message.
+- **Suggested action:** Fail in `start()` with 'server never became ready' (and retry another port once).
+- **Priority:** low

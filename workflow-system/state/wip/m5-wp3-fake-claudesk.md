@@ -144,8 +144,8 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 - `picker enter` opens a workspace named `picked-N` and makes it center stage.
 
 ## Current Node
-- **Path:** Feature > ship (complete)
-- **Active scope:** next: review-quality
+- **Path:** Feature > review-quality (complete)
+- **Active scope:** next: finalize
 - **Blocked:** none
 - **Unvisited:** none (Phase 3 is the last)
 - **Open discoveries:** none
@@ -160,6 +160,39 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 - [NOTE-2026-12-18] Phase 2 build — pairing mode's accept-any client certificate (Phase 3) needs a verify callback Python's `ssl` doesn't expose (`CERT_OPTIONAL` still fails `CERTIFICATE_VERIFY_FAILED`, tried). Probed: installing a return-1 callback with libssl's `SSL_CTX_set_verify` through `ctypes` on the context accepts an unpinned P-256 certificate and still refuses a client with none (OpenSSL still checks CertificateVerify, so key possession is proven, as in Claudesk §D). Phase 3 uses it behind a startup self-check (the context pointer must read back the verify mode Python set), else pairing mode refuses to start.
 - [NOTE-2026-12-18] Phase 2 build — link-client.py's first draft dropped messages of other types while waiting (a `focus` broadcast racing its `result` was lost) and kept the 10 s connect timeout on the reader; fixed (a pending list + `expect-where`, a blocking reader) before the self-test went green.
 - [NOTE-2026-12-18] Phase 1 build — outcome (c)'s "missing probe.log → exit 6" is pinned at the helper level (`probes/test-lib-link-hygiene.sh`: missing and empty files fail) rather than through the driver, whose run can't reach the hygiene step without a probe.log. The driver-level case is the empty listener check (`test-drive-link.sh` case 11). All 8 new cases (7 driver + the fd case) were run against the pre-fix code and fail there.
+
+## Code-Quality Review — m5-wp3-fake-claudesk
+
+(Reviewer: `code-quality-reviewer`, ship 5ea05db, base 8dcd45c. drive_mode=autopilot: 0 CRITICAL; 2 MAJOR + 6 MINOR auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp3-fake-claudesk — 2026-12-18`.)
+
+### Strengths
+- Log hygiene is built in: `say()` and `requests.jsonl` record types/counts/reasons only, `threading.excepthook` stops traceback paths, and `lib-link-hygiene.sh` fails a missing/empty file and reports the leak kind without the match (its self-test buries a leak past 70 KB).
+- The stand-in fails closed at startup: `one_address` rejects wildcards and host names, no default port, mode-600 pairing files, the payload passed to `qr.swift` by file, and the ctypes hook behind a version-matched libssl lookup plus a three-mode self-check (which caught the system LibreSSL during build).
+- Protocol gaps are written down, not guessed: the WIP's "Reconcile at WP9" list gives WP9 a checklist.
+- The WP1 review's findings were fixed before being copied, each with a regression case that fails on the old code.
+- The self-test pins the edges that matter (bytes vs characters, the 16 385-byte boundary, a stale id after restart, arrival order, pairing code-spend) and runs in the guard suite.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [probes/m5wp3/fake-claudesk.py:597] A `picker` with a non-hashable `action` (`[]`, `{}`) raises `TypeError` on the set membership test; `handle()` catches only `Err`, so the reader thread dies, the connection is never closed, no `result` is sent, and the phone is dropped 25 s later as `reason=silent`. — The stand-in is WP4–WP8's reference for error handling; a catch-all in `handle()` answering `internal` (+ an `isinstance(action, str)` guard) closes the class.
+- [probes/m5wp3/fake-claudesk.py:683-688, 785-788] The connection joins `self.conns` with `authed=True` before `start_session()` sends `hello`, so a timeline broadcast in between can put `workspaces`/`focus`/`status` on the wire before `hello` (and a `status` for an id the phone hasn't seen). — A phone reconnecting during a running fixture (WP6's live tiles) can flake in a way that looks phone-side. Fix: hold `conn.wlock` across the add + session sends, or add under `world.lock` together with the snapshot build.
+
+**MINOR**
+- [workflow-system/product/wbs.md:109, 145] WBS 3.2 and 5.4 still say `--auto-confirm`; the shipped flag is `--confirm yes|no|stdin`. — WP5's verify-self would follow the WBS and fail.
+- [probes/m5wp3/link-client.py:108-134, 270-275] Reader threads share `self.q`/`self.closed_at`/`self.close_reason`; a `reconnect` on a live connection can let the old reader mark the new one closed. — Keep reader state per connection, or document "reconnect only after expect-close".
+- [probes/m5wp3/fake-claudesk.py:963-965, 715-720] `threading.excepthook` covers worker threads only; a main-thread failure (bad fixture, `--qr-terminal` with a failed `matrix`, `accept()` EMFILE) still prints a path-bearing traceback. — Set `sys.excepthook` too.
+- [probes/m5wp3/fake-claudesk.py:111-115, 141-143] The `_ptr` self-check reads an address from CPython's object layout; on a different layout it more likely segfaults than refuses. — Say "refuses or crashes" in the docstring.
+- [probes/m5wp3/test-fake-claudesk.sh:42; probes/m5wp1/test-drive-link.sh:227] Pipes into `head` under pipefail (CLAUDE.md forbids it; harmless here, statuses unchecked). — Use `sed -n 1,30p` / `grep -m1`.
+- [probes/m5wp3/test-fake-claudesk.sh:50-63] `newport()` doesn't check the port is free and `start()` continues silently when the ready file never appears. — Fail in `start()` with "server never became ready".
+
+### Assessment
+Careful, well-documented tooling: the security-critical parts (one-address bind, TLS 1.3 P-256 pinning, pairing code-spend, counts-only logs) fail closed and are pinned by a 92-case self-test in the guard suite, and the prose matches the code except the WBS's stale `--auto-confirm`. The real debt is concurrency and error handling (`handle()` has no catch-all, session start isn't atomic against timeline broadcasts, the client's `reconnect` shares reader state). None breaks today's tests, but WP4–WP8 will lean on this oracle, so they would surface as phone-side-looking flakes; each fix is a few lines and worth doing before WP4 depends on it.
+
+### If you disagree
+Operator: dismiss any finding by editing this section and marking the line `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Test Triage — test-fake-claudesk.sh: "pairing: once the code is spent, an unpinned phone is refused at the handshake"
 Classification: Obsolete test ordering — the test is still correct, but the codify case added just before it (restart p1 without --pair) moved p1 to a new port while `pclient` reads the port from p1's old `payload.uri`, so the client failed to connect (exit 1) instead of reaching the stand-in.
