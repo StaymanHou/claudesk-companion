@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Design Priors — Claudesk Companion
@@ -79,3 +79,17 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** the hand learns one zone for "writing" and one for "steering", so a reach never lands on the other kind.
 - **source:** operator, M4 WP3 feature-spec review (2026-12-16): "I'd like to have [Enter] sitting in the two rows where the number keys and alphabet keys sit, because they perform the same group of actions … adding characters into the prompt text box … unlike other things where they are functional keys"; Esc "doesn't have to be that prominent". The operator confirmed recording it with the inferred why as written.
 - **date:** 2026-12-16
+
+## red-means-error-only
+- **axis:** colour semantics on the phone's UI: red as a general accent (recording, activity) vs. reserved for errors
+- **lean:** red marks an error and nothing else. Routine states (listening, typing, waiting, busy) get other colours; the state seen most (listening) gets the strongest non-red one (blue).
+- **inferred-why:** red should stay an unambiguous alarm at a glance; if routine states use it, a real error stops standing out.
+- **source:** operator, M4 WP9 verify-human (2026-12-18), rejecting a red listening state: "can we avoid red? reserve it for errors only. I think listening would be the dominating state, so use blue for that." The operator confirmed recording it with the inferred why as written.
+- **date:** 2026-12-18
+
+## wait-for-the-claudesk-link-over-focus-dependent-workarounds
+- **axis:** shipping a feature now as a Bluetooth-keystroke workaround vs. waiting for the M5 Claudesk link
+- **lean:** when a feature can only be done over HID by relying on where the Mac's focus happens to be (typing a slash command, arrow-picking in a picker, a layout tweak that needs Claudesk), wait for the M5 link rather than ship the workaround. Hotkeys Claudesk already defines, whose effect doesn't depend on focus, are fine now.
+- **inferred-why:** a focus-dependent keystroke can land in the wrong window, possibly another agent's prompt on the shared Mac; the link does the same thing reliably, so the workaround isn't worth its risk.
+- **source:** operator, 2026-12-17 (M4 WP8 era): declined typing `/clear` / `/session-restore` over HID as focus-dependent and put Clear/Restore keys in the M5 Claudesk request; arrow-key picking in the project picker and a filmstrip divider after tile 5 likewise wait for M5 ("wait for M5, don't send now"). The operator confirmed recording it with the inferred why as written (2026-12-18).
+- **date:** 2026-12-18
