@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP4 — Link core (`LinkProtocol`, `LinkKey`, `LinkHub`, both legs, permissions)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-19
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 5 design detail" (D2, Pairing, Protocol v1 as adopted by Claudesk M21, Phone side). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §D–§F (read-only).
 
@@ -243,11 +243,14 @@ Problem statement unchanged (2026-12-19, F9b from Phase 4 verify-self) — the l
     — codified: (1) D-a's cache rule pulled out of `LinkStore` as pure `LanCache` (`afterHello` / `afterPairing`) + `LanCacheTest` (4: a hello with lan replaces, without keeps, an unparsable one keeps, pairing replaces or clears) — the runner found no test covered it; `drive-link.sh lan-learn` re-run on the phone after the refactor → 0 failed. (2) `test-drive-link.sh` §10: the driver sends no adb input of any kind, and its screen modes pick the mode with the `uiMode` extra (a mutant `open_mode` that taps fails both pins). The strip's words are pinned by `LinkViewTest` (7); the device behaviour lives in `drive-link.sh strip|local-network` (committed). Integration boundary: the connection strip on both screens — `drive-link.sh strip` drives it end to end.
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (904 unit tests, 0 failures; `LanCacheTest` 4/4); `bash probes/m5wp4/test-drive-link.sh` → `28 passed, 0 failed`; `bash probes/test-check-probes.sh` → 0, `98 passed, 0 failed` (452 s)
 
+## Ship
+- 2026-12-19: shipped on `main` (no remote configured, so no push), phase commits 5b9f260, 9ab054a, db578ef, aa4394e, 548a533. Cleanup: no TODO/FIXME, no added debug logging. Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto.sh` OK with 904 unit tests, `test-check-probes.sh` 98/98); the gate re-run at ship → OK. The debug app's link was stopped (`linkOff`) after the verify-human setup.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (all 5 phases complete)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality (ship baseline 548a533; feature range 9b81f52..548a533)
 - **Blocked:** none
-- **Unvisited:** ship, review-quality, finalize
+- **Unvisited:** review-quality, finalize
 - **Open discoveries:** SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND (decided A: keep as built; revisit at M7); SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (strip words + arch done; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
 
 ## Discoveries
