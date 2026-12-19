@@ -1,0 +1,28 @@
+# M5 WP4 Phase 2: Claudesk -> phone lines captured from the stand-in (probes/m5wp3/fake-claudesk.py, protocol v1 as
+# Claudesk adopted it) with link-client.py on 2026-12-19, one per line as the client re-serialized them (sorted keys).
+# The too_large result was printed in summary form by the client; its line is the stand-in's own shape. 192.0.2.10 is
+# a documentation address (RFC 5737). Lines starting with # are skipped by LinkProtocolTest.
+{"claudesk_version":"0.0.0-stand-in","identity":"dev","lan":"192.0.2.10:47830","protocol":1,"type":"hello"}
+{"items":[{"agent":"claude","commands":["clear","session_restore"],"display_state":"idle","name":"alpha","remote":false,"slot":1,"workspace_id":"ws-1"},{"agent":"claude","commands":["clear"],"display_state":"running","name":"beta","remote":false,"slot":2,"workspace_id":"ws-2"},{"agent":"agy","commands":[],"display_state":"idle","name":"gamma","remote":false,"slot":3,"workspace_id":"ws-3"}],"type":"workspaces"}
+{"claudesk_active":true,"panel":"terminal","type":"focus","workspace_id":"ws-1"}
+{"type":"ping"}
+{"type":"pong"}
+{"display_state":"awaiting_input","type":"status","workspace_id":"ws-2"}
+{"ok":true,"req_id":"r1","type":"result"}
+{"ok":true,"req_id":"r2","type":"result"}
+{"ok":true,"req_id":"r3","type":"result"}
+{"ok":true,"req_id":"r4","type":"result"}
+{"ok":true,"req_id":"r5","type":"result"}
+{"ok":true,"req_id":"r6","type":"result"}
+{"ok":true,"req_id":"r8","type":"result"}
+{"ok":true,"req_id":"r9","type":"result"}
+{"ok":true,"req_id":"r10","type":"result"}
+{"error":{"code":"unknown_workspace","message":"That workspace isn't open in Claudesk."},"ok":false,"req_id":"r11","type":"result"}
+{"error":{"code":"surface_absent","message":"That isn't available in this workspace right now."},"ok":false,"req_id":"r12","type":"result"}
+{"error":{"code":"bad_request","message":"Claudesk didn't understand that request."},"ok":false,"req_id":null,"type":"result"}
+{"claudesk_version":"0.0.0-stand-in","identity":"dev","protocol":1,"type":"hello"}
+{"error":{"code":"internal","message":"Something went wrong in Claudesk."},"ok":false,"req_id":"r7","type":"result"}
+{"error":{"code":"timeout","message":"Claudesk didn't answer in time."},"ok":false,"req_id":"r13","type":"result"}
+{"error":{"code":"surface_absent","message":"That isn't available in this workspace right now."},"ok":false,"req_id":"r14","type":"result"}
+{"ok":true,"req_id":"r15","type":"result"}
+{"error":{"code":"too_large","message":"Too much at once."},"ok":false,"req_id":"r16","type":"result"}

@@ -27,6 +27,8 @@
 #      broadcasting timeline; link-client's reconnect keeps per-connection reader state; two --bind listeners (one
 #      key, listener=1|2 in the log) and their refusals; a main-thread failure prints the type only; start() retries a
 #      taken port and names a server that never comes up.
+#  13. the app's golden request lines (app/src/test/resources/link/phone-requests.jsonl, which LinkProtocolTest
+#      byte-compares the encoder against) are each answered ok:true, so the two can't drift apart (M5 WP4 Phase 2).
 # Exit 0 = all cases pass. KEEP=1 keeps the temp dir (servers, client outputs) for a failing case's post-mortem.
 # SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose. SC2154: pid_<name>/port_<name> are
 # set by start() through eval. SC2030/SC2031: section 12 runs start() in a subshell on purpose, so its expected
@@ -552,17 +554,31 @@ check "start(): a taken port → retried on another, ready (rc $rc)" $? "$d/busy
 grep -F 'FAIL - start never: server never became ready' "$d/never.out" >/dev/null && grep -F 'rc=1 failn=1' "$d/never.out" >/dev/null
 check "start(): a server that never becomes ready → 'server never became ready', rc 1" $? "$d/never.out"
 
+# ---------- 13. the phone's golden request lines (M5 WP4 Phase 2) ----------
+# app/src/test/resources/link/phone-requests.jsonl is what LinkProtocolTest byte-compares the app's encoder against.
+# Each line must still be one the stand-in (protocol v1 as Claudesk adopted it) answers ok:true, so the app's golden
+# file and this oracle can't drift apart unnoticed. Order matters: new_workspace opens the picker, unpair closes.
+gold="$here/../../app/src/test/resources/link/phone-requests.jsonl"
+mkdir -p "$d/gold/pins"; cp "$d/phone.pem" "$d/gold/pins/phone.pem"
+start gold --fixture "$here/fixtures/static.json"
+ngold="$(grep -vc '^#' "$gold" || true)"
+{ echo "expect hello"; grep -v '^#' "$gold" | while IFS= read -r l; do printf 'send %s\nexpect result\n' "$l"; done; } \
+  | client gold gold.out "${phone[@]}"
+nok="$(grep -c '^got result .*"ok":true' "$d/gold.out" || true)"
+[[ "$ngold" -ge 11 && "$nok" == "$ngold" ]] && ! grep -F '"ok":false' "$d/gold.out" >/dev/null
+check "the app's golden request lines ($ngold) are each answered ok:true by the stand-in ($nok)" $? "$d/gold.out"
+
 # ---------- 10. log hygiene ----------
 printf 'expect hello\nreq deliver_text {"workspace_id":"ws-1","text":"10.1.2.3 fe80::1 host.local %s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" | client hb leak.out "${phone[@]}"
-link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb}.server.log "$d/a/requests.jsonl" \
+link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb,gold}.server.log "$d/a/requests.jsonl" \
   "$d/hb/requests.jsonl" "$d/p1/requests.jsonl" "$d/two/requests.jsonl" "$d/crash/requests.jsonl"
 check "no address, .local name, fingerprint or delivered text in the stand-in's logs (incl. --lan and a leaky text)" $?
 
 # kill + wait with stderr off: bash would otherwise print a "Terminated: 15" job notice for each helper it reaps
 for p in "${pids[@]}"; do { kill "$p" && wait "$p"; } 2>/dev/null; done
 sleep 0.3
-left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb gold; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
 [[ $left == 0 ]]; check "nothing left listening" $?
 
 echo "test-fake-claudesk: $pass passed, $failn failed"

@@ -1,0 +1,16 @@
+# M5 WP4 Phase 2: phone -> Claudesk golden lines. Each was sent byte for byte to the stand-in (fake-claudesk.py) on
+# 2026-12-19 and answered ok:true: r1-r10 on one run (the day fixture), r15 unpair on a second, r7 activate on a third
+# with no faults (the second run's crash=activate fault answered it internal, as designed). The stand-in logged the
+# deliver_text as text_bytes=13 and the scroll as lines=-500, clamped=false. LinkProtocolTest encodes the matching
+# Request with the same req_id and compares the bytes. Lines starting with # are skipped.
+{"type":"focus_workspace","req_id":"r1","workspace_id":"ws-2"}
+{"type":"deliver_text","req_id":"r2","workspace_id":"ws-2","text":"héllo 中文"}
+{"type":"keys","req_id":"r3","workspace_id":"ws-2","keys":["down","enter","1"]}
+{"type":"send_prompt","req_id":"r4","workspace_id":"ws-2"}
+{"type":"run_command","req_id":"r5","workspace_id":"ws-1","command":"clear"}
+{"type":"scroll","req_id":"r6","workspace_id":"ws-1","panel":"left","lines":-500}
+{"type":"activate","req_id":"r7"}
+{"type":"new_workspace","req_id":"r8"}
+{"type":"picker","req_id":"r9","action":"down"}
+{"type":"picker","req_id":"r10","action":"cancel"}
+{"type":"unpair","req_id":"r15"}

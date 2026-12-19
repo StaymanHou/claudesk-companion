@@ -5,13 +5,15 @@ drive_mode: autopilot
 # Feature: M5 WP4 — Link core (`LinkProtocol`, `LinkKey`, `LinkHub`, both legs, permissions)
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-19
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 5 design detail" (D2, Pairing, Protocol v1 as adopted by Claudesk M21, Phone side). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §D–§F (read-only).
 
 ## Problem Statement
 
 Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need one thing first: a **paired, mutually authenticated TLS 1.3 link** from the phone to Claudesk, over the tailnet leg always and the direct Wi-Fi leg when Claudesk has reported a Wi-Fi address. WP4 builds that core and nothing above it: the pure protocol (`LinkProtocol`: every v1 message, `req_id` matching, the error object, the limits, the version check, the hold on `keys` after a `timeout`), the Keystore client key with pinned trust (`LinkKey`), and the process-wide `LinkHub` (both legs raced, the first `hello` wins, reconnect with backoff while the UI is in front, ping/pong, the shared 10-minute idle stop, network callbacks, `Refused(protocol | pair_again)`), plus the M5 permissions with the manifest guard's allow-list, and the link's line on the connection strip. Pairing is WP5, so pins are seeded by a debug-only extra here. It is verified entirely against the WP3 stand-in (`probes/m5wp3/fake-claudesk.py`) on the Mac's tailnet and LAN addresses, with no Claudesk build, no Mac focus and no typing on the Mac. The stand-in is the oracle, so its two MAJOR review findings (a reader thread that dies on a malformed request; `workspaces`/`status` able to precede `hello`) are fixed first, and it gains a second listener so the two-leg race can be tested against one server key, as Claudesk will run it.
+
+Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API-level slip in one call (`URLDecoder.decode(String, Charset)` is API 33), not a change in what the phase needs.
 
 **3rd-party dependency check:** Tailscale (phone + Mac) and the Android 17 local-network permission were probed in WP1 (✅ `probes.md` §M5 WP1). Claudesk's listener is external but specified (M21 reply) and stood in for by WP3 (✅). No unprobed dependency. **New library:** `kotlinx-serialization-json` + the Kotlin serialization compiler plugin (CLAUDE.md's stack names `kotlinx.serialization`; versions pinned in the catalog at Phase 2; the plugin's version is the Kotlin version).
 
@@ -59,7 +61,13 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
     — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `109 passed, 0 failed`; `bash probes/m5wp1/test-drive-link.sh` → `34 passed, 0 failed`; `shellcheck` → 1 SC1091 + 2 SC2012 (info, pre-existing); input-safety `OK`; `check-probes.sh` `OK`
     — resolves at finalize (CHANGELOG + delete): the 7 WP3 findings (SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER, -SESSION-START-RACES-BROADCAST, -LINK-CLIENT-RECONNECT-SHARES-READER-STATE, -MAIN-THREAD-TRACEBACK-PATH, -CTYPES-PTR-MAY-CRASH, -TEST-PIPES-INTO-HEAD, -TEST-START-SILENT-ON-NO-READY)
 
-- [ ] Phase 2: `LinkProtocol` and the link's pure policies (4.1)  <!-- status: NOT-STARTED; depends on Phase 1 (fixture lines are captured from the fixed stand-in) -->
+- [x] Phase 2: `LinkProtocol` and the link's pure policies (4.1)
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — WP5–WP8 all sit on the protocol core
+  - Requirements unchanged: yes — arch's adopted protocol v1 table is unchanged since the plan (2026-12-19)
+  - Solution still feasible: yes — kotlinx-serialization-json 1.13.0 is built against Kotlin 2.4.10 (compatible with our 2.4.21)
+  - No superior alternative discovered: yes — org.json isn't usable in JVM unit tests (Android stub), so kotlinx stays
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.link.*"'` exits 0, covering:
     - decode of every C→P message (`hello`, `workspaces`, `status`, `focus`, `result` ok and each error `code`, `ping`, `pong`) from fixture lines captured from the stand-in (`app/src/test/resources/link/*.jsonl`), with unknown fields and an unknown `type` ignored (not an error);
@@ -73,15 +81,27 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
   - CLI: `./scripts/verify-auto.sh` exits 0 (ktlint, lint, unit tests, assemble, the manifest guard unchanged: no `INTERNET` yet).
   **Alignment questions:**
   - none
-  - [ ] P2.1 Add `kotlinx-serialization-json` + the serialization plugin to the catalog (exact pins) and `app`  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `link/LinkProtocol.kt`: the message model (sealed, `type` discriminator, `ignoreUnknownKeys`), encode/decode, the version check, the limits, `LinkError {code, message}`  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `link/Requests.kt`: `req_id` allocation and matching with a timeout (pure, clock injected); the per-workspace `keys` hold after `timeout`  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `link/PairPayload.kt` (pure QR-URI parser, D-g), `link/LegRace.kt`, `link/Backoff.kt`, `link/LinkState.kt` (`NotPaired`/`Off`/`Connecting`/`Up(leg)`/`Refused(reason)`)  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 Fixture lines captured from the Phase 1 stand-in with `link-client.py`, and the unit tests above  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 Add `kotlinx-serialization-json` + the serialization plugin to the catalog (exact pins) and `app`  <!-- status: done -->
+  - [x] P2.2 `link/LinkProtocol.kt`: the message model (sealed, `type` discriminator, `ignoreUnknownKeys`), encode/decode, the version check, the limits, `LinkError {code, message}`  <!-- status: done -->
+  - [x] P2.3 `link/Requests.kt`: `req_id` allocation and matching with a timeout (pure, clock injected); the per-workspace `keys` hold after `timeout`  <!-- status: done -->
+  - [x] P2.4 `link/PairPayload.kt` (pure QR-URI parser, D-g), `link/LegRace.kt`, `link/Backoff.kt`, `link/LinkState.kt` (`NotPaired`/`Off`/`Connecting`/`Up(leg)`/`Refused(reason)`)  <!-- status: done -->
+  - [x] P2.5 Fixture lines captured from the Phase 1 stand-in with `link-client.py`, and the unit tests above  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done 2026-12-19 (second run, after F9) -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (ktlintCheck, lintDebug with warnings as errors, testDebugUnitTest, assembleDebug; merged-manifest guard `checked 8 requested permission(s) … OK`, so kotlinx-serialization adds no permission; input-safety pins OK)
+    — evidence: link unit tests 48/48 (LinkProtocolTest 20, PairPayloadTest 6, RequestsTest 6, KeyHoldTest 6, LegRaceTest 6, HostPortTest 2, BackoffTest 2)
+    — evidence (build): a mutant encoder (type/req_id order) + token limit 9 fails 4 LinkProtocolTest cases
+    — FAILED (F9, code bug): `zsh -lc './scripts/verify-auto.sh'` → 1: lintDebug `PairPayload.kt:86: Error: Call requires API level 33 … java.net.URLDecoder#decode [NewApi]` (the `Charset` overload is API 33; minSdk 31). Fix: the `String` charset-name overload (API 1). ktlint and the 47 link unit tests passed in build.
+    — fixed in build (2026-12-19): the charset-name overload; also `parse` now returns `Invalid(NotAPairingCode)` on a broken %-escape instead of throwing (new test). `verify-auto.sh` → 0, `verify-auto: OK`; link tests 48/48.
+  - [x] verify-self  <!-- status: done 2026-12-19 (runner subagent, 2/2 PASS) -->
+    - [x] link unit tests — evidence: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.link.*"'` → 0; JUnit XML 7 suites / 48 cases, 0 failures; each outcome bullet mapped to named passing cases (decode from the 24 captured lines, unknown fields/type, every error code; golden encode of 11 requests; limits 65 keys / 9-char token / 中×5 462 = 16 386 B / scroll ±500 clamped; req_id order/unknown/timeout on a fake clock; protocol 2/0 refused; the keys hold; PairPayload forms; LegRace + Backoff). Ping/pong are heartbeat constants (`PING_LINE`/`PONG_LINE`), decoded in a test; no golden line for them
+    - [x] independent cross-check — evidence: all 11 golden request lines sent byte for byte to a fault-free stand-in → 11× `ok:true` (r2 `text_bytes=13`, r6 `lines=-500, clamped=false`, r15 → `conn closed reason=unpaired`); the stand-in's byte counts match `wc -c` of each line; a raw `{"type":"ping"}` → `{"type":"pong"}`, a raw pong taken silently; the stand-in's `--pair` `payload.uri` (mode 600) has the tests' form (v, ts, [lan], fp 64 lowercase hex, code 26 Crockford, trailing newline)
+    - [x] gate — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK`; merged debug manifest 8 permissions, no INTERNET; `scripts/` unchanged
+    - note: `LinkProtocol.check` and `KeyHold` are pure decisions here; LinkHub (Phase 4) is the first caller on a real send path
+  - [x] verify-human  <!-- status: done 2026-12-19 --> — zero admissible leaves (F11)
+  - [x] verify-codify  <!-- status: done 2026-12-19 -->
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 439 s ≥ 300 s): the link unit tests + the gate + the stand-in self-test (it now carries this phase's oracle check)
+    — codified: `PING_LINE`/`PONG_LINE` pinned byte for byte (LinkProtocolTest 21); `test-fake-claudesk.sh` §13 replays the app's golden request file to a fresh stand-in and expects every line `ok:true`, so the app's golden lines and the oracle can't drift apart (a mutant `"action":"sideways"` line fails it: 10/11). No integration boundary — phase adds isolated new artifacts only (`link/` has no caller yet).
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK`; `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `110 passed, 0 failed`; shellcheck unchanged (1 SC1091 + 2 SC2012 info)
 
 - [ ] Phase 3: Permissions, `LinkKey`, pins and one tailnet connection (4.2, 4.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -155,10 +175,10 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (kotlinx-serialization in the catalog), after the Phase 2 relevance check
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (manifest permissions + the guard's allow-list), after the Phase 3 relevance check
 - **Blocked:** none
-- **Unvisited:** Phase 3 → Phase 4 → Phase 5
+- **Unvisited:** Phase 4 → Phase 5
 - **Open discoveries:** none
 
 ## Discoveries
