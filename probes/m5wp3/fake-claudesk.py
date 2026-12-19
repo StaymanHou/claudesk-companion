@@ -3,13 +3,14 @@
 our arch.md "Protocol v1 (as adopted by Claudesk M21)", and Claudesk's own arch/companion-link.md §D–§F, read-only).
 It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk build, no Mac focus and no typing on the Mac.
 
-    python3 -I probes/m5wp3/fake-claudesk.py --bind <one address> --port <p> --dir <run dir> \\
+    python3 -I probes/m5wp3/fake-claudesk.py --bind <one address> [--bind <a second one>] --port <p> --dir <run dir> \\
         [--pins <dir>] [--fixture <json>] [--identity dev|prod] [--lan <host:port>] \\
         [--ping-interval 10] [--ping-timeout 25] [--fault <f>]... [--ready-file <f>] \\
         [--pair [--code-ttl 120] [--pair-wait 10] [--confirm stdin|yes|no] [--qr-terminal]]
 
 - Binds the one address given (the Mac's tailnet address, or its LAN address while at home) and refuses a wildcard,
-  an empty value or a host name: exit 2. There is no default port, so it never shadows Claudesk's own (47823 prod,
+  an empty value or a host name: exit 2. A second --bind (M5 WP4) adds a second listener on another named address
+  with the same key and pins, as Claudesk runs its tailnet and Wi-Fi listeners; logs name it `listener=2`. There is no default port, so it never shadows Claudesk's own (47823 prod,
   47824 dev) by accident.
 - Mutual TLS 1.3 only. Its throwaway server key (P-256, self-signed) lives in <run dir>; its SHA-256 (the phone's pin)
   goes to <run dir>/server.sha256 and is never printed. Clients must present a certificate whose SHA-256 matches a
@@ -26,7 +27,9 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   workspace or none).
 - Faults: `drop-after=N` (close after N received lines), `no-pong` (never answer a ping and send none),
   `version=N` (hello.protocol N), `reject=<type>:<code>` (that request answered ok:false with that code),
-  `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake).
+  `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `crash=<type>`
+  (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only).
+  A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
 - Pairing (`--pair`, Claudesk §D): one 128-bit code (Crockford base32), live for --code-ttl seconds. The QR
   `claudesk-companion://pair?v=1&ts=<bind host:port>[&lan=<--lan>]&fp=<server sha256>&code=<code>` goes to
   <run dir>/qr.png and <run dir>/payload.uri (both mode 600), never to stdout (`--qr-terminal` draws it on the terminal,
@@ -37,7 +40,9 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   certificate replaces any older pin (one phone ↔ one Claudesk), `result ok`, and the same connection carries on with
   `hello` + `workspaces` + `focus`. Decline, or the code running out → `pairing_declined`, closed. Python's ssl has no
   verify callback, so the accept-any check is installed on the context with libssl's SSL_CTX_set_verify through
-  ctypes; pairing mode refuses to start if a self-check of that pointer fails.
+  ctypes; pairing mode refuses to start if a self-check of that pointer fails. (The pointer is read at an offset in
+  CPython's object layout: on another layout, e.g. a debug or free-threaded build, the self-check more likely
+  crashes than refuses. Accepted for a probe tool.)
 - Typical use by the phone-side drivers (WP4–WP8), on the Mac's tailnet address, with a gitignored run dir:
       ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
       python3 -I probes/m5wp3/fake-claudesk.py --bind "$("$ts" ip -4 | head -1)" --port 47830 \\
@@ -422,7 +427,8 @@ class Server:
         self.pair_code = None
         self.pair_expires = 0.0
         self.accept_any = None
-        self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False}
+        self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False,
+                       "crash": set()}
         for f in a.fault:
             if f.startswith("drop-after="):
                 self.faults["drop_after"] = int(f.split("=", 1)[1])
@@ -437,8 +443,10 @@ class Server:
                 self.faults["reject"][t] = code
             elif f == "rotate-key":
                 self.faults["rotate_key"] = True
+            elif f.startswith("crash="):
+                self.faults["crash"].add(f.split("=", 1)[1])
             else:
-                die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key)")
+                die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, crash=<type>)")
 
     # --- logging ---
     def log_request(self, **rec):
@@ -488,7 +496,7 @@ class Server:
         t = msg.get("type") if isinstance(msg, dict) else None
         req_id = msg.get("req_id") if isinstance(msg, dict) else None
         rec = {"type": t if isinstance(t, str) else None, "req_id": req_id if isinstance(req_id, (str, int)) else None,
-               "bytes": nbytes}
+               "bytes": nbytes, "listener": conn.listener}
         if t == "ping":
             rec.update(ok=True)
             self.log_request(**rec)
@@ -509,6 +517,8 @@ class Server:
                 raise Err("bad_request")
             if t in self.faults["reject"]:
                 raise Err(self.faults["reject"][t])
+            if t in self.faults["crash"]:
+                raise RuntimeError("fault: crash")  # a stand-in for a handler bug (self-test only)
             after = self.dispatch(conn, t, msg, rec)
             rec["ok"] = True
             conn.send({"type": "result", "req_id": req_id, "ok": True})
@@ -516,6 +526,11 @@ class Server:
             rec.update(ok=False, code=e.code)
             conn.send({"type": "result", "req_id": req_id, "ok": False,
                        "error": {"code": e.code, "message": MESSAGES.get(e.code, "")}})
+        except Exception as e:  # noqa: BLE001 — a handler bug answers `internal`; the reader thread must live on
+            after = None
+            rec.update(ok=False, code="internal", exc=e.__class__.__name__)  # the type only: no message, no path
+            conn.send({"type": "result", "req_id": req_id, "ok": False,
+                       "error": {"code": "internal", "message": MESSAGES["internal"]}})
         self.log_request(**rec)
         say(f"req type={rec['type']} ok={str(rec['ok']).lower()}" + (f" code={rec['code']}" if "code" in rec else ""))
         if after:
@@ -594,7 +609,7 @@ class Server:
                 changed = ["focus"]
             elif t == "picker":
                 action = msg.get("action")
-                if action not in PICKER_ACTIONS:
+                if not isinstance(action, str) or action not in PICKER_ACTIONS:
                     raise Err("bad_request")
                 if not world.picker_open:
                     raise Err("surface_absent")
@@ -623,36 +638,49 @@ class Server:
 
     # --- connections ---
     def serve(self):
-        ip = one_address(self.a.bind)
+        """One listener per --bind (at most two, like Claudesk's tailnet + Wi-Fi listeners), one key and pin set for
+        both. Listener N is the Nth --bind; it is logged as `listener=N`, never as its address."""
+        ips = [one_address(b) for b in self.a.bind]
         self.keys.ensure()
         if self.faults["rotate_key"]:
             self.keys.rotate()
             say("fault: server key rotated at start")
-        fam = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
-        srv = socket.socket(fam, socket.SOCK_STREAM)
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            srv.bind((str(ip), self.a.port))
-        except OSError as e:
-            die(f"bind failed ({e.__class__.__name__}, errno {e.errno})")
-        srv.listen(8)
+        srvs = []
+        for ip in ips:
+            fam = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
+            srv = socket.socket(fam, socket.SOCK_STREAM)
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if fam == socket.AF_INET6:
+                srv.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            try:
+                srv.bind((str(ip), self.a.port))
+            except OSError as e:
+                die(f"bind failed ({e.__class__.__name__}, errno {e.errno})")
+            srv.listen(8)
+            srvs.append(srv)
         if self.a.pair:
-            self.open_pairing(ip)
-        say(f"listening family=ipv{ip.version} pins={len(self.keys.pins())} identity={self.a.identity} "
+            self.open_pairing(ips[0])
+        fams = ",".join(f"ipv{ip.version}" for ip in ips)
+        say(f"listening listeners={len(srvs)} family={fams} pins={len(self.keys.pins())} identity={self.a.identity} "
             f"workspaces={len(self.world.ws)} timeline={len(self.timeline)}")
+        threading.Thread(target=self.run_timeline, daemon=True).start()
+        for n, srv in enumerate(srvs[1:], start=2):
+            threading.Thread(target=self.accept_loop, args=(srv, n), daemon=True).start()
         if self.a.ready_file:
             with open(self.a.ready_file, "w") as f:
                 f.write("ready\n")
-        threading.Thread(target=self.run_timeline, daemon=True).start()
+        self.accept_loop(srvs[0], 1)
+
+    def accept_loop(self, srv, listener):
         while True:
             sock, _peer = srv.accept()  # the peer address is never logged
-            threading.Thread(target=self.connection, args=(sock,), daemon=True).start()
+            threading.Thread(target=self.connection, args=(sock, listener), daemon=True).start()
 
     def pairing_live(self):
         with self.pair_lock:
             return self.pair_code is not None and time.monotonic() < self.pair_expires
 
-    def connection(self, sock):
+    def connection(self, sock, listener=1):
         sock.settimeout(15)
         pairing = self.pairing_live()
         try:
@@ -674,18 +702,15 @@ class Server:
                 say("conn refused reason=not_p256_certificate")
                 tls.close()
                 return
-            self.pairing_connection(Conn(self, tls, sha), der)
+            self.pairing_connection(Conn(self, tls, sha, listener), der)
             return
         if sha is None or sha not in self.keys.pins():
             say("conn refused reason=not_pinned")
             tls.close()
             return
-        conn = Conn(self, tls, sha)
-        conn.authed = True
-        with self.conns_lock:
-            self.conns.add(conn)
-        say(f"conn open authenticated conns={len(self.conns)}")
+        conn = Conn(self, tls, sha, listener)
         conn.start_session()
+        say(f"conn open authenticated listener={listener} conns={len(self.conns)}")
         conn.read_loop()
 
 
@@ -753,7 +778,8 @@ class Server:
         req_id = msg.get("req_id")
         code, live = self.spend_code()
         given = msg.get("code")
-        rec = {"type": "pair", "req_id": req_id if isinstance(req_id, (str, int)) else None, "bytes": len(line)}
+        rec = {"type": "pair", "req_id": req_id if isinstance(req_id, (str, int)) else None, "bytes": len(line),
+               "listener": conn.listener}
         if code is None or not isinstance(given, str) or not hmac.compare_digest(given.encode(), code.encode()):
             rec.update(ok=False, code="wrong_code_closed")
             self.log_request(**rec)
@@ -782,9 +808,6 @@ class Server:
         self.log_request(**rec)
         conn.send({"type": "result", "req_id": req_id, "ok": True})
         say("pairing: confirmed, phone pinned; the connection carries on authenticated")
-        conn.authed = True
-        with self.conns_lock:
-            self.conns.add(conn)
         conn.start_session()
         conn.read_loop(rest)
 
@@ -802,10 +825,11 @@ class Server:
 
 
 class Conn:
-    def __init__(self, server, tls, cert_sha):
+    def __init__(self, server, tls, cert_sha, listener=1):
         self.s = server
         self.tls = tls
         self.cert_sha = cert_sha
+        self.listener = listener
         self.authed = False
         self.wlock = threading.Lock()
         self.closed = threading.Event()
@@ -813,14 +837,20 @@ class Conn:
         self.lines = 0
 
     def send(self, m):
-        data = (json.dumps(m, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
         with self.wlock:
-            if self.closed.is_set():
-                return
-            try:
-                self.tls.sendall(data)
-            except OSError:
-                self.close("send_failed")
+            failed = self._send_locked(m)
+        if failed:
+            self.close("send_failed")
+
+    def _send_locked(self, m):
+        """Write one line; the caller holds wlock. Returns True when the write failed (close after releasing it)."""
+        if self.closed.is_set():
+            return False
+        try:
+            self.tls.sendall((json.dumps(m, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+        except OSError:
+            return True
+        return False
 
     def close(self, reason):
         if self.closed.is_set():
@@ -836,16 +866,28 @@ class Conn:
             self.tls.close()
         except OSError:
             pass
-        say(f"conn closed reason={reason} lines={self.lines}")
+        say(f"conn closed reason={reason} lines={self.lines} listener={self.listener}")
 
     def start_session(self):
+        """Join the broadcast set and send hello → workspaces → focus as one unit (hello first is a protocol rule).
+        wlock is held from before the join until focus is written, so a timeline broadcast that already sees this
+        connection waits behind the session lines; the snapshot is built after the join, so a change applied before
+        a broadcast that missed this connection is already in it. Nothing is lost, nothing precedes hello."""
         hello = {"type": "hello", "protocol": self.s.faults["version"], "claudesk_version": CLAUDESK_VERSION,
                  "identity": self.s.a.identity}
         if self.s.a.lan:
             hello["lan"] = self.s.a.lan
-        self.send(hello)
-        self.send(self.s.world.workspaces_msg())
-        self.send(self.s.world.focus_msg())
+        failed = False
+        with self.wlock:
+            self.authed = True
+            with self.s.conns_lock:
+                self.s.conns.add(self)
+            with self.s.world.lock:  # one consistent snapshot (RLock: the msg builders take it too)
+                snap = (self.s.world.workspaces_msg(), self.s.world.focus_msg())
+            for m in (hello, *snap):
+                failed = failed or self._send_locked(m)
+        if failed:
+            self.close("send_failed")
         self.s.timeline_started.set()
         threading.Thread(target=self.heartbeat, daemon=True).start()
 
@@ -920,7 +962,8 @@ class Conn:
                 except (UnicodeDecodeError, json.JSONDecodeError):
                     msg = None
                 if not isinstance(msg, dict):
-                    self.s.log_request(type=None, req_id=None, bytes=len(line), ok=False, code="bad_request")
+                    self.s.log_request(type=None, req_id=None, bytes=len(line), listener=self.listener, ok=False,
+                                       code="bad_request")
                     self.send({"type": "result", "req_id": None, "ok": False,
                                "error": {"code": "bad_request", "message": MESSAGES["bad_request"]}})
                     say("req type=None ok=false code=bad_request")
@@ -937,9 +980,18 @@ class Conn:
                 return
 
 
+def _main_thread_error(exc_type, exc, tb):
+    """The main thread's twin of threading.excepthook: one line, the type only, exit 1 (no traceback, no path)."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        os._exit(130)
+    print(f"fake-claudesk: error type={exc_type.__name__}", file=sys.stderr, flush=True)
+    os._exit(1)
+
+
 def main():
+    sys.excepthook = _main_thread_error
     ap = argparse.ArgumentParser(description="Stand-in Claudesk listener (M5 WP3)")
-    ap.add_argument("--bind")
+    ap.add_argument("--bind", action="append", default=[])
     ap.add_argument("--port", type=int)
     ap.add_argument("--dir", required=True)
     ap.add_argument("--pins")
@@ -956,7 +1008,14 @@ def main():
     ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")
     ap.add_argument("--qr-terminal", action="store_true")
     a = ap.parse_args()
-    one_address(a.bind)
+    if not a.bind:
+        die("refusing an empty or wildcard --bind: give one named address")
+    if len(a.bind) > 2:
+        die("at most two --bind addresses (the tailnet and the Wi-Fi listener)")
+    for b in a.bind:
+        one_address(b)
+    if len({str(ipaddress.ip_address(b.strip())) for b in a.bind}) != len(a.bind):
+        die("the two --bind addresses must differ")
     if a.port is None:
         die("give --port (there is no default, so Claudesk's own 47823/47824 are never shadowed)")
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))

@@ -218,13 +218,13 @@ denied="$(grep -c 'PROBE intent run=[0-9]*-discover-denied' "$d/plog" || true)"
 
 # 8. MOBILE_DATA=off on the tailnet leg.
 mrun tailnet ok MOBILE_DATA=off; rc=$?
-off="$(grep -n 'svc data disable' "$d/calls" | head -1 | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
+off="$(grep -m1 -n 'svc data disable' "$d/calls" | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
 [[ $rc == 0 && -n "$off" && -n "$on" && "$on" -gt "$off" ]]; expect "MOBILE_DATA=off: data off for the run, back on at exit" $?
 mrun tailnet ok MOBILE_DATA=off STUB_DATA=0
 if grep -F 'svc data enable' "$d/calls" >/dev/null; then false; else true; fi; expect "MOBILE_DATA=off with data already off: not turned on at exit" $?
 for unk in "" null; do
   mrun tailnet ok MOBILE_DATA=off STUB_DATA="$unk"; rc=$?
-  off="$(grep -n 'svc data disable' "$d/calls" | head -1 | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
+  off="$(grep -m1 -n 'svc data disable' "$d/calls" | cut -d: -f1)"; on="$(grep -n 'svc data enable' "$d/calls" | tail -1 | cut -d: -f1)"
   [[ $rc == 0 && -n "$off" && -n "$on" && "$on" -gt "$off" ]] && grep -F 'was unknown, restoring on' "$d/out" >/dev/null
   expect "MOBILE_DATA=off with an unknown saved state ('$unk'): restored on at exit" $?
 done

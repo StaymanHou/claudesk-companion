@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP4 — Link core (`LinkProtocol`, `LinkKey`, `LinkHub`, both legs, permissions)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-19
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 5 design detail" (D2, Pairing, Protocol v1 as adopted by Claudesk M21, Phone side). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §D–§F (read-only).
 
@@ -27,7 +27,7 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
 
 ## Work Tree
 
-- [ ] Phase 1: Stand-in robustness pass (WP3 review) + a second listener  <!-- status: NOT-STARTED -->
+- [x] Phase 1: Stand-in robustness pass (WP3 review) + a second listener
   **Observable outcomes:**
   - CLI: `bash probes/m5wp3/test-fake-claudesk.sh` exits 0, with new cases passing: (a) `{"type":"picker","req_id":…,"action":[]}` and `"action":{}` → `result ok:false code=bad_request` within 1 s and the connection stays open (a following `ping` gets `pong`); (b) a forced exception inside a handler → `code=internal`, the log line names the exception type only, no path; (c) 50 connects while a fast fixture timeline broadcasts → on every connection the first line is `hello`, then `workspaces`, then `focus`, never a `status`/`workspaces` first; (d) `--bind A --bind B` (two named addresses, one server key, one `server.sha256`) → a pinned client handshakes on both, `requests.jsonl` lines carry `listener=1|2`; a wildcard or empty value in either `--bind` exits 2; (e) a main-thread failure (bad fixture key) prints no path (`sys.excepthook`); (f) `start()` fails with "server never became ready" when the port is taken.
   - CLI: `link-client.py reconnect` on a live connection: the old reader can't mark the new connection closed (self-test case).
@@ -35,15 +35,29 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
   - CLI: `bash probes/test-check-probes.sh` passes (≈ 430 s, registry timeout).
   **Alignment questions:**
   - none
-  - [ ] P1.1 `handle()`: a catch-all answering `internal` (type-only log) + `isinstance(action, str)` on `picker.action` → `bad_request` (MAJOR, SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER)  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 Atomic session start: add the connection and send `hello`+`workspaces`+`focus` under `conn.wlock` with the snapshot built under `world.lock`, so no broadcast can precede `hello` (MAJOR, SURFACE-2026-12-18-QUALITY-SESSION-START-RACES-BROADCAST)  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 MINORs: `sys.excepthook`; per-connection reader state in `link-client.py`; the ctypes docstring says "refuses or crashes"; the two `head` pipes → `sed -n`/`grep -m1`; `start()` fails loudly and retries one other port  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 A repeatable `--bind` (at most 2, each one named address, the same refusals), one key and pin set for both, a `listener=N` field in the request log; header usage updated  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 Self-test cases for P1.1–P1.4  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P1.1 `handle()`: a catch-all answering `internal` (type-only log) + `isinstance(action, str)` on `picker.action` → `bad_request` (MAJOR, SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER)  <!-- status: done -->
+  - [x] P1.2 Atomic session start: add the connection and send `hello`+`workspaces`+`focus` under `conn.wlock` with the snapshot built under `world.lock`, so no broadcast can precede `hello` (MAJOR, SURFACE-2026-12-18-QUALITY-SESSION-START-RACES-BROADCAST)  <!-- status: done -->
+  - [x] P1.3 MINORs: `sys.excepthook`; per-connection reader state in `link-client.py`; the ctypes docstring says "refuses or crashes"; the two `head` pipes → `sed -n`/`grep -m1`; `start()` fails loudly and retries one other port  <!-- status: done -->
+  - [x] P1.4 A repeatable `--bind` (at most 2, each one named address, the same refusals), one key and pin set for both, a `listener=N` field in the request log; header usage updated  <!-- status: done -->
+  - [x] P1.5 Self-test cases for P1.1–P1.4  <!-- status: done -->
+  - [x] verify-auto  <!-- status: done 2026-12-19 -->
+    — evidence: `python3 -m py_compile probes/m5wp3/fake-claudesk.py probes/m5wp3/link-client.py` → 0
+    — evidence: `bash -n` on `test-fake-claudesk.sh` + `test-drive-link.sh` → 0
+    — evidence: `shellcheck` → no new findings vs HEAD (test-drive-link: the same 13 pre-existing SC2319; test-fake-claudesk: SC2030/2031 from the deliberate `start()` subshell, now disabled with a reason; 1 SC1091 + 2 SC2012 info pre-existing)
+    — evidence: `bash scripts/check-adb-input-safety.sh` → 0, `OK`; `bash probes/check-probes.sh` → 0, `checked 9 runtime names … OK`
+    — evidence (build, targeted): `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `107 passed, 0 failed` (45 s); `bash probes/m5wp1/test-drive-link.sh` → 0, `34 passed, 0 failed`; the new section-12 cases fail against HEAD's stand-in (picker, crash→internal, hello-first 32/50, two listeners, excepthook)
+  - [x] verify-self  <!-- status: done 2026-12-19 (runner subagent, 4/4 PASS) -->
+    - [x] test-fake-claudesk.sh (a)–(f) — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `107 passed, 0 failed` (37 s). (a) driven literally too: port 29558, two bad pickers → `bad_request` at 0.023 s, a phone `ping` → `pong` at 0.024 s, a server `ping` and `activate ok=true` at 1.04 s on the same connection. (d) also `--bind 127.0.0.1 --bind ''` and `--bind '' --bind 127.0.0.1` → exit 2, nothing listening. (f) as built: a taken port is retried once on another port (ready, rc 0); "server never became ready" (rc 1) only when that fails too
+    - [x] link-client reconnect — evidence: self-test `ok - link-client: reconnect on a live connection keeps the new one open (per-connection reader state)`
+    - [x] no `| head` — evidence: `grep -nE '\| *head' …` → no output, rc 1
+    - [x] guard suite — evidence: `bash probes/test-check-probes.sh` → 0, `96 passed, 0 failed`, 439 s (auto-backgrounded at 180 s, waited, one copy)
+    - note (cosmetic, not a failure): the self-test prints a bash `Terminated: 15` job notice when it kills its own port-holding helper
+  - [x] verify-human  <!-- status: done 2026-12-19 --> — zero admissible leaves (F11)
+  - [x] verify-codify  <!-- status: done 2026-12-19 -->
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 439 s ≥ 300 s); verify-self ran the full suite this phase (96/96)
+    — codified: the cases verify-self drove by hand (an empty value in either `--bind` position → exit 2; `ping` → `pong` after the malformed pickers); the self-test's helper kills now `wait` silently (no `Terminated: 15`). No integration boundary beyond the stand-in's own CLI, which the self-test drives end to end (`fake-claudesk.py --bind … --bind …`).
+    — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `109 passed, 0 failed`; `bash probes/m5wp1/test-drive-link.sh` → `34 passed, 0 failed`; `shellcheck` → 1 SC1091 + 2 SC2012 (info, pre-existing); input-safety `OK`; `check-probes.sh` `OK`
+    — resolves at finalize (CHANGELOG + delete): the 7 WP3 findings (SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER, -SESSION-START-RACES-BROADCAST, -LINK-CLIENT-RECONNECT-SHARES-READER-STATE, -MAIN-THREAD-TRACEBACK-PATH, -CTYPES-PTR-MAY-CRASH, -TEST-PIPES-INTO-HEAD, -TEST-START-SILENT-ON-NO-READY)
 
 - [ ] Phase 2: `LinkProtocol` and the link's pure policies (4.1)  <!-- status: NOT-STARTED; depends on Phase 1 (fixture lines are captured from the fixed stand-in) -->
   **Observable outcomes:**
@@ -141,10 +155,10 @@ Companion's Claudesk keys, live tiles and link dictation (WP5–WP8) all need on
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (catch-all + `str` guard in the stand-in's `handle()`)
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (kotlinx-serialization in the catalog), after the Phase 2 relevance check
 - **Blocked:** none
-- **Unvisited:** Phase 2 → Phase 3 → Phase 4 → Phase 5
+- **Unvisited:** Phase 3 → Phase 4 → Phase 5
 - **Open discoveries:** none
 
 ## Discoveries

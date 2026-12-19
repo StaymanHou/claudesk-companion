@@ -25,7 +25,10 @@ command per line (`#` comments):
                                   `order <type,type,…>` in the order their results arrived
     wait <secs>                   idle (still answering pings)
     expect-close [secs]           wait for the server to close; print `closed after=<s>`
-    reconnect                     close and connect again (new handshake)
+    first <n> [secs]              wait until n messages have arrived on this connection; print `first <t1,t2,…>`, their
+                                  types in arrival order (the stand-in's "hello first" rule)
+    reconnect                     close and connect again (new handshake); messages still unread from the old
+                                  connection are dropped, and its reader can't touch the new one
     close                         close our side
 
 The first line printed is `connected` (handshake done and the pin matched) or `refused <reason>`; a closed
@@ -88,11 +91,18 @@ class Client:
             sys.exit(4)
         self.tls.settimeout(None)  # the reader blocks; only the server (or our close) ends the stream
         self.pending = []  # messages read while waiting for another type, kept in order for later `expect`s
+        self.q_front = []  # a reconnect starts clean: nothing left over from the old connection
+        # Per-connection reader state (M5 WP4): each reader owns its socket and queue, and only the current
+        # connection's reader may set closed_at / close_reason, so after a `reconnect` the old reader can't mark the
+        # new connection closed or answer pings on it.
+        self.gen = getattr(self, "gen", 0) + 1
         self.q = queue.Queue()
         self.closed_at = None
+        self.close_reason = None
+        self.arrived = []  # this connection's message types in arrival order (the `first` command)
         self.t0 = time.monotonic()
         self.wlock = threading.Lock()
-        threading.Thread(target=self.reader, daemon=True).start()
+        threading.Thread(target=self.reader, args=(self.tls, self.q, self.gen, self.arrived), daemon=True).start()
         if self.a.pairing:
             self.q_front = []
             print("connected pairing", flush=True)
@@ -105,20 +115,20 @@ class Client:
         print("connected", flush=True)
         self.q_front = [first]
 
-    def reader(self):
+    def reader(self, tls, q, gen, arrived):
         buf = b""
-        self.close_reason = None
+        reason = None
         while True:
             try:
-                chunk = self.tls.recv(65536)
+                chunk = tls.recv(65536)
             except ssl.SSLError as e:
-                self.close_reason = getattr(e, "reason", None) or "ssl_error"
+                reason = getattr(e, "reason", None) or "ssl_error"
                 break
             except OSError as e:
-                self.close_reason = e.__class__.__name__
+                reason = e.__class__.__name__
                 break
             if not chunk:
-                self.close_reason = "eof"
+                reason = "eof"
                 break
             buf += chunk
             while b"\n" in buf:
@@ -127,11 +137,14 @@ class Client:
                     m = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if m.get("type") == "ping" and not self.a.no_auto_pong:
+                arrived.append(m.get("type"))
+                if m.get("type") == "ping" and not self.a.no_auto_pong and gen == self.gen:
                     self.send({"type": "pong"})
-                self.q.put(m)
-        self.closed_at = time.monotonic()
-        self.q.put(None)
+                q.put(m)
+        if gen == self.gen:
+            self.close_reason = reason
+            self.closed_at = time.monotonic()
+        q.put(None)
 
     def next_msg(self, secs):
         if getattr(self, "q_front", None):
@@ -258,6 +271,16 @@ class Client:
                     if self.closed_at is not None:
                         break
                     time.sleep(0.05)
+            elif cmd == "first":
+                parts = rest.split()
+                n, secs = int(parts[0]), float(parts[1]) if len(parts) > 1 else 10
+                end = time.monotonic() + secs
+                while len(self.arrived) < n and time.monotonic() < end:
+                    time.sleep(0.01)
+                if len(self.arrived) < n:
+                    print("timeout waiting for messages", flush=True)
+                    sys.exit(5)
+                print("first " + ",".join(str(t) for t in self.arrived[:n]), flush=True)
             elif cmd == "expect-close":
                 secs = float(rest) if rest else 10
                 end = time.monotonic() + secs

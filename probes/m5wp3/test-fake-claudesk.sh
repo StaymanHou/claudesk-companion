@@ -22,10 +22,16 @@
 #      a stdin line (no label in the log); a new pairing replaces the old pin and drops the old phone; `pair` on a
 #      paired connection → not_in_pairing_mode; an RSA certificate is refused in pairing mode; --qr-terminal draws
 #      the code as blocks, never as text.
+#  12. robustness (M5 WP4 Phase 1): a malformed picker action of any shape → bad_request and the connection lives on;
+#      a handler bug → internal (type only in the log); hello → workspaces → focus first on 50 connects during a
+#      broadcasting timeline; link-client's reconnect keeps per-connection reader state; two --bind listeners (one
+#      key, listener=1|2 in the log) and their refusals; a main-thread failure prints the type only; start() retries a
+#      taken port and names a server that never comes up.
 # Exit 0 = all cases pass. KEEP=1 keeps the temp dir (servers, client outputs) for a failing case's post-mortem.
 # SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose. SC2154: pid_<name>/port_<name> are
-# set by start() through eval.
-# shellcheck disable=SC2319,SC2154
+# set by start() through eval. SC2030/SC2031: section 12 runs start() in a subshell on purpose, so its expected
+# "never became ready" FAIL doesn't count against the suite.
+# shellcheck disable=SC2319,SC2154,SC2030,SC2031
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -39,7 +45,7 @@ cleanup() { for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; 
 trap cleanup EXIT; [[ -n "${KEEP:-}" ]] && trap - EXIT
 pass=0 failn=0
 ok() { echo "ok   - $1"; pass=$((pass + 1)); }
-bad() { echo "FAIL - $1"; [[ -n "${2:-}" && -f "$2" ]] && sed 's/^/       /' "$2" | head -30; failn=$((failn + 1)); }
+bad() { echo "FAIL - $1"; [[ -n "${2:-}" && -f "$2" ]] && sed -n 's/^/       /;1,30p' "$2"; failn=$((failn + 1)); }
 check() { if [[ "$2" == 0 ]]; then ok "$1"; else bad "$1" "${3:-}"; fi; }
 
 mkcert() { openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$d/$1.key" -out "$d/$1.pem" -days 1 -subj "/CN=$1" >/dev/null 2>&1; }
@@ -48,23 +54,43 @@ mkcert stranger
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$d/rsa.key" -out "$d/rsa.pem" -days 1 -subj "/CN=rsa" >/dev/null 2>&1
 
 newport() { echo $((20000 + RANDOM % 20000)); }
-# start <name> <args…>: starts a server with its run dir $d/<name>, waits until ready; sets $port.
+# start <name> <args…>: starts a server with its run dir $d/<name> on 127.0.0.1, waits until ready; sets $port,
+# pid_<name>, port_<name>. If the server dies or isn't ready in 4 s (a taken port, most likely) it retries once on
+# another port; if that fails too it records a FAIL ("server never became ready") and returns 1, so a broken start
+# is named where it happens instead of as unrelated failures further down. force_port=<p> pins the first try.
 start() {
   local name="$1"; shift
-  port="$(newport)"
+  local try pid ready
   mkdir -p "$d/$name/pins"
-  python3 -I "$srv" --bind 127.0.0.1 --port "$port" --dir "$d/$name" --ready-file "$d/$name.ready" "$@" \
-    >>"$d/$name.server.log" 2>&1 &
-  pids+=($!)
-  eval "pid_$name=$!"
-  eval "port_$name=$port"
-  for _ in $(seq 1 80); do [[ -f "$d/$name.ready" ]] && break; sleep 0.05; done
-  rm -f "$d/$name.ready"
+  for try in 1 2; do
+    if [[ $try == 1 && -n "${force_port:-}" ]]; then port="$force_port"; else port="$(newport)"; fi
+    rm -f "$d/$name.ready"
+    python3 -I "$srv" --bind 127.0.0.1 --port "$port" --dir "$d/$name" --ready-file "$d/$name.ready" "$@" \
+      >>"$d/$name.server.log" 2>&1 &
+    pid=$!
+    pids+=("$pid")
+    ready=0
+    for _ in $(seq 1 80); do
+      [[ -f "$d/$name.ready" ]] && { ready=1; break; }
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.05
+    done
+    rm -f "$d/$name.ready"
+    if [[ $ready == 1 ]]; then
+      eval "pid_$name=$pid"
+      eval "port_$name=$port"
+      return 0
+    fi
+    kill "$pid" 2>/dev/null
+    echo "start $name: not ready on try $try, retrying on another port" >>"$d/$name.server.log"
+  done
+  bad "start $name: server never became ready" "$d/$name.server.log"
+  return 1
 }
 # client <name> <out> [client args…] < script — uses the server's current pin unless --pin-file is given.
 client() {
   local name="$1" out="$2"; shift 2
-  local p; eval "p=\$port_$name"
+  local p; eval "p=\${port_$name:-1}"  # a server whose start failed: port 1 refuses, and its cases fail visibly
   local pf="$d/$name/server.sha256"
   python3 -I "$cli" --port "$p" --pin-file "$pf" "$@" >"$d/$out" 2>&1
 }
@@ -426,15 +452,117 @@ c8="$(sed -nE 's/.*[?&]code=([0-9A-Z]+).*/\1/p' "$d/p8/payload.uri")"
 [[ "$(grep -c '█' "$d/p8.server.log")" -ge 15 ]] && ! grep -F "$c8" "$d/p8.server.log" >/dev/null
 check "pairing: --qr-terminal draws the QR as blocks, never the code as text" $? "$d/p8.server.log"
 
+# ---------- 12. robustness (M5 WP4 Phase 1: the WP3 review's findings) + a second listener ----------
+# A malformed picker action of any shape gets bad_request at once, and the connection carries on. (A fresh server:
+# section 9's unpair removed the phone's pin from server a.)
+mkdir -p "$d/rb/pins"; cp "$d/phone.pem" "$d/rb/pins/phone.pem"
+start rb --fixture "$here/fixtures/static.json"
+client rb picker-bad.out "${phone[@]}" <<'EOF'
+expect hello
+req picker {"action":[]}
+req picker {"action":{}}
+req picker {"action":7}
+send {"type":"ping"}
+expect pong 2
+req activate {}
+EOF
+[[ "$(grep -c 'result picker ok=false code=bad_request' "$d/picker-bad.out")" == 3 ]] && \
+  grep -E '^got pong' "$d/picker-bad.out" >/dev/null && grep -F 'result activate ok=true' "$d/picker-bad.out" >/dev/null
+check "picker: a list, an object or a number as the action → bad_request; the connection still answers a ping and a request" $? "$d/picker-bad.out"
+# A handler bug (crash fault) answers internal, logs the exception type only, and the reader lives on.
+start crash --fixture "$here/fixtures/static.json" --fault crash=activate
+cp "$d/phone.pem" "$d/crash/pins/phone.pem"
+client crash crash.out "${phone[@]}" <<'EOF'
+expect hello
+req activate {}
+req focus_workspace {"workspace_id":"ws-1"}
+EOF
+grep -F 'result activate ok=false code=internal' "$d/crash.out" >/dev/null && \
+  grep -F 'result focus_workspace ok=true' "$d/crash.out" >/dev/null && \
+  grep -F '"exc": "RuntimeError"' "$d/crash/requests.jsonl" >/dev/null && \
+  ! grep -E 'Traceback|/Users/|\.py' "$d/crash.server.log" "$d/crash/requests.jsonl" >/dev/null
+check "a handler bug → internal (type only in the log, no traceback or path), the next request still answered" $? "$d/crash.server.log"
+# hello is always first, even while a fast timeline broadcasts: 50 connects during ~3000 status changes.
+python3 -I - "$d/race.json" <<'PY'
+import json, sys
+ops = [{"at_ms": 2 * i, "op": "status", "name": "alpha", "display_state": ("running", "idle")[i % 2]} for i in range(3000)]
+json.dump({"workspaces": [{"name": "alpha"}, {"name": "beta"}], "timeline": ops}, open(sys.argv[1], "w"))
+PY
+start race --fixture "$d/race.json"
+cp "$d/phone.pem" "$d/race/pins/phone.pem"
+{ echo "first 3"; for _ in $(seq 1 49); do echo reconnect; echo "first 3"; done; } | client race race.out "${phone[@]}"
+nfirst="$(grep -c '^first ' "$d/race.out" || true)"
+nhello="$(grep -c '^first hello,workspaces,focus$' "$d/race.out" || true)"
+[[ "$nfirst" == 50 && "$nhello" == 50 ]] && grep -F 'timeline op=status' "$d/race.server.log" >/dev/null
+check "hello → workspaces → focus first on all 50 connects during a broadcasting timeline ($nhello/$nfirst)" $? "$d/race.out"
+# reconnect on a live connection: the old reader can't close the new connection or eat its messages.
+client rb reconn.out "${phone[@]}" <<'EOF'
+expect hello
+reconnect
+expect hello
+wait 1
+req activate {}
+EOF
+grep -F 'result activate ok=true' "$d/reconn.out" >/dev/null && ! grep -F 'closed reason' "$d/reconn.out" >/dev/null
+check "link-client: reconnect on a live connection keeps the new one open (per-connection reader state)" $? "$d/reconn.out"
+# Two listeners (two named addresses, one key, one pin set), logged as listener=1|2, never by address.
+mkdir -p "$d/two/pins"; cp "$d/phone.pem" "$d/two/pins/phone.pem"
+port_two="$(newport)"
+python3 -I "$srv" --bind 127.0.0.1 --bind ::1 --port "$port_two" --dir "$d/two" --ready-file "$d/two.ready" \
+  --fixture "$here/fixtures/static.json" >"$d/two.server.log" 2>&1 &
+pids+=($!); pid_two=$!
+for _ in $(seq 1 80); do [[ -f "$d/two.ready" ]] && break; sleep 0.05; done
+listen2="$(lsof -nP -a -p "$pid_two" -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9}' | sort | tr '\n' ' ')"
+[[ "$listen2" == "127.0.0.1:$port_two [::1]:$port_two " || "$listen2" == "[::1]:$port_two 127.0.0.1:$port_two " ]]; check "two --bind: listening on exactly those two addresses ($listen2)" $?
+printf 'expect hello\nreq activate {}\n' | client two two-v4.out "${phone[@]}"
+printf 'expect hello\nreq activate {}\n' | client two two-v6.out "${phone[@]}" --host ::1
+grep -F 'result activate ok=true' "$d/two-v4.out" >/dev/null && grep -F 'result activate ok=true' "$d/two-v6.out" >/dev/null && \
+  grep -F '"listener": 1' "$d/two/requests.jsonl" >/dev/null && grep -F '"listener": 2' "$d/two/requests.jsonl" >/dev/null && \
+  grep -F 'listeners=2' "$d/two.server.log" >/dev/null && [[ "$(wc -l <"$d/two/server.sha256" | tr -d ' ')" == 1 ]]
+check "two --bind: one pinned client handshakes on both, one server pin, requests logged listener=1 and =2" $? "$d/two.server.log"
+p="$(newport)"
+for pair in "127.0.0.1 0.0.0.0" "127.0.0.1 ::" "127.0.0.1 127.0.0.1" "127.0.0.1 localhost"; do
+  read -r b1 b2 <<<"$pair"
+  # timeout: a regression that serves instead of refusing must fail this case, not hang the suite (exit 124)
+  timeout 10 python3 -I "$srv" --bind "$b1" --bind "$b2" --port "$p" --dir "$d/refuse2" >/dev/null 2>&1; rc=$?
+  [[ $rc == 2 ]]; check "two --bind '$b1' '$b2' refused (exit $rc)" $?
+done
+for first in 1 2; do
+  if [[ $first == 1 ]]; then b1=127.0.0.1 b2=""; else b1="" b2=127.0.0.1; fi
+  timeout 10 python3 -I "$srv" --bind "$b1" --bind "$b2" --port "$p" --dir "$d/refuse2" >/dev/null 2>&1; rc=$?
+  [[ $rc == 2 ]]; check "two --bind with an empty value in position $((3 - first)) refused (exit $rc)" $?
+done
+timeout 10 python3 -I "$srv" --bind 127.0.0.1 --bind ::1 --bind 127.0.0.2 --port "$p" --dir "$d/refuse2" >/dev/null 2>&1; rc=$?
+[[ $rc == 2 ]]; check "three --bind refused (exit $rc)" $?
+[[ -z "$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null || true)" ]]; check "nothing listening after the two-bind refusals" $?
+# A main-thread failure (a fixture naming a missing workspace) prints one line, the type only: no traceback, no path.
+echo '{"workspaces":[{"name":"alpha"}],"focus":{"center":"nobody"}}' >"$d/badfix.json"
+timeout 10 python3 -I "$srv" --bind 127.0.0.1 --port "$(newport)" --dir "$d/badfix" --fixture "$d/badfix.json" >"$d/badfix.out" 2>&1; rc=$?
+[[ $rc == 1 ]] && grep -F 'error type=KeyError' "$d/badfix.out" >/dev/null && ! grep -E 'Traceback|/' "$d/badfix.out" >/dev/null
+check "a main-thread failure → exit 1, 'error type=KeyError', no traceback or path (exit $rc)" $? "$d/badfix.out"
+# start(): a taken port is retried on another one; a server that never comes up is named, not silent.
+bp=$((p + 1))
+python3 -I -c 'import socket,sys,time; s=socket.socket(); s.bind(("127.0.0.1",int(sys.argv[1]))); s.listen(1); time.sleep(60)' \
+  "$bp" >/dev/null 2>&1 &
+pids+=($!); sleep 0.3
+force_port=$bp start busy --fixture "$here/fixtures/static.json"; rc=$?
+[[ $rc == 0 && "$port_busy" != "$bp" ]] && grep -F 'retrying on another port' "$d/busy.server.log" >/dev/null
+check "start(): a taken port → retried on another, ready (rc $rc)" $? "$d/busy.server.log"
+( failn=0; start never --fixture "$d/badfix.json"; echo "rc=$? failn=$failn" ) >"$d/never.out" 2>&1
+grep -F 'FAIL - start never: server never became ready' "$d/never.out" >/dev/null && grep -F 'rc=1 failn=1' "$d/never.out" >/dev/null
+check "start(): a server that never becomes ready → 'server never became ready', rc 1" $? "$d/never.out"
+
 # ---------- 10. log hygiene ----------
 printf 'expect hello\nreq deliver_text {"workspace_id":"ws-1","text":"10.1.2.3 fe80::1 host.local %s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" | client hb leak.out "${phone[@]}"
-link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7}.server.log "$d/a/requests.jsonl" "$d/hb/requests.jsonl" "$d/p1/requests.jsonl"
+link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb}.server.log "$d/a/requests.jsonl" \
+  "$d/hb/requests.jsonl" "$d/p1/requests.jsonl" "$d/two/requests.jsonl" "$d/crash/requests.jsonl"
 check "no address, .local name, fingerprint or delivered text in the stand-in's logs (incl. --lan and a leaky text)" $?
 
-for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done
+# kill + wait with stderr off: bash would otherwise print a "Terminated: 15" job notice for each helper it reaps
+for p in "${pids[@]}"; do { kill "$p" && wait "$p"; } 2>/dev/null; done
 sleep 0.3
-left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
 [[ $left == 0 ]]; check "nothing left listening" $?
 
 echo "test-fake-claudesk: $pass passed, $failn failed"
