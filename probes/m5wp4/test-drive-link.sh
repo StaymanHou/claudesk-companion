@@ -10,7 +10,9 @@
 #      unlocked requirement, or a certificate that isn't P-256 → exit 1;
 #   7. `export`: an address or a fingerprint in the app's link lines fails the hygiene check → exit 6;
 #   8. the debug app is only ever started with `--ez hidDisconnect true` (nothing reaches the Mac), and the driver
-#      never sends `adb shell input`.
+#      never sends `adb shell input`;
+#   9. (static, the driver's source) the one place that starts the HID service, `idle`'s fgs pass
+#      (`hidDisconnect false`), also sets the debug fake Mac and the HID dry run, and the pass clears both again.
 # Exit 0 = all cases pass.
 # SC2319: `[[ … ]]; ok "…" $?` passes the test's own result on purpose.
 # shellcheck disable=SC2319
@@ -102,6 +104,15 @@ STUB_PEM="$d/rsa.pem" run 1 "export: an RSA certificate → exit 1" export "$d/o
 # 7. hygiene
 STUB_EXTRA="link: connecting to 100.64.0.7:47830" run 6 "export: an address in a link line → exit 6 (hygiene)" export "$d/o"
 STUB_EXTRA="link: pin $(printf 'ab%.0s' $(seq 1 32))" run 6 "export: a fingerprint in a link line → exit 6 (hygiene)" export "$d/o"
+# 9. HidService only against the fake Mac, in dry run (P4 F9b: idle's fgs pass)
+drv="$here/drive-link.sh"
+starts="$(grep -F 'hidDisconnect false' "$drv" | grep -v '^[[:space:]]*#' || true)"
+[[ -n "$starts" ]] && ! grep -vE 'fakePairedMac 00:00:00:00:00:01 .*hidDryRun true' <<<"$starts" >/dev/null
+ok "static: every hidDisconnect false start also sets the fake Mac and the dry run" $?
+grep -E "hidDisconnect true --es fakePairedMac '' --ez hidDryRun false" "$drv" >/dev/null
+ok "static: the fgs pass clears the fake Mac and the dry run (with the HID service stopped)" $?
+if grep -E 'hidConnect true' "$drv" >/dev/null; then false; else true; fi
+ok "static: the driver never asks for hidConnect (a connect to the remembered, real Mac)" $?
 
 echo "test-drive-link (m5wp4): $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

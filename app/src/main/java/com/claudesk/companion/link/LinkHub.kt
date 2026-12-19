@@ -89,6 +89,9 @@ object LinkHub {
         @Volatile var lastRx: Long = System.currentTimeMillis()
 
         @Volatile var lines = 0
+
+        /** Why this side closed it (e.g. `silent`), so the drop line names the cause rather than the reader's error. */
+        @Volatile var closeWhy: String? = null
         val requests = Requests(now = System::currentTimeMillis)
         val keyHold = KeyHold()
         val callbacks = HashMap<String, (RequestResult) -> Unit>()
@@ -448,7 +451,10 @@ object LinkHub {
         _view.value = ClaudeskView()
         _identity.value = null
         val upFor = System.currentTimeMillis() - l.upAt
-        log("link: drop leg=${l.c.leg.wire} reason=$why lines=${l.lines} up_ms=$upFor")
+        // ui=away: with no foreground service holding the process (HidService is the only one), Android cuts a
+        // background app's network a few seconds after the UI leaves, before the idle stop (P4 verify-self, 2026-12-19).
+        val ui = if (presence.visible) "front" else "away"
+        log("link: drop leg=${l.c.leg.wire} reason=${l.closeWhy ?: why} lines=${l.lines} up_ms=$upFor ui=$ui")
         if (BackoffReset.afterDrop(upFor)) backoff.reset()
         setState(LinkState.Off)
         scheduleRetry()
@@ -485,6 +491,7 @@ object LinkHub {
                 val now = System.currentTimeMillis()
                 if (now - l.lastRx > SILENT_MS) {
                     log("link: silent for ${SILENT_MS / 1000}s")
+                    l.closeWhy = "silent"
                     l.c.close() // the reader ends and onDropped runs
                 } else if (now - lastPing >= PING_EVERY_MS) {
                     lastPing = now

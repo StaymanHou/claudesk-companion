@@ -357,3 +357,14 @@
 - **Priority:** low
 - **Status:** pending
 
+
+## SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND
+- **Source:** feature:verify-self → build (M5 WP4 Phase 4, F9b)
+- **Target level:** product:arch
+- **Type:** gap
+- **Summary:** Android 17 blocks a backgrounded app's network (`dumpsys netpolicy`: firewall rule `<uid>-background-default`, blocked reason `APP_BACKGROUND`) a few seconds after the UI leaves, unless a foreground service holds the process. The link's 10-minute idle stop (arch → `LinkHub`: "inside the existing process, no new foreground-service type") therefore holds only while `HidService`'s `connectedDevice` FGS runs. Measured: with the FGS (a paired Mac, even unreachable) the link stayed up until the idle stop closed it; without it (HID disconnected, no paired Mac, Bluetooth off) it dropped `SocketException` 6.6–10 s after the UI left, logged `ui=away`, not retried until the UI returned (up again in ~100 ms).
+- **Context:** In everyday use the HID service is up, so nothing changes. It matters when HID is off and for M7 (remote over Tailscale, Mac out of Bluetooth range: the HID FGS still runs while a Mac is paired). The cost of the gap is a ~100 ms reconnect and a fresh snapshot on return, never a wrong action.
+- **Suggested action:** keep as-built (recommended: the reconnect on return is ~100 ms and the strip will say "connecting…"); revisit at M7 or if dogfooding shows stale tiles after a return. The alternative is for `LinkHub` to hold `HidService`'s FGS (same `connectedDevice` type, so arch's "no new type" stands) while the link is up. Operator question at WP4 Phase 4 verify-human; arch's `LinkHub` line now states the dependency.
+- **Priority:** low
+- **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
+- **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return

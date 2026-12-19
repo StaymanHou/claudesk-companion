@@ -88,3 +88,9 @@ updated: 2026-12-19
 - **Use timeout:** 323000
 - **History:**
   - 175s — 2026-12-16
+
+## bash probes/m5wp4/drive-link.sh all <out>
+- **Last:** 191s (2026-12-19), Phase 4's device run (14 modes, 41 checks; the phone unlocked, Tailscale on).
+- **Use timeout:** 347000
+- **History:**
+  - 191s — 2026-12-19

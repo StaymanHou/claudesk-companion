@@ -15,7 +15,9 @@
 #     pair-again  a rotated Claudesk key, then a Claudesk that no longer pins the phone → refused (pair_again) both
 #     request     debug linkRequest: 65 keys refused locally, a malformed picker → bad_request, activate → ok;
 #                 with the link down → refused (not the stand-in)
-#     idle        --ei idleStopSec 20, the launcher in front (HOME intent) → idle stop, back in front → up again
+#     idle        --ei idleStopSec 20, the launcher in front (HOME intent), twice: with HidService's foreground service
+#                 (debug fake Mac, dry run) the link stays up until the idle stop closes it; with none, Android 17
+#                 cuts the network a few seconds in (drop ui=away, no retry). Back in front → up again, both times
 #     restart     the day fixture's Claudesk restart → the phone reconnects and gets a fresh snapshot
 #     all         every mode above in order (~5 min)
 #   The Wi-Fi modes need the phone and the Mac on one Wi-Fi network; they grant ACCESS_LOCAL_NETWORK to the debug app
@@ -33,7 +35,9 @@
 # (`adb logcat -d`, from a mark taken on the phone's clock), never a streamed file (CLAUDE.md). At exit the link is
 # stopped (`linkOff`) unless KEEP_LINK=1, and the stand-in is killed.
 #
-# Safety: no `adb shell input` (intents only), no Mac focus, no typing on the Mac (the HID link stays off). The
+# Safety: no `adb shell input` (intents only), no Mac focus, no typing on the Mac (the HID link stays off; the one
+# exception, `idle`'s fgs pass, starts HidService only against the debug fake Mac 00:00:00:00:00:01 in HID dry run, so
+# no Bluetooth link to the real Mac and no report leaves the phone, and clears both before it returns). The
 # address, port and pin reach the phone only inside the linkSeed extra; nothing here prints them. Every saved log is
 # checked with link_hygiene (no address, .local name or fingerprint). Raw results: <out>/ (keep it under the
 # gitignored probes/m5wp4/run-*/).
@@ -271,7 +275,8 @@ mode_lan_learn() {
   wait_link "$m2" 'link: state=up leg=' "$UP_WAIT" >/dev/null
   since "$m" >"$out/lanlearn.logcat"
   grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
-  lines "$m" 'link: legs tried=' >"$out/lanlearn.tried"
+  # Count from the seed on: until the seed lands, the app may still retry with the previous mode's pins (lan included).
+  sed -n '/link: seeded /,$p' "$out/lanlearn.logcat" | grep -F 'link: legs tried=' >"$out/lanlearn.tried"
   [[ "$(sed -n 1p "$out/lanlearn.tried")" == *"legs tried=1"* && "$(tail -1 "$out/lanlearn.tried")" == *"legs tried=2"* ]]
   check "lan-learn: tried 1 leg before, 2 legs after the reconnect" $?
   stop_standin; next_port
@@ -301,6 +306,7 @@ mode_silent() {
   d="$(awk -v a="$(secs "$last")" -v b="$(secs "$drop")" 'BEGIN { printf "%.1f", b - a }')"
   [[ -n "$drop" ]] && awk -v d="$d" 'BEGIN { exit !(d >= 22 && d <= 28) }'
   check "silent: dropped as silent ${d}s after the last line (25 ± 3)" $?
+  grep -E 'link: drop leg=tailnet reason=silent ' "$out/silent.logcat" >/dev/null; check "silent: the drop line names it (reason=silent)" $?
   grep -E 'retry backoff_ms=' "$out/silent.logcat" >/dev/null; check "silent: a retry follows" $?
   stop_standin; next_port
 }
@@ -385,23 +391,56 @@ mode_request() {
 }
 
 mode_idle() {
-  standin idle --bind "$addr"
-  local m mh mb stopped back a b d; m="$(mark)"
-  ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --ei idleStopSec 20" >/dev/null 2>&1
-  seed "$(uri "$addr:$port")"
+  idle_pass fgs   # real use: HidService's foreground service (here for the debug fake Mac, dry run) holds the process
+  idle_pass nofgs # the HID service stopped: nothing holds the process once the UI leaves
+}
+
+# One idle run: the link up, the launcher in front (HOME intent), --ei idleStopSec 20.
+# fgs:   the link must stay up until the idle stop closes it (no drop before `idle stop`, `closed … reason=idle_stop`,
+#        an orderly close at the stand-in).
+# nofgs: Android 17 cuts a background process's network a few seconds after the UI leaves (P4 verify-self,
+#        2026-12-19): the drop must say `ui=away`, come before the idle stop, and not be retried while away.
+# Both: back in front, the link comes up again.
+idle_pass() {
+  local kind="$1" n="idle-$1" m mh mb stopped back d hid before
+  standin "$n" --bind "$addr"
+  m="$(mark)"
+  seed "$(uri "$addr:$port")" # the seed intent carries hidDisconnect true, so the HID choice comes after it
   wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  hid="--ez hidDisconnect true"
+  [[ $kind == fgs ]] && hid="--es fakePairedMac 00:00:00:00:00:01 --ez hidDryRun true --ez hidDisconnect false"
+  ash "am start -f 0x10008000 -n $act $hid --ei idleStopSec 20" >/dev/null 2>&1
+  sleep 3
+  ash dumpsys activity services "$pkg" >"$out/$n.services" 2>&1
   mh="$(mark)"
   ash am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
   wait_link "$mh" 'link: idle stop' 35 >/dev/null; stopped=$?
   mb="$(mark)"
-  app_am --ez hidDisconnect true
+  if [[ $kind == fgs ]]; then
+    ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --es fakePairedMac '' --ez hidDryRun false --ei idleStopSec 0" >/dev/null 2>&1
+  else
+    app_am --ez hidDisconnect true --ei idleStopSec 0
+  fi
   wait_link "$mb" 'link: state=up leg=' "$UP_WAIT" >/dev/null; back=$?
-  since "$m" >"$out/idle.logcat"
-  a="$mh"; b="$(lines "$mh" 'link: idle stop' | sed -n 1p)"
-  d="$(awk -v a="$(secs "$a")" -v b="$(secs "$b")" 'BEGIN { printf "%.0f", b - a }')"
-  [[ $stopped == 0 ]]; check "idle: the link stops after the UI left (idle stop ~${d}s after the launcher came forward)" $?
-  grep -E 'conn closed reason=(eof|read_error)' "$out/idle.log" >/dev/null; check "idle: the stand-in saw the connection close" $?
-  [[ $back == 0 ]]; check "idle: back in front, the link comes up again" $?
+  since "$m" >"$out/$n.logcat"
+  # The app's lines from the HOME intent up to the idle stop.
+  before="$(since "$mh" | awk '/link: idle stop/ { exit } { print }')"
+  d="$(awk -v a="$(secs "$mh")" -v b="$(secs "$(lines "$mh" 'link: idle stop' | sed -n 1p)")" 'BEGIN { printf "%.0f", b - a }')"
+  [[ $stopped == 0 ]]; check "idle ($kind): the idle stop fires after the UI left (~${d}s after the launcher came forward)" $?
+  if [[ $kind == fgs ]]; then
+    grep -E 'isForeground=true' "$out/$n.services" >/dev/null && grep -F 'hid.HidService' "$out/$n.services" >/dev/null
+    check "idle (fgs): HidService runs as a foreground service" $?
+    ! grep -F 'link: drop' <<<"$before" >/dev/null; check "idle (fgs): the link stays up until the idle stop (no drop before it)" $?
+    lines "$mh" 'link: closed leg=[a-z]+ reason=idle_stop' | grep -F 'reason=idle_stop' >/dev/null
+    check "idle (fgs): the idle stop closes the live link" $?
+    grep -E 'conn closed reason=eof' "$out/$n.log" >/dev/null && ! grep -F 'read_error' "$out/$n.log" >/dev/null
+    check "idle (fgs): the stand-in saw an orderly close" $?
+  else
+    grep -E 'link: drop leg=[a-z]+ reason=.* ui=away' <<<"$before" >/dev/null
+    check "idle (nofgs): the platform's background cut is logged as a drop with ui=away, before the idle stop" $?
+    ! grep -F 'retry backoff_ms=' <<<"$before" >/dev/null; check "idle (nofgs): no retry while the UI is away" $?
+  fi
+  [[ $back == 0 ]]; check "idle ($kind): back in front, the link comes up again" $?
   stop_standin; next_port
 }
 
