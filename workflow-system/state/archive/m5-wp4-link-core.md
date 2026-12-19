@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP4 — Link core (`LinkProtocol`, `LinkKey`, `LinkHub`, both legs, permissions)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-19 (finalize)
 **Created:** 2026-12-19
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 5 design detail" (D2, Pairing, Protocol v1 as adopted by Claudesk M21, Phone side). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §D–§F (read-only).
 
@@ -282,12 +282,21 @@ A well-built link core that leaves the codebase better: pure, named, tested poli
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
 
+## Retrospect
+- **What changed in our understanding:** (1) Android 17 cuts a backgrounded app's network a few seconds after the UI leaves unless a foreground service holds the process, so the link's 10-minute idle stop holds only while `HidService`'s FGS runs (operator kept it; revisit at M7). (2) `ACCESS_LOCAL_NETWORK` rides the **Nearby devices** group: with `BLUETOOTH_CONNECT` granted, Allow grants silently, no dialog. (3) The unlocked-device-required link key can be refused by keystore2 (`LOCKED`) after an ordinary unlock, so a handshake failure must ask the key before blaming the network (`key_locked`). (4) `pm revoke` of a runtime permission ends the app's process.
+- **Assumptions that held:** the pure-policy split (`LinkProtocol`, `LegRace`, `Requests`, `Backoff`, `ClaudeskView`, `linkView`) with the stand-in as oracle; racing both legs with the first `hello` winning (D-e); StrongBox TLS from Keystore (~100–160 ms to up); D-a/D-c/D-d as planned (all confirmed by the operator); refusals classed as pins, never network.
+- **Assumptions that were wrong:** "stand-in stopped → `Claudesk link: off`" (with the UI in front a retry is always due, and the backoff wait counts as Connecting, so it reads `connecting…`); "the link runs inside the existing process" silently assumed the process keeps its network in the background; P5.2 expected a dialog to observe; the first `idle` check passed vacuously (it accepted any close) and the first `lan-learn` check counted a pre-seed retry.
+- **Approach delta:** P3.8 (`Refused(key_locked)`) added mid-Phase 3; the backoff resets only after a connection stayed up ≥ 30 s (else repeated short drops retry every 1 s); the heartbeat is a 1 s tick; drop lines gained `ui=front|away` and a named close reason (`reason=silent`); `idle` runs fgs/nofgs passes against the debug fake Mac in dry run; the strip's screen checks pick the mode with a new debug `uiMode` extra instead of taps (a tap would break the input-safety pins' rule 4 for a driver that sends a HOME intent); D-a's rule extracted as pure `LanCache` at codify; the strip became two rows. Review: 0 CRITICAL, 3 MAJOR + 8 MINOR backlogged (a `LinkHub`/`LinkConnection` robustness pass, best as WP5's first phase).
+
+## Closure
+**Feature complete:** M5 WP4 (link core) has shipped. The phone now holds a paired, mutually authenticated TLS 1.3 link to Claudesk over the tailnet and, when granted, direct Wi-Fi (both raced, with reconnect, heartbeat, idle stop and refusals that never loop), shown as a second line on the connection strip. Verified end to end against the WP3 stand-in with `bash probes/m5wp4/drive-link.sh all <out>` (phone unlocked, Tailscale on). Requester = operator — closure notice for self-record.
+
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize (review-quality done: 0 CRITICAL, 3 MAJOR + 8 MINOR auto-backlogged)
+- **Path:** Feature > finalize (complete)
+- **Active scope:** none — archived 2026-12-19
 - **Blocked:** none
-- **Unvisited:** finalize
-- **Open discoveries:** SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND (decided A: keep as built; revisit at M7); SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (strip words + arch done; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE; Code-quality findings — m5-wp4-link-core (11)
+- **Unvisited:** none
+- **Open discoveries:** SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND (deferred to M7); SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (remaining: counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE; Code-quality findings — m5-wp4-link-core (11)
 
 ## Discoveries
 [SURFACED-2026-12-19] Phase 3 > verify-self — `test-fake-claudesk.sh` failed once inside `test-check-probes.sh` (475 s) and passed 6/6 alone and 2× concurrent; the suite now keeps its output and prints its FAIL lines, so the next failure names the case. SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE.

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-19
+
+- **Feature shipped:** M5 WP4 link core: the phone holds a paired, mutually authenticated TLS 1.3 link to Claudesk over the tailnet and, when granted, direct Wi-Fi (both raced, with reconnect, heartbeat, idle stop and refusals that never loop), shown as a second line on the connection strip.
+- **Milestone:** WP4: Link core — `LinkHub`, `LinkProtocol`, both legs, permissions
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-PICKER-NONHASHABLE-KILLS-READER — the stand-in's `handle()` now has a catch-all answering `internal` and checks that a picker action is a string, so a malformed request no longer kills its reader thread.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-SESSION-START-RACES-BROADCAST — the stand-in now registers a connection and sends hello, workspaces and focus as one locked step, so no broadcast can precede the hello.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-LINK-CLIENT-RECONNECT-SHARES-READER-STATE — `link-client.py` keeps its reader state per connection, so a reconnect starts clean.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-MAIN-THREAD-TRACEBACK-PATH — the stand-in installs a `sys.excepthook` that logs only the exception type, so no traceback carries a path.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-CTYPES-PTR-MAY-CRASH — the stand-in's ctypes self-check now says plainly that another CPython layout makes it refuse or crash.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-TEST-PIPES-INTO-HEAD — the two test pipes into `head` were replaced by `sed -n` and `grep -m1`.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-TEST-START-SILENT-ON-NO-READY — the stand-in self-test's `start()` now fails loudly when the ready file never appears and retries once on another port.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-LINKPROBE-ONCREATE-REPLAYS-INTENT — moot: the WP1 probe build type and its activity were removed in M5 WP4.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-GATE-SKIPS-PROBE-VARIANT — moot: the probe build variant the gate skipped no longer exists (removed in M5 WP4).
+- **Backlog resolved:** SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED — partly: a refused link key now reads `Link refused: unlock the phone with your PIN` on the strip and arch records the decision; counting refusals at the M5 acceptance day stays open.
+
 ## 2026-12-18
 
 - **Feature shipped:** M4 WP9 Dictate: a swipe up while dictating now stops and sends the prompt once the last words have typed (a drop, recognizer error, timeout, tap or leaving Companion mode cancels it), the Dictate key shows its state by colour (listening blue, typing amber, send waiting green, red only for errors), and dictated text arrives punctuated by the on-device recognizer's own formatting.

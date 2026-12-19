@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # WBS — Milestone 5: Claudesk link (local)
@@ -112,7 +112,7 @@ updated: 2026-12-18
 
 ---
 
-### WP4: Link core — `LinkHub`, `LinkProtocol`, both legs, permissions
+### WP4: Link core — `LinkHub`, `LinkProtocol`, both legs, permissions ✅ SHIPPED 2026-12-19 (commit 346a578; archive `workflow-system/state/archive/m5-wp4-link-core.md`; review: 3 MAJOR + 8 MINOR backlogged)
 **Milestone:** 5
 **Dependencies:** WP1, WP3
 **Size:** L

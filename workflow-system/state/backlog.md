@@ -311,21 +311,6 @@
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
 
-## Code-quality findings — m5-wp1-link-probe (2026-12-18)
-- **Pointer:** 2 open findings from the M5 WP1 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp1-link-probe — 2026-12-18`. (The driver/listener pass and the Bonjour-pin case were resolved by M5 WP3's Phase 1, 2026-12-18.)
-  - 2 MINOR: `LinkProbeActivity` replays its intent on recreate; the gate doesn't build or lint the probe variant.
-- **Priority:** low
-- **Status:** pending
-- **Pickup shape:** both die with the probe build type at WP4 (carry the recreate lesson into `LinkHub`; nothing to fix in the probe itself).
-
-## Code-quality findings — m5-wp3-fake-claudesk (2026-12-18)
-- **Pointer:** 7 open findings from the M5 WP3 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp3-fake-claudesk — 2026-12-18`.
-  - 2 MAJOR: `handle()` has no catch-all (a non-hashable `picker` action kills the reader thread and leaves the connection half-open); session start isn't atomic against timeline broadcasts (`workspaces`/`status` can precede `hello`).
-  - 5 MINOR: link-client's `reconnect` shares reader state; main-thread tracebacks still carry the path (`sys.excepthook`); the ctypes self-check may crash rather than refuse on another CPython layout; two test pipes into `head`; `start()` silent when the ready file never appears. (The stale `--auto-confirm` in WBS 3.2/5.4 was fixed at finalize.)
-- **Priority:** medium (the MAJORs), low (the rest)
-- **Status:** pending
-- **Pickup shape:** one small `fake-claudesk.py` + `link-client.py` + `test-fake-claudesk.sh` robustness pass **before WP4 leans on the stand-in** (catch-all + str guard, atomic session start under `conn.wlock`, `sys.excepthook`, per-connection reader state, `start()` failing loudly, the two `head` pipes); best folded into WP4's plan as its first phase, as WP3 did with WP1's findings.
-
 ## SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP
 - **Source:** feature:finalize (M5 WP3)
 - **Target level:** product:wbs
@@ -343,9 +328,9 @@
 - **Summary:** The link key's `setUnlockedDeviceRequired(true)` (arch → Pairing and authentication; Claudesk's M21 ask) made every TLS handshake fail with keystore2 `Required super decryption key is not in memory … Error::Rc(LOCKED)` while the phone counted as unlocked (`dumpsys trust`: `deviceLocked=0`, no trust agent trusted), twice after the operator's ordinary unlocks; after a lock + PIN unlock the link came up in 143 ms.
 - **Context:** If the operator's usual unlock (face, fingerprint, Active Unlock) doesn't restore the unlocked-device super key, the link stays down all day until a PIN unlock. The app currently reads the failure as a network error (`SSLHandshakeException`) and would retry with backoff, never saying why. WP1's probe keys didn't set the flag, so this was untested.
 - **Decided 2026-12-19 (operator: "test, then decide", then **A** at Phase 3 verify-human):** PIN, fingerprint and face each unlocked the key in a test; the two failures didn't reproduce. The flag stays; a refused key is now classified `Refused(key_locked)` (no backoff retry), built in M5 WP4 Phase 3 (P3.8).
-- **Suggested action (remaining):** the strip's words (`Link refused: unlock the phone with your PIN`) and the arch line in WP4 Phase 5; at the M5 dogfood/acceptance day (WP10), count `key_locked` refusals and the `why=` chains, to learn which unlocks leave the key locked.
+- **Suggested action (remaining):** at the M5 dogfood/acceptance day (WP10), count `key_locked` refusals and the `why=` chains, to learn which unlocks leave the key locked. (The strip's words and the arch line shipped in M5 WP4 Phase 5.)
 - **Priority:** medium
-- **Status:** in-progress (WP4 Phase 5, then WP10)
+- **Status:** pending (WP10)
 
 ## SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
 - **Source:** feature:build (M5 WP4 Phase 3, F9b re-verify)
