@@ -29,7 +29,11 @@ done
 m=app/src/main/AndroidManifest.xml
 grep -q 'android:allowBackup="false"' "$m"; ok "manifest: allowBackup=false" $?
 grep -q 'android:dataExtractionRules="@xml/data_extraction_rules"' "$m"; ok "manifest: dataExtractionRules set" $?
-! grep -q 'android.permission.INTERNET' "$m"; ok "manifest: no INTERNET in the source manifest" $?
+# M5 WP4: the Claudesk link's three permissions are declared; CAMERA never is (the QR scanner runs in Play services).
+for perm in INTERNET ACCESS_NETWORK_STATE ACCESS_LOCAL_NETWORK; do
+  grep -F "android.permission.$perm\"" "$m" >/dev/null; ok "manifest: $perm declared (M5 WP4)" $?
+done
+if grep -F 'android.permission.CAMERA' "$m" >/dev/null; then false; else true; fi; ok "manifest: no CAMERA in the source manifest" $?
 for d in cloud-backup device-transfer; do
   block="$(awk "/<$d>/,/<\/$d>/" app/src/main/res/xml/data_extraction_rules.xml)"
   grep -q '<exclude domain="root" path="\."' <<<"$block"

@@ -195,9 +195,12 @@ printf '%s' "$out" | grep -q 'line 8: MISSING'; expect "diff: missing line repor
 cp="$here/../scripts/check-manifest-permissions.sh"
 printf "package: x.probe\nuses-permission: name='x.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\nuses-permission: name='android.permission.RECORD_AUDIO'\n" >"$scratch/ok.dump"
 "$cp" --from-dump "$scratch/ok.dump" >/dev/null; expect "perm: allowlisted only → ok" 0 $?
-printf "package: x.probe\nuses-permission: name='android.permission.INTERNET'\n" >"$scratch/net.dump"
-out="$("$cp" --from-dump "$scratch/net.dump")"; rc=$?
-printf '%s' "$out" | grep -q 'INTERNET is forbidden'; expect "perm: INTERNET caught" 1 $rc $?
+# M5 WP4: INTERNET is allowed (the Claudesk link); CAMERA is the one always refused, by name.
+printf "package: x.probe\nuses-permission: name='x.probe.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'\nuses-permission: name='android.permission.INTERNET'\n" >"$scratch/net.dump"
+"$cp" --from-dump "$scratch/net.dump" >/dev/null; expect "perm: INTERNET allowed (M5 WP4)" 0 $?
+printf "package: x.probe\nuses-permission: name='android.permission.CAMERA'\n" >"$scratch/cam.dump"
+out="$("$cp" --from-dump "$scratch/cam.dump")"; rc=$?
+grep -F 'CAMERA is forbidden' >/dev/null <<<"$out"; expect "perm: CAMERA caught, by name" 1 $rc $?
 printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_LOCATION'\n" >"$scratch/loc.dump"
 "$cp" --from-dump "$scratch/loc.dump" >/dev/null; expect "perm: off-allowlist caught" 1 $?
 "$cp" --from-dump /nonexistent >/dev/null 2>&1; expect "perm: usage error → exit 2" 2 $?
@@ -229,7 +232,12 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 "$here/m5wp1/test-score-cer.sh" >/dev/null; expect "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)" 0 $?
 "$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)" 0 $?
 "$here/test-lib-link-hygiene.sh" >/dev/null; expect "lib-link-hygiene: test-lib-link-hygiene.sh passes (missing/empty files fail, IPv4/IPv6/.local/64-hex leaks fail, clock times pass)" 0 $?
-"$here/m5wp3/test-fake-claudesk.sh" >/dev/null; expect "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)" 0 $?
+# Its output is kept and its FAIL lines printed on a failure (M5 WP4: it failed once under the suite's load and passed
+# alone, and /dev/null had swallowed which case).
+"$here/m5wp3/test-fake-claudesk.sh" >"$scratch/fake-claudesk.out" 2>&1; rc=$?
+[[ $rc == 0 ]] || grep -E -A3 '^FAIL' "$scratch/fake-claudesk.out" | sed -n 's/^/       /;1,40p'
+expect "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)" 0 $rc
+"$here/m5wp4/test-drive-link.sh" >/dev/null; expect "m5wp4: test-drive-link.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; export's StrongBox/unlocked/P-256 checks; hygiene; hidDisconnect on every start, no adb input)" 0 $?
 "$here/m5wp1/test-manifest-sources.sh" >/dev/null; expect "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.

@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Self-test for probes/m5wp4/drive-link.sh against a stub `adb` (no phone, no network, no stand-in). It pins the
+# driver's safety refusals and its `export` checks:
+#   1. usage: no mode or an unknown mode → exit 2, no adb call;
+#   2. PORT=47823 or 47824 (Claudesk's own) → exit 2, no adb call;
+#   3. two phones attached without ANDROID_SERIAL → exit 2, before any install or intent;
+#   4. a locked phone → exit 5, before any install or intent;
+#   5. the release app in front (the operator may be dictating) → exit 5, before any install or intent;
+#   6. `export`: a StrongBox, unlocked-required key and a P-256 certificate → exit 0; a TEE key, a key without the
+#      unlocked requirement, or a certificate that isn't P-256 → exit 1;
+#   7. `export`: an address or a fingerprint in the app's link lines fails the hygiene check → exit 6;
+#   8. the debug app is only ever started with `--ez hidDisconnect true` (nothing reaches the Mac), and the driver
+#      never sends `adb shell input`.
+# Exit 0 = all cases pass.
+# SC2319: `[[ … ]]; ok "…" $?` passes the test's own result on purpose.
+# shellcheck disable=SC2319
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+drv="$here/drive-link.sh"
+pass=0 failn=0
+d="$(mktemp -d "${TMPDIR:-/tmp}/m5wp4-drive-link-test.XXXXXX")"
+trap 'rm -rf "$d"' EXIT
+mkdir -p "$d/bin"
+printf 'apk' >"$d/app.apk"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$d/p256.key" -out "$d/p256.pem" \
+  -days 1 -subj "/CN=phone" >/dev/null 2>&1
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$d/rsa.key" -out "$d/rsa.pem" -days 1 -subj "/CN=rsa" >/dev/null 2>&1
+
+# STUB_FRONT (the focused window), STUB_LOCKED=1, STUB_DEVICES (count), STUB_KEYLINE (the app's key line),
+# STUB_EXTRA (one more app line), STUB_PEM (the exported certificate). Every call is logged to $STUB_DIR/calls.
+cat >"$d/bin/adb" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB_DIR/calls"
+case "$1" in
+  devices)
+    echo "List of devices attached"
+    for ((i = 1; i <= ${STUB_DEVICES:-1}; i++)); do printf 'SERIAL%s\tdevice\n' "$i"; done
+    exit 0 ;;
+  install) exit 0 ;;
+  logcat)
+    echo "12-19 10:00:01.000  1  2 I Companion: ${STUB_KEYLINE:-link: key level=strongbox gen_ms=100 unlocked_required=true}"
+    echo "12-19 10:00:01.100  1  2 I Companion: link: cert exported"
+    [[ -n "${STUB_EXTRA:-}" ]] && echo "12-19 10:00:01.200  1  2 I Companion: $STUB_EXTRA"
+    exit 0 ;;
+  exec-out) cat "$STUB_PEM"; exit 0 ;;
+  shell) shift ;;
+  *) exit 0 ;;
+esac
+case "$*" in
+  "dumpsys window")
+    echo "  mCurrentFocus=Window{1 u0 ${STUB_FRONT:-com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}}"
+    [[ "${STUB_LOCKED:-0}" == 1 ]] && echo "    isKeyguardShowing=true" || echo "    isKeyguardShowing=false" ;;
+  "pm path"*) echo "package:/data/app/x/base.apk" ;;
+  date*) echo "12-19 10:00:00.000000" ;;
+esac
+exit 0
+STUB
+chmod +x "$d/bin/adb"
+
+run() { # <expected exit> <name> <args…>; env passes through
+  local want="$1" name="$2"; shift 2
+  rm -f "$d/calls" "$d/stamp"
+  PATH="$d/bin:$PATH" STUB_DIR="$d" APK="$d/app.apk" STAMP="$d/stamp" STUB_PEM="${STUB_PEM:-$d/p256.pem}" \
+    bash "$drv" "$@" >"$d/out" 2>&1
+  local got=$?
+  if [[ "$got" == "$want" ]]; then echo "ok   - $name"; pass=$((pass + 1)); else
+    echo "FAIL - $name (want exit $want, got $got)"; sed -n 's/^/       /;1,15p' "$d/out"; failn=$((failn + 1)); fi
+}
+ok() { if [[ "$2" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else echo "FAIL - $1"; failn=$((failn + 1)); fi; }
+no_launch() { if grep -E 'install|am start' "$d/calls" >/dev/null 2>&1; then return 1; fi; return 0; }
+
+# 1. usage
+run 2 "usage: no mode → exit 2"
+[[ ! -s "$d/calls" ]]; ok "usage: no adb call" $?
+run 2 "usage: unknown mode → exit 2" wifi "$d/o"
+# 2. Claudesk's own ports
+for p in 47823 47824; do
+  PORT=$p run 2 "PORT=$p refused → exit 2" tailnet "$d/o"
+  [[ ! -s "$d/calls" ]]; ok "PORT=$p: no adb call" $?
+done
+# 3. two phones
+STUB_DEVICES=2 run 2 "two phones without ANDROID_SERIAL → exit 2" export "$d/o"
+no_launch; ok "two phones: no install, no intent" $?
+# 4. locked
+STUB_LOCKED=1 run 5 "locked phone → exit 5" export "$d/o"
+no_launch; ok "locked phone: no install, no intent" $?
+# 5. the release app in front
+STUB_FRONT="com.claudesk.companion/com.claudesk.companion.MainActivity" run 5 "release app in front → exit 5" export "$d/o"
+no_launch; ok "release app in front: no install, no intent" $?
+grep -F 'operator may be using it' "$d/out" >/dev/null; ok "release app in front: the refusal says why" $?
+# 6. export
+run 0 "export: StrongBox, unlocked-required, P-256 → exit 0" export "$d/o"
+grep -F 'am start' "$d/calls" >"$d/starts" 2>/dev/null
+[[ -s "$d/starts" ]] && ! grep -vF -- '--ez hidDisconnect true' "$d/starts" >/dev/null
+ok "export: every app start carries --ez hidDisconnect true" $?
+if grep -E 'shell input' "$d/calls" >/dev/null; then false; else true; fi; ok "export: no adb shell input" $?
+STUB_KEYLINE="link: key level=tee gen_ms=100 unlocked_required=true" run 1 "export: a TEE key → exit 1" export "$d/o"
+STUB_KEYLINE="link: key level=strongbox gen_ms=100 unlocked_required=false" run 1 "export: no unlocked requirement → exit 1" export "$d/o"
+STUB_PEM="$d/rsa.pem" run 1 "export: an RSA certificate → exit 1" export "$d/o"
+# 7. hygiene
+STUB_EXTRA="link: connecting to 100.64.0.7:47830" run 6 "export: an address in a link line → exit 6 (hygiene)" export "$d/o"
+STUB_EXTRA="link: pin $(printf 'ab%.0s' $(seq 1 32))" run 6 "export: a fingerprint in a link line → exit 6 (hygiene)" export "$d/o"
+
+echo "test-drive-link (m5wp4): $pass passed, $failn failed"
+[[ $failn -eq 0 ]]

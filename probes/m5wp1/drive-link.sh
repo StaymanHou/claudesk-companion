@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # M5 WP1: drives the link probe (the `probe` build, com.claudesk.companion.probe) against tls-echo.py.
 #
+# ARCHIVED at M5 WP4 Phase 3 (2026-12-19): the probe build type and app/src/probe/ were removed when the product took
+# INTERNET, so this driver has no APK to install. Kept as the WP1 record (verdicts: probes.md §M5 WP1) with its
+# self-test (stubbed adb, still in the guard suite). To run it again: `git checkout 9ab054a -- app/src/probe`, restore
+# the `probe` build type and `probeImplementation` line in app/build.gradle.kts from that commit, `assembleProbe`.
+# The link core's own driver is probes/m5wp4/drive-link.sh.
+#
 #   bash probes/m5wp1/drive-link.sh wifi <out>      # listener on the Mac's LAN address only
 #   bash probes/m5wp1/drive-link.sh tailnet <out>   # listener on the Mac's tailnet address only
 #   bash probes/m5wp1/drive-link.sh scanner <out>   # Google's code scanner module: available, or install it (no scan)

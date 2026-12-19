@@ -18,6 +18,7 @@ import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidService
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.ui.CompanionApp
 import com.claudesk.companion.ui.StripActions
 import com.claudesk.companion.ui.theme.CompanionTheme
@@ -72,6 +73,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         HidHub.uiStarted()
+        // M5 WP4: the Claudesk link connects while the UI is in front (Phase 3: once, on the tailnet leg).
+        LinkHub.uiStarted(this)
         if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
             HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
         } else if (!HidHub.userStopped.value) {

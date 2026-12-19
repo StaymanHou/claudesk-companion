@@ -7,7 +7,12 @@ import com.claudesk.companion.companion.CompanionTuning
 import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.debugprobe.FileSource
 import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LinkKey
+import com.claudesk.companion.link.LinkStore
+import com.claudesk.companion.link.PairPayload
 import com.claudesk.companion.ui.keyboard.EditorFlags
+import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /**
@@ -36,6 +41,16 @@ import java.io.File
  *                                    under other flags. Logged on the session start line as usual.
  *
  * The operator tries values by feel at verify-human; the chosen one goes into `CompanionTuning`'s default.
+ *
+ * M5 WP4 (the Claudesk link, until WP5's pairing; each is consumed, so a recreated activity doesn't repeat it):
+ *   am start … --es linkSeed <uri>   store the pins from a pairing-QR-form URI (the stand-in's payload.uri; its code
+ *                                    is ignored) as if pairing had finished, then reconnect. Nothing about the URI is
+ *                                    logged but whether it parsed and had a lan= address.
+ *   am start … --ez linkExportCert true  make the link key if needed and write its certificate (public only) to
+ *                                    files/link/client.pem, for the stand-in's pins dir (adb exec-out run-as … cat).
+ *   am start … --ez linkForget true  delete the pins and the link key (the link reads "not paired").
+ *   am start … --ez linkOff true     stop the link (pins kept) and hold it off, also across the activity coming
+ *                                    back; linkSeed (or linkForget) lets it connect again.
  */
 object CompanionDebugExtras {
     fun handle(
@@ -43,6 +58,7 @@ object CompanionDebugExtras {
         intent: Intent?,
     ) {
         if (intent == null) return
+        handleLink(context, intent)
         if (intent.hasExtra(DICTATION_DROP_NEXT)) {
             val on = intent.getBooleanExtra(DICTATION_DROP_NEXT, false)
             intent.removeExtra(DICTATION_DROP_NEXT)
@@ -121,6 +137,55 @@ object CompanionDebugExtras {
     }
 
     const val DEMO_MARKER = "zebrafinch"
+
+    private fun handleLink(
+        context: Context,
+        intent: Intent,
+    ) {
+        val app = context.applicationContext
+        val seed = intent.getStringExtra(LINK_SEED)?.also { intent.removeExtra(LINK_SEED) }
+        val export = intent.getBooleanExtra(LINK_EXPORT_CERT, false).also { intent.removeExtra(LINK_EXPORT_CERT) }
+        val forget = intent.getBooleanExtra(LINK_FORGET, false).also { intent.removeExtra(LINK_FORGET) }
+        val off = intent.getBooleanExtra(LINK_OFF, false).also { intent.removeExtra(LINK_OFF) }
+        if (seed == null && !export && !forget && !off) return
+        // Keystore and DataStore calls stay off the main thread.
+        Thread({
+            if (off) LinkHub.stop("debug_off", hold = true)
+            if (forget) {
+                LinkHub.stop("debug_forget")
+                runBlocking { LinkStore(app).clear() }
+                LinkKey.delete()
+                Log.i(AppInfo.LOG_TAG, "link: forgotten (pins and key deleted)")
+                LinkHub.restart(app)
+            }
+            if (export) {
+                val info = LinkKey.ensure()
+                val dir = File(app.filesDir, "link").apply { mkdirs() }
+                File(dir, "client.pem").writeText(LinkKey.certificatePem())
+                Log.i(
+                    AppInfo.LOG_TAG,
+                    "link: key level=${info.level.wire} gen_ms=${info.generatedMs ?: "existing"} " +
+                        "unlocked_required=${info.unlockedDeviceRequired}",
+                )
+                Log.i(AppInfo.LOG_TAG, "link: cert exported")
+            }
+            if (seed != null) {
+                when (val p = PairPayload.parse(seed, requireCode = false)) {
+                    is PairPayload.Parsed.Ok -> {
+                        runBlocking { LinkStore(app).setPins(p.payload) }
+                        Log.i(AppInfo.LOG_TAG, "link: seeded lan=${if (p.payload.lan != null) "yes" else "no"}")
+                        LinkHub.restart(app)
+                    }
+                    is PairPayload.Parsed.Invalid -> Log.i(AppInfo.LOG_TAG, "link: seed refused reason=${p.reason.name}")
+                }
+            }
+        }, "link-debug").start()
+    }
+
+    private const val LINK_SEED = "linkSeed"
+    private const val LINK_EXPORT_CERT = "linkExportCert"
+    private const val LINK_FORGET = "linkForget"
+    private const val LINK_OFF = "linkOff"
 
     private const val TEXT_RUN_DEMO = "textRunDemo"
     private const val DICTATION_AUDIO = "dictationAudio"

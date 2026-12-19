@@ -3,8 +3,16 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Permissions are added only as the features that need them arrive. scripts/check-manifest-permissions.sh
-         checks the MERGED manifest against the allowlist in CLAUDE.md; INTERNET is forbidden through
-         Milestone 4. No BLUETOOTH_SCAN and no location: the Mac finds the phone, not the other way round. -->
+         checks the MERGED manifest against the allowlist in CLAUDE.md (M5's list since WP4). CAMERA stays
+         forbidden: the QR scanner (M5 WP5) runs in Play services. No BLUETOOTH_SCAN and no location: the Mac finds
+         the phone, not the other way round. -->
+    <!-- M5 WP4: the Claudesk link (arch D2), TLS over a plain socket to Claudesk's tailnet address always, and to its
+         Wi-Fi address on networks Claudesk trusts. ACCESS_NETWORK_STATE: the network-change callbacks.
+         ACCESS_LOCAL_NETWORK (target SDK 37): only the Wi-Fi leg needs it (WP1); asked from the strip's Allow, never
+         at launch. Without it a Wi-Fi-leg connect times out silently. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- M2 WP3: the HID device role (proxy, register, connect, send) and the foreground service that holds it. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- M2 WP3 Phase 3: Pair a Mac makes the phone discoverable (ACTION_REQUEST_DISCOVERABLE). -->

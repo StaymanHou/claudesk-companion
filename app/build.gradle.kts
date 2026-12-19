@@ -42,15 +42,6 @@ android {
             // the release one, whose key must never change (an uninstall would wipe its data).
             applicationIdSuffix = ".debug"
         }
-        // M5 WP1 (probe only, removed at WP4): the link probe needs INTERNET, which the product (debug and
-        // release) may not request until WP4. A third app (`.probe`), so the gate's merged-manifest guard
-        // keeps checking an INTERNET-free debug APK, and a probe run never touches the debug or release
-        // app's HID service, vault or grants. Sources: app/src/probe/ (with a copy of release's no-op debug extras).
-        create("probe") {
-            initWith(getByName("debug"))
-            applicationIdSuffix = ".probe"
-            matchingFallbacks += "debug"
-        }
     }
 
     compileOptions {
@@ -85,9 +76,6 @@ dependencies {
     implementation(libs.androidx.biometric.compose)
     // M5 WP4: the Claudesk link's protocol (link/LinkProtocol.kt).
     implementation(libs.kotlinx.serialization.json)
-    // M5 WP1: the code scanner in the probe build only, so its merged-manifest additions can be read without
-    // touching the debug or release APK (WP5 decides whether the product takes it).
-    "probeImplementation"(libs.play.services.code.scanner)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

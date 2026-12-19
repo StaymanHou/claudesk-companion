@@ -335,3 +335,25 @@
 - **Suggested action:** run the guard self-tests in parallel groups (they use separate temp dirs and random ports), or split the suite into `fast` (pins) and `slow` (servers, stubs) with the slow half run only at codify; measure before and after in `runtimes.md`.
 - **Priority:** medium
 - **Status:** pending
+
+## SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED
+- **Source:** feature:build (M5 WP4 Phase 3, device run)
+- **Target level:** product:arch
+- **Type:** gap
+- **Summary:** The link key's `setUnlockedDeviceRequired(true)` (arch → Pairing and authentication; Claudesk's M21 ask) made every TLS handshake fail with keystore2 `Required super decryption key is not in memory … Error::Rc(LOCKED)` while the phone counted as unlocked (`dumpsys trust`: `deviceLocked=0`, no trust agent trusted), twice after the operator's ordinary unlocks; after a lock + PIN unlock the link came up in 143 ms.
+- **Context:** If the operator's usual unlock (face, fingerprint, Active Unlock) doesn't restore the unlocked-device super key, the link stays down all day until a PIN unlock. The app currently reads the failure as a network error (`SSLHandshakeException`) and would retry with backoff, never saying why. WP1's probe keys didn't set the flag, so this was untested.
+- **Decided 2026-12-19 (operator: "test, then decide", then **A** at Phase 3 verify-human):** PIN, fingerprint and face each unlocked the key in a test; the two failures didn't reproduce. The flag stays; a refused key is now classified `Refused(key_locked)` (no backoff retry), built in M5 WP4 Phase 3 (P3.8).
+- **Suggested action (remaining):** the strip's words (`Link refused: unlock the phone with your PIN`) and the arch line in WP4 Phase 5; at the M5 dogfood/acceptance day (WP10), count `key_locked` refusals and the `why=` chains, to learn which unlocks leave the key locked.
+- **Priority:** medium
+- **Status:** in-progress (WP4 Phase 5, then WP10)
+
+## SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
+- **Source:** feature:build (M5 WP4 Phase 3, F9b re-verify)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** `probes/m5wp3/test-fake-claudesk.sh` (110 cases) failed once inside the guard suite (`bash probes/test-check-probes.sh`, 475 s) and then passed 6 times: 2 alone, 4 as two concurrent copies. Which case failed is unknown: the suite sent its output to /dev/null.
+- **Context:** The suite is near the Bash 600 s cap already (SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP); a flaky case in it costs a full re-run. Likely suspects are the timing cases (ping-timeout drop, the 50-connect hello-first race, a random-port collision).
+- **Suggested action:** the suite now keeps this self-test's output and prints its FAIL lines (probes/test-check-probes.sh:237); on the next failure, fix the named case (widen its timing, or retry its port).
+- **Priority:** low
+- **Status:** pending
+

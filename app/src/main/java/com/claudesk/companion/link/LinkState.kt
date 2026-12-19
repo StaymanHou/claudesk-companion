@@ -18,6 +18,12 @@ enum class RefuseReason(
 
     /** The pinned Claudesk key no longer matches, or Claudesk no longer accepts this phone's: pair again. */
     PairAgain("pair_again"),
+
+    /**
+     * Keystore won't use the link key until the phone is unlocked again (it is unlocked-device-required; WP4 Phase 3
+     * saw keystore2 answer LOCKED while Android counted the phone as unlocked). The next unlock (the UI's return) retries.
+     */
+    KeyLocked("key_locked"),
 }
 
 /** What the Claudesk link is doing (arch: `state: StateFlow<LinkState>`). */

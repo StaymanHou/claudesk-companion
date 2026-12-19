@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Merged-manifest permission guard (read-only). Fails if the built APK's merged manifest
-# requests a permission outside the allowlist, and always fails on INTERNET. The APK's
-# manifest is the merged one, so permissions injected by libraries are caught too.
-# The allowlist is CLAUDE.md's Milestone 1-4 list plus the APK's own AndroidX
+# requests a permission outside the allowlist, and always fails on CAMERA (M5: the QR scanner
+# runs in Play services, so no library may bring the camera in). The APK's manifest is the
+# merged one, so permissions injected by libraries are caught too.
+# The allowlist is CLAUDE.md's M5 list (M1-M4's seven + INTERNET, ACCESS_NETWORK_STATE and
+# ACCESS_LOCAL_NETWORK for the Claudesk link, since M5 WP4) plus the APK's own AndroidX
 # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (signature-level, declared by androidx.core).
 # The product's minSdk is 31 (WP5, 2026-12-09), so the legacy BLUETOOTH / BLUETOOTH_ADMIN
 # pair the M1 probe harness (minSdk 28) needed is no longer accepted.
@@ -25,6 +27,10 @@ allowed=(
   android.permission.FOREGROUND_SERVICE
   android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE
   android.permission.POST_NOTIFICATIONS
+  # M5 WP4: the Claudesk link.
+  android.permission.INTERNET
+  android.permission.ACCESS_NETWORK_STATE
+  android.permission.ACCESS_LOCAL_NETWORK
 )
 
 if [[ "${1:-}" == "--from-dump" ]]; then
@@ -50,8 +56,8 @@ while read -r perm; do
   n=$((n + 1))
   ok=0
   for a in "${allowed[@]}"; do [[ "$perm" == "$a" ]] && ok=1; done
-  if [[ "$perm" == "android.permission.INTERNET" ]]; then
-    echo "FAIL: INTERNET is forbidden through M4 (arch: D1 = Bluetooth HID)"; fail=1
+  if [[ "$perm" == "android.permission.CAMERA" ]]; then
+    echo "FAIL: CAMERA is forbidden (M5: the QR scanner runs in Play services, arch → Pairing)"; fail=1
   elif [[ $ok -eq 0 ]]; then
     echo "FAIL: not on the allowlist: $perm"; fail=1
   fi

@@ -4,8 +4,8 @@ package com.claudesk.companion.link
  * One connect attempt over both legs (pure; `LegRaceTest`; plan D-e). The legs start together; **the first leg whose
  * `hello` arrives wins** (in TLS 1.3 only the first read proves Claudesk accepted the client certificate, WP1), and
  * every other leg is closed at once. When every leg has failed with no winner, the attempt's verdict ranks the
- * failures: a protocol mismatch, then a pin problem ("pair again"), then a Wi-Fi leg blocked by the missing local
- * network grant, then a plain network failure (retry with backoff).
+ * failures: a protocol mismatch, then a pin problem ("pair again"), then a locked link key ("unlock the phone"), then
+ * a Wi-Fi leg blocked by the missing local network grant, then a plain network failure (retry with backoff).
  */
 class LegRace(
     legs: Set<Leg>,
@@ -26,6 +26,12 @@ class LegRace(
 
         /** `hello.protocol` isn't this phone's. */
         Protocol,
+
+        /**
+         * Keystore refused the link key (it is unlocked-device-required, and keystore2 answered LOCKED): the phone has
+         * to be unlocked again (WP4 Phase 3 finding, 2026-12-19). Not a network failure: no backoff retry.
+         */
+        KeyLocked,
     }
 
     sealed interface Event {
@@ -90,6 +96,7 @@ class LegRace(
         return when {
             Failure.Protocol in all -> Verdict.Refused(RefuseReason.Protocol)
             Failure.PinMismatch in all -> Verdict.Refused(RefuseReason.PairAgain)
+            Failure.KeyLocked in all -> Verdict.Refused(RefuseReason.KeyLocked)
             else -> Verdict.Retry(permissionNeeded = Failure.LocalNetworkPermission in all)
         }
     }

@@ -1,4 +1,4 @@
-package com.claudesk.companion.linkprobe
+package com.claudesk.companion.link
 
 import java.net.Socket
 import java.security.MessageDigest
@@ -12,9 +12,10 @@ import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * M5 WP1: a TLS 1.3 client context that presents one Keystore key and trusts exactly one server certificate,
- * by the SHA-256 of its DER encoding (the pin the QR will carry from WP5). No CA, no hostname check: the pin
- * is the server's identity. The platform's default provider (Conscrypt) does the handshake.
+ * A TLS 1.3 client context that presents the one link key and trusts exactly one server certificate, by the SHA-256
+ * of its DER encoding (the pin from the pairing QR's `fp`). No CA and no host-name check: the pin is Claudesk's
+ * identity. The platform's provider (Conscrypt) does the handshake. Carried from WP1's probe (`PinnedTls`, archived
+ * with the probe build), plus [PinMismatch] so a wrong server key reads as "pair again", never as a network error.
  */
 object PinnedTls {
     fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -28,6 +29,9 @@ object PinnedTls {
         SSLContext.getInstance("TLSv1.3").apply {
             init(arrayOf(OneKey(alias, key, chain)), arrayOf(PinTrust(pinHex.lowercase())), null)
         }
+
+    /** Claudesk's certificate isn't the pinned one (Unpair, "Reset link key", or another listener): pair again. */
+    class PinMismatch : CertificateException("server certificate not pinned")
 
     private class OneKey(
         private val alias: String,
@@ -75,8 +79,8 @@ object PinnedTls {
             chain: Array<out X509Certificate>?,
             authType: String?,
         ) {
-            val leaf = chain?.firstOrNull() ?: throw CertificateException("no server certificate")
-            if (sha256Hex(leaf.encoded) != pinHex) throw CertificateException("server certificate not pinned")
+            val leaf = chain?.firstOrNull() ?: throw PinMismatch()
+            if (sha256Hex(leaf.encoded) != pinHex) throw PinMismatch()
         }
 
         override fun checkClientTrusted(

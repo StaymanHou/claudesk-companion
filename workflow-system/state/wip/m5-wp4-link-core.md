@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP4 — Link core (`LinkProtocol`, `LinkKey`, `LinkHub`, both legs, permissions)
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (phase 3 complete)
 **Created:** 2026-12-19
 **WBS:** `workflow-system/product/wbs.md` → WP4 (tasks 4.1–4.6). Design: `arch.md` → "Milestone 5 design detail" (D2, Pairing, Protocol v1 as adopted by Claudesk M21, Phone side). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §D–§F (read-only).
 
@@ -103,7 +103,9 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
     — codified: `PING_LINE`/`PONG_LINE` pinned byte for byte (LinkProtocolTest 21); `test-fake-claudesk.sh` §13 replays the app's golden request file to a fresh stand-in and expects every line `ok:true`, so the app's golden lines and the oracle can't drift apart (a mutant `"action":"sideways"` line fails it: 10/11). No integration boundary — phase adds isolated new artifacts only (`link/` has no caller yet).
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK`; `bash probes/m5wp3/test-fake-claudesk.sh` → 0, `110 passed, 0 failed`; shellcheck unchanged (1 SC1091 + 2 SC2012 info)
 
-- [ ] Phase 3: Permissions, `LinkKey`, pins and one tailnet connection (4.2, 4.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [x] Phase 3: Permissions, `LinkKey`, pins and one tailnet connection (4.2, 4.4)
+  **Relevance check (before Phase 3):** requester still needs this: yes (WP5–WP8 sit on it) · requirements unchanged: yes · feasible: yes (WP1 proved StrongBox TLS from Keystore on this Pixel) · no superior alternative: yes · **Verdict:** proceed
+  **Build notes (2026-12-19):** `KeyInfo.isUnlockedDeviceRequired` is API 36.1, so it's read back only on API ≥ 37 (null below; the flag is still set). Code: `link/LinkKey`, `PinnedTls` (+ `PinMismatch`), `LinkStore` (DataStore file `link`), `LineReader` (+6 tests), `LinkConnection.open` (pin / client-rejected / protocol / network), a Phase-3 `LinkHub` (one tailnet connection; answers pings), `MainActivity.onStart` → `LinkHub.uiStarted`, debug extras `linkSeed`/`linkExportCert`/`linkForget`/`linkOff`. Gate green: 11 requested permissions (8 + the link's 3).
   **Observable outcomes:**
   - CLI: `zsh -lc './gradlew assembleDebug' && scripts/check-manifest-permissions.sh` → OK; `aapt2 dump permissions` of the debug APK lists `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` and nothing else new.
   - CLI: `bash scripts/test-check-manifest-permissions.sh` exits 0 with the flipped cases: `INTERNET` (and its sdk-23 form) passes; `CAMERA` fails, including a `CAMERA` line early in a > 64 KB dump (CLAUDE.md's negated-pin rule).
@@ -114,17 +116,39 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
   - CLI: `./scripts/verify-auto.sh` exits 0.
   **Alignment questions:**
   - none
-  - [ ] P3.1 Manifest: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `check-manifest-permissions.sh` allow-list + an explicit `CAMERA` refusal (and drop the "INTERNET always fails" branch); its self-test flipped and extended  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 Remove the `probe` build type, `app/src/probe/` and the `probeImplementation` line (keep the code-scanner catalog entry for WP5); note in `probes/m5wp1/drive-link.sh`'s header that its app is gone (recover with `git checkout ee2f77c -- app/src/probe`); close the two WP1 MINOR findings at finalize  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 `link/LinkKey.kt`: Keystore EC P-256 sign key, StrongBox with a TEE fallback only when StrongBox generation fails (the level logged), `setUnlockedDeviceRequired(true)`, its self-signed certificate; the `X509ExtendedKeyManager` and the exact-SHA-256 `TrustManager` (carried from WP1's `PinnedTls`)  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 `link/LinkStore.kt` (D-f) on DataStore: pins + the cached Wi-Fi address (D-a)  <!-- status: NOT-STARTED -->
-  - [ ] P3.5 A minimal `LinkHub.connectOnce(leg)` on the tailnet leg: socket (5 s), TLS 1.3, read `hello`, reader thread, decode, log counts only  <!-- status: NOT-STARTED -->
-  - [ ] P3.6 Debug extras (src/debug, D-g): `linkSeed`, `linkExportCert`, `linkForget` (clears pins + key); release twin no-ops  <!-- status: NOT-STARTED -->
-  - [ ] P3.7 Driver `probes/m5wp4/drive-link.sh seed|tailnet` (starts the stand-in on the tailnet address in a gitignored run dir, exports and pins the phone's cert, seeds, asserts on `adb logcat -d`, runs `link_hygiene`); it never binds `0.0.0.0` and never uses 47823/47824  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 Manifest: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `check-manifest-permissions.sh` allow-list + an explicit `CAMERA` refusal (and drop the "INTERNET always fails" branch); its self-test flipped and extended  <!-- status: done -->
+  - [x] P3.2 Remove the `probe` build type, `app/src/probe/` and the `probeImplementation` line (keep the code-scanner catalog entry for WP5); note in `probes/m5wp1/drive-link.sh`'s header that its app is gone (recover with `git checkout ee2f77c -- app/src/probe`); close the two WP1 MINOR findings at finalize  <!-- status: done -->
+  - [x] P3.3 `link/LinkKey.kt`: Keystore EC P-256 sign key, StrongBox with a TEE fallback only when StrongBox generation fails (the level logged), `setUnlockedDeviceRequired(true)`, its self-signed certificate; the `X509ExtendedKeyManager` and the exact-SHA-256 `TrustManager` (carried from WP1's `PinnedTls`)  <!-- status: done -->
+  - [x] P3.4 `link/LinkStore.kt` (D-f) on DataStore: pins + the cached Wi-Fi address (D-a)  <!-- status: done -->
+  - [x] P3.5 A minimal `LinkHub.connectOnce(leg)` on the tailnet leg: socket (5 s), TLS 1.3, read `hello`, reader thread, decode, log counts only  <!-- status: done -->
+  - [x] P3.6 Debug extras (src/debug, D-g): `linkSeed`, `linkExportCert`, `linkForget` (clears pins + key); release twin no-ops  <!-- status: done -->
+  - [x] P3.7 Driver `probes/m5wp4/drive-link.sh export|tailnet` (export + pin the phone's cert, stand-in on the tailnet address, seed, assert on `adb logcat -d`, `link_hygiene`); never `0.0.0.0`, never 47823/47824  <!-- status: done — `export` 3/3; `tailnet` 9/9 (up in 112–155 ms after PIN, fingerprint and face unlocks; 114 ms after the KeyLocked change) -->
+  - [x] P3.8 (from the SURFACED finding) the link key's unlocked-device-required flag vs. the operator's unlocks  <!-- status: done — operator test 2026-12-19: PIN, then fingerprint, then face each unlocked the key (up 143/112/155 ms); the two earlier failures (unlocks around a USB drop and a switch to the Tailscale app) didn't reproduce. **Decision (operator chose "test, then decide"):** keep the flag (Claudesk's M21 ask; the usual unlocks work), and stop treating a refused key as the network: `LinkConnection.classify` asks `LinkKey.canSign()` only after a handshake failure → `Failure.KeyLocked` → `Refused(key_locked)` (no backoff retry; the UI's return retries); `why` = the exception chain's class names for dogfood counting. +5 `LinkConnectionTest`, +3 LegRace verdicts. The strip's words and arch go to Phase 5 -->
+  - [x] verify-auto  <!-- status: done 2026-12-19; re-run after F9b -->
+    — evidence (after F9b): `bash -n` on test-check-probes.sh + test-verify-auto.sh → ok; shellcheck → no new findings vs HEAD (3 SC2016 + 1 SC2319, all pre-existing); `bash scripts/test-verify-auto.sh` → `35 passed, 0 failed`; `zsh -lc './scripts/verify-auto.sh'` → `verify-auto: OK`
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (ktlint, lintDebug incl. the API-36.1 `isUnlockedDeviceRequired` now gated on SDK ≥ 37, unit tests incl. +11 link tests (LineReaderTest 6, LinkConnectionTest 5), assembleDebug)
+    — evidence: `scripts/check-manifest-permissions.sh` → `checked 11 requested permission(s) … OK`; aapt2 lists exactly the 10 allowed + the AndroidX dynamic-receiver permission (INTERNET, ACCESS_NETWORK_STATE, ACCESS_LOCAL_NETWORK new); `bash scripts/test-check-manifest-permissions.sh` → `18 passed, 0 failed` (INTERNET passes; CAMERA fails, incl. early in a > 64 KB dump)
+    — evidence: probe build gone: `app/src/probe` absent, `gradlew tasks --all` lists no `assembleProbe`/`lintProbe` (0 matches)
+    — evidence: shellcheck on drive-link.sh + the guard and its self-test → only SC1091 (sourced file) and SC2329 (trap-called cleanup); `check-adb-input-safety.sh` → OK
+  - [x] verify-self  <!-- status: done 2026-12-19 after F9b (re-run by a fresh runner: 3/3 PASS); first run 7/7 planned + guard suite 2/96 FAILED -->
+    - [x] permissions — evidence: assembleDebug + `check-manifest-permissions.sh` → `checked 11 … OK`; aapt2: the 7 + INTERNET, ACCESS_NETWORK_STATE, ACCESS_LOCAL_NETWORK + the AndroidX receiver permission, nothing else
+    - [x] guard self-test — evidence: `test-check-manifest-permissions.sh` → `18 passed, 0 failed` (INTERNET passes; CAMERA fails, also early in a > 64 KB dump)
+    - [x] probe build gone — evidence: `gradlew tasks --all` 0 lines matching "probe"; `app/src/probe` absent; no `probeImplementation`
+    - [x] probe app uninstalled — evidence: `pm path com.claudesk.companion.probe` → nothing; only `.debug` and the release app installed
+    - [x] key + cert export — evidence: `drive-link.sh export` → 3 ok; `link: key level=strongbox gen_ms=existing unlocked_required=true`, `link: cert exported`; the pulled PEM is P-256 (prime256v1, ecdsa-with-SHA256)
+    - [x] tailnet connection — evidence: Tailscale VPN up; `drive-link.sh tailnet` → 0 failed; `link: state=up leg=tailnet ms=100`, `hello protocol=1 identity=dev lan=no`, `workspaces n=3`, `focus panel=terminal active=true ws=true`; stand-in.log `conn open authenticated listener=1` (requests.jsonl unwritten: no requests sent); link_hygiene clean + the runner's own grep (no IP, .local/ts.net, hex, fingerprint or workspace name)
+    - [x] gate — evidence: `verify-auto.sh` → 0, `verify-auto: OK`
+    - [x] guard suite  <!-- status: fixed in F9b (2026-12-19): `perm: INTERNET allowed (M5 WP4)` + `perm: CAMERA caught, by name` (here-string, no pipe into grep -q); test-verify-auto.sh now pins the link's 3 permissions declared + no CAMERA (35/35). Re-run: `bash probes/test-check-probes.sh` → 96/97 (475 s), both INTERNET cases pass; the 1 failure was test-fake-claudesk.sh, which passed 6/6 times alone and 2× concurrent (see SURFACED flaky below). Was FAILED — `bash probes/test-check-probes.sh` → 94/96 (450 s): `perm: INTERNET caught` (probes/test-check-probes.sh:198–200 still expects the guard to reject INTERNET) and `gate: test-verify-auto.sh passes` (scripts/test-verify-auto.sh:32 `manifest: no INTERNET in the source manifest`). Both are pre-M5 pins not flipped with P3.1 -->
+    - [x] linkOff holds  <!-- status: fixed in F9b: `LinkHub.stop(reason, hold = true)` from debug `linkOff`; `uiStarted` is a no-op while held; `restart` (a seed, linkForget) clears it. Re-verified on the phone: after the driver's cleanup, `state=off` twice and no `connecting` for 6+ s. Was FAILED — after the driver's cleanup intent (`--ez linkOff true`), the activity's onStart → LinkHub.uiStarted reconnected once (connecting → ConnectException → off, 11:55:53): linkOff must keep the link off until the next seed -->
+    - [ ] SURFACED: `test-fake-claudesk.sh` failed once inside the guard suite (475 s run) and passed 6/6 alone/concurrently  <!-- status: SURFACED: flaky case unknown (the suite sent its output to /dev/null); the suite now keeps its output and prints FAIL lines (probes/test-check-probes.sh:237). Logged SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE -->
+    - [x] re-run after F9b — evidence: `bash probes/test-check-probes.sh` → 0, `97 passed, 0 failed` (462 s; `perm: INTERNET allowed (M5 WP4)`, `perm: CAMERA caught, by name`, `gate: test-verify-auto.sh passes`, and `m5wp3: test-fake-claudesk.sh passes` this time); `drive-link.sh tailnet` → 0 failed (up in 123 ms); after the cleanup's `linkOff` only a drop + `state=off` ×2, 0 connecting lines in 10 s, and 0 after a later plain bring-to-front (the hold survives onStart)
+    - note (not a failure): right after a seed, the first attempt can be the previous run's pins (ConnectException at +9 ms), then the seeded one comes up
+  - [x] verify-human  <!-- status: done 2026-12-19 (operator: A) -->
+    - [x] P3.verify-human.1 (decision) keep the link key's unlocked-device-required flag + `Refused(key_locked)` (A, recommended) or drop the flag and note Claudesk (B)  <!-- status: done — operator chose **A** (2026-12-19): keep the flag as built; agrees with `[PRIOR: never-trade-mac-security-for-convenience]`, no new prior -->
+  - [x] verify-codify  <!-- status: done 2026-12-19 -->
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 439 s ≥ 300 s; this phase's verify-self ran it in full twice, 97/97 after F9b)
+    — codified: `probes/m5wp4/test-drive-link.sh` (stub adb, 22 cases: usage, Claudesk's ports 47823/47824, two phones, a locked phone and the release app in front all refused before any install or intent; export's StrongBox / unlocked-required / P-256 checks each fail when wrong; hygiene on an address or a fingerprint; every app start carries `--ez hidDisconnect true`, no `adb shell input`), wired into the guard suite; the driver's install stamp path is overridable (`STAMP`) so the test never touches the real one. Already covered: the guard self-tests (18 + the flipped suite pins), `LinkConnectionTest`, `LineReaderTest`, `LegRaceTest`. The device behaviour (key in StrongBox, tailnet up, linkOff hold) is the driver's own run (device-only). Integration boundary: the consuming surfaces are `scripts/check-manifest-permissions.sh` (its self-test + the gate) and the app's launch (`drive-link.sh tailnet`, run in verify-self).
+    — evidence: `test-drive-link.sh` (m5wp4) → 22/22; `test-check-manifest-permissions.sh` → 18/18; `test-verify-auto.sh` → 35/35; `check-adb-input-safety.sh` → OK, its self-test 102/102; `verify-auto.sh` → `verify-auto: OK`
 
 - [ ] Phase 4: `LinkHub` — both legs, lifecycle, health, refusals (4.3, 4.6)  <!-- status: NOT-STARTED; depends on Phase 3 -->
   **Observable outcomes:** (each a `probes/m5wp4/drive-link.sh <mode>` run against the stand-in, asserting on `adb logcat -d -s 'Companion:*'` and the stand-in's `requests.jsonl`; every run ends with `link_hygiene` clean)
@@ -156,7 +180,7 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
 
 - [ ] Phase 5: The link on the connection strip + the local-network ask (4.5, rest of 4.4) + docs  <!-- status: NOT-STARTED; depends on Phase 4 -->
   **Observable outcomes:**
-  - CLI: unit tests for the strip's link line (pure `linkView`): `Up(tailnet)` → `Link: tailnet`; `Up(wifi)` → `Link: Wi-Fi`; `Off`/`Connecting` → `Claudesk link: off` / `Claudesk link: connecting…`; `NotPaired` → `Claudesk link: not paired`; `Refused(protocol)` → `Link refused: Claudesk speaks another protocol version`; `Refused(pair_again)` → `Link refused: pair again`; the Wi-Fi grant missing with a cached address → notice `Direct Wi-Fi to Claudesk needs local network access` + action Allow; `identity=dev` appends ` (dev build)`.
+  - CLI: unit tests for the strip's link line (pure `linkView`): `Up(tailnet)` → `Link: tailnet`; `Up(wifi)` → `Link: Wi-Fi`; `Off`/`Connecting` → `Claudesk link: off` / `Claudesk link: connecting…`; `NotPaired` → `Claudesk link: not paired`; `Refused(protocol)` → `Link refused: Claudesk speaks another protocol version`; `Refused(pair_again)` → `Link refused: pair again`; `Refused(key_locked)` → `Link refused: unlock the phone with your PIN` (P3.8); the Wi-Fi grant missing with a cached address → notice `Direct Wi-Fi to Claudesk needs local network access` + action Allow; `identity=dev` appends ` (dev build)`.
   - CLI (dev phone, app in front): `uiautomator dump` shows the HID line and the link line together on the Keyboard & mouse and Companion screens, for each of: stand-in up (`Link: tailnet`), stand-in stopped (`Claudesk link: off`), `rotate-key` (`Link refused: pair again`), pins cleared (`Claudesk link: not paired`).
   - CLI (state-changing, dev phone): `pm revoke com.claudesk.companion.debug android.permission.ACCESS_LOCAL_NETWORK` with a cached Wi-Fi address → the strip shows the notice and **Allow**, logcat `link: wifi leg skipped reason=permission`, and the tailnet leg still comes up; `pm grant …` then a reconnect → `legs tried=2`. The driver never taps the system dialog.
   - CLI: `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Claudesk link"` passes on both modes; a screenshot of the strip shows no clipping (memory `uiautomator-blank-dumps-and-clipping`).
@@ -168,19 +192,21 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
   - [ ] P5.1 `ui/LinkView.kt` (pure) + the strip's second line, beside the HID state; Companion keys' disabled state is WP6's  <!-- status: NOT-STARTED -->
   - [ ] P5.2 The Allow action → `ActivityResultContracts.RequestPermission(ACCESS_LOCAL_NETWORK)`; a denial keeps the notice; record whether the grant came with the Nearby devices group (BLUETOOTH_CONNECT already granted) in `probes.md`  <!-- status: NOT-STARTED -->
   - [ ] P5.3 Driver mode `strip` (dumps per state, `testTag`s per memory `uiautomator-no-state-description-use-testtag`) + `local-network`  <!-- status: NOT-STARTED -->
-  - [ ] P5.4 Docs: CLAUDE.md (`INTERNET` no longer forbidden, the M5 allow-list, `link/` package now built, the WP4 tools and debug extras), arch (permissions paragraph, D-a/D-c/D-d/D-e), WBS WP4 marked; `bash probes/test-check-probes.sh`  <!-- status: NOT-STARTED -->
+  - [ ] P5.4 Docs: CLAUDE.md (`INTERNET` no longer forbidden, the M5 allow-list, `link/` package now built, the WP4 tools and debug extras), arch (permissions paragraph, D-a/D-c/D-d/D-e, and P3.8: the unlocked-device-required key is kept and a Keystore LOCKED reads as `key_locked`, not the network), WBS WP4 marked; `bash probes/test-check-probes.sh`  <!-- status: NOT-STARTED -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (manifest permissions + the guard's allow-list), after the Phase 3 relevance check
+- **Path:** Feature > Phase 4 > P4.1
+- **Active scope:** P4.1 (LinkHub: both legs + LegRace), after the Phase 4 relevance check
 - **Blocked:** none
-- **Unvisited:** Phase 4 → Phase 5
-- **Open discoveries:** none
+- **Unvisited:** Phase 5
+- **Open discoveries:** SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (decided A; strip words + arch in Phase 5; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
 
 ## Discoveries
+[SURFACED-2026-12-19] Phase 3 > verify-self — `test-fake-claudesk.sh` failed once inside `test-check-probes.sh` (475 s) and passed 6/6 alone and 2× concurrent; the suite now keeps its output and prints its FAIL lines, so the next failure names the case. SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE.
+[SURFACED-2026-12-19] Phase 3 > P3.7 — the link key's `setUnlockedDeviceRequired(true)` (Claudesk's M21 ask; arch → Pairing) made the TLS handshake fail (keystore2 LOCKED, "Required super decryption key is not in memory") while `dumpsys trust` said `deviceLocked=0`, twice, after the operator's ordinary unlocks; after a lock + PIN unlock the link came up (143 ms). The app read it as a network failure (`SSLHandshakeException`) and would retry forever. Needs an arch decision (keep the flag + a visible "unlock with your PIN" state, drop it, or keep it only if the operator's usual unlock qualifies). Logged as SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
