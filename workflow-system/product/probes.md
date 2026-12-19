@@ -705,6 +705,13 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 5. **Code scanner: go** (no `CAMERA`; one real scan read first time, `len=83`; operator, verify-human: keep it, its Google telemetry transport accepted; "good enough" as the pairing step). WP5 handles a missing module ("Getting the scanner ready…" + `installModules`).
 6. **zh-CN: go** at 5.8 % CER (operator bar: ≤ 10 % = go). WP8 passes **`cmn-Hans-CN`**, the recognizer's own tag, taken from `checkRecognitionSupport`, never a hard-coded `zh-CN`. The model is a one-time ~4-minute download. An English term inside Mandarin speech can drop (one sample).
 
+## M5 WP4: the local-network grant from the strip's Allow (2026-12-19)
+
+- **Setup:** the debug app on the Pixel (API 37), a Wi-Fi address remembered, `ACCESS_LOCAL_NETWORK` not granted (the driver had revoked it), `BLUETOOTH_CONNECT` granted. The strip showed `Direct Wi-Fi to Claudesk needs local network access` + **Allow**.
+- **Result (the operator tapped Allow):** **no dialog appeared.** The permission controller's `GrantPermissionsActivity` opened and closed within the same frame, and the app's `RequestPermission` callback logged `link: local network grant=yes`; `dumpsys package` then read `ACCESS_LOCAL_NETWORK: granted=true, flags=[USER_SET|…]`, and the reconnect tried both legs (`legs tried=2`).
+- **Why:** on this build `ACCESS_LOCAL_NETWORK` belongs to the **Nearby devices** permission group, which `BLUETOOTH_CONNECT` (granted for the HID link) already holds, so Android grants it silently. In practice Allow is a one-tap grant for this operator; a dialog would appear only if Nearby devices had been denied.
+- **Note for drivers:** `pm revoke` of `ACCESS_LOCAL_NETWORK` ends the app's process (a runtime-permission revoke always does); the next start comes back without the grant.
+
 ## M4 acceptance (WP6, 2026-12-17)
 
 **What was run:** the release build of the M4 code on the `<pixel>`: b43c124 on 2026-12-17 (the first release run), then **774ee2c** with WP7–WP9 on 2026-12-18 (see "Re-install" below), and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.

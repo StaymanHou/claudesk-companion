@@ -1,0 +1,53 @@
+package com.claudesk.companion.ui
+
+import com.claudesk.companion.link.Leg
+import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.RefuseReason
+
+/** The strip's second line: the Claudesk link beside the HID line (plan D-b). */
+data class LinkView(
+    val text: String,
+    val notice: String?,
+    /** Only [StripAction.Allow] (the local-network grant for the Wi-Fi leg, plan D-c), or none. */
+    val action: StripAction?,
+)
+
+/**
+ * What the strip's link line shows (pure; `LinkViewTest`). Names the leg, never an address. [identity] is the
+ * Claudesk build's `hello.identity` while up (`dev` gets a " (dev build)" suffix). [wifiPermissionNeeded]: a Wi-Fi
+ * address is known but `ACCESS_LOCAL_NETWORK` isn't granted, so the notice asks for it with Allow, whatever the state.
+ */
+fun linkView(
+    state: LinkState,
+    identity: String?,
+    wifiPermissionNeeded: Boolean,
+): LinkView {
+    val text =
+        when (state) {
+            LinkState.NotPaired -> LINK_NOT_PAIRED
+            LinkState.Off -> LINK_OFF
+            LinkState.Connecting -> LINK_CONNECTING
+            is LinkState.Up -> {
+                val leg = if (state.leg == Leg.Wifi) "Wi-Fi" else "tailnet"
+                "Link: $leg" + if (identity == DEV_IDENTITY) DEV_SUFFIX else ""
+            }
+            is LinkState.Refused ->
+                when (state.reason) {
+                    RefuseReason.Protocol -> LINK_REFUSED_PROTOCOL
+                    RefuseReason.PairAgain -> LINK_REFUSED_PAIR_AGAIN
+                    RefuseReason.KeyLocked -> LINK_REFUSED_KEY_LOCKED
+                }
+        }
+    val ask = wifiPermissionNeeded && state != LinkState.NotPaired
+    return LinkView(text, if (ask) LINK_WIFI_NEEDS_GRANT else null, if (ask) StripAction.Allow else null)
+}
+
+const val LINK_NOT_PAIRED = "Claudesk link: not paired"
+const val LINK_OFF = "Claudesk link: off"
+const val LINK_CONNECTING = "Claudesk link: connecting…"
+const val LINK_REFUSED_PROTOCOL = "Link refused: Claudesk speaks another protocol version"
+const val LINK_REFUSED_PAIR_AGAIN = "Link refused: pair again"
+const val LINK_REFUSED_KEY_LOCKED = "Link refused: unlock the phone with your PIN"
+const val LINK_WIFI_NEEDS_GRANT = "Direct Wi-Fi to Claudesk needs local network access"
+const val DEV_IDENTITY = "dev"
+const val DEV_SUFFIX = " (dev build)"

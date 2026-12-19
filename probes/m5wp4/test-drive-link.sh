@@ -13,6 +13,8 @@
 #      never sends `adb shell input`;
 #   9. (static, the driver's source) the one place that starts the HID service, `idle`'s fgs pass
 #      (`hidDisconnect false`), also sets the debug fake Mac and the HID dry run, and the pass clears both again.
+#  10. (static) the driver never sends input (`adb shell input …`, any kind): its screen modes (`strip`,
+#      `local-network`) read uiautomator dumps and pick the mode with the debug `uiMode` extra, never a tap.
 # Exit 0 = all cases pass.
 # SC2319: `[[ … ]]; ok "…" $?` passes the test's own result on purpose.
 # shellcheck disable=SC2319
@@ -113,6 +115,10 @@ grep -E "hidDisconnect true --es fakePairedMac '' --ez hidDryRun false" "$drv" >
 ok "static: the fgs pass clears the fake Mac and the dry run (with the HID service stopped)" $?
 if grep -E 'hidConnect true' "$drv" >/dev/null; then false; else true; fi
 ok "static: the driver never asks for hidConnect (a connect to the remembered, real Mac)" $?
+# 10. no input of any kind (P5.3: the strip is read, never tapped)
+if grep -v '^[[:space:]]*#' "$drv" | grep -E '(^|[^a-zA-Z_])input[[:space:]]+(tap|swipe|text|keyevent|motionevent|press|roll|draganddrop|keycombination)' >/dev/null; then false; else true; fi
+ok "static: the driver sends no adb input (taps, keys, text, touch streams)" $?
+grep -E -- '--es uiMode \$1' "$drv" >/dev/null; ok "static: the screen modes pick the mode with the uiMode extra" $?
 
 echo "test-drive-link (m5wp4): $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

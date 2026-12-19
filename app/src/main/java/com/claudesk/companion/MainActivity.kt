@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +45,14 @@ class MainActivity : ComponentActivity() {
             if (r.resultCode > 0) HidHub.startPairing(r.resultCode) else HidHub.pairingCancelled()
         }
 
+    // M5 WP4 (D-c): the Wi-Fi leg's local-network grant is asked only from the strip's Allow, never on its own. A grant
+    // reconnects with both legs; a denial keeps the notice. No address in the log, only the answer.
+    private val askLocalNetwork =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            Log.i(AppInfo.LOG_TAG, "link: local network grant=${if (ok) "yes" else "no"}")
+            if (ok) LinkHub.restart(this)
+        }
+
     /** True after the operator tapped "Allow" on the strip: a second denial then opens the app's settings. */
     private var askedFromStrip = false
 
@@ -56,6 +65,7 @@ class MainActivity : ComponentActivity() {
             turnOnBluetooth = { turnOnBluetooth() },
             connect = { HidHub.connect(this) },
             pair = { pairMac() },
+            askLocalNetwork = { askLocalNetwork.launch(LinkHub.ACCESS_LOCAL_NETWORK) },
         )
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -12,6 +12,8 @@ import com.claudesk.companion.link.LinkKey
 import com.claudesk.companion.link.LinkStore
 import com.claudesk.companion.link.PairPayload
 import com.claudesk.companion.link.Request
+import com.claudesk.companion.settings.CompanionSettings
+import com.claudesk.companion.ui.Mode
 import com.claudesk.companion.ui.keyboard.EditorFlags
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -20,6 +22,8 @@ import java.io.File
  * M4 WP3 debug-only tuning extras (src/debug; the release build's twin does nothing). Memory only: a process
  * restart restores the defaults.
  *
+ *   am start … --es uiMode <Mode>    M5 WP4: save KeyboardMouse | Companion as the last mode, so a clear-task relaunch
+ *                                    opens in it (a driver picks a mode without tapping the tab)
  *   am start … --ei sendSwipeDp N    the Dictate/Send key's swipe-to-send threshold in dp (0 or less: the default)
  *   am start … --ei stripInsetDp N   the scroll strip's inset from the 16 dp padding in dp (negative: the default)
  *   am start … --ei textRunDemo N    M4 WP4: send N characters of generated ASCII text as one text run, **dry run
@@ -67,6 +71,16 @@ object CompanionDebugExtras {
     ) {
         if (intent == null) return
         handleLink(context, intent)
+        intent.getStringExtra(UI_MODE)?.let { name ->
+            intent.removeExtra(UI_MODE)
+            // Saved as the last mode, so a clear-task relaunch opens in it: a driver picks a mode without a tap (WP4 P5.3).
+            if (Mode.fromName(name).name == name) {
+                runBlocking { CompanionSettings(context).setLastMode(name) }
+                Log.i(AppInfo.LOG_TAG, "debug uiMode=$name")
+            } else {
+                Log.i(AppInfo.LOG_TAG, "debug uiMode refused (unknown)")
+            }
+        }
         if (intent.hasExtra(DICTATION_DROP_NEXT)) {
             val on = intent.getBooleanExtra(DICTATION_DROP_NEXT, false)
             intent.removeExtra(DICTATION_DROP_NEXT)
@@ -197,6 +211,7 @@ object CompanionDebugExtras {
         }, "link-debug").start()
     }
 
+    private const val UI_MODE = "uiMode"
     private const val LINK_SEED = "linkSeed"
     private const val LINK_EXPORT_CERT = "linkExportCert"
     private const val LINK_FORGET = "linkForget"

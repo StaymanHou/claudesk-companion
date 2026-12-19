@@ -24,6 +24,21 @@ data class LinkPins(
 }
 
 /**
+ * The one cached Wi-Fi address (plan D-a, operator-confirmed at WP4 Phase 5): pure, so the rule is unit-tested
+ * (`LanCacheTest`); [LinkStore] applies it.
+ */
+object LanCache {
+    /** Pairing (or the debug seed) replaces the cache with the QR's `lan=`, or clears it when the QR has none. */
+    fun afterPairing(qrLan: HostPort?): HostPort? = qrLan
+
+    /** A `hello` with a (parsable) `lan` replaces the cache; one without keeps it. */
+    fun afterHello(
+        cached: HostPort?,
+        helloLan: String?,
+    ): HostPort? = HostPort.parse(helloLan) ?: cached
+}
+
+/**
  * The link's pins (plan D-f), in their own DataStore file next to the settings: app-private, never backed up
  * (`allowBackup=false` + `data_extraction_rules.xml`). Not secrets (an address and a public-key hash), but never
  * logged. `workspace_id`s are never stored: they last one Claudesk launch.
@@ -44,7 +59,8 @@ class LinkStore(
     suspend fun setPins(payload: PairPayload) {
         store.edit {
             it[TAILNET] = payload.tailnet.toString()
-            if (payload.lan != null) it[LAN] = payload.lan.toString() else it.remove(LAN)
+            val lan = LanCache.afterPairing(payload.lan)
+            if (lan != null) it[LAN] = lan.toString() else it.remove(LAN)
             it[FINGERPRINT] = payload.fingerprint
             it.remove(IDENTITY)
         }
@@ -56,9 +72,9 @@ class LinkStore(
      * costs only one failed parallel attempt.
      */
     suspend fun onHello(hello: Inbound.Hello) {
-        val lan = hello.lan?.let(HostPort::parse)
         store.edit {
             it[IDENTITY] = hello.identity
+            val lan = LanCache.afterHello(HostPort.parse(it[LAN]), hello.lan)
             if (lan != null) it[LAN] = lan.toString()
         }
     }

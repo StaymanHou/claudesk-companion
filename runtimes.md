@@ -30,9 +30,10 @@ updated: 2026-12-19
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 439s (2026-12-19), all guard self-tests (96), M5 WP4 P1 verify-self (the stand-in's self-test now 107 cases). ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy).
+- **Last:** 452s (2026-12-19), all guard self-tests (98), M5 WP4 P5 codify (+ the link driver's self-test, 28 cases). ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy).
 - **Use timeout:** 600000
 - **History:**
+  - 452s — 2026-12-19 (M5 WP4 P5 codify, 98 cases)
   - 439s — 2026-12-19 (M5 WP4 P1 verify-self, 96 cases)
   - 401s — 2026-12-18 (M5 WP3 P3 codify, 96 cases)
   - 429s — 2026-12-18 (M5 WP3 P2 verify-self, 96 cases)

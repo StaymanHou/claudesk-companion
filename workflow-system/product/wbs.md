@@ -116,19 +116,20 @@ updated: 2026-12-18
 **Milestone:** 5
 **Dependencies:** WP1, WP3
 **Size:** L
+**Built:** 2026-12-19 (`workflow-system/state/wip/m5-wp4-link-core.md`; as-built notes in arch → `LinkHub`, D-a/D-c/D-d/D-e, `key_locked`, the HID-FGS dependency)
 **Tasks:**
-- [ ] 4.1 `LinkProtocol` (pure): every v1 message both ways as adopted (M21), unknown fields ignored, `req_id` matching with a timeout, the `error {code, message}` object (after a `timeout`, `keys` held until the workspace re-syncs: Claudesk's order guarantee lapses), the version check → `Refused(protocol)`, and the limits checked before sending (`keys` ≤ 64 entries, tokens ≤ 8 characters, `deliver_text` ≤ 16 KiB of UTF-8 bytes). Unit-tested on fixture lines.
-- [ ] 4.2 `LinkKey`: the Keystore EC key and its self-signed certificate, the `X509ExtendedKeyManager`, the server-fingerprint `TrustManager` (exact SHA-256 match, nothing else trusted), and **StrongBox** (WP1: a signature ~40 ms; the TEE only if StrongBox key generation fails). Keep `drive-link.sh`/`tls-echo.py`'s pinning shape (WP1): in TLS 1.3 only the first read proves the server accepted the client certificate.
-- [ ] 4.3 `LinkHub`:
+- [x] 4.1 `LinkProtocol` (pure): every v1 message both ways as adopted (M21), unknown fields ignored, `req_id` matching with a timeout, the `error {code, message}` object (after a `timeout`, `keys` held until the workspace re-syncs: Claudesk's order guarantee lapses), the version check → `Refused(protocol)`, and the limits checked before sending (`keys` ≤ 64 entries, tokens ≤ 8 characters, `deliver_text` ≤ 16 KiB of UTF-8 bytes). Unit-tested on fixture lines.
+- [x] 4.2 `LinkKey`: the Keystore EC key and its self-signed certificate, the `X509ExtendedKeyManager`, the server-fingerprint `TrustManager` (exact SHA-256 match, nothing else trusted), and **StrongBox** (WP1: a signature ~40 ms; the TEE only if StrongBox key generation fails). Keep `drive-link.sh`/`tls-echo.py`'s pinning shape (WP1): in TLS 1.3 only the first read proves the server accepted the client certificate.
+- [x] 4.3 `LinkHub`:
   - **Legs:** tailnet, plus Wi-Fi at **the last address Claudesk reported** (`hello.lan` on either leg, else the pairing QR's `lan=`), cached on the phone. **No Bonjour** (Claudesk M21; operator, 2026-12-18; supersedes WP1's "Bonjour first"). Both are tried together and the first completed handshake wins. Away from home the tailnet leg is slower (~300 ms relayed on the hotspot, ~400 ms on cellular, WP1), so on a trusted hotspot the Wi-Fi leg usually wins. Whether the cache is kept per network the phone is on is decided at WP4's plan.
   - **Pins:** a handshake that fails against the stored `fp` → `Refused(pair_again)`, shown as "Pair again" (Unpair or Claudesk's "Reset link key" gives Claudesk a new key), never as a network error. `workspace_id`s are never stored across a reconnect (they last one Claudesk launch).
   - **Lifecycle:** reconnect with backoff while the UI is in front; `ConnectivityManager` callbacks; the 10-minute idle stop shared with HID (`UiPresence`/`IdleStopPolicy`).
   - **Health:** ping/pong.
   - **State:** `state: StateFlow<LinkState>`.
   - **Logs:** the leg name and counts only.
-- [ ] 4.4 Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (asked at the first Wi-Fi-leg attempt with a one-line reason; **the tailnet leg doesn't need it**, WP1; a Wi-Fi-leg timeout with the grant missing reads "permission needed"). Update `scripts/check-manifest-permissions.sh`'s allow-list and its self-test in the same change, with a negative case: `CAMERA` must fail.
-- [ ] 4.5 The connection strip shows the link: `Link: tailnet` / `Link: Wi-Fi` / `Claudesk link: off` (Companion's keys disabled, shortcut row excepted) / `Link refused: <reason>`, beside the HID state. Safe-area check after.
-- [ ] 4.6 Verify-self against the WP3 stand-in (pins seeded by a debug extra until WP5): connect on each leg, the drop → reconnect, the ping timeout, the version refusal, no `INTERNET`-dependent library sneaking in (the merged-manifest guard).
+- [x] 4.4 Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (asked at the first Wi-Fi-leg attempt with a one-line reason; **the tailnet leg doesn't need it**, WP1; a Wi-Fi-leg timeout with the grant missing reads "permission needed"). Update `scripts/check-manifest-permissions.sh`'s allow-list and its self-test in the same change, with a negative case: `CAMERA` must fail.
+- [x] 4.5 The connection strip shows the link: `Link: tailnet` / `Link: Wi-Fi` / `Claudesk link: off` (Companion's keys disabled, shortcut row excepted) / `Link refused: <reason>`, beside the HID state. Safe-area check after.
+- [x] 4.6 Verify-self against the WP3 stand-in (pins seeded by a debug extra until WP5): connect on each leg, the drop → reconnect, the ping timeout, the version refusal, no `INTERNET`-dependent library sneaking in (the merged-manifest guard).
 
 **WP4 → WP5 rationale:** pairing is a client of the link core's TLS and pin storage; building it first would duplicate both.
 

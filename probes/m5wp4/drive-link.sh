@@ -19,7 +19,15 @@
 #                 (debug fake Mac, dry run) the link stays up until the idle stop closes it; with none, Android 17
 #                 cuts the network a few seconds in (drop ui=away, no retry). Back in front → up again, both times
 #     restart     the day fixture's Claudesk restart → the phone reconnects and gets a fresh snapshot
-#     all         every mode above in order (~5 min)
+#   Phase 5 modes (read-only uiautomator dumps of the app's own window, no taps; the mode is picked with the debug
+#   `--es uiMode` extra):
+#     local-network  ACCESS_LOCAL_NETWORK revoked with a Wi-Fi address known → the Wi-Fi leg is skipped, the tailnet
+#                 leg comes up, the strip shows the notice and Allow; granted + reconnect → both legs, notice gone
+#     strip       the strip's link line beside the HID line in Keyboard & mouse and Companion, for: up (stand-in),
+#                 down (stand-in stopped: "connecting…", a retry is always due), off (linkOff), refused (rotated key),
+#                 not paired (linkForget: clears the pins and the key)
+#                 → strip.tsv + one screenshot per state and mode
+#     all         every mode above in order (~6 min)
 #   The Wi-Fi modes need the phone and the Mac on one Wi-Fi network; they grant ACCESS_LOCAL_NETWORK to the debug app
 #   for the run and revoke it at exit if it wasn't granted before.
 #     env: PORT (default: random 20000-39999; never 47823/47824, Claudesk's own), UP_WAIT=25 (s), FIXTURE
@@ -58,8 +66,8 @@ UP_WAIT="${UP_WAIT:-25}"
 FIXTURE="${FIXTURE:-$root/probes/m5wp3/fixtures/static.json}"
 
 mode="${1:-}"; out="${2:-}"
-case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | all) ;; *) mode="" ;; esac
-[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|all <out>" >&2; exit 2; }
+case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | local-network | strip | all) ;; *) mode="" ;; esac
+[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|local-network|strip|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
 mkdir -p "$out"
@@ -176,7 +184,9 @@ pids=()
 spid=""
 cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  # Back to what it was before the run, either way (local-network revokes it on purpose).
   if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
+  if [[ "$grant0" == *granted=true* ]]; then ash pm grant "$pkg" "$perm" >/dev/null 2>&1; fi
   ash "am start -f 0x10008000 -n $act --ei idleStopSec 0" >/dev/null 2>&1
   [[ -z "${KEEP_LINK:-}" ]] && app_am --ez hidDisconnect true --ez linkOff true
   return 0
@@ -444,6 +454,113 @@ idle_pass() {
   stop_standin; next_port
 }
 
+# The strip, read from a uiautomator dump of the app's window (no taps): the node with test tag $1 (resource-id).
+# Prints its text, or nothing. A failed dump leaves the old file, so it is deleted first (CLAUDE.md).
+strip_text() {
+  ash rm -f /sdcard/wp4-strip.xml >/dev/null 2>&1
+  ash uiautomator dump /sdcard/wp4-strip.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/wp4-strip.xml 2>/dev/null >"$out/strip-last.xml" </dev/null
+  python3 -I - "$out/strip-last.xml" "$1" <<'PY' 2>/dev/null || true
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for n in root.iter("node"):
+    if n.get("resource-id") == sys.argv[2]:
+        # The tag can sit on a same-bounds wrapper whose child holds the text (memory uiautomator-no-state-description).
+        print(n.get("text", "") or "".join(c.get("text", "") for c in n.iter("node")))
+        break
+PY
+}
+# Waits up to $3 s until strip_text $1 matches $2 (extended regex); prints the last text seen.
+wait_strip() {
+  local tag="$1" pat="$2" limit="$3" t=0 txt=""
+  while ((t < limit)); do
+    txt="$(strip_text "$tag")"
+    if [[ -n "$txt" ]] && grep -Eq -- "$pat" <<<"$txt"; then echo "$txt"; return 0; fi
+    sleep 1; t=$((t + 2))
+  done
+  echo "$txt"; return 1
+}
+# Opens the app in mode $1 (KeyboardMouse | Companion) without a tap: the debug uiMode extra saves it as the last
+# mode and the clear-task start recreates the activity in it. The HID link stays off (nothing reaches the Mac).
+open_mode() { ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --es uiMode $1" >/dev/null 2>&1; sleep 2; }
+
+# One strip state in both modes: the link line reads $2, the HID line is there too; a screenshot of each.
+strip_both() { # <state name> <expected link text regex> <label>
+  local st="$1" pat="$2" label="$3" md txt hid
+  for md in KeyboardMouse Companion; do
+    open_mode "$md"
+    txt="$(wait_strip strip-link "$pat" 20)"; local r=$?
+    hid="$(strip_text strip-hid)"
+    printf '%s\t%s\t%s\t%s\n' "$st" "$md" "$txt" "$hid" >>"$out/strip.tsv"
+    adb exec-out screencap -p >"$out/strip-$st-$md.png" 2>/dev/null </dev/null
+    [[ $r == 0 && -n "$hid" ]]; check "strip ($st, $md): the link line reads \"$label\" beside the HID line (\"$txt\" / \"$hid\")" $?
+  done
+}
+
+mode_strip() {
+  : >"$out/strip.tsv"
+  standin strip --bind "$addr"
+  local m; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  strip_both up '^Link: tailnet \(dev build\)$' 'Link: tailnet (dev build)'
+  # Claudesk down with the UI in front: a retry is always scheduled, and LinkHub counts the backoff wait as
+  # Connecting, so the line reads "connecting…" throughout (it reads "off" only when nothing retries).
+  stop_standin
+  strip_both down '^Claudesk link: connecting…$' 'Claudesk link: connecting…'
+  # Nothing retrying (the debug linkOff holds it, like the idle stop): "off".
+  app_am --ez hidDisconnect true --ez linkOff true
+  strip_both off '^Claudesk link: off$' 'Claudesk link: off'
+  # A rotated Claudesk key: the pin is the first stand-in's, the server's key is new (as pair-again does it).
+  local old="$fp"
+  standin strip-rotated --bind "$addr" --fault rotate-key
+  fp="$old"
+  m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=refused reason=pair_again' "$UP_WAIT" >/dev/null
+  strip_both refused '^Link refused: pair again$' 'Link refused: pair again'
+  stop_standin; next_port
+  app_am --ez hidDisconnect true --ez linkForget true
+  strip_both notpaired '^Claudesk link: not paired$' 'Claudesk link: not paired'
+  # No address, .local name or fingerprint on the strip either.
+  link_hygiene "$out/strip.tsv" >/dev/null 2>&1; check "strip: hygiene clean on every strip line" $?
+}
+
+mode_local_network() {
+  need_lan
+  standin localnet --bind "$addr" --bind "$lan"
+  local m txt note allow
+  grant
+  m="$(mark)"
+  seed "$(uri "$addr:$port" "$lan:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  # Revoking a runtime permission ends the app's process; the start below brings it back without the grant.
+  ash pm revoke "$pkg" "$perm" >/dev/null 2>&1
+  sleep 1
+  m="$(mark)"
+  open_mode Companion
+  wait_link "$m" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null; local up=$?
+  note="$(wait_strip strip-link-notice '^Direct Wi-Fi to Claudesk needs local network access$' 20)"; local n=$?
+  allow="$(strip_text strip-link-allow)"
+  txt="$(strip_text strip-link)"
+  adb exec-out screencap -p >"$out/strip-local-network.png" 2>/dev/null </dev/null
+  since "$m" >"$out/localnet.logcat"
+  grep -F 'link: wifi leg skipped reason=permission' "$out/localnet.logcat" >/dev/null; check "local-network: no grant → the Wi-Fi leg is skipped" $?
+  [[ $up == 0 ]]; check "local-network: the tailnet leg still comes up (\"$txt\")" $?
+  [[ $n == 0 ]]; check "local-network: the strip shows the notice (\"$note\")" $?
+  [[ "$allow" == *Allow* ]]; check "local-network: … with Allow (\"$allow\")" $?
+  grant
+  m="$(mark)"
+  app_am --ez hidDisconnect true --ez linkReconnect true
+  wait_link "$m" 'link: legs tried=2' "$UP_WAIT" >/dev/null; check "local-network: granted, a reconnect tries both legs" $?
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  if wait_strip strip-link-notice '.' 4 >/dev/null; then false; else true; fi; check "local-network: granted, the notice is gone" $?
+  stop_standin; next_port
+}
+
 mode_restart() {
   SFIX="$root/probes/m5wp3/fixtures/day.json" standin restart --bind "$addr"
   local m after; m="$(mark)"
@@ -459,7 +576,7 @@ mode_restart() {
 }
 
 case "$mode" in
-  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart; do "mode_$f"; done ;;
+  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart local_network strip; do "mode_$f"; done ;;
   *) "mode_${mode//-/_}" ;;
 esac
 since "$m0" >"$out/logcat-all.txt"
