@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         HidHub.uiStarted()
-        // M5 WP4: the Claudesk link connects while the UI is in front (Phase 3: once, on the tailnet leg).
+        // M5 WP4: the Claudesk link runs while the UI is in front (both legs, retries), plus the idle stop after it leaves.
         LinkHub.uiStarted(this)
         if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
             HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
         // M4 WP5 AC 12: the mic runs only while Companion mode is in front; what was said still types.
         CompanionHub.controller.dictation.leave()
         HidHub.uiStopped()
+        LinkHub.uiStopped()
         super.onStop()
     }
 

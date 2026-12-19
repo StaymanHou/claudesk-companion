@@ -150,7 +150,10 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
     — codified: `probes/m5wp4/test-drive-link.sh` (stub adb, 22 cases: usage, Claudesk's ports 47823/47824, two phones, a locked phone and the release app in front all refused before any install or intent; export's StrongBox / unlocked-required / P-256 checks each fail when wrong; hygiene on an address or a fingerprint; every app start carries `--ez hidDisconnect true`, no `adb shell input`), wired into the guard suite; the driver's install stamp path is overridable (`STAMP`) so the test never touches the real one. Already covered: the guard self-tests (18 + the flipped suite pins), `LinkConnectionTest`, `LineReaderTest`, `LegRaceTest`. The device behaviour (key in StrongBox, tailnet up, linkOff hold) is the driver's own run (device-only). Integration boundary: the consuming surfaces are `scripts/check-manifest-permissions.sh` (its self-test + the gate) and the app's launch (`drive-link.sh tailnet`, run in verify-self).
     — evidence: `test-drive-link.sh` (m5wp4) → 22/22; `test-check-manifest-permissions.sh` → 18/18; `test-verify-auto.sh` → 35/35; `check-adb-input-safety.sh` → OK, its self-test 102/102; `verify-auto.sh` → `verify-auto: OK`
 
-- [ ] Phase 4: `LinkHub` — both legs, lifecycle, health, refusals (4.3, 4.6)  <!-- status: NOT-STARTED; depends on Phase 3 -->
+- [ ] Phase 4: `LinkHub` — both legs, lifecycle, health, refusals (4.3, 4.6)  <!-- status: in-progress -->
+  **Relevance check (before Phase 4):** requester still needs this: yes (WP5–WP8) · requirements unchanged: yes, plus P3.8's `key_locked` (a UI return retries it, like the other refusals) · feasible: yes (Phase 3 connects on the tailnet leg) · no superior alternative: yes · **Verdict:** proceed
+  **Build notes (2026-12-19):** `LinkHub` rewritten on one scheduled control thread (+ `ClaudeskView`, `BackoffReset`, `LegRace.settled`; +5 unit tests); `MainActivity.onStop` → `LinkHub.uiStopped`; debug `linkReconnect`, `linkRequest` (stand-in only). Lint caught two real issues: `Manifest.permission.ACCESS_LOCAL_NETWORK` is API 37 (now a string, and **below API 37 the Wi-Fi leg needs no grant** — the old check would have skipped it), and the static context (only the application context is held; suppressed on the object with the reason). The heartbeat ticks every 1 s (ping every 10 s), so silence is caught at 25–26 s, not ~30 s.
+  **Design notes (build, 2026-12-19):** the backoff resets only after a connection stayed up ≥ 30 s (else repeated short drops would retry every 1 s forever, and the plan's `drop` outcome expects 1000, 2000, 4000…); a UI return, a network change or new pins reset it at once. `linkRequest picker-bad` sends a raw line (the encoder can't produce `action:[]`), so its `result` is logged as an unmatched result.
   **Observable outcomes:** (each a `probes/m5wp4/drive-link.sh <mode>` run against the stand-in, asserting on `adb logcat -d -s 'Companion:*'` and the stand-in's `requests.jsonl`; every run ends with `link_hygiene` clean)
   - CLI `wifi`: stand-in on the LAN address only, pins seeded with a dead tailnet port and the LAN `lan=` → `link: state=up leg=wifi`.
   - CLI `both`: stand-in with `--bind <tailnet> --bind <lan>` → exactly one `state=up leg=…`; the stand-in's log shows the other listener's connection closed within 1 s of the winner's `hello`.
@@ -166,13 +169,13 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
   - CLI: `./scripts/verify-auto.sh` exits 0.
   **Alignment questions:**
   - none
-  - [ ] P4.1 `LinkHub`: two legs started together (tailnet + cached Wi-Fi when granted), `LegRace`, the loser closed; `state: StateFlow<LinkState>`; a single writer thread for outgoing lines; the reader loop; `requests` from Phase 2  <!-- status: NOT-STARTED -->
-  - [ ] P4.2 Health: answer `ping` with `pong`, send `ping` every 10 s, a leg with no line for 25 s is down  <!-- status: NOT-STARTED -->
-  - [ ] P4.3 Lifecycle: start when the UI is in front and pins exist; reconnect with `Backoff` while in front; idle stop shared with HID (the same `IdleStopPolicy` limit and the `idleStopSec` debug override); `ConnectivityManager.registerDefaultNetworkCallback` (a change resets the backoff and reconnects; while `Up`, an immediate `ping` with a 5 s deadline); no state replayed on activity recreate (the WP1 `LinkProbeActivity` lesson)  <!-- status: NOT-STARTED -->
-  - [ ] P4.4 Refusals: `CertificateException` from the pin, or the server's certificate alert on the first read → `Refused(pair_again)`; `hello.protocol` mismatch → `Refused(protocol)`; neither retries (D-d)  <!-- status: NOT-STARTED -->
-  - [ ] P4.5 The snapshot: the latest `workspaces`/`status`/`focus` held as a `ClaudeskView` flow for WP6 (counts logged only), cleared on every disconnect; `hello.lan` → `LinkStore` (D-a)  <!-- status: NOT-STARTED -->
-  - [ ] P4.6 Debug `linkRequest` (D-h) and `linkOff` (stops the link like `hidDisconnect`)  <!-- status: NOT-STARTED -->
-  - [ ] P4.7 Driver modes `wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|all`  <!-- status: NOT-STARTED -->
+  - [x] P4.1 `LinkHub`: two legs started together (tailnet + cached Wi-Fi when granted), `LegRace`, the loser closed; `state: StateFlow<LinkState>`; a single writer thread for outgoing lines; the reader loop; `requests` from Phase 2  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [x] P4.2 Health: answer `ping` with `pong`, send `ping` every 10 s, a leg with no line for 25 s is down  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [x] P4.3 Lifecycle: start when the UI is in front and pins exist; reconnect with `Backoff` while in front; idle stop shared with HID (the same `IdleStopPolicy` limit and the `idleStopSec` debug override); `ConnectivityManager.registerDefaultNetworkCallback` (a change resets the backoff and reconnects; while `Up`, an immediate `ping` with a 5 s deadline); no state replayed on activity recreate (the WP1 `LinkProbeActivity` lesson)  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [x] P4.4 Refusals: `CertificateException` from the pin, or the server's certificate alert on the first read → `Refused(pair_again)`; `hello.protocol` mismatch → `Refused(protocol)`; neither retries (D-d)  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [x] P4.5 The snapshot: the latest `workspaces`/`status`/`focus` held as a `ClaudeskView` flow for WP6 (counts logged only), cleared on every disconnect; `hello.lan` → `LinkStore` (D-a)  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [x] P4.6 Debug `linkRequest` (D-h) and `linkOff` (stops the link like `hidDisconnect`)  <!-- status: done (build; device-verified by P4.7's run) -->
+  - [ ] P4.7 Driver modes `wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|all`  <!-- status: in-progress — modes written (+ tailnet, all); self-test 23/23; the device run waits for the phone to be unlocked -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
@@ -199,8 +202,8 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 4 > P4.1
-- **Active scope:** P4.1 (LinkHub: both legs + LegRace), after the Phase 4 relevance check
+- **Path:** Feature > Phase 4 > P4.7 (device run)
+- **Active scope:** P4.7 device run (`drive-link.sh all`) — BLOCKED: the phone is locked
 - **Blocked:** none
 - **Unvisited:** Phase 5
 - **Open discoveries:** SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (decided A; strip words + arch in Phase 5; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
@@ -210,3 +213,6 @@ Problem statement unchanged (2026-12-19, F9 from Phase 2 verify-auto) — an API
 [SURFACED-2026-12-19] Phase 3 > P3.7 — the link key's `setUnlockedDeviceRequired(true)` (Claudesk's M21 ask; arch → Pairing) made the TLS handshake fail (keystore2 LOCKED, "Required super decryption key is not in memory") while `dumpsys trust` said `deviceLocked=0`, twice, after the operator's ordinary unlocks; after a lock + PIN unlock the link came up (143 ms). The app read it as a network failure (`SSLHandshakeException`) and would retry forever. Needs an arch decision (keep the flag + a visible "unlock with your PIN" state, drop it, or keep it only if the operator's usual unlock qualifies). Logged as SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Session Handoff — 2026-12-19 12:56
+Handed off. See `workflow-system/state/.session.md` to restore.

@@ -72,6 +72,9 @@ class LegRace(
     var winner: Leg? = null
         private set
 
+    /** Every leg has reported (hello or failure): nothing more will come from this attempt. */
+    val settled: Boolean get() = running.isEmpty()
+
     fun onHello(leg: Leg): Event {
         check(leg in running) { "hello on a leg that isn't running: $leg" }
         running -= leg

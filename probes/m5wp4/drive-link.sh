@@ -4,6 +4,22 @@
 #   bash probes/m5wp4/drive-link.sh export <out>    # the link key + its certificate export (no network)
 #   bash probes/m5wp4/drive-link.sh tailnet <out>   # stand-in on the Mac's tailnet address; the phone, seeded with its
 #                                                   # pins, connects on the tailnet leg: up, hello, workspaces, focus
+#   Phase 4 modes (each starts its own stand-in on a new port, seeds the phone, asserts, stops it):
+#     wifi        stand-in on the Mac's Wi-Fi address only; the tailnet pin points at a dead port → up on the Wi-Fi leg
+#     both        one stand-in on both addresses (one key) → exactly one leg comes up, the other is closed
+#     lan-learn   seeded without lan=, the hello carries one → after a reconnect both legs are tried
+#     drop        --fault drop-after=1 → reconnects, backoff 1000, 2000, 4000 ms
+#     silent      --fault no-pong → dropped as silent 25 ± 3 s after the last line, then a retry
+#     pong        the stand-in pings every 1 s and drops a silent phone after 4 s → still up after 13 s
+#     version     --fault version=2 → refused (protocol), no new attempt for VERSION_WAIT (60) s
+#     pair-again  a rotated Claudesk key, then a Claudesk that no longer pins the phone → refused (pair_again) both
+#     request     debug linkRequest: 65 keys refused locally, a malformed picker → bad_request, activate → ok;
+#                 with the link down → refused (not the stand-in)
+#     idle        --ei idleStopSec 20, the launcher in front (HOME intent) → idle stop, back in front → up again
+#     restart     the day fixture's Claudesk restart → the phone reconnects and gets a fresh snapshot
+#     all         every mode above in order (~5 min)
+#   The Wi-Fi modes need the phone and the Mac on one Wi-Fi network; they grant ACCESS_LOCAL_NETWORK to the debug app
+#   for the run and revoke it at exit if it wasn't granted before.
 #     env: PORT (default: random 20000-39999; never 47823/47824, Claudesk's own), UP_WAIT=25 (s), FIXTURE
 #          (default probes/m5wp3/fixtures/static.json), APK (default the debug APK), KEEP_LINK=1 leaves the link up,
 #          STAMP (the install stamp's path; the self-test points it at a temp file)
@@ -38,8 +54,8 @@ UP_WAIT="${UP_WAIT:-25}"
 FIXTURE="${FIXTURE:-$root/probes/m5wp3/fixtures/static.json}"
 
 mode="${1:-}"; out="${2:-}"
-case "$mode" in export | tailnet) ;; *) mode="" ;; esac
-[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet <out>" >&2; exit 2; }
+case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | all) ;; *) mode="" ;; esac
+[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
 mkdir -p "$out"
@@ -137,47 +153,279 @@ if [[ "$mode" == export ]]; then
   exit $((fails > 0))
 fi
 
-# --- tailnet ---
+# --- the network modes ---
 tsbin=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 addrs="$({ [[ -x "$tsbin" ]] && "$tsbin" ip -4; } 2>/dev/null || tailscale ip -4 2>/dev/null || true)"
 addr="$(sed -n 1p <<<"$addrs")"
 [[ -n "$addr" ]] || { echo "ABORT: no tailnet address on the Mac (is Tailscale up?)" >&2; exit 2; }
+lan=""
+need_lan() {
+  local wifi_if
+  wifi_if="${MAC_IF:-$(networksetup -listallhardwareports 2>/dev/null | awk '/Hardware Port: Wi-Fi/ { getline; print $2; exit }')}"
+  lan="$(ipconfig getifaddr "${wifi_if:-en1}" 2>/dev/null || true)"
+  [[ -n "$lan" ]] || { echo "ABORT: no Wi-Fi address on the Mac (the Wi-Fi leg needs the phone and the Mac on one network)" >&2; exit 2; }
+}
 
+perm=android.permission.ACCESS_LOCAL_NETWORK
+grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | sed -n 1p)"
+pids=()
 spid=""
 cleanup() {
-  [[ -n "$spid" ]] && kill "$spid" 2>/dev/null
+  for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
+  ash "am start -f 0x10008000 -n $act --ei idleStopSec 0" >/dev/null 2>&1
   [[ -z "${KEEP_LINK:-}" ]] && app_am --ez hidDisconnect true --ez linkOff true
   return 0
 }
 trap cleanup EXIT
+grant() { ash pm grant "$pkg" "$perm" >/dev/null 2>&1; }
 
-python3 -I "$root/probes/m5wp3/fake-claudesk.py" --bind "$addr" --port "$PORT" --dir "$out/stand-in" \
-  --pins "$out/pins" --fixture "$FIXTURE" --ready-file "$out/ready" >"$out/stand-in.log" 2>&1 &
-spid=$!
-for _ in $(seq 1 100); do [[ -f "$out/ready" ]] && break; kill -0 "$spid" 2>/dev/null || break; sleep 0.05; done
-[[ -f "$out/ready" ]] || { echo "ABORT: the stand-in never became ready (see $out/stand-in.log)" >&2; exit 2; }
-fp="$(cat "$out/stand-in/server.sha256")"
-uri="claudesk-companion://pair?v=1&ts=$addr:$PORT&fp=$fp"
-
-m1="$(mark)"
+# standin <name> <args…>: one stand-in with run dir $out/<name> and the phone's pin; sets fp and spid. Every mode
+# uses a new port (PORT, PORT+2, …), so a listener still closing from one mode never answers for the next.
+standin() {
+  local name="$1"; shift
+  local ready="${out:?}/${name:?}.ready"
+  [[ -f "$ready" ]] && rm -f "$ready"
+  python3 -I "$root/probes/m5wp3/fake-claudesk.py" --port "$port" --dir "$out/$name" \
+    --pins "${PINS:-$out/pins}" --fixture "${SFIX:-$FIXTURE}" --ready-file "$ready" "$@" >>"$out/$name.log" 2>&1 &
+  local pid=$!
+  pids+=("$pid")
+  for _ in $(seq 1 100); do [[ -f "$ready" ]] && break; kill -0 "$pid" 2>/dev/null || break; sleep 0.05; done
+  [[ -f "$ready" ]] || { echo "ABORT: the stand-in '$name' never became ready (see $out/$name.log)" >&2; exit 2; }
+  fp="$(cat "$out/$name/server.sha256")"
+  spid=$pid
+}
+stop_standin() { kill "$spid" 2>/dev/null; wait "$spid" 2>/dev/null; return 0; }
 # The URI goes inside single quotes: the device shell re-parses `adb shell` arguments, and '&' would split it.
-ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --es linkSeed '$uri'" >/dev/null 2>&1
-up="$(wait_link "$m1" 'link: state=up leg=' "$UP_WAIT")" || up=""
-sleep 1
-since "$m1" >"$out/logcat.txt"
-grep -E 'link: state=up leg=tailnet ms=[0-9]+' >/dev/null <<<"$up"
-check "the link comes up on the tailnet leg (${up#*link: })" $?
-grep -F 'link: seeded lan=no' "$out/logcat.txt" >/dev/null
-check "the seed was taken (no lan= in it)" $?
-grep -E 'link: hello protocol=1 identity=dev lan=no' "$out/logcat.txt" >/dev/null
-check "hello: protocol 1, identity dev, no lan" $?
-grep -E 'link: workspaces n=3' "$out/logcat.txt" >/dev/null
-check "workspaces: the fixture's 3" $?
-grep -E 'link: focus panel=terminal active=true ws=true' "$out/logcat.txt" >/dev/null
-check "focus: terminal, Claudesk in front, a center-stage workspace" $?
-grep -F 'conn open authenticated' "$out/stand-in.log" >/dev/null
-check "the stand-in saw an authenticated connection" $?
+seed() { ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --es linkSeed '$1'" >/dev/null 2>&1; }
+uri() { # <ts host:port> [<lan host:port>] (fp from the last standin)
+  local u="claudesk-companion://pair?v=1&ts=$1"
+  [[ -n "${2:-}" ]] && u="$u&lan=$2"
+  echo "$u&fp=$fp"
+}
+next_port() { port=$((port + 2)); }
+# Lines since mark $1 matching $2, one per line, timestamps kept.
+lines() { since "$1" | grep -E "$2" || true; }
+secs() { # "12-19 10:00:01.250 …" → seconds since midnight
+  awk '{ split($2, t, ":"); printf "%.3f\n", t[1] * 3600 + t[2] * 60 + t[3] }' <<<"$1"
+}
+
+port="$PORT"
+
+mode_tailnet() {
+  standin tailnet --bind "$addr"
+  local m up; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  up="$(wait_link "$m" 'link: state=up leg=' "$UP_WAIT")" || up=""
+  sleep 1
+  since "$m" >"$out/tailnet.logcat"
+  grep -E 'link: state=up leg=tailnet ms=[0-9]+' >/dev/null <<<"$up"
+  check "tailnet: the link comes up on the tailnet leg (${up#*link: })" $?
+  grep -F 'link: seeded lan=no' "$out/tailnet.logcat" >/dev/null; check "tailnet: the seed was taken (no lan= in it)" $?
+  grep -E 'link: hello protocol=1 identity=dev lan=no' "$out/tailnet.logcat" >/dev/null; check "tailnet: hello protocol 1, identity dev, no lan" $?
+  grep -E 'link: workspaces n=3' "$out/tailnet.logcat" >/dev/null; check "tailnet: workspaces, the fixture's 3" $?
+  grep -E 'link: focus panel=terminal active=true ws=true' "$out/tailnet.logcat" >/dev/null; check "tailnet: focus terminal, Claudesk in front" $?
+  grep -F 'conn open authenticated' "$out/tailnet.log" >/dev/null; check "tailnet: the stand-in saw an authenticated connection" $?
+  stop_standin; next_port
+}
+
+mode_wifi() {
+  need_lan; grant
+  standin wifi --bind "$lan"
+  local m up; m="$(mark)"
+  # The tailnet address with a port nobody listens on: only the Wi-Fi leg can win.
+  seed "$(uri "$addr:$((port + 1))" "$lan:$port")"
+  up="$(wait_link "$m" 'link: state=up leg=' "$UP_WAIT")" || up=""
+  since "$m" >"$out/wifi.logcat"
+  grep -E 'link: state=up leg=wifi' >/dev/null <<<"$up"; check "wifi: the link comes up on the Wi-Fi leg (${up#*link: })" $?
+  grep -F 'link: legs tried=2' "$out/wifi.logcat" >/dev/null; check "wifi: both legs were tried" $?
+  stop_standin; next_port
+}
+
+mode_both() {
+  need_lan; grant
+  standin both --bind "$addr" --bind "$lan" --lan "$lan:$port"
+  local m ups opens closes; m="$(mark)"
+  seed "$(uri "$addr:$port" "$lan:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  sleep 3
+  since "$m" >"$out/both.logcat"
+  ups="$(grep -cE 'link: state=up leg=' "$out/both.logcat" || true)"
+  opens="$(grep -cE 'conn open authenticated listener=[12]' "$out/both.log" || true)"
+  closes="$(grep -cE 'conn closed reason=.* listener=[12]' "$out/both.log" || true)"
+  [[ "$ups" == 1 ]]; check "both: exactly one leg comes up ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
+  grep -F 'link: legs tried=2' "$out/both.logcat" >/dev/null; check "both: both legs were tried" $?
+  [[ "$opens" == 2 && "$closes" -ge 1 ]] || grep -F 'link: leg failed' "$out/both.logcat" >/dev/null
+  check "both: the losing leg was closed at once (stand-in: $opens authenticated, $closes closed; or it failed first)" $?
+  stop_standin; next_port
+}
+
+mode_lan_learn() {
+  need_lan; grant
+  standin lanlearn --bind "$addr" --bind "$lan" --lan "$lan:$port"
+  local m m2; m="$(mark)"
+  seed "$(uri "$addr:$port")" # no lan: the hello must teach it
+  wait_link "$m" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null
+  m2="$(mark)"
+  app_am --ez hidDisconnect true --ez linkReconnect true
+  wait_link "$m2" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  since "$m" >"$out/lanlearn.logcat"
+  grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
+  lines "$m" 'link: legs tried=' >"$out/lanlearn.tried"
+  [[ "$(sed -n 1p "$out/lanlearn.tried")" == *"legs tried=1"* && "$(tail -1 "$out/lanlearn.tried")" == *"legs tried=2"* ]]
+  check "lan-learn: tried 1 leg before, 2 legs after the reconnect" $?
+  stop_standin; next_port
+}
+
+mode_drop() {
+  standin drop --bind "$addr" --fault drop-after=1 --ping-interval 1
+  local m b; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  sleep "${DROP_WAIT:-14}"
+  since "$m" >"$out/drop.logcat"
+  b="$(grep -oE 'retry backoff_ms=[0-9]+' "$out/drop.logcat" | sed 's/.*=//' | sed -n 1,3p | tr '\n' ' ')"
+  grep -E 'link: drop leg=tailnet reason=eof' "$out/drop.logcat" >/dev/null; check "drop: the drop is seen (reason=eof)" $?
+  [[ "$b" == "1000 2000 4000 " ]]; check "drop: backoff 1000, 2000, 4000 ms across repeated short drops ($b)" $?
+  [[ "$(grep -cE 'link: state=up leg=tailnet' "$out/drop.logcat")" -ge 3 ]]; check "drop: it reconnects after each drop" $?
+  stop_standin; next_port
+}
+
+mode_silent() {
+  standin silent --bind "$addr" --fault no-pong
+  local m last drop d; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: drop leg=tailnet' 40 >/dev/null
+  since "$m" >"$out/silent.logcat"
+  last="$(grep -E 'link: focus ' "$out/silent.logcat" | tail -1)"
+  drop="$(grep -E 'link: silent for 25s' "$out/silent.logcat" | sed -n 1p)"
+  d="$(awk -v a="$(secs "$last")" -v b="$(secs "$drop")" 'BEGIN { printf "%.1f", b - a }')"
+  [[ -n "$drop" ]] && awk -v d="$d" 'BEGIN { exit !(d >= 22 && d <= 28) }'
+  check "silent: dropped as silent ${d}s after the last line (25 ± 3)" $?
+  grep -E 'retry backoff_ms=' "$out/silent.logcat" >/dev/null; check "silent: a retry follows" $?
+  stop_standin; next_port
+}
+
+mode_pong() {
+  # The stand-in pings every second and drops a phone silent for 4 s: only the phone's pongs keep it up.
+  standin pong --bind "$addr" --ping-interval 1 --ping-timeout 4
+  local m; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  sleep 13
+  since "$m" >"$out/pong.logcat"
+  if grep -F 'reason=silent' "$out/pong.log" >/dev/null; then false; else true; fi
+  check "pong: the phone answers the stand-in's pings (not dropped as silent in 13 s)" $?
+  grep -F '"type": "ping"' "$out/pong/requests.jsonl" >/dev/null 2>&1; check "pong: the phone's own ping (every 10 s) reached the stand-in" $?
+  if grep -F 'link: drop' "$out/pong.logcat" >/dev/null; then false; else true; fi; check "pong: no drop on the phone" $?
+  stop_standin; next_port
+}
+
+mode_version() {
+  standin version --bind "$addr" --fault version=2
+  local m; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=refused' "$UP_WAIT" >/dev/null
+  sleep "${VERSION_WAIT:-60}"
+  since "$m" >"$out/version.logcat"
+  grep -F 'link: state=refused reason=protocol' "$out/version.logcat" >/dev/null; check "version: refused (protocol)" $?
+  [[ "$(grep -c 'conn open authenticated' "$out/version.log")" == 1 ]]
+  check "version: no further connect attempts in ${VERSION_WAIT:-60} s" $?
+  stop_standin; next_port
+}
+
+mode_pair_again() {
+  standin pairagain --bind "$addr"
+  local old="$fp" m
+  stop_standin
+  standin pairagain --bind "$addr" --fault rotate-key # the same run dir, a new server key
+  fp="$old"
+  m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=refused' "$UP_WAIT" >/dev/null
+  since "$m" >"$out/pairagain.logcat"
+  grep -F 'link: state=refused reason=pair_again' "$out/pairagain.logcat" >/dev/null; check "pair-again: a rotated Claudesk key → refused (pair_again)" $?
+  grep -F 'why=server_not_pinned' "$out/pairagain.logcat" >/dev/null; check "pair-again: classified as the server's pin" $?
+  stop_standin; next_port
+  mkdir -p "$out/nopins"
+  PINS="$out/nopins" standin unpinned --bind "$addr"
+  m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=refused' "$UP_WAIT" >/dev/null
+  since "$m" >"$out/unpinned.logcat"
+  grep -F 'link: state=refused reason=pair_again' "$out/unpinned.logcat" >/dev/null; check "pair-again: Claudesk no longer pins the phone → refused (pair_again)" $?
+  stop_standin; next_port
+}
+
+mode_request() {
+  standin request --bind "$addr"
+  local m m2; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  app_am --ez hidDisconnect true --es linkRequest keys-over-limit
+  wait_link "$m" 'debug request kind=keys-over-limit' 10 >/dev/null
+  app_am --ez hidDisconnect true --es linkRequest picker-bad
+  wait_link "$m" 'link: result unmatched' 10 >/dev/null
+  app_am --ez hidDisconnect true --es linkRequest activate
+  wait_link "$m" 'debug request kind=activate' 10 >/dev/null
+  since "$m" >"$out/request.logcat"
+  grep -F 'debug request kind=keys-over-limit outcome=refused_locally reason=too_large' "$out/request.logcat" >/dev/null
+  check "request: 65 keys refused locally (too_large)" $?
+  if grep -F '"type": "keys"' "$out/request/requests.jsonl" >/dev/null 2>&1; then false; else true; fi
+  check "request: nothing keys-shaped reached the stand-in" $?
+  grep -F 'link: result unmatched ok=false code=bad_request' "$out/request.logcat" >/dev/null; check "request: a malformed picker → bad_request" $?
+  grep -F 'debug request kind=activate outcome=ok' "$out/request.logcat" >/dev/null && grep -F '"type": "activate"' "$out/request/requests.jsonl" >/dev/null
+  check "request: activate → ok, logged by the stand-in" $?
+  stop_standin
+  m2="$(mark)"
+  wait_link "$m2" 'link: (drop|state=connecting)' 10 >/dev/null
+  app_am --ez hidDisconnect true --es linkRequest activate
+  wait_link "$m2" 'link: request refused \(not the stand-in\)' 10 >/dev/null
+  check "request: with the link down the debug request is refused (not the stand-in)" $?
+  next_port
+}
+
+mode_idle() {
+  standin idle --bind "$addr"
+  local m mh mb stopped back a b d; m="$(mark)"
+  ash "am start -f 0x10008000 -n $act --ez hidDisconnect true --ei idleStopSec 20" >/dev/null 2>&1
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  mh="$(mark)"
+  ash am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
+  wait_link "$mh" 'link: idle stop' 35 >/dev/null; stopped=$?
+  mb="$(mark)"
+  app_am --ez hidDisconnect true
+  wait_link "$mb" 'link: state=up leg=' "$UP_WAIT" >/dev/null; back=$?
+  since "$m" >"$out/idle.logcat"
+  a="$mh"; b="$(lines "$mh" 'link: idle stop' | sed -n 1p)"
+  d="$(awk -v a="$(secs "$a")" -v b="$(secs "$b")" 'BEGIN { printf "%.0f", b - a }')"
+  [[ $stopped == 0 ]]; check "idle: the link stops after the UI left (idle stop ~${d}s after the launcher came forward)" $?
+  grep -E 'conn closed reason=(eof|read_error)' "$out/idle.log" >/dev/null; check "idle: the stand-in saw the connection close" $?
+  [[ $back == 0 ]]; check "idle: back in front, the link comes up again" $?
+  stop_standin; next_port
+}
+
+mode_restart() {
+  SFIX="$root/probes/m5wp3/fixtures/day.json" standin restart --bind "$addr"
+  local m after; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  sleep 8
+  since "$m" >"$out/restart.logcat"
+  grep -F 'conn closed reason=claudesk_restart' "$out/restart.log" >/dev/null; check "restart: the stand-in restarted (connections dropped)" $?
+  [[ "$(grep -cE 'link: state=up leg=tailnet' "$out/restart.logcat")" -ge 2 ]]; check "restart: the phone reconnected" $?
+  after="$(awk '/link: drop/ { seen = 1 } seen && /link: workspaces n=/ { print; exit }' "$out/restart.logcat")"
+  [[ -n "$after" ]]; check "restart: a fresh workspaces snapshot after the reconnect (${after##*link: })" $?
+  stop_standin; next_port
+}
+
+case "$mode" in
+  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart; do "mode_$f"; done ;;
+  *) "mode_${mode//-/_}" ;;
+esac
 since "$m0" >"$out/logcat-all.txt"
-link_hygiene "$out/logcat.txt" "$out/logcat-all.txt" "$out/stand-in.log" || { echo "hygiene failed" >&2; exit 6; }
+logs=("$out/logcat-all.txt")
+for f in "$out"/*.log; do [[ -f "$f" ]] && logs+=("$f"); done
+link_hygiene "${logs[@]}" || { echo "hygiene failed" >&2; exit 6; }
 echo "drive-link: $mode, $fails failed"
 exit $((fails > 0))

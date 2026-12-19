@@ -11,6 +11,7 @@ import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkKey
 import com.claudesk.companion.link.LinkStore
 import com.claudesk.companion.link.PairPayload
+import com.claudesk.companion.link.Request
 import com.claudesk.companion.ui.keyboard.EditorFlags
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -50,7 +51,14 @@ import java.io.File
  *                                    files/link/client.pem, for the stand-in's pins dir (adb exec-out run-as … cat).
  *   am start … --ez linkForget true  delete the pins and the link key (the link reads "not paired").
  *   am start … --ez linkOff true     stop the link (pins kept) and hold it off, also across the activity coming
- *                                    back; linkSeed (or linkForget) lets it connect again.
+ *                                    back; linkSeed, linkReconnect (or linkForget) let it connect again.
+ *   am start … --ez linkReconnect true  drop the connection and connect again with the stored pins (clears linkOff's
+ *                                    hold; e.g. to try both legs after a hello taught the phone a Wi-Fi address).
+ *   am start … --es linkRequest <kind>  send one request and log its result; **only to the WP3 stand-in** (refused
+ *                                    unless hello.claudesk_version ends in "-stand-in", so it can never act on a real
+ *                                    Claudesk). Kinds: activate | keys-over-limit (65 keys: refused locally, nothing
+ *                                    sent) | picker-bad (a raw `picker` with `action: []`: Claudesk answers
+ *                                    bad_request) | focus-ws1 (focus_workspace ws-1).
  */
 object CompanionDebugExtras {
     fun handle(
@@ -147,7 +155,9 @@ object CompanionDebugExtras {
         val export = intent.getBooleanExtra(LINK_EXPORT_CERT, false).also { intent.removeExtra(LINK_EXPORT_CERT) }
         val forget = intent.getBooleanExtra(LINK_FORGET, false).also { intent.removeExtra(LINK_FORGET) }
         val off = intent.getBooleanExtra(LINK_OFF, false).also { intent.removeExtra(LINK_OFF) }
-        if (seed == null && !export && !forget && !off) return
+        val reconnect = intent.getBooleanExtra(LINK_RECONNECT, false).also { intent.removeExtra(LINK_RECONNECT) }
+        val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
+        if (seed == null && !export && !forget && !off && !reconnect && req == null) return
         // Keystore and DataStore calls stay off the main thread.
         Thread({
             if (off) LinkHub.stop("debug_off", hold = true)
@@ -179,6 +189,11 @@ object CompanionDebugExtras {
                     is PairPayload.Parsed.Invalid -> Log.i(AppInfo.LOG_TAG, "link: seed refused reason=${p.reason.name}")
                 }
             }
+            if (reconnect) {
+                Log.i(AppInfo.LOG_TAG, "link: debug reconnect")
+                LinkHub.restart(app)
+            }
+            if (req != null) debugRequest(req)
         }, "link-debug").start()
     }
 
@@ -186,6 +201,35 @@ object CompanionDebugExtras {
     private const val LINK_EXPORT_CERT = "linkExportCert"
     private const val LINK_FORGET = "linkForget"
     private const val LINK_OFF = "linkOff"
+    private const val LINK_RECONNECT = "linkReconnect"
+    private const val LINK_REQUEST = "linkRequest"
+
+    /** One request to the stand-in only (see the header): a real Claudesk would act on it. */
+    private fun debugRequest(kind: String) {
+        val version = LinkHub.claudeskVersion
+        if (version == null || !version.endsWith("-stand-in")) {
+            Log.i(AppInfo.LOG_TAG, "link: request refused (not the stand-in)")
+            return
+        }
+        val done: (LinkHub.RequestResult) -> Unit = { Log.i(AppInfo.LOG_TAG, "link: debug request kind=$kind outcome=${outcome(it)}") }
+        when (kind) {
+            "activate" -> LinkHub.request(Request.Activate, done)
+            "keys-over-limit" -> LinkHub.request(Request.Keys("ws-1", List(65) { "up" }), done)
+            "focus-ws1" -> LinkHub.request(Request.FocusWorkspace("ws-1"), done)
+            "picker-bad" -> LinkHub.sendRawForDebug("""{"type":"picker","req_id":"dbg-1","action":[]}""")
+            else -> Log.i(AppInfo.LOG_TAG, "link: debug request refused (unknown kind)")
+        }
+    }
+
+    private fun outcome(r: LinkHub.RequestResult): String =
+        when (r) {
+            LinkHub.RequestResult.Ok -> "ok"
+            is LinkHub.RequestResult.Error -> "error code=${r.error.code.wire}"
+            is LinkHub.RequestResult.RefusedLocally -> "refused_locally reason=${r.reason}"
+            LinkHub.RequestResult.TimedOut -> "timed_out"
+            LinkHub.RequestResult.Dropped -> "dropped"
+            LinkHub.RequestResult.LinkOff -> "link_off"
+        }
 
     private const val TEXT_RUN_DEMO = "textRunDemo"
     private const val DICTATION_AUDIO = "dictationAudio"

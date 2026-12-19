@@ -73,7 +73,8 @@ no_launch() { if grep -E 'install|am start' "$d/calls" >/dev/null 2>&1; then ret
 # 1. usage
 run 2 "usage: no mode → exit 2"
 [[ ! -s "$d/calls" ]]; ok "usage: no adb call" $?
-run 2 "usage: unknown mode → exit 2" wifi "$d/o"
+run 2 "usage: unknown mode → exit 2" bogus "$d/o"
+[[ ! -s "$d/calls" ]]; ok "usage: unknown mode, no adb call" $?
 # 2. Claudesk's own ports
 for p in 47823 47824; do
   PORT=$p run 2 "PORT=$p refused → exit 2" tailnet "$d/o"
