@@ -246,12 +246,48 @@ Problem statement unchanged (2026-12-19, F9b from Phase 4 verify-self) — the l
 ## Ship
 - 2026-12-19: shipped on `main` (no remote configured, so no push), phase commits 5b9f260, 9ab054a, db578ef, aa4394e, 548a533. Cleanup: no TODO/FIXME, no added debug logging. Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto.sh` OK with 904 unit tests, `test-check-probes.sh` 98/98); the gate re-run at ship → OK. The debug app's link was stopped (`linkOff`) after the verify-human setup.
 
+## Code-Quality Review
+
+Reviewer: fresh `code-quality-reviewer` subagent, 2026-12-19, range 9b81f52^..346a578. **0 CRITICAL, 3 MAJOR, 8 MINOR**, all auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp4-link-core — 2026-12-19` (pointer in `backlog.md`).
+
+### Strengths
+- The link's decision logic is in small pure, unit-tested classes (`LegRace`, `Backoff`/`BackoffReset`, `Requests`/`KeyHold`, `ClaudeskView`, `LineReader`, `LanCache`, `PairPayload`, `linkView`) with shared `.jsonl` fixtures; `LinkHub` only puts them together.
+- `LinkHub`'s threading: one control thread owns all state; leg/reader threads post back; `raceGen` and `live !== l` make late callbacks harmless without locks.
+- Log hygiene enforced structurally (`toString` overrides, `why` = class names only, every driver log through `link_hygiene`).
+- The drivers follow CLAUDE.md's shell rules; the vacuous `idle` check was rebuilt and exposed a real Android 17 rule.
+- Contract changes landed together (manifest, guard allow-list + self-test, CLAUDE.md, probe build type removal).
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [LinkHub.kt:65-66, 247-287] Control-executor exceptions vanish; leg threads have no catch-all → a throw stalls the link at "connecting…" with no log. (SURFACE-2026-12-19-QUALITY-LINK-HUB-SWALLOWED-EXCEPTIONS)
+- [LinkConnection.kt:140-147] Any first-read `SSLException` → `PinMismatch` → sticky "pair again", even for a reset; `classify()`'s `handshook` branch is unreachable from `open()`. (…-LINK-FIRST-READ-SSL-AS-PIN-MISMATCH)
+- [MainActivity.kt:50-54, 68] The local-network Allow has no settings fallback after a denial, unlike the HID Allow beside it. (…-LOCAL-NETWORK-ALLOW-NO-SETTINGS-FALLBACK)
+
+**MINOR**
+- [LinkHub.kt:536-539] A send failure drops every request's expiry but settles only one callback. (…-LINK-SEND-FAIL-DROPS-ALL-EXPIRY)
+- [LinkHub.kt:62] Stale "tests swap it" comment. (…-LINK-HUB-STALE-LOG-COMMENT)
+- [LinkHub.kt:559-562, 593] `claudeskVersion` declared mid-requests, set in `setState`. (…-LINK-CLAUDESK-VERSION-PLACEMENT)
+- [Requests.kt:110-113] `KeyHold.reset()` is test-only. (…-KEYHOLD-RESET-DEAD)
+- [LinkProtocol.kt:112-119; ClaudeskView.kt:22-28] Formatter-wrapped conditions. (…-LINK-FORMATTER-WRAPPED-CONDITIONS)
+- [CompanionDebugExtras.kt:176-211] The `link-debug` thread has no catch. (…-LINK-DEBUG-THREAD-NO-CATCH)
+- [drive-link.sh:272-273] `both`'s loser-closed check passes whenever either leg failed. (…-DRIVE-LINK-BOTH-LOSER-CHECK-LOOSE)
+- [CLAUDE.md:178 vs probes/m5wp1/drive-link.sh:4-8] Two recovery recipes for the removed probe build. (…-PROBE-BUILD-RECOVERY-DOC-DRIFT)
+
+### Assessment
+A well-built link core that leaves the codebase better: pure, named, tested policies and a single-owner control thread. The debt is failure handling, not structure: swallowed executor exceptions and catch-less threads turn an unexpected throw into a log-less stall, and the first-read `SSLException` classification can turn a transient glitch into a sticky "pair again". Both are small local fixes worth doing before WP6 hangs UI feedback on request callbacks; `LinkHub`'s transitions are covered only on the device, which is why the swallowed paths never surfaced.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before `feature-finalize` archives this file.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality (ship baseline 548a533; feature range 9b81f52..548a533)
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 3 MAJOR + 8 MINOR auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality, finalize
-- **Open discoveries:** SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND (decided A: keep as built; revisit at M7); SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (strip words + arch done; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
+- **Unvisited:** finalize
+- **Open discoveries:** SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND (decided A: keep as built; revisit at M7); SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED (strip words + arch done; counts at WP10); SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE; Code-quality findings — m5-wp4-link-core (11)
 
 ## Discoveries
 [SURFACED-2026-12-19] Phase 3 > verify-self — `test-fake-claudesk.sh` failed once inside `test-check-probes.sh` (475 s) and passed 6/6 alone and 2× concurrent; the suite now keeps its output and prints its FAIL lines, so the next failure names the case. SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE.

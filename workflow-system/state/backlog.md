@@ -368,3 +368,12 @@
 - **Priority:** low
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
 - **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
+
+## Code-quality findings — m5-wp4-link-core (2026-12-19)
+- **Pointer:** 11 open findings from the M5 WP4 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp4-link-core — 2026-12-19`.
+  - 3 MAJOR: `LinkHub`'s control executor swallows exceptions and leg threads have no catch-all (a throw stalls the link at "connecting…" with no log); a first-read `SSLException` is always `PinMismatch` → sticky "pair again" even for a reset; the local-network Allow has no settings fallback after a denial.
+  - 8 MINOR: send failure drops every request's expiry; stale "tests swap it" comment; `claudeskVersion` placement; dead `KeyHold.reset()`; formatter-wrapped conditions; the debug `link-debug` thread has no catch; `drive-link.sh both`'s loser check is loose; two probe-build recovery recipes.
+- **Priority:** medium (the MAJORs), low (the rest)
+- **Status:** pending
+- **Pickup shape:** one `LinkHub`/`LinkConnection` robustness pass (control-task catch-all + leg `runCatching` + alert-only `PinMismatch`, with JVM tests using fakes), plus the Allow → settings fallback; **before WP5 leans on `pair_again` and WP6 on request callbacks**, best folded into WP5's plan as its first phase, as WP4 did with WP3's findings.
+
