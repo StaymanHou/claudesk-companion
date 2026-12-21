@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -273,12 +273,17 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
     — full run: `./scripts/verify-auto.sh` → OK (all unit tests, ktlint, lint, assemble, manifest guard, input-safety); `bash probes/test-check-probes.sh` (568 s, background) → 101 passed, 1 failed: the new m5wp6 self-test exited 126 (not executable; triaged above) → `chmod +x` both new m5wp6 scripts → the item re-run as the suite invokes it → exit 0
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship (all four phases verified and codified)
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality against the ship commit
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** none open in the tree (backlog: LINK-DRIVERS-DONT-RESTORE-PAIRING, QUALITY-STANDIN-PAIR-REPLACE-FLAKY; WBS 10.0 carries the away-from-home check)
 - **Device state:** the debug app is paired with Claudesk (dev), up on Wi-Fi; ACCESS_LOCAL_NETWORK granted
+
+## Ship
+- 2026-12-21, on `main` (no remote; this repo ships by commit). Phases: 66a7b29 (P1), 288c4f1 (P2), ada71da (P3), bc1d091 (P4).
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`: gate OK; guard suite 101 passed + the +x fix re-run OK). Only WIP/ship notes changed since.
+- Fast checks at ship: `./scripts/verify-auto.sh` → OK; `bash probes/check-probes.sh --complete wp5-p2` → OK. Cleanup: no TODO/FIXME in the changed app/probes/scripts; run dirs are gitignored; scratch files live outside the repo.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
