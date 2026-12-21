@@ -1,0 +1,88 @@
+package com.claudesk.companion.ui
+
+import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.PairingFlow
+import com.claudesk.companion.link.PairingState
+import com.claudesk.companion.link.QrScan
+import com.claudesk.companion.link.RefuseReason
+import com.claudesk.companion.link.ScanState
+
+/** The Claudesk panel's buttons (WP5 Phase 3, D-a). */
+enum class PanelAction(
+    val label: String,
+) {
+    Pair("Pair with Claudesk"),
+    PairAgain("Pair again"),
+    Cancel("Cancel"),
+    Unpair("Unpair"),
+}
+
+data class ClaudeskPanelView(
+    /** Where the pairing stands: never an address, a name or a fingerprint. */
+    val status: String,
+    /** The pairing's or the scanner's step, or how it ended; null when there's nothing to say. */
+    val step: String?,
+    val actions: List<PanelAction>,
+    /** How to start a pairing on the Mac (shown while not paired). */
+    val hint: String?,
+)
+
+/**
+ * What the Claudesk panel shows (pure; `ClaudeskPanelModelTest`). [identity] is the live `hello.identity` (` (dev
+ * build)` when `dev`). Pairing in progress offers only Cancel; paired offers Pair again and Unpair (each confirms first
+ * in the panel, D-f/D-g); not paired offers Pair.
+ */
+fun claudeskPanelView(
+    link: LinkState,
+    pairing: PairingState,
+    identity: String?,
+    scan: ScanState,
+): ClaudeskPanelView {
+    val busy = pairing is PairingState.Connecting || pairing == PairingState.AwaitingConfirm
+    val paired = link != LinkState.NotPaired
+    val status =
+        when {
+            !paired -> PANEL_NOT_PAIRED
+            link == LinkState.Refused(RefuseReason.PairAgain) -> PANEL_PAIR_AGAIN
+            else -> PANEL_PAIRED + if (identity == DEV_IDENTITY) DEV_SUFFIX else ""
+        }
+    val step =
+        when {
+            scan == ScanState.Preparing -> QrScan.PREPARING
+            scan is ScanState.Failed -> QrScan.FAILED
+            else ->
+                when (pairing) {
+                    PairingState.Idle -> null
+                    is PairingState.Connecting -> STEP_CONNECTING
+                    PairingState.AwaitingConfirm -> STEP_CONFIRM
+                    PairingState.Ended.Paired -> STEP_PAIRED
+                    PairingState.Ended.Cancelled -> STEP_CANCELLED
+                    is PairingState.Ended.Failed -> PairingFlow.message(pairing.failure)
+                }
+        }
+    val actions =
+        when {
+            busy -> listOf(PanelAction.Cancel)
+            !paired -> listOf(PanelAction.Pair)
+            else -> listOf(PanelAction.PairAgain, PanelAction.Unpair)
+        }
+    return ClaudeskPanelView(status, step, actions, if (!paired && !busy) PANEL_HINT else null)
+}
+
+const val PANEL_TITLE = "Claudesk"
+const val PANEL_NOT_PAIRED = "Not paired with Claudesk"
+const val PANEL_PAIRED = "Paired with Claudesk"
+const val PANEL_PAIR_AGAIN = "Claudesk no longer accepts this phone: pair again"
+const val PANEL_HINT = "On the Mac, open Pair Phone in Claudesk (⌘⇧M), then tap Pair with Claudesk and scan its code."
+const val STEP_CONNECTING = "Connecting to Claudesk…"
+const val STEP_CONFIRM = "Click Pair on the Mac to finish."
+const val STEP_PAIRED = "Paired."
+const val STEP_CANCELLED = "Pairing cancelled."
+const val UNPAIR_TITLE = "Unpair from Claudesk?"
+const val UNPAIR_BODY =
+    "Companion stops talking to Claudesk until you pair again with a new code from the Mac. " +
+        "Claudesk forgets this phone too."
+const val PAIR_AGAIN_TITLE = "Pair again?"
+const val PAIR_AGAIN_BODY =
+    "Scan a new code from Pair Phone in Claudesk. The current pairing is replaced once the Mac confirms; " +
+        "until then it stays as it is."

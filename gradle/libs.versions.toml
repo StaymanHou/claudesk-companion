@@ -10,8 +10,8 @@ junit = "5.14.5"
 datastore = "1.3.0"
 # M3 WP3: the launcher API (rememberAuthenticationLauncher, ComponentActivity), stable 2026-12-02 (research.md).
 biometric = "1.4.0"
-# M5 WP1: Google's code scanner (runs in Play services, no CAMERA). Latest 2026-12-18. Unused since the probe build
-# was removed (WP4 Phase 3); WP5 adds it as `implementation` for pairing.
+# M5 WP1: Google's code scanner (runs in Play services, no CAMERA). Latest 2026-12-18. An `implementation` since
+# WP5 Phase 3 (pairing).
 codeScanner = "16.1.0"
 # M5 WP4: the link protocol (newline-delimited JSON). 1.13.0 is built against Kotlin 2.4.10; its compiler plugin
 # is the Kotlin version (plugin id below). Resolved 2026-12-19.

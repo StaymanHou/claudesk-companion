@@ -1,0 +1,94 @@
+package com.claudesk.companion.ui
+
+import com.claudesk.companion.link.Leg
+import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.PairFailure
+import com.claudesk.companion.link.PairingFlow
+import com.claudesk.companion.link.PairingState
+import com.claudesk.companion.link.QrScan
+import com.claudesk.companion.link.RefuseReason
+import com.claudesk.companion.link.ScanState
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ClaudeskPanelModelTest {
+    private fun view(
+        link: LinkState = LinkState.Up(Leg.Tailnet),
+        pairing: PairingState = PairingState.Idle,
+        identity: String? = "prod",
+        scan: ScanState = ScanState.Idle,
+    ) = claudeskPanelView(link, pairing, identity, scan)
+
+    @Test
+    fun `not paired offers Pair and says how to start on the Mac`() {
+        val v = view(link = LinkState.NotPaired, identity = null)
+        assertEquals("Not paired with Claudesk", v.status)
+        assertEquals(listOf(PanelAction.Pair), v.actions)
+        assertTrue("⌘⇧M" in (v.hint ?: ""), v.hint)
+        assertNull(v.step)
+    }
+
+    @Test
+    fun `paired offers Pair again and Unpair, with the dev build named`() {
+        assertEquals("Paired with Claudesk", view().status)
+        assertEquals("Paired with Claudesk (dev build)", view(identity = "dev").status)
+        assertEquals(listOf(PanelAction.PairAgain, PanelAction.Unpair), view().actions)
+        assertNull(view().hint)
+        // Paired but the link is down: still paired (the pins are kept).
+        assertEquals("Paired with Claudesk", view(link = LinkState.Off, identity = null).status)
+    }
+
+    @Test
+    fun `a refused pin says pair again, with Pair again first`() {
+        val v = view(link = LinkState.Refused(RefuseReason.PairAgain), identity = null)
+        assertEquals("Claudesk no longer accepts this phone: pair again", v.status)
+        assertEquals(PanelAction.PairAgain, v.actions.first())
+    }
+
+    @Test
+    fun `while pairing only Cancel is offered, with the step in words`() {
+        for ((p, step) in listOf(
+            PairingState.Connecting(Leg.Tailnet) to "Connecting to Claudesk…",
+            PairingState.AwaitingConfirm to "Click Pair on the Mac to finish.",
+        )) {
+            val v = view(link = LinkState.Connecting, pairing = p)
+            assertEquals(listOf(PanelAction.Cancel), v.actions, "$p")
+            assertEquals(step, v.step)
+            assertNull(v.hint, "no hint while busy")
+        }
+    }
+
+    @Test
+    fun `an end shows its message and the actions come back`() {
+        val v = view(link = LinkState.NotPaired, pairing = PairingState.Ended.Failed(PairFailure.CodeRefused), identity = null)
+        assertEquals(PairingFlow.message(PairFailure.CodeRefused), v.step)
+        assertEquals(listOf(PanelAction.Pair), v.actions)
+        assertEquals("Paired.", view(pairing = PairingState.Ended.Paired).step)
+        assertEquals("Pairing cancelled.", view(link = LinkState.NotPaired, pairing = PairingState.Ended.Cancelled).step)
+    }
+
+    @Test
+    fun `the scanner's own state wins over the pairing's step`() {
+        assertEquals(QrScan.PREPARING, view(link = LinkState.NotPaired, scan = ScanState.Preparing).step)
+        assertEquals(QrScan.FAILED, view(link = LinkState.NotPaired, scan = ScanState.Failed("x")).step)
+    }
+
+    @Test
+    fun `no address, fingerprint or code in any panel string`() {
+        val all =
+            listOf(
+                PANEL_HINT,
+                PANEL_NOT_PAIRED,
+                PANEL_PAIRED,
+                PANEL_PAIR_AGAIN,
+                UNPAIR_TITLE,
+                UNPAIR_BODY,
+                PAIR_AGAIN_TITLE,
+                PAIR_AGAIN_BODY,
+            ) +
+                PairFailure.entries.map(PairingFlow::message)
+        for (s in all) assertTrue(!Regex("""\d+\.\d+\.\d+\.\d+|[0-9a-f]{16}""").containsMatchIn(s), s)
+    }
+}

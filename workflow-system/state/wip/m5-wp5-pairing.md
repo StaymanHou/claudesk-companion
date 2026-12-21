@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP5 — Pairing (QR scan, `PairingFlow`, Unpair) + the WP4 review pass
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP5 (tasks 5.1–5.4). Design: `arch.md` → "Milestone 5 design detail" → "Pairing (QR, operator 2026-12-18) and authentication", "Protocol v1", "Phone side" (`PairingFlow`). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §C–§D (read-only). Inputs: backlog "Code-quality findings — m5-wp4-link-core (2026-12-19)" (11 findings, bodies in `backlog-quality-findings.md`), SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT (from inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`).
 
@@ -14,6 +14,8 @@ drive_mode: autopilot
 The link core (WP4) connects only with pins a debug extra planted. WP5 makes pairing real: the operator opens Pair Phone in Claudesk (⌘⇧M on the Mac), scans its QR code with Google's code scanner from the app, Claudesk asks "Pair this phone?", the operator clicks Pair, and **the same TLS connection carries on as the link** (no reconnect). A pure `PairingFlow` names every way it can end (declined, a spent or wrong code, Claudesk not waiting for a phone, unreachable, a key that doesn't match the QR, cancelled), and a Claudesk panel on the strip offers Pair, Pair again and a confirmed Unpair (which tells Claudesk, then deletes the pins and the link key). Pairing leans on the link's error handling, so the WP4 review's MAJORs go first: a control-thread exception must never stall `LinkHub` with no log line, a transient TLS read error must not read as "pair again", and the Wi-Fi Allow needs a way out after a denial. Claudesk's dev-build note adds one protocol fix: `slot` is `null` from the 10th workspace, which today throws away the whole snapshot. Everything is verified against the WP3 stand-in (`fake-claudesk.py --pair`) with no Mac focus and no typing on the Mac; the real scan, the Confirm on the Mac and the first pairing against Claudesk's dev build (WBS 9.1b, handshake half) are the operator's.
 
 Problem statement unchanged (2026-12-21, F9b from Phase 1 verify-self) — the failure was the device driver's own ordering (new modes after `strip` deletes the key) and two older timing races in its checks; the app behaved as specified in every mode, so what WP5 must build is the same.
+
+Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the scanner adapter's Task reports "cancelled" right after opening (a defect in how the app drives Google's scanner), and a planned fake-scanner test is missing; pairing itself, the panel and the ceremony are what WP5 still needs.
 
 **3rd-party dependency check:** Google's code scanner was probed in WP1 (✅ `probes.md` §M5 WP1: no `CAMERA`, module already on this Pixel, `datatransport` telemetry accepted by the operator); the catalog entry `play-services-code-scanner` 16.1.0 exists and moves into `implementation`. Claudesk's pairing is specified (§D) and live in its dev build (inbox note 2026-12-19); the stand-in already pairs like §D. No unprobed dependency. `ModuleInstallClient` comes with Play services base (`play-services-base`, pulled in by the scanner); if a separate artifact is needed it's pinned in the catalog at Phase 3.
 
@@ -133,7 +135,13 @@ Problem statement unchanged (2026-12-21, F9b from Phase 1 verify-self) — the f
     — codified: `LinkPairingTest` (7, JVM) drives `LinkConnection.openPairing` against a real local TLS 1.3 server with throwaway fixture keys (`app/src/test/resources/link/tls/`, README says they secure nothing): confirmed → `pair` written at once with exactly type/req_id/code/phone_label, then `hello` and the next line on the SAME connection; declined → Claudesk's answer, no connection; close after `pair` → ClosedAfterPair; no result in time → NoResult; a server cert that isn't the QR's → KeyMismatch with nothing sent; nothing listening → NetworkBeforePair; the socket handed out first so a cancel closes it mid-wait → DroppedAfterPair. The TLS-alert case (Conscrypt's message) stays on the phone (`drive-pair.sh not-pairing`). Already pinned: `PairingFlowTest` (9), the engine's pairing/unpair (`LinkHubTest` +7), the driver (`test-drive-pair.sh` 16). Integration boundary (the debug `pairPayload`/`linkForget` extras → `LinkHub`): consuming-surface checks are `drive-pair.sh all` on the phone (27/0).
     — evidence: `./scripts/verify-auto.sh` → `verify-auto: OK`; all unit tests 939, 0 failures (LinkPairingTest 7/0); `test-drive-pair.sh` 16/0; `test-drive-allow.sh` 15/0; `check-probes.sh` OK
 
-- [ ] Phase 3: The scanner and the Claudesk panel (5.2, 5.3, the human half of 5.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [x] Phase 3: The scanner and the Claudesk panel (5.2, 5.3, the human half of 5.4)  <!-- status: done 2026-12-21 -->
+  **Relevance check (before Phase 3):**
+  - Requester still needs this: yes — without the scanner and the panel, pairing exists only as a debug extra
+  - Requirements unchanged: yes — the operator approved D-d's label at Phase 2; D-a (panel on the strip) is still to be seen in action here
+  - Solution still feasible: yes — `pairUri`/`cancelPairing`/`unpair` are in place and proven on the phone (drive-pair 27/0); the code scanner was probed in WP1
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, including the merged-manifest permission guard with `play-services-code-scanner` in `implementation`: **no `CAMERA`**, nothing outside the allow-list.
   - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.ui.*" --tests "com.claudesk.companion.link.*"'` exits 0 with a pure `ClaudeskPanelModel` test: not paired → Pair; pairing → the step's words + Cancel; paired → "Paired with Claudesk" (+ " (dev build)" for `identity=dev`) + Pair again + Unpair; refused `pair_again` → Pair again first; never an address, fingerprint or name in any string; and the `QrScanner` port's fake (scanned / cancelled / module downloading / failed) driving `PairingFlow`.
@@ -149,20 +157,51 @@ Problem statement unchanged (2026-12-21, F9b from Phase 1 verify-self) — the f
   - The real ceremony against the stand-in: the agent starts `fake-claudesk.py --pair --confirm stdin` and leaves `qr.png` in the run dir; you open it on the Mac yourself, tap Pair on the phone, scan, and the agent answers the Confirm. Do the scanner's first screen, the "waiting for the Mac" step and the end state read right?
   - **WBS 9.1b (handshake half), if Claudesk's dev build is running:** in "Claudesk (dev)", ⌘⇧M, scan, click Pair on the Mac. Does the phone say "Paired with Claudesk (dev build)" and the strip `Link: tailnet (dev build)`? (The agent records the phone's log; the "tiles match the filmstrip" half waits for WP6, and the result goes to Claudesk's inbox.)
   - D-e/D-f words in action: the Unpair and Pair again dialogs, and one failure message (e.g. scan the same QR twice → "That code was already used…"). Clear enough?
-  - [ ] P3.1 `QrScanner` port + `GmsQrScanner` (`GmsBarcodeScanning`, QR only, `ModuleInstallClient` check → "Getting the scanner ready…" while `installModules` runs); the code scanner moved to `implementation`; the scan result's length only in the log  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 `ClaudeskPanel` (bottom sheet from the strip's link line, the dry-run banner repeated) + `ClaudeskPanelModel` (pure); the link line's **Pair** while not paired; the Pair again and Unpair dialogs (D-f, D-g)  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 `drive-pair.sh panel` + its self-test cases; the safe-area check and screenshots  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 Docs: CLAUDE.md (WP5 line, the driver, the new debug extras, `ui/` + `link/` file lists), arch "Pairing" as-built (D-a…D-h), WBS WP5 ticked at finalize; after a CLAUDE.md/arch rewording run `bash probes/test-check-probes.sh` (background, ~7 min)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `QrScanner` port + `GmsQrScanner` (`GmsBarcodeScanning`, QR only, `ModuleInstallClient` check → "Getting the scanner ready…" while `installModules` runs); the code scanner moved to `implementation`; the scan result's length only in the log  <!-- status: done 2026-12-21 -->
+  - [x] P3.2 `ClaudeskPanel` (bottom sheet from the strip's link line, the dry-run banner repeated) + `ClaudeskPanelModel` (pure); the link line's **Pair** while not paired; the Pair again and Unpair dialogs (D-f, D-g)  <!-- status: done 2026-12-21 -->
+  - [x] P3.3 `drive-pair.sh panel` + its self-test cases; the safe-area check and screenshots  <!-- status: done 2026-12-21 -->
+  - build notes (2026-12-21): `QrScanner` port + `GmsQrScanner` + `QrScan` state; `play-services-code-scanner` 16.1.0 in `implementation` (merged manifest still 11 permissions, no `CAMERA`); `ClaudeskPanel` + `ClaudeskPanelModel` (pure, `ClaudeskPanelModelTest` 7) with the Pair again / Unpair dialogs (banner repeated); the strip's link line gains Pair (`StripAction.PairClaudesk`, `LinkViewTest` updated: not paired now offers Pair) and Claudesk; `MainActivity.scanPairingCode` → `LinkHub.pairUri`. The panel check is its own driver, `probes/m5wp5/drive-panel.sh panel` (it taps, so it may start nothing but MainActivity; never screenshots the scanner, which shows the camera) + `test-drive-panel.sh` (15, guard suite). Smoke on the phone: `drive-panel.sh panel` → 16/0; screenshots looked at (strip, panel, Unpair dialog: no clipping).
+  - [x] P3.4 Docs: CLAUDE.md (WP5 line, the driver, the new debug extras, `ui/` + `link/` file lists), arch "Pairing" as-built (D-a…D-h), WBS WP5 ticked at finalize; after a CLAUDE.md/arch rewording run `bash probes/test-check-probes.sh` (background, ~7 min)  <!-- status: done 2026-12-21 -->
+  - [x] verify-auto  <!-- status: done 2026-12-21 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK`; merged-manifest guard `checked 11 requested permission(s)` OK with the code scanner in `implementation` (no `CAMERA`)
+    — evidence: unit tests 946, 0 failures (`ClaudeskPanelModelTest` 7/0, `LinkViewTest` 7/0)
+    — evidence: `bash probes/m5wp5/test-drive-panel.sh` → `15 passed, 0 failed`; `shellcheck -S warning probes/m5wp5/*.sh` → 0; input-safety pins OK (12 tapping scripts)
+    — evidence (build smoke, device): `bash probes/m5wp5/drive-panel.sh panel probes/m5wp5/run-2026-12-21-p3/smoke` → 0, `16/0`
+    — evidence (after the F9b fix): `zsh -lc './scripts/verify-auto.sh'` → `verify-auto: OK` (after ktlintFormat); `QrScannerTest` 3/0; input-safety pins OK; guard suite after the doc rewording → `101 passed, 0 failed`
+  - [x] verify-self  <!-- status: done 2026-12-21 (first run: V3.5 misread + V3.2b missing → F9b; fresh re-check PASS; a real scan is the operator's) -->
+    - [x] gate + merged manifest — evidence: `verify-auto: OK; checked 11 requested permission(s)`; merged debug manifest: INTERNET, ACCESS_NETWORK_STATE, ACCESS_LOCAL_NETWORK, BLUETOOTH_CONNECT/ADVERTISE, FOREGROUND_SERVICE(+_CONNECTED_DEVICE), POST_NOTIFICATIONS, RECORD_AUDIO, USE_BIOMETRIC, DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; `CAMERA` only in an XML comment
+    - [x] ui + link unit tests — evidence: 239 tests, 0 failures; `ClaudeskPanelModelTest` 7/0
+    - [x] V3.2b the `QrScanner` fake driving the pairing (planned in the outcome)  <!-- status: PASS 2026-12-21 (fresh runner) -->
+      — evidence (re-check): `gradlew testDebugUnitTest --tests QrScannerTest --tests ui.*` → BUILD SUCCESSFUL; QrScannerTest 3/0; `MainActivity.kt:183` `GmsQrScanner(this).scanToPair { LinkHub.pairUri(this, it) }`
+      — first run: FAILED, missing — no test used QrScanner/ScanResult (runner)
+      — F9b: `QrScanner.scanToPair` (Scanned → pair, Cancelled/Failed → nothing), used by `MainActivity`; `QrScannerTest` 3/0
+    - [x] `drive-panel.sh panel` — evidence: `bash probes/m5wp5/drive-panel.sh panel probes/m5wp5/run-2026-12-21-p3/verify` → 0, 16/0: not paired line + Pair/Claudesk; Pair → `BarcodeScanningActivityProxy` in front, app back after relaunch; paired → "Paired with Claudesk (dev build)", Pair again + Unpair; Pair again dialog, stand-in connections 1 → 1; Unpair dialog → `result type=unpair ok=true` → `unpaired pins=cleared key=deleted` → `not_paired`; next key `gen_ms=76`
+    - [x] safe area + screenshots — evidence: `safe-area.txt` "checked 10 node(s) … OK"; 5 screenshots looked at, nothing clipped, banner on sheet and both dialogs
+    - [x] V3.5 a scan's result isn't reset by an earlier scan  <!-- status: PASS 2026-12-21 (fresh runner) -->
+      — evidence (re-check): installed APK = the fixed build (sha256 match, dex has "stale scan result ignored"); `scan-twice.sh` → `scanner opened scan=4` → `stale scan result ignored scan=3 what=cancelled`, `scan=5` → `… scan=4 …`, no plain `pair: scan cancelled`; `drive-panel.sh panel …/recheck` → 0, 16/0 (scan=6 opened, scan=5 stale)
+    - [x] V3.5b a REAL scan delivers its code to pairing  <!-- status: confirmed at verify-human 2026-12-21: `pair: scanned scan=7 bytes=174` → paired (P3.verify-human.1) -->
+      — F9b cause (experiment, scratch `scan-twice.sh`, two scans from the strip's Pair with a relaunch between): the early "cancelled" was the PREVIOUS scan's: a scanner left open by a clear-task relaunch is cancelled by Play services only when the next scan starts (`scanner opened scan=2` → `scan cancelled scan=1` 25 ms later; the smoke run's scan in the same process was the one cancelled in the verify run). The new scan was never cancelled. Fix: scans are numbered in the log and only the latest may report (`stale scan result ignored scan=N what=cancelled`), so a late callback can't reset the open scan's state. Re-run: `scanner opened scan=2` → `stale scan result ignored scan=1 what=cancelled`, scan=3 → `… scan=2 …`; `drive-panel.sh panel …/reverify` → 16/0.
+      — first run: `pair: scan cancelled` logged 21 ms after `pair: scanner opened` (12:16:01.972 → .993) while Google's scanner stayed in front until the relaunch at 12:16:05.238; the startScan Task ended as cancelled at once, so its success listener would never deliver a scanned code (runner, 2026-12-21) — a misread, see the F9b cause above
+    - [x] align: D-a — evidence: strip-not-paired.png (link line "Claudesk link: not paired" with Pair and Claudesk, under the HID line), panel-paired.png, panel-unpaired.png (hint "On the Mac, open Pair Phone in Claudesk (⌘⇧M), then tap Pair with Claudesk and scan its code.") in `probes/m5wp5/run-2026-12-21-p3/verify/`
+    - [x] align: the real ceremony — evidence: operator-run at verify-human; step words: "Connecting to Claudesk…", "Click Pair on the Mac to finish.", "Paired.", "Pairing cancelled."; blocked on V3.5
+    - [x] align: WBS 9.1b — evidence: Claudesk's dev build is running on the Mac (a `claudesk` process listening on 47824; ⌘⇧M = `pair-phone` in its chordRegistry); operator-run, blocked on V3.5
+    - [x] align: D-e/D-f words — evidence: dialog-pair-again.png ("Pair again?" … Cancel / Scan a new code), dialog-unpair.png ("Unpair from Claudesk?" … Cancel / Unpair), the 10 `PairingFlow.message` strings
+  - [x] verify-human  <!-- status: done 2026-12-21 (operator: "did A, all good") -->
+    - [x] P3.verify-human.1: the happy path for real — pair the debug app with Claudesk's dev build (⌘⇧M, scan, Pair on the Mac): "Paired with Claudesk (dev build)" + `Link: tailnet (dev build)`; covers the real ceremony, a real scan (V3.5b) and WBS 9.1b's handshake half  <!-- status: approved 2026-12-21 (path A, Claudesk's dev build) -->
+      — evidence (phone log, 12:29–12:30): `pair: scanner opened scan=7` (scan=6's late cancel ignored) → `pair: scanned scan=7 bytes=174` → `pair: state=connecting leg=tailnet` → `awaiting_confirm` → (the operator's Pair on the Mac, 4.2 s) → `pair: attempt leg=tailnet why=ok` → `paired` → `link: state=up leg=tailnet ms=4308` (no reconnect: the same connection) → `link: hello protocol=1 identity=dev lan=yes` → `workspaces n=0`, `focus panel=picker`. Conscrypt's pinned TLS 1.3 against Claudesk's rustls verifier: works (WBS 9.1b handshake half). Claudesk's dev build now sends `hello.lan`.
+    - [x] P3.verify-human.2: D-a — pairing lives in the Claudesk panel on the strip (+ Pair on the link line), not a settings screen: where you want it?  <!-- status: approved 2026-12-21 -->
+    - [x] P3.verify-human.3: D-e/D-f words — the declined message (Cancel on the Mac once), the Pair again and Unpair dialogs: clear enough?  <!-- status: approved 2026-12-21 -->
+  - [x] verify-codify  <!-- status: done 2026-12-21 -->
+    Test scope: full — last phase
+    — codified: the stale-scan rule as a pure `ScanSequence` (begin / isCurrent) that `GmsQrScanner` uses, + its `QrScannerTest` case (4/0). Already pinned: `ClaudeskPanelModelTest` 7, `QrScannerTest` (scanToPair), `LinkViewTest` (Pair while not paired), `test-drive-panel.sh` 15 (static pins: dry_tap only, relaunch only, no scanner screenshot). Integration boundary (the connection strip's link line and `MainActivity`'s scanner launch): consuming-surface checks are the device runs, `drive-panel.sh panel` (16/0 ×3) and the operator's real pairing with Claudesk's dev build (P3.verify-human.1).
+    — WBS 9.1b handshake half reported to Claudesk: `workflow-system/outbox/2026-12-21-claudesk-companion-m21-dev-pairing-works.md` (copy in `../claudesk/workflow-system/inbox/`); `wbs.md` 9.1b notes it.
+    — evidence (full): `./scripts/verify-auto.sh` → `verify-auto: OK` (11 permissions); all unit tests 950, 0 failures; `bash probes/test-check-probes.sh` → 0, `101 passed, 0 failed`
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (`QrScanner` port + `GmsQrScanner`) — Phase 2 done 2026-12-21
+- **Path:** Feature > ship
+- **Active scope:** all three phases done 2026-12-21; next: feature-ship
 - **Blocked:** none
-- **Unvisited:** none after Phase 3
+- **Unvisited:** ship → review-quality → finalize
 - **Open discoveries:** none
 
 ## Discoveries

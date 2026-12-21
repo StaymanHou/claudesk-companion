@@ -13,6 +13,9 @@ enum class StripAction(
     Reconnect("Reconnect"),
     Connect("Connect"),
     Pair("Pair a Mac"),
+
+    /** The Claudesk link's line while not paired (WP5): opens the scanner. */
+    PairClaudesk("Pair"),
 }
 
 data class StripView(

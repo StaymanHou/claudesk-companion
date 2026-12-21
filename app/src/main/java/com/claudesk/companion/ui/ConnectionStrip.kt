@@ -46,6 +46,8 @@ class StripActions(
     val pair: () -> Unit,
     /** The Claudesk link's Wi-Fi leg: ask for `ACCESS_LOCAL_NETWORK` (WP4 D-c); a grant reconnects with both legs. */
     val askLocalNetwork: () -> Unit,
+    /** Open Google's code scanner for Claudesk's pairing QR (WP5); a scanned code starts the pairing. */
+    val scanQr: () -> Unit = {},
 )
 
 /**
@@ -64,6 +66,7 @@ fun ConnectionStrip(actions: StripActions) {
     val dryRun by HidHub.dryRun.collectAsState()
     var panel by remember { mutableStateOf(false) }
     var passwordSheet by remember { mutableStateOf(false) }
+    var claudeskPanel by remember { mutableStateOf(false) }
     val view = stripView(state, notice, stopped, paired)
     val linkState by LinkHub.state.collectAsState()
     val identity by LinkHub.identity.collectAsState()
@@ -97,8 +100,17 @@ fun ConnectionStrip(actions: StripActions) {
                     }
                 }
                 link.action?.let { a ->
-                    TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
+                    when (a) {
+                        StripAction.PairClaudesk ->
+                            TextButton(onClick = {
+                                claudeskPanel = true
+                                actions.scanQr()
+                            }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
+                        else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
+                    }
                 }
+                // WP5 (D-a): the Claudesk panel, beside the Mac panel.
+                TextButton(onClick = { claudeskPanel = true }, Modifier.testTag("strip-link-claudesk")) { Text(PANEL_TITLE) }
             }
         }
     }
@@ -109,6 +121,7 @@ fun ConnectionStrip(actions: StripActions) {
         }) { panel = false }
     }
     if (passwordSheet) MacPasswordSheet(dryRun) { passwordSheet = false }
+    if (claudeskPanel) ClaudeskPanel(actions.scanQr) { claudeskPanel = false }
 }
 
 /** The HID line: state, notice, the contextual button and "Mac". */
@@ -141,6 +154,7 @@ private fun HidRow(
                         actions.pair()
                         onPanel()
                     }
+                    StripAction.PairClaudesk -> Unit // only on the link line
                 }
             }) { Text(a.label) }
         }

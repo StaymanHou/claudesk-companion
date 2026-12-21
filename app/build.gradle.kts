@@ -76,6 +76,8 @@ dependencies {
     implementation(libs.androidx.biometric.compose)
     // M5 WP4: the Claudesk link's protocol (link/LinkProtocol.kt).
     implementation(libs.kotlinx.serialization.json)
+    // M5 WP5: Google's code scanner for the pairing QR (runs in Play services, no CAMERA; WP1-probed).
+    implementation(libs.play.services.code.scanner)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

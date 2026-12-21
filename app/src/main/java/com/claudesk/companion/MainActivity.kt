@@ -19,8 +19,10 @@ import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidService
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.link.GmsQrScanner
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LocalNetworkAsk
+import com.claudesk.companion.link.scanToPair
 import com.claudesk.companion.ui.CompanionApp
 import com.claudesk.companion.ui.StripActions
 import com.claudesk.companion.ui.theme.CompanionTheme
@@ -76,6 +78,7 @@ class MainActivity : ComponentActivity() {
             connect = { HidHub.connect(this) },
             pair = { pairMac() },
             askLocalNetwork = { askLocalNetwork.launch(LinkHub.ACCESS_LOCAL_NETWORK) },
+            scanQr = { scanPairingCode() },
         )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -173,6 +176,11 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("MissingPermission") // only offered in the BluetoothOff state, which needs BLUETOOTH_CONNECT granted
     private fun turnOnBluetooth() {
         if (granted(Manifest.permission.BLUETOOTH_CONNECT)) startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    }
+
+    /** WP5: Google's code scanner; a scanned code starts the pairing, a cancel changes nothing. */
+    private fun scanPairingCode() {
+        GmsQrScanner(this).scanToPair { LinkHub.pairUri(this, it) }
     }
 
     private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

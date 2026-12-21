@@ -55,9 +55,13 @@ class LinkViewTest {
     }
 
     @Test
-    fun `not paired never asks for the grant`() {
+    fun `not paired never asks for the grant, and offers Pair (WP5)`() {
         val v = linkView(LinkState.NotPaired, null, wifiPermissionNeeded = true)
         assertEquals(null, v.notice)
-        assertEquals(null, v.action)
+        assertEquals(StripAction.PairClaudesk, v.action)
+        assertEquals("Pair", v.action?.label)
+        for (st in listOf(LinkState.Up(Leg.Tailnet), LinkState.Off, LinkState.Connecting)) {
+            assertEquals(null, linkView(st, null, wifiPermissionNeeded = false).action, "$st offers nothing")
+        }
     }
 }

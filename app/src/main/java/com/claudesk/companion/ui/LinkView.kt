@@ -8,7 +8,7 @@ import com.claudesk.companion.link.RefuseReason
 data class LinkView(
     val text: String,
     val notice: String?,
-    /** Only [StripAction.Allow] (the local-network grant for the Wi-Fi leg, plan D-c), or none. */
+    /** [StripAction.Allow] (the Wi-Fi leg's local-network grant, plan D-c), [StripAction.PairClaudesk] (not paired), or none. */
     val action: StripAction?,
 )
 
@@ -39,7 +39,14 @@ fun linkView(
                 }
         }
     val ask = wifiPermissionNeeded && state != LinkState.NotPaired
-    return LinkView(text, if (ask) LINK_WIFI_NEEDS_GRANT else null, if (ask) StripAction.Allow else null)
+    // Not paired (WP5): the line offers Pair, which opens the scanner (D-a).
+    val action =
+        when {
+            state == LinkState.NotPaired -> StripAction.PairClaudesk
+            ask -> StripAction.Allow
+            else -> null
+        }
+    return LinkView(text, if (ask) LINK_WIFI_NEEDS_GRANT else null, action)
 }
 
 const val LINK_NOT_PAIRED = "Claudesk link: not paired"
