@@ -62,6 +62,30 @@ object LinkHub {
     /** Debug only: one raw line on the live connection (a malformed request the encoder can't make). */
     fun sendRawForDebug(line: String) = engine.sendRawForDebug(line)
 
+    /** Where pairing is (WP5): the Claudesk panel shows it. */
+    val pairing: StateFlow<PairingState> get() = engine.pairing
+
+    /**
+     * Pair with the Claudesk in a scanned QR [uri] (the scanner, or the debug `pairPayload` extra). Only its length is
+     * logged. A payload that isn't a Claudesk pairing code ends as [PairFailure.Invalid] with nothing sent.
+     */
+    fun pairUri(
+        context: Context,
+        uri: String,
+    ) {
+        AndroidLinkDeps.attach(context)
+        engine.pairUri(uri)
+    }
+
+    /** The operator cancelled pairing on the phone: close the connection, nothing changes. */
+    fun cancelPairing() = engine.cancelPairing()
+
+    /** Unpair (D-g): tell Claudesk if the link is up, then delete the pins and the link key. */
+    fun unpair(context: Context) {
+        AndroidLinkDeps.attach(context)
+        engine.unpair()
+    }
+
     /** A request's end (the WP6+ keys read it; the debug extra logs it). */
     sealed interface RequestResult {
         data object Ok : RequestResult
@@ -130,6 +154,9 @@ internal class LinkEngine(
     private val _wifiPermissionNeeded = MutableStateFlow(false)
     val wifiPermissionNeeded: StateFlow<Boolean> = _wifiPermissionNeeded.asStateFlow()
 
+    private val _pairing = MutableStateFlow<PairingState>(PairingState.Idle)
+    val pairing: StateFlow<PairingState> = _pairing.asStateFlow()
+
     /** The connected Claudesk's `claudesk_version`, set beside [identity]. */
     @Volatile
     var claudeskVersion: String? = null
@@ -151,6 +178,18 @@ internal class LinkEngine(
     private var expiry: ScheduledFuture<*>? = null
     private var networkWatched = false
     private var firstNetworkCall = true
+
+    // Pairing (WP5): while one runs, the link doesn't connect; a new pair or a cancel bumps the generation, so a late
+    // result from an older attempt closes its connection instead of being adopted.
+    private var pairingActive = false
+    private var pairingGen = 0
+
+    @Volatile private var pairingSocket: java.net.Socket? = null
+    private var unpairing: Unpairing? = null
+
+    private class Unpairing {
+        var done = false
+    }
 
     /** One live connection and what belongs to it. */
     private class Live(
@@ -318,6 +357,7 @@ internal class LinkEngine(
     // ---------------------------------------------------------------- connecting
 
     private fun connect() {
+        if (pairingActive) return // the pairing's own connection; its end connects (D-f)
         val pins = deps.pins()
         if (pins == null) {
             _wifiPermissionNeeded.value = false
@@ -603,6 +643,153 @@ internal class LinkEngine(
         expiry = null
     }
 
+    // ---------------------------------------------------------------- pairing (WP5 Phase 2)
+
+    /** Parse [uri] and pair, or end as [PairFailure.Invalid] (only the payload's length is logged). */
+    fun pairUri(uri: String) =
+        post {
+            log("pair: payload bytes=${uri.length}")
+            when (val p = PairPayload.parse(uri, requireCode = true)) {
+                is PairPayload.Parsed.Ok -> startPairing(p.payload)
+                is PairPayload.Parsed.Invalid -> {
+                    log("pair: payload refused reason=${p.reason.name}")
+                    setPairing(PairingState.Ended.Failed(PairFailure.Invalid))
+                }
+            }
+        }
+
+    /**
+     * Pairing (D-c, D-f): the current link stops while it runs (pins kept); one leg at a time on a pairing thread;
+     * `result ok` → the new pins are stored and the same connection becomes the link; any other end restarts the
+     * link with the pins there were before.
+     */
+    private fun startPairing(payload: PairPayload) {
+        val gen = ++pairingGen
+        closePairingSocket()
+        pairingActive = true
+        cancelRetry()
+        abandonRace()
+        closeLive("pairing")
+        setState(LinkState.Connecting)
+        val key =
+            try {
+                deps.ensureKey()
+            } catch (e: Exception) {
+                log("pair: key unavailable err=${e.javaClass.simpleName}")
+                endPairing(gen, PairingState.Ended.Failed(PairFailure.KeyLocked), null, payload)
+                return
+            }
+        key.generatedMs?.let { log("pair: key level=${key.level.wire} gen_ms=$it") }
+        val flow = PairingFlow(payload, deps.wifiGranted())
+        val opener = deps.pairOpener(payload)
+        Thread({
+            var step = flow.start()
+            var conn: LinkChannel? = null
+            while (step is PairingFlow.Step.Connect) {
+                val leg = step.leg
+                post { if (gen == pairingGen) setPairing(PairingState.Connecting(leg), " leg=${leg.wire}") }
+                val outcome =
+                    try {
+                        opener.open(leg, step.to, onSocket = { pairingSocket = it }) {
+                            post { if (gen == pairingGen) setPairing(PairingState.AwaitingConfirm) }
+                        }
+                    } catch (e: Exception) {
+                        LinkConnection.PairOutcome(PairingFlow.Attempt.DroppedAfterPair, null, "pair_error:${e.javaClass.simpleName}")
+                    }
+                post { if (gen == pairingGen) log("pair: attempt leg=${leg.wire} why=${outcome.why}") }
+                conn = outcome.connection
+                step = flow.onAttempt(outcome.attempt)
+            }
+            val end = (step as PairingFlow.Step.Done).end
+            val c = conn
+            post { endPairing(gen, end, c, payload) }
+        }, "link-pairing").apply { isDaemon = true }.start()
+    }
+
+    private fun endPairing(
+        gen: Int,
+        end: PairingState.Ended,
+        conn: LinkChannel?,
+        payload: PairPayload,
+    ) {
+        if (gen != pairingGen) {
+            conn?.close() // superseded or cancelled: never adopt it
+            return
+        }
+        pairingActive = false
+        pairingSocket = null
+        if (end is PairingState.Ended.Paired) {
+            deps.storePins(payload)
+            setPairing(end)
+            backoff.reset()
+            held = false
+            if (conn != null) onUp(conn) else connect()
+        } else {
+            conn?.close()
+            setPairing(end)
+            connect() // D-f: the old pins, if there were any
+        }
+    }
+
+    /** The operator cancelled on the phone. */
+    fun cancelPairing() =
+        post {
+            if (!pairingActive) return@post
+            pairingGen++
+            pairingActive = false
+            closePairingSocket()
+            setPairing(PairingState.Ended.Cancelled)
+            connect()
+        }
+
+    private fun closePairingSocket() {
+        pairingSocket?.let { runCatching { it.close() } }
+        pairingSocket = null
+    }
+
+    private fun setPairing(
+        s: PairingState,
+        extra: String = "",
+    ) {
+        _pairing.value = s
+        log("pair: state=${s.wire}$extra")
+    }
+
+    /** Unpair (D-g): if up, `unpair {}` and its `result` (≤ [UNPAIR_WAIT_MS]); then the pins and the key go. */
+    fun unpair() =
+        post {
+            if (unpairing != null) return@post
+            val u = Unpairing()
+            unpairing = u
+            log("link: unpair up=${live != null}")
+            if (pairingActive) {
+                pairingGen++
+                pairingActive = false
+                closePairingSocket()
+            }
+            if (live == null) {
+                finishUnpair(u)
+            } else {
+                request(Request.Unpair) { post { finishUnpair(u) } }
+                later(UNPAIR_WAIT_MS) { finishUnpair(u) }
+            }
+        }
+
+    private fun finishUnpair(u: Unpairing) {
+        if (u.done) return
+        u.done = true
+        unpairing = null
+        cancelRetry()
+        abandonRace()
+        closeLive("unpaired")
+        deps.clearPins()
+        deps.deleteKey()
+        held = false
+        _pairing.value = PairingState.Idle
+        log("link: unpaired pins=cleared key=deleted")
+        connect() // no pins: not paired
+    }
+
     // ---------------------------------------------------------------- requests
 
     /** Sends [request] if the link is up and the limits allow it; [onResult] runs on the control thread. */
@@ -698,5 +885,6 @@ internal class LinkEngine(
         const val PING_EVERY_MS = 10_000L
         const val SILENT_MS = 25_000L
         const val PROBE_MS = 5_000L
+        const val UNPAIR_WAIT_MS = 5_000L
     }
 }

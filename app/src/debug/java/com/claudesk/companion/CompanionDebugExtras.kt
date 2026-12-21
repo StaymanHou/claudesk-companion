@@ -53,7 +53,8 @@ import java.io.File
  *                                    logged but whether it parsed and had a lan= address.
  *   am start … --ez linkExportCert true  make the link key if needed and write its certificate (public only) to
  *                                    files/link/client.pem, for the stand-in's pins dir (adb exec-out run-as … cat).
- *   am start … --ez linkForget true  delete the pins and the link key (the link reads "not paired").
+ *   am start … --ez linkForget true  unpair (WP5: LinkHub.unpair, the panel's path: `unpair {}` if the link is up,
+ *                                    then the pins and the link key are deleted; the link reads "not paired").
  *   am start … --ez linkOff true     stop the link (pins kept) and hold it off, also across the activity coming
  *                                    back; linkSeed, linkReconnect (or linkForget) let it connect again.
  *   am start … --ez linkReconnect true  drop the connection and connect again with the stored pins (clears linkOff's
@@ -63,6 +64,12 @@ import java.io.File
  *                                    Claudesk). Kinds: activate | keys-over-limit (65 keys: refused locally, nothing
  *                                    sent) | picker-bad (a raw `picker` with `action: []`: Claudesk answers
  *                                    bad_request) | focus-ws1 (focus_workspace ws-1).
+ *
+ * M5 WP5 (pairing):
+ *   am start … --es pairPayload <uri>  pair with the Claudesk in a pairing-QR URI (the stand-in's payload.uri), the
+ *                                    scan bypassed: the real PairingFlow runs (logs `pair: state=…`, the URI's length
+ *                                    only). Not limited to the stand-in: pairing is what the operator does anyway.
+ *   am start … --ez pairCancel true  cancel a pairing in progress (the panel's Cancel).
  */
 object CompanionDebugExtras {
     fun handle(
@@ -171,6 +178,8 @@ object CompanionDebugExtras {
         val off = intent.getBooleanExtra(LINK_OFF, false).also { intent.removeExtra(LINK_OFF) }
         val reconnect = intent.getBooleanExtra(LINK_RECONNECT, false).also { intent.removeExtra(LINK_RECONNECT) }
         val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
+        intent.getStringExtra(PAIR_PAYLOAD)?.also { intent.removeExtra(PAIR_PAYLOAD) }?.let { LinkHub.pairUri(app, it) }
+        if (intent.getBooleanExtra(PAIR_CANCEL, false).also { intent.removeExtra(PAIR_CANCEL) }) LinkHub.cancelPairing()
         if (seed == null && !export && !forget && !off && !reconnect && req == null) return
         // Keystore and DataStore calls stay off the main thread. A throw (a locked key, a failed write) is logged by
         // class, so a driver sees a refusal instead of a crashed debug app (WP5 Phase 1, review MINOR).
@@ -192,13 +201,7 @@ object CompanionDebugExtras {
     ) {
         run {
             if (off) LinkHub.stop("debug_off", hold = true)
-            if (forget) {
-                LinkHub.stop("debug_forget")
-                runBlocking { LinkStore(app).clear() }
-                LinkKey.delete()
-                Log.i(AppInfo.LOG_TAG, "link: forgotten (pins and key deleted)")
-                LinkHub.restart(app)
-            }
+            if (forget) LinkHub.unpair(app)
             if (export) {
                 val info = LinkKey.ensure()
                 val dir = File(app.filesDir, "link").apply { mkdirs() }
@@ -235,6 +238,8 @@ object CompanionDebugExtras {
     private const val LINK_OFF = "linkOff"
     private const val LINK_RECONNECT = "linkReconnect"
     private const val LINK_REQUEST = "linkRequest"
+    private const val PAIR_PAYLOAD = "pairPayload"
+    private const val PAIR_CANCEL = "pairCancel"
 
     /** One request to the stand-in only (see the header): a real Claudesk would act on it. */
     private fun debugRequest(kind: String) {

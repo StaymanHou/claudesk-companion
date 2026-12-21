@@ -168,6 +168,22 @@ object LinkProtocol {
             }
         }.toString()
 
+    /**
+     * The pairing message (Claudesk §D), the only line a pairing connection may send. [code] and [phoneLabel] are
+     * never logged.
+     */
+    fun encodePair(
+        reqId: String,
+        code: String,
+        phoneLabel: String,
+    ): String =
+        buildJsonObject {
+            put("type", "pair")
+            put("req_id", reqId)
+            put("code", code)
+            put("phone_label", phoneLabel)
+        }.toString()
+
     /** The heartbeat lines (no `req_id`: Claudesk answers a ping with a pong, not a `result`). */
     const val PING_LINE = """{"type":"ping"}"""
     const val PONG_LINE = """{"type":"pong"}"""

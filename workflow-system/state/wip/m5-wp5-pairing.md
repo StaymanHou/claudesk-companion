@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP5 — Pairing (QR scan, `PairingFlow`, Unpair) + the WP4 review pass
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP5 (tasks 5.1–5.4). Design: `arch.md` → "Milestone 5 design detail" → "Pairing (QR, operator 2026-12-18) and authentication", "Protocol v1", "Phone side" (`PairingFlow`). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §C–§D (read-only). Inputs: backlog "Code-quality findings — m5-wp4-link-core (2026-12-19)" (11 findings, bodies in `backlog-quality-findings.md`), SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT (from inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`).
 
@@ -91,25 +91,47 @@ Problem statement unchanged (2026-12-21, F9b from Phase 1 verify-self) — the f
     — docs: CLAUDE.md's WP4 driver line lists `many|reset` and why `strip` stays last.
     — evidence: link unit tests 81/0; `test-drive-link.sh` → `31 passed, 0 failed`; `test-drive-allow.sh` → `15 passed, 0 failed`; `check-adb-input-safety.sh` OK; `check-probes.sh` OK; shellcheck 0
 
-- [ ] Phase 2: `PairingFlow` and pairing on the link (5.1, the debug half of 5.4)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [x] Phase 2: `PairingFlow` and pairing on the link (5.1, the debug half of 5.4)  <!-- status: done 2026-12-21 -->
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — pairing is WP5's core and WBS 9.1b waits on it (Claudesk's dev build is pairable since 2026-12-19)
+  - Requirements unchanged: yes — Claudesk §D unchanged; its dev-build note confirmed the ceremony (Pair is focused-Cancel on the Mac, same-connection `hello`)
+  - Solution still feasible: yes — Phase 1 left the engine testable (`LinkDeps`/`LinkChannel`) and the stand-in already pairs like §D
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './gradlew testDebugUnitTest --tests "com.claudesk.companion.link.*"'` exits 0, with `PairingFlowTest` covering every D-e end state from scripted events (payload invalid; tailnet unreachable then Wi-Fi tried only when `lan=` is present and granted, and **never** after `pair` was sent; key mismatch; first-read alert → `NotPairing`; EOF after `pair` → `CodeRefused`; `pairing_declined`; `not_in_pairing_mode`; no result in 130 s → `TimedOut`; key locked; cancel at every step; `result ok` + `hello` → `Paired`), and a message for each; `PairPayloadTest` gains a 26-character Crockford code and the `requireCode` case.
   - CLI: `./scripts/verify-auto.sh` exits 0.
-  - CLI (state-changing: installs the debug APK, starts `fake-claudesk.py --pair` on the Mac's tailnet address, writes the phone's pins): `bash probes/m5wp5/drive-pair.sh ok <out>` (the debug app in its dry run, HID stopped) → `--es pairPayload "$(cat <run>/payload.uri)"` → phone log in order `pair: state=connecting leg=tailnet`, `pair: state=sent`, `pair: state=awaiting_confirm`, `pair: state=paired`, `link: state=up leg=tailnet`; the stand-in's stdout shows **one** TLS connection for the whole sequence ("confirmed, phone pinned; the connection carries on authenticated", then its `hello`/`workspaces`/`focus`); then the stand-in restarted **without** `--pair` (pins dir kept) and `--ez linkReconnect true` → `link: state=up` (the pins persisted on both sides).
+  - CLI (state-changing: installs the debug APK, starts `fake-claudesk.py --pair` on the Mac's tailnet address, writes the phone's pins): `bash probes/m5wp5/drive-pair.sh ok <out>` (the debug app in its dry run, HID stopped) → `--es pairPayload "$(cat <run>/payload.uri)"` → phone log in order `pair: state=connecting leg=tailnet`, `pair: state=awaiting_confirm` (entered when `pair` is written; build: no separate `sent` state), `pair: state=paired`, `link: state=up leg=tailnet`; the stand-in's stdout shows **one** TLS connection for the whole sequence ("confirmed, phone pinned; the connection carries on authenticated", then its `hello`/`workspaces`/`focus`); then the stand-in restarted **without** `--pair` (pins dir kept) and `--ez linkReconnect true` → `link: state=up` (the pins persisted on both sides).
   - CLI (same driver, one stand-in per mode): `declined` (`--confirm no`) → `pair: state=declined`; `wrong` (the URI's code altered) → `pair: state=code_refused`; `not-pairing` (stand-in without `--pair`) → `pair: state=not_pairing`; `unreachable` (a dead port) → `pair: state=unreachable` within 12 s; `mismatch` (the URI's `fp` altered) → `pair: state=key_mismatch`; `replace` (paired to stand-in A, then pair with stand-in B) → up on B, and a failed re-pair (B with `--confirm no`) leaves the link up on A again (D-f); `all` runs them in order. Each: exit 0.
   - CLI: `bash probes/lib-link-hygiene.sh`-style check over every `drive-pair.sh` run's logcat and stand-in logs: no address, no `.local`, no fingerprint, no pairing code, no `Pixel 8a` label in any phone log line (`link_hygiene` + a code/label grep), missing or empty fails.
   - CLI: `bash probes/m5wp5/test-drive-pair.sh` (stub adb, no phone) exits 0.
   **Alignment questions:**
   - D-d in action: Claudesk's sheet will say "Pair this phone? “Pixel 8a”" (the stand-in's log shows the label's length only; the words are visible at Phase 3's real pairing). Still the label you want?
-  - [ ] P2.1 `PairingFlow` (pure): states, events, the D-e messages, the D-c leg rule  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `LinkConnection.openPairing(…)`: handshake pinned to the QR's `fp`, send `pair {req_id, code, phone_label}` at once (Claudesk's 10 s), wait for `result` (soTimeout 130 s), then read `hello` → an `Opened.Ok` the hub can adopt; every failure classified for `PairingFlow`  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `LinkHub.pair(payload)` + `pairing: StateFlow<PairingState>` + `cancelPairing()`: on the control thread, stop the current link, run the flow on a pairing thread, on `result ok` `LinkStore.setPins` then adopt the connection (`onUp`); on any failure, restart with the old pins (D-f)  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 `LinkHub.unpair()` (D-g) and the debug `linkForget` routed through it; debug `--es pairPayload <uri>` (D-h)  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 `probes/m5wp5/drive-pair.sh ok|declined|wrong|not-pairing|unreachable|mismatch|replace|unpair|all` + `test-drive-pair.sh` (in the guard suite), sourcing `lib-adb-guard.sh` (no input sent; extras only) and `lib-link-hygiene.sh`  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `PairingFlow` (pure): states, events, the D-e messages, the D-c leg rule  <!-- status: done 2026-12-21 -->
+  - [x] P2.2 `LinkConnection.openPairing(…)`: handshake pinned to the QR's `fp`, send `pair {req_id, code, phone_label}` at once (Claudesk's 10 s), wait for `result` (soTimeout 130 s), then read `hello` → an `Opened.Ok` the hub can adopt; every failure classified for `PairingFlow`  <!-- status: done 2026-12-21 -->
+  - [x] P2.3 `LinkHub.pair(payload)` + `pairing: StateFlow<PairingState>` + `cancelPairing()`: on the control thread, stop the current link, run the flow on a pairing thread, on `result ok` `LinkStore.setPins` then adopt the connection (`onUp`); on any failure, restart with the old pins (D-f)  <!-- status: done 2026-12-21 -->
+  - [x] P2.4 `LinkHub.unpair()` (D-g) and the debug `linkForget` routed through it; debug `--es pairPayload <uri>` (D-h)  <!-- status: done 2026-12-21 -->
+  - build notes (2026-12-21): `PairingFlow` + `PairingState`/`PairFailure` (pure, `PairingFlowTest` 9); `LinkConnection.openPairing` (+ `LinkProtocol.encodePair`); `LinkEngine.pairUri/cancelPairing/unpair` with `LinkDeps` storePins/clearPins/deleteKey/phoneLabel/pairOpener (`LinkHubTest` +7: confirmed on the same connection, declined → old pins, Wi-Fi only before `pair`, invalid, cancel never adopts a late yes, unpair up/down); debug `pairPayload` + `pairCancel`; `PairPayloadTest` already covered the 26-char code and `requireCode`. Gate OK; smoke `drive-pair.sh ok` on the phone → 0 failed.
+  - [x] P2.5 `probes/m5wp5/drive-pair.sh ok|declined|wrong|not-pairing|unreachable|mismatch|replace|unpair|all` + `test-drive-pair.sh` (in the guard suite), sourcing `lib-adb-guard.sh` (no input sent; extras only) and `lib-link-hygiene.sh`  <!-- status: done 2026-12-21 -->
+  - [x] verify-auto  <!-- status: done 2026-12-21 -->
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (after `ktlintFormat` + one split string)
+    — evidence: link unit tests → 97, 0 failures (`PairingFlowTest` 9, `LinkHubTest` 14, `PairPayloadTest` 6)
+    — evidence: `bash -n` + `shellcheck -S warning probes/m5wp5/*.sh` → 0; `bash probes/m5wp5/test-drive-pair.sh` → `16 passed, 0 failed`; `check-adb-input-safety.sh` OK; `check-probes.sh` OK; merged-manifest guard OK (no new permission)
+    — evidence (build smoke, device): `bash probes/m5wp5/drive-pair.sh ok probes/m5wp5/run-2026-12-21-p2/smoke` → 0, `0 failed`
+  - [x] verify-self  <!-- status: done 2026-12-21 (first runner: driver preflight bug, fixed in place — see [SHORTCUT-2026-12-21]; fresh runner all PASS) -->
+    - [x] link unit tests — evidence: `gradlew testDebugUnitTest --tests link.*` → BUILD SUCCESSFUL; PairingFlowTest 9/0, PairPayloadTest 6/0 (26-char code, MissingCode), LinkHubTest 14/0 (engine cases), 14 link suites 0 failures
+    - [x] verify-auto gate — evidence: orchestrator's run, `verify-auto: OK`
+    - [x] `drive-pair.sh all` (state-changing: stand-ins on the tailnet address, the phone's pins) — evidence: `bash probes/m5wp5/drive-pair.sh all probes/m5wp5/run-2026-12-21-p2/all2` → 0, 27 ok, `drive-pair: all, 0 failed`. ok: `connecting leg=tailnet` → `awaiting_confirm` → `paired` → `link: state=up leg=tailnet ms=130` within 150 ms; the stand-in: one `conn open pairing`, "confirmed, phone pinned; the connection carries on authenticated"; restarted without --pair → reconnect up (pins kept both sides). declined → `declined`; wrong → `code_refused` (code spent); not-pairing → `why=refused:SSLProtocolException` → `not_pairing`; unreachable → 21 ms; mismatch → `key_mismatch`, never paired; replace: A paired → C declined → back up on A (D-f) → B paired, link to A closed `reason=pairing`; unpair: `unpair up=true` → `result type=unpair ok=true` → `unpaired pins=cleared key=deleted` → `not_paired`, the stand-in removed the pin
+    - [x] hygiene — evidence: the driver's link_hygiene + code/label grep passed ("no pairing code or phone label in any log"); `grep -rl 'Pixel' …/all2` → 0 files
+    - [x] driver self-test — evidence: `bash probes/m5wp5/test-drive-pair.sh` → `16 passed, 0 failed`
+    - [x] guard suite — evidence: `bash probes/test-check-probes.sh` → 0, `100 passed, 0 failed`, 501 s (orchestrator, background)
+    - [x] align: D-d `phone_label` = `Build.MODEL` — evidence: `adb shell getprop ro.product.model` → "Pixel 8a"; the stand-in logged the `pair` request at 94 bytes = compact JSON with a 26-char code + "Pixel 8a" (derived; `--confirm yes` skips its label-length line)
+  - [x] verify-human  <!-- status: done 2026-12-21 (operator approved) -->
+    - [x] P2.verify-human.1: D-d `phone_label` = the phone's model name ("Pixel 8a"), so Claudesk asks "Pair this phone? “Pixel 8a”" — still the label you want?  <!-- status: approved by the operator 2026-12-21 ("good") -->
+  - [x] verify-codify  <!-- status: done 2026-12-21 -->
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 501 s ≥ 300 s); the full guard suite ran in this phase's verify-self (100/0)
+    — codified: `LinkPairingTest` (7, JVM) drives `LinkConnection.openPairing` against a real local TLS 1.3 server with throwaway fixture keys (`app/src/test/resources/link/tls/`, README says they secure nothing): confirmed → `pair` written at once with exactly type/req_id/code/phone_label, then `hello` and the next line on the SAME connection; declined → Claudesk's answer, no connection; close after `pair` → ClosedAfterPair; no result in time → NoResult; a server cert that isn't the QR's → KeyMismatch with nothing sent; nothing listening → NetworkBeforePair; the socket handed out first so a cancel closes it mid-wait → DroppedAfterPair. The TLS-alert case (Conscrypt's message) stays on the phone (`drive-pair.sh not-pairing`). Already pinned: `PairingFlowTest` (9), the engine's pairing/unpair (`LinkHubTest` +7), the driver (`test-drive-pair.sh` 16). Integration boundary (the debug `pairPayload`/`linkForget` extras → `LinkHub`): consuming-surface checks are `drive-pair.sh all` on the phone (27/0).
+    — evidence: `./scripts/verify-auto.sh` → `verify-auto: OK`; all unit tests 939, 0 failures (LinkPairingTest 7/0); `test-drive-pair.sh` 16/0; `test-drive-allow.sh` 15/0; `check-probes.sh` OK
 
 - [ ] Phase 3: The scanner and the Claudesk panel (5.2, 5.3, the human half of 5.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -137,12 +159,13 @@ Problem statement unchanged (2026-12-21, F9b from Phase 1 verify-self) — the f
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (`PairingFlow`, pure) — Phase 1 done 2026-12-21
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (`QrScanner` port + `GmsQrScanner`) — Phase 2 done 2026-12-21
 - **Blocked:** none
-- **Unvisited:** Phase 3 (the scanner and the Claudesk panel)
+- **Unvisited:** none after Phase 3
 - **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+[SHORTCUT-2026-12-21] P2.5 — `drive-pair.sh`'s preflight waited for a `link: state=` line, which a held-off link (a previous run's `linkOff`) never logs, so every run after the first aborted with exit 4 before any mode (the first verify-self runner hit it 4 times, then died on an API error). Fixed in place: preflight sends `linkReconnect` and waits for its `link: debug reconnect` line (also clears the hold); reproduced (exit 4) and fixed (`declined` → 0 failed) by the orchestrator; re-verified by a fresh verify-self runner.

@@ -41,6 +41,33 @@ internal interface LinkDeps {
         onAvailable: () -> Unit,
         onLost: () -> Unit,
     )
+
+    // ---- pairing (WP5 Phase 2) ----
+
+    /** Pairing succeeded: the payload's addresses and pin replace any older ones ([LinkStore.setPins]). */
+    fun storePins(payload: PairPayload)
+
+    /** Unpair: the pins are gone. */
+    fun clearPins()
+
+    /** Unpair: the link key is gone (the old pin on Claudesk's side dies with it). */
+    fun deleteKey()
+
+    /** What Claudesk shows in "Pair this phone? “…”" (D-d). */
+    fun phoneLabel(): String
+
+    /** A pairing opener for [payload] (builds the TLS context pinned to its `fp`); it blocks, so it runs off the control thread. */
+    fun pairOpener(payload: PairPayload): PairOpener
+}
+
+/** One pairing attempt on one leg ([LinkConnection.openPairing] in production). */
+internal fun interface PairOpener {
+    fun open(
+        leg: Leg,
+        to: HostPort,
+        onSocket: (java.net.Socket) -> Unit,
+        onSent: () -> Unit,
+    ): LinkConnection.PairOutcome
 }
 
 /** The real [LinkDeps]: the application context, set by [LinkHub] before the engine needs it. */
@@ -72,6 +99,23 @@ internal object AndroidLinkDeps : LinkDeps {
     override fun opener(pins: LinkPins): (Leg, HostPort) -> LinkConnection.Opened {
         val tls = PinnedTls.context(LinkKey.ALIAS, LinkKey.privateKey(), arrayOf(LinkKey.certificate()), pins.fingerprint)
         return { leg, to -> LinkConnection.open(leg, to, tls, keyUsable = LinkKey::canSign) }
+    }
+
+    override fun storePins(payload: PairPayload) = runBlocking { LinkStore(ctx()).setPins(payload) }
+
+    override fun clearPins() = runBlocking { LinkStore(ctx()).clear() }
+
+    override fun deleteKey() = LinkKey.delete()
+
+    override fun phoneLabel(): String = PairingFlow.phoneLabel(Build.MODEL)
+
+    override fun pairOpener(payload: PairPayload): PairOpener {
+        val code = payload.code ?: throw IllegalArgumentException("pairing needs a code")
+        val tls = PinnedTls.context(LinkKey.ALIAS, LinkKey.privateKey(), arrayOf(LinkKey.certificate()), payload.fingerprint)
+        val label = phoneLabel()
+        return PairOpener { leg, to, onSocket, onSent ->
+            LinkConnection.openPairing(leg, to, tls, code, label, keyUsable = LinkKey::canSign, onSocket = onSocket, onSent = onSent)
+        }
     }
 
     override fun watchNetwork(

@@ -47,6 +47,15 @@ class LinkConnection private constructor(
     var closed = false
         private set
 
+    /** How one pairing attempt ended: the flow's [PairingFlow.Attempt], plus the link when Claudesk said yes. */
+    data class PairOutcome(
+        val attempt: PairingFlow.Attempt,
+        /** The same connection, `hello` already read, when the answer was ok and the hello came; else null. */
+        val connection: LinkChannel?,
+        /** Class names or a short reason, never a message (the log's `why`). */
+        val why: String,
+    )
+
     sealed interface Opened {
         data class Ok(
             val connection: LinkChannel,
@@ -135,6 +144,97 @@ class LinkConnection private constructor(
         internal fun isAlert(chain: List<Throwable>): Boolean = chain.any { ALERT.containsMatchIn(it.message ?: "") }
 
         private val ALERT = Regex("(SSLV3|TLSV1)_ALERT_[A-Z_]+")
+
+        const val PAIR_REQ_ID = "pair-1"
+
+        /**
+         * One pairing attempt on [leg] (Claudesk §D; WP5 Phase 2): connect, TLS 1.3 with Claudesk's certificate pinned
+         * to the QR's (in [tls]), send `pair` at once, wait up to [resultWaitMs] for the `result` while the operator
+         * answers on the Mac, and on `ok` read `hello` on the same connection, which becomes the link. Blocking; run
+         * it off the main thread. [onSocket] gets the raw socket first, so a cancel can close it from another thread;
+         * [onSent] runs once `pair` is written. A failure is classified for [PairingFlow]: before `pair` is sent the
+         * network can move on to the next leg; after it the code is spent.
+         */
+        fun openPairing(
+            leg: Leg,
+            to: HostPort,
+            tls: javax.net.ssl.SSLContext,
+            code: String,
+            phoneLabel: String,
+            timeoutMs: Int = OPEN_TIMEOUT_MS,
+            resultWaitMs: Int = PairingFlow.RESULT_WAIT_MS,
+            keyUsable: () -> Boolean = { true },
+            onSocket: (Socket) -> Unit = {},
+            onSent: () -> Unit = {},
+        ): PairOutcome {
+            val t0 = System.nanoTime()
+            val raw = Socket()
+            var handshook = false
+            var sent = false
+
+            fun fail(
+                a: PairingFlow.Attempt,
+                why: String,
+            ): PairOutcome {
+                runCatching { raw.close() }
+                return PairOutcome(a, null, why)
+            }
+            try {
+                onSocket(raw)
+                raw.connect(InetSocketAddress(to.host, to.port), timeoutMs)
+                raw.soTimeout = timeoutMs
+                val s = tls.socketFactory.createSocket(raw, to.host, to.port, true) as SSLSocket
+                s.enabledProtocols = arrayOf("TLSv1.3")
+                s.startHandshake()
+                handshook = true
+                val reader = LineReader(s.inputStream)
+                s.outputStream.apply {
+                    write((LinkProtocol.encodePair(PAIR_REQ_ID, code, phoneLabel) + "\n").toByteArray(Charsets.UTF_8))
+                    flush()
+                }
+                sent = true
+                onSent()
+                s.soTimeout = resultWaitMs
+                val line = reader.readLine() ?: return fail(PairingFlow.Attempt.ClosedAfterPair, "eof_after_pair")
+                val r =
+                    LinkProtocol.decode(line) as? Inbound.Result
+                        ?: return fail(PairingFlow.Attempt.Answered(false, ErrorCode.Other), "first_line_not_result")
+                if (!r.ok) return fail(PairingFlow.Attempt.Answered(false, r.error?.code ?: ErrorCode.Other), "declined")
+                // Paired: Claudesk pinned this phone; hello follows on this connection.
+                s.soTimeout = timeoutMs
+                val first = reader.readLine()
+                val hello = first?.let { LinkProtocol.decode(it) as? Inbound.Hello }
+                if (hello == null || LinkProtocol.checkHello(hello) != null) {
+                    return fail(PairingFlow.Attempt.Answered(true, null), if (first == null) "eof_before_hello" else "no_hello")
+                }
+                val ms = (System.nanoTime() - t0) / 1_000_000
+                return PairOutcome(PairingFlow.Attempt.Answered(true, null), LinkConnection(leg, s, reader, hello, ms), "ok")
+            } catch (e: SSLException) {
+                val chain = generateSequence<Throwable>(e) { it.cause }.take(6).toList()
+                val names = chain.joinToString("<") { it.javaClass.simpleName }
+                return when {
+                    !handshook -> {
+                        val (f, why) = classify(e, handshook = false, keyUsable)
+                        val a =
+                            when (f) {
+                                LegRace.Failure.PinMismatch -> PairingFlow.Attempt.KeyMismatch
+                                LegRace.Failure.KeyLocked -> PairingFlow.Attempt.KeyLocked
+                                else -> PairingFlow.Attempt.NetworkBeforePair
+                            }
+                        fail(a, why)
+                    }
+                    // Claudesk has no pairing open: it refused this unpinned phone with an alert.
+                    isAlert(chain) -> fail(PairingFlow.Attempt.Refused, "refused:$names")
+                    sent -> fail(PairingFlow.Attempt.DroppedAfterPair, "after_pair:$names")
+                    else -> fail(PairingFlow.Attempt.NetworkBeforePair, "before_pair:$names")
+                }
+            } catch (_: SocketTimeoutException) {
+                return fail(if (sent) PairingFlow.Attempt.NoResult else PairingFlow.Attempt.NetworkBeforePair, "timeout")
+            } catch (e: IOException) {
+                val a = if (sent) PairingFlow.Attempt.DroppedAfterPair else PairingFlow.Attempt.NetworkBeforePair
+                return fail(a, e.javaClass.simpleName)
+            }
+        }
 
         /** WP1: an already-up Tailscale goes direct after one 5 s timeout; the plan takes 5 s a leg (D-e). */
         const val OPEN_TIMEOUT_MS = 5_000

@@ -238,6 +238,7 @@ printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_
 [[ $rc == 0 ]] || grep -E -A3 '^FAIL' "$scratch/fake-claudesk.out" | sed -n 's/^/       /;1,40p'
 expect "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)" 0 $rc
 "$here/m5wp4/test-drive-link.sh" >/dev/null; expect "m5wp4: test-drive-link.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; export's StrongBox/unlocked/P-256 checks; hygiene; hidDisconnect on every start, no adb input)" 0 $?
+"$here/m5wp5/test-drive-pair.sh" >/dev/null; expect "m5wp5: test-drive-pair.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; no adb input, hidDisconnect on every start, the URI never echoed)" 0 $?
 "$here/m5wp5/test-drive-allow.sh" >/dev/null; expect "m5wp5: test-drive-allow.sh passes (usage, two phones, locked phone and release app in front refused before any change; one dry_tap, TEST-NET seed, the grant and user-fixed flag restored at exit)" 0 $?
 "$here/m5wp1/test-manifest-sources.sh" >/dev/null; expect "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)" 0 $?
 
