@@ -361,3 +361,24 @@
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
 - **Pickup shape:** one pairing robustness pass in `LinkHub` (a per-attempt cancel checked by the pairing thread, pairing fields in `onControlError`, an engine `paired` flag from the pins for the panel), each with a `LinkHubTest`/`ClaudeskPanelModelTest` case; best as WP6's first phase, as WP5 did with WP4's findings.
+
+## SURFACE-2026-12-21-LEG-RACE-VS-CLAUDESK-ONE-CONNECTION
+- **Source:** feature:build (M5 WP6 Phase 3 verify-human back-loop)
+- **Target level:** product:arch
+- **Type:** bug
+- **Summary:** Against the real Claudesk with both legs reachable, the link flaps forever: the phone races tailnet + Wi-Fi and keeps the first `hello` (arch D-e), but both legs authenticate and Claudesk replaces the older connection with the newer one (its companion-link.md §B "One phone, one live connection"), so the winner is dropped and the phone closes the loser.
+- **Context:** Latent since WP4: the stand-in accepts concurrent connections. Seen 2026-12-21 14:12 on Claudesk (dev) (`up leg=wifi … drop reason=eof up_ms=33`, backoff growing). Workaround in place: the debug app's ACCESS_LOCAL_NETWORK revoked (tailnet leg only).
+- **Suggested action:** stagger the legs (one leg first, the other only if it hasn't produced `hello` within a short delay or failed; never open the second after a win), and when both still authenticate, keep the newest; plus a stand-in mode that replaces the older connection like Claudesk, with a drive-link case. Operator decision pending (WP6 F26).
+- **Priority:** high
+- **Status:** pending
+
+## SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING
+- **Source:** feature:verify-codify (M5 WP6 Phase 3)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** `probes/m5wp4/drive-link.sh` and `probes/m5wp5/drive-{pair,panel,allow}.sh` seed or pair stand-ins and leave them, so after any run the debug app has lost the operator's real pairing (Claudesk (dev)) and asks to pair again.
+- **Context:** WP6 added the debug extras `linkPinsSave` / `linkPinsRestore` and `probes/m5wp6/drive-companion-link.sh` uses them (save before the first seed, restore at exit; verified 2026-12-21). drive-pair/drive-panel also unpair, which deletes the link key: those need a key-preserving variant or must say so up front.
+- **Suggested action:** call `linkPinsSave` before the first seed and `linkPinsRestore` in each exit trap of drive-link.sh; for the pairing drivers, document (and warn at start) that a re-pair follows, or avoid `linkForget` when the operator's pairing is live.
+- **Priority:** medium
+- **Status:** pending
+

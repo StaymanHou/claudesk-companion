@@ -239,6 +239,10 @@ sys.exit(1)' "$rl" "$1"; }
 jq_line '{"type":"keys","ws":"ws-2","target":"terminal","n":2}'; check "keys after focus_workspace → target terminal" $?
 jq_line '{"type":"keys","ws":"ws-2","target":"prompt","n":1}'; check "keys after deliver_text → target prompt" $?
 jq_line '{"type":"keys","ws":"ws-3","target":"prompt"}'; check "a background workspace's key target follows deliver_text too" $?
+# M5 WP6: the keys themselves are logged (named keys and single characters as is), a longer token by its length only.
+jq_line '{"type":"keys","ws":"ws-2","keys":["down","enter"]}'; check "keys: the named keys logged as sent" $?
+jq_line '{"type":"keys","ws":"ws-3","keys":["A"]}'; check "keys: a one-character token logged as is" $?
+jq_line '{"type":"keys","keys":["up","down","left","right","enter","esc","tab","backspace","<3>"]}'; check "keys: a longer token (yes) logged by its length only" $?
 jq_line '{"type":"deliver_text","text_bytes":16386,"ok":false,"code":"too_large"}'; check "16 386 bytes (中 × 5462) → too_large, counted in bytes" $?
 jq_line '{"type":"deliver_text","text_bytes":16384,"ok":true}'; check "16 384 bytes → ok" $?
 jq_line '{"type":"deliver_text","text_bytes":16385,"ok":false,"code":"too_large"}'; check "16 385 bytes (one over) → too_large" $?

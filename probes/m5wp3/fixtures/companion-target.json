@@ -1,0 +1,13 @@
+{
+  "_doc": "M5 WP6 Phase 3 (drive-companion-link.sh target): beta at center stage, keys to its terminal; at 15 s the focus moves to its Prompt editor; at 30 s the project picker opens and Claudesk goes behind another app. The phone's key-target line must follow (target-terminal → target-prompt → target-picker).",
+  "workspaces": [
+    {"name": "alpha", "display_state": "idle", "agent": "claude", "commands": ["clear"]},
+    {"name": "beta", "display_state": "running", "agent": "claude", "commands": ["clear"]}
+  ],
+  "focus": {"center": "beta", "claudesk_active": true},
+  "timeline": [
+    {"at_ms": 15000, "op": "focus", "panel_override": "prompt"},
+    {"at_ms": 30000, "op": "picker", "open": true},
+    {"at_ms": 30100, "op": "focus", "claudesk_active": false}
+  ]
+}

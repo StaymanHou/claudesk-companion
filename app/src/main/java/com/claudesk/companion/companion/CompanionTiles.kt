@@ -3,6 +3,35 @@ package com.claudesk.companion.companion
 import com.claudesk.companion.link.ClaudeskView
 import com.claudesk.companion.link.DisplayState
 
+/**
+ * Where Companion's keys land (M5 WP6 Phase 3, WBS 6.3; pure): the workspace Claudesk has in focus and its key target
+ * (`focus.panel`), shown on the Claudesk line. [claudeskBehind] is information only: it never gates a key.
+ */
+data class KeyTarget(
+    val name: String,
+    val panel: com.claudesk.companion.link.Panel,
+    val claudeskBehind: Boolean,
+) {
+    /**
+     * The line's text, panel first so a long name is what gets cut, never where keys land (operator, 2026-12-21):
+     * "terminal → <name>", "prompt → …", "picker → …" or "other → …", then " · Claudesk is behind".
+     */
+    val text: String get() = "${panel.wire} → $name" + if (claudeskBehind) " · Claudesk is behind" else ""
+
+    /** The device checks' test tag: `target-<panel>`. */
+    val tag: String get() = "target-${panel.wire}"
+
+    companion object {
+        /** From the link's view; null without a workspace in focus (the keys are then off). */
+        fun of(view: ClaudeskView): KeyTarget? {
+            val f = view.focus ?: return null
+            val id = f.workspaceId ?: return null
+            val w = view.workspaces.firstOrNull { it.workspaceId == id } ?: return null
+            return KeyTarget(w.name, f.panel, !f.claudeskActive)
+        }
+    }
+}
+
 /** One agent tile (M5 WP6): filmstrip slot [slot] (1–9) and the workspace in it, if any. */
 data class TileView(
     val slot: Int,

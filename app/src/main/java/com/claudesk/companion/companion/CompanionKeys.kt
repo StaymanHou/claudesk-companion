@@ -87,11 +87,14 @@ enum class CompanionKey(
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
         val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter).toSet()
 
+        /** The keys sent as `keys` to the workspace Claudesk has in focus (M5 WP6 Phase 3): they need one in focus. */
+        val KEYS: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + listOf(Enter, Up, Down, Left, Right, Esc)).toSet()
+
         /**
-         * Keys carried by the Claudesk link (M5 WP6 Phase 2): enabled only while it is up, and never sent as keystrokes
-         * (prior `companion-talks-to-claudesk-not-the-os`). Phase 3 adds the tokens, ⏎, arrows and Esc.
+         * Keys carried by the Claudesk link (M5 WP6): enabled only while it is up, and never sent as keystrokes (prior
+         * `companion-talks-to-claudesk-not-the-os`). Only the shortcut row (⌘Tab … ⌘Z) stays HID.
          */
-        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk).toSet()
+        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk + KEYS).toSet()
     }
 }
 
@@ -155,8 +158,9 @@ class CompanionController(
 
     /**
      * The screen's one enable rule (M5 WP6): [key]'s carrier is ready ([linkUp] for [CompanionKey.LINK], [hidReady] for
-     * the rest: the HID link or the debug dry run), dictation allows it, and an agent key has a workspace in its slot
-     * ([tiles]). A link key with the link down is therefore never enabled, so it can't be sent as a keystroke.
+     * the rest: the HID link or the debug dry run), dictation allows it, an agent key has a workspace in its slot
+     * ([tiles]), and a `keys` key has a workspace in focus ([hasTarget]). A link key with the link down is therefore
+     * never enabled, so it can't be sent as a keystroke.
      */
     fun enabled(
         key: CompanionKey,
@@ -164,10 +168,12 @@ class CompanionController(
         linkUp: Boolean,
         hidReady: Boolean,
         tiles: List<TileView>,
+        hasTarget: Boolean = true,
     ): Boolean {
         val carrier = if (key in CompanionKey.LINK) linkUp else hidReady
         val slotFilled = key.workspace == 0 || tiles.getOrNull(key.workspace - 1)?.present == true
-        return carrier && enabled(key, dictating) && slotFilled
+        val targeted = key !in CompanionKey.KEYS || hasTarget
+        return carrier && enabled(key, dictating) && slotFilled && targeted
     }
 
     /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */

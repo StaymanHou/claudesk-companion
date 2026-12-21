@@ -70,9 +70,24 @@ class CompanionTilesTest {
     }
 
     @Test
-    fun `the link keys are the tiles, New workspace and Focus Claudesk`() {
-        assertEquals((CompanionKey.TILES + CompanionKey.FocusClaudesk).toSet(), CompanionKey.LINK)
-        assertTrue(CompanionKey.SHORTCUTS.none { it in CompanionKey.LINK }, "Phase 2: Esc and the shortcut row stay HID")
+    fun `the link keys are everything but the shortcut row`() {
+        assertEquals(CompanionKey.entries.toSet() - CompanionKey.LINK, (CompanionKey.SHORTCUTS - CompanionKey.Esc).toSet())
+        assertTrue(CompanionKey.Esc in CompanionKey.KEYS, "Esc is a Claudesk key (keys [\"esc\"])")
+    }
+
+    @Test
+    fun `the key target names the focused workspace and its panel, and Claudesk behind only as information`() {
+        val ws = listOf(ws(1, "a"), ws(2, "b"))
+        assertNull(KeyTarget.of(ClaudeskView(ws)))
+        assertNull(KeyTarget.of(ClaudeskView(ws, Inbound.Focus(true, null, Panel.Other))))
+        val t = KeyTarget.of(ClaudeskView(ws, Inbound.Focus(true, "b", Panel.Prompt)))
+        assertEquals("prompt → name-b", t?.text, "panel first: a long name is cut, never the panel")
+        assertEquals("target-prompt", t?.tag)
+        assertEquals(
+            "terminal → name-a · Claudesk is behind",
+            KeyTarget.of(ClaudeskView(ws, Inbound.Focus(false, "a", Panel.Terminal)))?.text,
+        )
+        assertEquals("target-picker", KeyTarget.of(ClaudeskView(ws, Inbound.Focus(true, "a", Panel.Picker)))?.tag)
     }
 }
 
@@ -112,6 +127,13 @@ class CompanionGateTest {
         assertTrue(on(CompanionKey.Agent1))
         assertTrue(!on(CompanionKey.Agent2), "slot 2 is empty")
         assertTrue(on(CompanionKey.NewWorkspace), "New has no slot")
+    }
+
+    @Test
+    fun `the keys need a workspace in focus, the tiles don't`() {
+        for (k in CompanionKey.KEYS) assertTrue(!controller.enabled(k, false, true, true, tiles, hasTarget = false), "$k")
+        assertTrue(controller.enabled(CompanionKey.Agent1, false, true, true, tiles, hasTarget = false))
+        assertTrue(controller.enabled(CompanionKey.FocusClaudesk, false, true, true, tiles, hasTarget = false))
     }
 
     @Test

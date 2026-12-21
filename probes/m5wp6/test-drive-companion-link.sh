@@ -80,6 +80,9 @@ cat >"$d/ui.xml" <<EOF
   <node package="$P" clickable="false" enabled="false" bounds="[0,560][400,600]">
     <node package="$P" content-desc="Workspace new" enabled="true" bounds="[0,560][400,600]"/>
   </node>
+  <node package="$P" clickable="false" enabled="false" bounds="[834,600][939,650]">
+    <node package="$P" content-desc="Shortcut ⌘Z" enabled="true" bounds="[844,600][949,650]"/>
+  </node>
   <node package="$P" resource-id="companion-notice" bounds="[420,500][1000,540]">
     <node package="$P" text="That isn't available." bounds="[420,500][900,540]"/>
   </node>
@@ -93,6 +96,7 @@ grep -F $'tile-2-running-center\tWorkspace 2\tbeta\tenabled\t200 300' <<<"$nodes
 grep -F $'tile-4-empty\tWorkspace 4\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: an empty tile reads disabled" $?
 grep -F -e $'-\tFocus Claudesk\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a key's state comes from its clickable parent (disabled)" $?
 grep -F $'companion-notice\t-\tThat isn\'t available.' <<<"$nodes" >/dev/null; ok "nodes.py: the notice's text" $?
+grep -F $'Shortcut ⌘Z\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a key's wrapper clipped by a neighbour (⌘Z beside ⋯) still gives the key's state" $?
 # M5 WP6 verify-self: a disabled key's wrapper loses `clickable` but keeps enabled="false"; its inner node says enabled.
 grep -F $'Workspace new\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a disabled key's non-clickable wrapper (enabled=false) wins over its inner node" $?
 if grep -F 'tile-9-idle' <<<"$nodes" >/dev/null; then false; else true; fi; ok "nodes.py: another app's nodes are ignored" $?
@@ -109,9 +113,14 @@ ok "static: no direct am start (relaunch only)" $?
 rel="$(grep -E '^[[:space:]]*relaunch "\$pkg"' <<<"$src" | grep -v -- '--ez hidDryRun false')"
 [[ -n "$rel" ]] && ! grep -vF -- '--ez hidDisconnect true' <<<"$rel" >/dev/null && ! grep -vF -- '--ez hidDryRun true' <<<"$rel" >/dev/null
 ok "static: every relaunch carries --ez hidDisconnect true and --ez hidDryRun true" $?
-grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true' <<<"$src" >/dev/null &&
+grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkPinsRestore true' <<<"$src" >/dev/null &&
+  grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true' <<<"$src" >/dev/null &&
   grep -E '^trap cleanup EXIT' <<<"$src" >/dev/null
-ok "static: the exit trap turns the dry run off and holds the link off" $?
+ok "static: the exit trap turns the dry run off and gives back the saved pairing (or holds the link off)" $?
+save_at="$(grep -n -- '--ez linkPinsSave true' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
+seed_at="$(grep -n -- '--es linkSeed' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
+[[ -n "$save_at" && -n "$seed_at" && "$save_at" -lt "$seed_at" ]]
+ok "static: the pairing is saved before the first stand-in seed (lines $save_at < $seed_at)" $?
 grep -E -- '--bind "\$addr"' <<<"$src" >/dev/null && [[ "$(grep -cE -- '--bind' <<<"$src")" == 1 ]]
 ok "static: the stand-in binds the one tailnet address" $?
 grep -F "conn open authenticated" <<<"$src" >/dev/null; ok "static: link_up checks the stand-in saw the phone's authenticated connection" $?

@@ -1,5 +1,7 @@
 package com.claudesk.companion.companion
 
+import android.util.Log
+import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.ClaudeskView
 import com.claudesk.companion.link.ErrorCode
 import com.claudesk.companion.link.LinkHub
@@ -43,14 +45,23 @@ data class CompanionNotice(
 /**
  * Companion's Claudesk keys as link requests (M5 WP6; prior `companion-talks-to-claudesk-not-the-os`): they work
  * whether Claudesk is in front or not, and with the link down they are [Press.NotSent] with nothing sent, never a
- * keystroke. Phase 2: an agent tile → `focus_workspace` (the workspace in that filmstrip slot), New → `new_workspace`,
- * Focus Claudesk → `activate`.
+ * keystroke.
+ * - **Phase 2:** an agent tile → `focus_workspace` (the workspace in that filmstrip slot), New → `new_workspace`,
+ *   Focus Claudesk → `activate`.
+ * - **Phase 3:** tokens, ⏎, arrows and Esc → `keys` to the workspace Claudesk reports in focus (`focus.workspace_id`;
+ *   Claudesk routes them to that workspace's terminal or Prompt; none in focus → [Press.NotSent]). **At most one `keys`
+ *   request is in flight**: presses that arrive meanwhile (a held arrow's repeats, quick taps) queue in order and go as
+ *   the next request, batched per workspace up to [MAX_KEYS], so a slow link never piles up requests and nothing is
+ *   reordered. A failed `keys` drops what was queued behind it and says how many (prior
+ *   `visible-block-over-silent-buffer`): typing on after an unknown outcome could land keys in the wrong state.
  *
- * [Press.Sent] means the request was handed to a live link; its answer comes later, on the link's thread: an `ok` is
- * silent, anything else becomes the [notice]. Pure apart from [link] (unit-tested with a fake).
+ * [Press.Sent] means the request was handed to a live link (or queued behind one); its answer comes later, on the
+ * link's thread: an `ok` is silent, anything else becomes the [notice]. Pure apart from [link] and [log]
+ * (unit-tested with a fake). Logs carry counts only, never a key's text.
  */
 class LinkClaudeskActions(
     private val link: LinkPort = LinkHubPort,
+    private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
 ) {
     private val _notice = MutableStateFlow<CompanionNotice?>(null)
 
@@ -67,6 +78,84 @@ class LinkClaudeskActions(
     fun newWorkspace(): Press = send(Request.NewWorkspace)
 
     fun focusClaudesk(): Press = send(Request.Activate)
+
+    fun typeToken(token: Token): Press = keys(token.text)
+
+    fun arrow(dir: Arrow): Press =
+        keys(
+            when (dir) {
+                Arrow.Up -> "up"
+                Arrow.Down -> "down"
+                Arrow.Left -> "left"
+                Arrow.Right -> "right"
+            },
+        )
+
+    /** Return: a newline in the Prompt (Claudesk: never a send), Enter in the terminal. */
+    fun enter(): Press = keys("enter")
+
+    fun escape(): Press = keys("esc")
+
+    private class Batch(
+        val workspaceId: String,
+        val keys: MutableList<String>,
+    )
+
+    private val keysLock = Any()
+    private var keysInFlight = false
+    private val keysQueue = ArrayDeque<Batch>()
+
+    /** One `keys` entry (a protocol v1 named key or a token) for the focused workspace; see the class doc. */
+    private fun keys(k: String): Press {
+        if (link.state.value !is LinkState.Up) return Press.NotSent
+        val ws =
+            link.view.value.focus
+                ?.workspaceId ?: return Press.NotSent
+        val now: Batch?
+        synchronized(keysLock) {
+            if (!keysInFlight) {
+                keysInFlight = true
+                now = Batch(ws, mutableListOf(k))
+            } else {
+                if (keysQueue.sumOf { it.keys.size } >= MAX_QUEUED) return Press.Refused
+                val last = keysQueue.lastOrNull()
+                if (last != null && last.workspaceId == ws && last.keys.size < MAX_KEYS) {
+                    last.keys += k
+                } else {
+                    keysQueue.addLast(Batch(ws, mutableListOf(k)))
+                }
+                now = null
+            }
+        }
+        if (now != null) {
+            clearNotice()
+            sendKeys(now)
+        }
+        return Press.Sent
+    }
+
+    private fun sendKeys(b: Batch) {
+        log("companion keys batch n=${b.keys.size}")
+        link.request(Request.Keys(b.workspaceId, b.keys.toList())) { onKeysResult(it) }
+    }
+
+    private fun onKeysResult(r: LinkHub.RequestResult) {
+        val next: Batch?
+        var dropped = 0
+        synchronized(keysLock) {
+            if (r == LinkHub.RequestResult.Ok) {
+                next = keysQueue.removeFirstOrNull()
+            } else {
+                dropped = keysQueue.sumOf { it.keys.size }
+                keysQueue.clear()
+                next = null
+            }
+            keysInFlight = next != null
+        }
+        if (dropped > 0) log("companion keys dropped n=$dropped")
+        noticeFor(r)?.let { show(if (dropped > 0) "$it ($dropped more ${if (dropped == 1) "key" else "keys"} not sent.)" else it) }
+        next?.let { sendKeys(it) }
+    }
 
     /** Clears [notice], or only [n] when given (a timeout must not clear a newer notice). */
     fun clearNotice(n: CompanionNotice? = null) {
@@ -103,12 +192,23 @@ class LinkClaudeskActions(
                         ErrorCode.Timeout -> "Claudesk didn't finish that in time."
                         else -> "Claudesk couldn't do that."
                     }
-                is LinkHub.RequestResult.RefusedLocally -> "Not sent: Claudesk would refuse it."
+                is LinkHub.RequestResult.RefusedLocally ->
+                    if (r.reason == "held_after_timeout") {
+                        "Keys paused: an earlier request timed out. They resume once Claudesk catches up."
+                    } else {
+                        "Not sent: Claudesk would refuse it."
+                    }
                 LinkHub.RequestResult.TimedOut -> "No answer from Claudesk."
                 LinkHub.RequestResult.Dropped -> "The link dropped before Claudesk answered."
                 LinkHub.RequestResult.LinkOff -> NOT_SENT_LINK_OFF
             }
 
         const val NOT_SENT_LINK_OFF = "Not sent: the Claudesk link is off."
+
+        /** Protocol v1's `keys` limit (Claudesk §E 7). */
+        const val MAX_KEYS = 64
+
+        /** Presses queued behind the one in flight; more are refused (a stuck link must not buffer a burst). */
+        const val MAX_QUEUED = 64
     }
 }

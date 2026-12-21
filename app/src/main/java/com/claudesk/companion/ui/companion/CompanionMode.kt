@@ -68,6 +68,7 @@ import com.claudesk.companion.companion.CompanionKey
 import com.claudesk.companion.companion.CompanionNotice
 import com.claudesk.companion.companion.CompanionTiles
 import com.claudesk.companion.companion.CompanionTuning
+import com.claudesk.companion.companion.KeyTarget
 import com.claudesk.companion.companion.LinkClaudeskActions
 import com.claudesk.companion.companion.Press
 import com.claudesk.companion.companion.SendSwipe
@@ -124,7 +125,8 @@ fun CompanionMode(
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
     // One rule for every key: its carrier is ready (the link for link keys, HID for the rest), dictation allows it, and
     // an agent tile has a workspace in its slot.
-    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, tiles) }
+    val target = KeyTarget.of(claudesk)
+    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, tiles, target != null) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
@@ -149,7 +151,7 @@ fun CompanionMode(
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        ClaudeskLine(keyEnabled(CompanionKey.FocusClaudesk), notice, link, press)
+        ClaudeskLine(keyEnabled(CompanionKey.FocusClaudesk), notice, if (linkUp) target else null, link, press)
         AgentTiles(keyEnabled, tiles, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (CompanionTuning.SCROLL_STRIP) {
@@ -157,8 +159,10 @@ fun CompanionMode(
                 ScrollStrip(enabled, controller, strip.fillMaxHeight())
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TypingKeys(enabled, press)
-                ArrowKeys(enabled, press)
+                // Link keys since M5 WP6 Phase 3: each key's own rule (the link + a workspace in focus), never HID
+                // readiness (P3.verify-human.1: they stayed off without Bluetooth).
+                TypingKeys(keyEnabled, press)
+                ArrowKeys(keyEnabled, press)
             }
         }
         DictateSendKey(enabled, controller, Modifier.fillMaxWidth().height(88.dp))
@@ -167,12 +171,14 @@ fun CompanionMode(
 
 /**
  * The Claudesk line (M5 WP6): Focus Claudesk, and beside it the last thing Claudesk (or the link) refused, in its own
- * words. A new notice buzzes Reject once; it clears after [NOTICE_MS] unless a newer one replaced it.
+ * words, or else where the keys land ([target], Phase 3). A new notice buzzes Reject once; it clears after [NOTICE_MS]
+ * unless a newer one replaced it.
  */
 @Composable
 private fun ClaudeskLine(
     focusEnabled: Boolean,
     notice: CompanionNotice?,
+    target: KeyTarget?,
     link: LinkClaudeskActions,
     press: (CompanionKey, Boolean) -> Press,
 ) {
@@ -190,10 +196,19 @@ private fun ClaudeskLine(
     ) {
         Key(CompanionKey.FocusClaudesk, focusEnabled, press, Modifier.weight(0.42f).fillMaxHeight(), fontSize = 13)
         Box(Modifier.weight(0.58f).fillMaxHeight().testTag("companion-notice"), contentAlignment = Alignment.CenterStart) {
-            notice?.let {
+            if (notice != null) {
                 Text(
-                    it.text,
+                    notice.text,
                     color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (target != null) {
+                Text(
+                    target.text,
+                    Modifier.testTag(target.tag),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -225,33 +240,33 @@ private fun AgentTiles(
 
 @Composable
 private fun ColumnScope.TypingKeys(
-    enabled: Boolean,
+    enabled: (CompanionKey) -> Boolean,
     press: (CompanionKey, Boolean) -> Press,
 ) {
     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (k in CompanionKey.TOKEN_ROW_1) Key(k, enabled, press, Modifier.weight(1f).fillMaxHeight())
+            for (k in CompanionKey.TOKEN_ROW_1) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (k in CompanionKey.TOKEN_ROW_2) Key(k, enabled, press, Modifier.weight(1f).fillMaxHeight())
+            for (k in CompanionKey.TOKEN_ROW_2) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
             // ⏎ takes the last two columns: it adds to the prompt like the tokens (prior group-keys-by-effect).
-            Key(CompanionKey.Enter, enabled, press, Modifier.weight(2f).fillMaxHeight())
+            Key(CompanionKey.Enter, enabled(CompanionKey.Enter), press, Modifier.weight(2f).fillMaxHeight())
         }
     }
 }
 
 @Composable
 private fun ColumnScope.ArrowKeys(
-    enabled: Boolean,
+    enabled: (CompanionKey) -> Boolean,
     press: (CompanionKey, Boolean) -> Press,
 ) {
     Row(Modifier.fillMaxWidth().weight(ARROWS_WEIGHT), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Key(CompanionKey.Left, enabled, press, Modifier.weight(1f).fillMaxHeight())
+        Key(CompanionKey.Left, enabled(CompanionKey.Left), press, Modifier.weight(1f).fillMaxHeight())
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Key(CompanionKey.Up, enabled, press, Modifier.fillMaxWidth().weight(1f))
-            Key(CompanionKey.Down, enabled, press, Modifier.fillMaxWidth().weight(1f))
+            Key(CompanionKey.Up, enabled(CompanionKey.Up), press, Modifier.fillMaxWidth().weight(1f))
+            Key(CompanionKey.Down, enabled(CompanionKey.Down), press, Modifier.fillMaxWidth().weight(1f))
         }
-        Key(CompanionKey.Right, enabled, press, Modifier.weight(1f).fillMaxHeight())
+        Key(CompanionKey.Right, enabled(CompanionKey.Right), press, Modifier.weight(1f).fillMaxHeight())
     }
 }
 

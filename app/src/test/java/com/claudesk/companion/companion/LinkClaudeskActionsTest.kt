@@ -48,7 +48,8 @@ class LinkClaudeskActionsTest {
     }
 
     private val link = FakeLink()
-    private val actions = LinkClaudeskActions(link)
+    private val logged = mutableListOf<String>()
+    private val actions = LinkClaudeskActions(link, log = { logged += it })
 
     @Test
     fun `tile n sends focus_workspace with the id of the workspace in filmstrip slot n`() {
@@ -128,6 +129,94 @@ class LinkClaudeskActionsTest {
         }
     }
 
+    // ---------------------------------------------------------------- Phase 3: keys
+
+    private fun keysSent() = link.sent.filterIsInstance<Request.Keys>()
+
+    @Test
+    fun `each key goes as keys to the workspace Claudesk has in focus, with protocol v1's names`() {
+        actions.typeToken(Token.One)
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        actions.typeToken(Token.A)
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        for (d in Arrow.entries) {
+            actions.arrow(d)
+            link.pending.last()(LinkHub.RequestResult.Ok)
+        }
+        actions.enter()
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        actions.escape()
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(
+            listOf("1", "A", "up", "down", "left", "right", "enter", "esc").map { Request.Keys("ws-7", listOf(it)) },
+            keysSent(),
+        )
+        assertTrue(logged.all { it == "companion keys batch n=1" }, "counts only, never a key: $logged")
+    }
+
+    @Test
+    fun `no workspace in focus, or the link down, sends nothing`() {
+        link.view.value = link.view.value.copy(focus = Inbound.Focus(true, null, Panel.Other))
+        assertEquals(Press.NotSent, actions.enter())
+        link.view.value = link.view.value.copy(focus = Inbound.Focus(true, "ws-1", Panel.Terminal))
+        link.state.value = LinkState.Off
+        assertEquals(Press.NotSent, actions.typeToken(Token.Two))
+        assertTrue(link.sent.isEmpty())
+    }
+
+    @Test
+    fun `one keys request in flight, the presses meanwhile go next as one batch, in order`() {
+        assertEquals(Press.Sent, actions.arrow(Arrow.Down))
+        repeat(5) { assertEquals(Press.Sent, actions.arrow(Arrow.Down)) }
+        actions.enter()
+        assertEquals(1, keysSent().size, "nothing more is sent while one is in flight")
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(Request.Keys("ws-7", List(5) { "down" } + "enter"), keysSent().last())
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(2, keysSent().size)
+        actions.typeToken(Token.B)
+        assertEquals(Request.Keys("ws-7", listOf("B")), keysSent().last(), "idle again: the next press goes at once")
+    }
+
+    @Test
+    fun `a focus change starts a new batch, a batch holds at most 64, and the queue refuses past 64`() {
+        actions.arrow(Arrow.Up) // in flight
+        actions.arrow(Arrow.Up)
+        link.view.value = link.view.value.copy(focus = Inbound.Focus(true, "ws-1", Panel.Prompt))
+        actions.typeToken(Token.A)
+        repeat(62) { actions.arrow(Arrow.Up) }
+        assertEquals(Press.Refused, actions.arrow(Arrow.Up), "64 queued: the next is refused, never buffered")
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(Request.Keys("ws-7", listOf("up")), keysSent().last(), "the batch keeps the workspace it was pressed for")
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(Request.Keys("ws-1", listOf("A") + List(62) { "up" }), keysSent().last())
+        assertTrue(keysSent().all { it.keys.size <= LinkClaudeskActions.MAX_KEYS })
+    }
+
+    @Test
+    fun `a failed keys drops what was queued behind it and says how many`() {
+        actions.arrow(Arrow.Down)
+        repeat(3) { actions.arrow(Arrow.Down) }
+        link.pending.last()(LinkHub.RequestResult.TimedOut)
+        assertEquals(1, keysSent().size, "nothing more goes out after an unknown outcome")
+        assertEquals("No answer from Claudesk. (3 more keys not sent.)", actions.notice.value?.text)
+        assertTrue("companion keys dropped n=3" in logged)
+        assertEquals(Press.Sent, actions.arrow(Arrow.Up), "the next press is fresh")
+        assertEquals(2, keysSent().size)
+    }
+
+    @Test
+    fun `keys held after a timeout say so`() {
+        actions.enter()
+        link.pending.last()(LinkHub.RequestResult.RefusedLocally("held_after_timeout"))
+        assertTrue(
+            actions.notice.value
+                ?.text
+                .orEmpty()
+                .startsWith("Keys paused"),
+        )
+    }
+
     @Test
     fun `CompanionActions routes the link keys to the link and nothing else to it`() {
         val hidCalls = mutableListOf<String>()
@@ -176,11 +265,12 @@ class LinkClaudeskActionsTest {
         link.state.value = LinkState.Off
         assertEquals(Press.NotSent, c.focusWorkspace(1))
         assertTrue(hidCalls.isEmpty(), "link down: still no HID")
-        c.typeToken(Token.One)
-        c.enter()
+        assertEquals(Press.NotSent, c.typeToken(Token.One))
+        assertEquals(Press.NotSent, c.enter())
+        assertTrue(hidCalls.isEmpty(), "Phase 3: the keys are link keys too, never HID")
         c.sendPrompt()
         c.showDocs()
         c.focusPrompt()
-        assertEquals(listOf("token", "enter", "send", "docs", "focusPrompt"), hidCalls, "Phase 2: these stay HID until their WP")
+        assertEquals(listOf("send", "docs", "focusPrompt"), hidCalls, "dictation's half stays HID until WP8")
     }
 }

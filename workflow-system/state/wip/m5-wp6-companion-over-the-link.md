@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (phase 3 complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -27,6 +27,8 @@ First comes a cleanup phase:
 - **New workspace → `new_workspace` lands here, not in WP7.** It is the tile grid's 10th slot (6.2: "up to 9 + New"), and with `HidClaudeskActions` retired from Companion's keys it has no other path. WP7.4 keeps the picker's ↑/↓/⏎/Esc.
 - **The scroll strip stays off** (`CompanionTuning.SCROLL_STRIP = false`); WP7.3 builds it on the link.
 - **3rd-party probe:** Claudesk is the operator's own app. The protocol is pinned in Claudesk's `companion-link.md` §E/§F, mirrored by the WP3 stand-in, and live on its dev build (WBS 9.1b's handshake half passed in WP5). No unknown remains.
+
+Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): the goal is still Companion's Claudesk keys over the link. What we learned is a gating gap: Phase 3 moved the tokens, ⏎ and arrows onto the link but left their rows gated on HID readiness, and every driver's HID dry run hid it. The fix is in the screen and in the driver's carrier check, not in the problem.
 
 ## Work Tree
 
@@ -159,39 +161,97 @@ First comes a cleanup phase:
     — already covered (no duplicate): outline on center stage + slot order + palette (CompanionTilesTest), notice seq/clear + routing never to HID (LinkClaudeskActionsTest), the on-device tiles/keys-tiles/down/surface/nine modes (drive-companion-link.sh, in the guard suite via its self-test)
     — nearby run: `./scripts/verify-auto.sh` → OK (ktlint, lint, all unit tests, assemble, manifest, input-safety 13 scripts); test-drive-companion-link 30/30; test-drive-companion (m4) 55/55
 
-- [ ] Phase 3: Tokens, ⏎, arrows and Esc as `keys` to the focused workspace, and the key target (WBS 6.3, 6.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [x] Phase 3: Tokens, ⏎, arrows and Esc as `keys` to the focused workspace, and the key target (WBS 6.3, 6.4)
+  **Relevance check (before Phase 3):** requester still needs it: yes; requirements unchanged: yes; feasible: yes (the stand-in and Claudesk (dev) serve `keys`); no superior alternative: yes. **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. A key → message table test covers:
     - each token, ⏎, the four arrows and Esc → `keys {workspace_id: focus.workspace_id, keys: [...]}` with the wire names of `companion-link.md` §E 7;
     - no focused workspace → `NotSent`, nothing sent;
-    - `keys` held after a `timeout` → `Refused` plus the notice;
+    - `keys` held after a `timeout` → `Refused` plus the notice; *[as built: `Sent`, then the notice "Keys paused…" when the link refuses it locally; the hold lives on the link's control thread, so the press can't know synchronously]*
     - arrow repeats during an in-flight `keys` to the same workspace are batched in order into the next request (≤ 64), and a press for another workspace is never batched with them.
   - CLI (state-changing, phone): `bash probes/m5wp6/drive-companion-link.sh keys <out>`. With the fixture's focus on workspace 2 (`panel: terminal`), `dry_tap`s on `1`, `A`, ⏎, ↑ and Esc make the stand-in log, in order, `keys` with workspace 2's id and `["1"]`, `["A"]`, `["enter"]`, `["up"]`, `["esc"]`. Logcat shows key names only.
   - CLI (state-changing, phone): the same driver's `target <out>`. The fixture's focus moves terminal → prompt → picker, and the key-target test tag reads `target-terminal` → `target-prompt` → `target-picker`. Over the picker, a token press is still sent as `keys`; WP7.4 adds picker actions.
-  - CLI (state-changing, phone): the same driver's `hold <out>` holds ↑ for ~2 s (`dry_hold`) with the stand-in on `--fault slow=0.5`. The stand-in gets fewer `keys` requests than repeats, every one ≤ 64 entries. The sum of `up` entries equals the app's `ms=`-derived repeat count, and nothing arrives after the release.
+  - CLI (state-changing, phone): the same driver's `hold <out>` holds ↑ for ~2 s (`dry_hold`) with the stand-in on `--fault slow=0.5`. The stand-in gets fewer `keys` requests than repeats, every one ≤ 64 entries. The sum of `up` entries equals the app's `ms=`-derived repeat count, and nothing arrives after the release. *[As built: the app logs `companion keys batch n=K` per request; the check is that the stand-in's `up` entries equal the sum of the K (nothing lost or doubled) and that nothing was dropped. "Nothing after the release" isn't timed from the host (CLAUDE.md: never time a gesture with host sleeps); the queue can only drain what was pressed.]*
   - CLI (state-changing, phone): `bash probes/m5wp6/drive-companion-link.sh all <out>` passes every case from Phase 2 and Phase 3 in one run (≤ 6 min, run in the background).
   **Alignment questions:**
   - Keys land with Claudesk behind another app. Use the real dev build and a `../claudesk-scratch` workspace with a Claude Code question open, with Claudesk behind another app on the Mac. Tap its tile, then ↓ and ⏎: does Claude Code take the answer without Claudesk coming forward?
   - Over a Prompt draft in that scratch workspace, tap `A` then ⏎: is it an "A" and a newline in the draft, never a send?
   - (decision) **Key target wording:** a small line above the keys, "→ <workspace name> · terminal", "· prompt" or "· picker". Is that readable enough, or should it be the tile's outline alone?
   - Arrow hold feel over the link (tailnet leg, ~65–300 ms): does a held ↓ in a long CC menu feel close enough to M4's HID repeat?
-  - [ ] P3.1 `LinkClaudeskActions`: `typeToken`/`enter`/`arrow`/`escape` → `keys` to `focus.workspace_id` (`NotSent` without one), with the keys hold after a `timeout` reported as `Refused` plus the notice.  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 Repeat batching: at most one `keys` request in flight per workspace. Presses that arrive meanwhile go into the next request in order (≤ 64, the rest in the one after). A gesture's `finally` still ends the repeat, and nothing queued survives the release past the pending batch. M2's rule applies: the loop cancels in a `finally`.  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 The key-target line from `focus` (workspace name + panel, test tag `target-<panel>`). `focus.claudesk_active` shows as information only (a dimmed "Claudesk is behind" hint) and never gates a key.  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 `HidClaudeskActions` leaves Companion's key path entirely: Companion's `ClaudeskActions` has no HID implementation, and dictation's private one waits for WP8. Update `CLAUDE.md`'s companion/ line and arch's as-built notes.  <!-- status: NOT-STARTED -->
-  - [ ] P3.5 Driver cases `keys|target|hold|all`, the stand-in fixture's focus steps, and self-test cases.  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `LinkClaudeskActions`: `typeToken`/`enter`/`arrow`/`escape` → `keys` to `focus.workspace_id` (`NotSent` without one), with the keys hold after a `timeout` reported as `Refused` plus the notice.
+  - [x] P3.2 Repeat batching: at most one `keys` request in flight per workspace. Presses that arrive meanwhile go into the next request in order (≤ 64, the rest in the one after). A gesture's `finally` still ends the repeat, and nothing queued survives the release past the pending batch. M2's rule applies: the loop cancels in a `finally`.
+  - [x] P3.3 The key-target line from `focus` (workspace name + panel, test tag `target-<panel>`). `focus.claudesk_active` shows as information only (a dimmed "Claudesk is behind" hint) and never gates a key.
+  - [x] P3.4 `HidClaudeskActions` leaves Companion's key path entirely: Companion's `ClaudeskActions` has no HID implementation, and dictation's private one waits for WP8. Update `CLAUDE.md`'s companion/ line and arch's as-built notes.
+  - **As built (P3.1–P3.5, 2026-12-21):**
+    - **Keys and gating:** `CompanionKey.KEYS` (tokens, ⏎, arrows, Esc) joins `LINK`. Only the shortcut row is HID now, so `probes/m4wp3/keys.tsv` marks 25 of 31 keys `link`, and the M4 driver's usage check taps ⌘C/⌘V. The keys are disabled without a workspace in focus.
+    - **Target line:** shown where the notice goes (the notice wins), with test tag `target-<panel>`.
+    - **Stand-in:** logs `keys` entries: named keys and single characters as they are, longer tokens by length only.
+    - **Fixture:** `companion-target.json`.
+  - [x] P3.5 Driver cases `keys|target|hold|all`, the stand-in fixture's focus steps, and self-test cases.
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint, lint, all unit tests, assemble, manifest, input-safety 13 scripts)
+    — evidence: test-results: LinkClaudeskActionsTest 14 (key names, no focus → NotSent, one in flight + ordered batch, focus change → new batch, ≤ 64 and refused past 64 queued, failure drops the queue with a count, held → "Keys paused"), CompanionTilesTest 7 (link keys = all but the shortcut row; KeyTarget), CompanionGateTest 5 (keys need a target), DriverKeyTableTest 2, CompanionControllerTest 28; all failures=0
+    — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 122 passed (keys logged: named + one-character as is, longer by length); `bash probes/m5wp6/test-drive-companion-link.sh` → 30 passed; `bash probes/m4wp3/test-drive-companion.sh` → 55 passed; `bash probes/check-probes.sh --complete wp5-p2` → OK (CLAUDE.md reworded); companion-target.json parses
+  - [x] verify-self (subagent run 2026-12-21 13:53–14:04; all outcomes PASS after two stale Phase 2 driver checks were updated)
+    - [x] unit tests — evidence: TEST-…LinkClaudeskActionsTest.xml tests=14 failures=0 (wire names, no focus → NotSent, held → "Keys paused", one in flight + ordered batches ≤ 64, a focus change starts a new batch); tokens 1 and A exercised (all 8 share `keys(token.text)`)
+    - [x] keys — evidence: `drive-companion-link.sh keys probes/m5wp6/run-2026-12-21-wp6p3-keys` → exit 0; stand-in "keys ws-2 ok 1 / A / enter / up / esc" in order; logcat `companion keys batch n=1` ×5 + key names only; target line "→ beta · terminal"
+    - [x] target — evidence: `… target probes/m5wp6/run-2026-12-21-wp6p3-target` → exit 0; target-terminal "→ beta · terminal" → target-prompt "→ beta · prompt" → target-picker "→ beta · picker · Claudesk is behind"; keys stay enabled with Claudesk behind; a `1` over the picker → "keys ws-2 ok 1"
+    - [x] hold — evidence: `… hold probes/m5wp6/run-2026-12-21-wp6p3-hold` → exit 0; ↑ held ~2 s on a 0.5 s Claudesk: 34 presses in 5 requests (1/3/11/10/9), the stand-in's 34 `up` = the app's 34, nothing dropped (all-2: 35 in 5, largest 12)
+    - [x] all — evidence: `… all probes/m5wp6/run-2026-12-21-wp6p3-all-2` (background) → exit 0, "all, 0 failed" (~6 min); 1st `all` (probes/m5wp6/run-2026-12-21-wp6p3-all) failed 2 stale Phase 2 checks, see Discoveries [SHORTCUT]
+    - [ ] align: keys land with Claudesk behind another app (↓ ⏎ answer a CC question)  <!-- status: UNVERIFIED: undrivable — needs the operator's re-pair with Claudesk (dev) and a real CC question on the shared Mac -->
+    - [ ] align: `A` then ⏎ over a Prompt draft → "A" + a newline, never a send  <!-- status: UNVERIFIED: undrivable — the same; phone side: ⏎ sends keys ["enter"] only (probes/m5wp6/run-2026-12-21-wp6p3-keys/keys-requests.txt) -->
+    - [x] align (decision): key target wording — evidence: CAPTURED probes/m5wp6/run-2026-12-21-wp6p3-target/target-picker.png ("→ beta · picker · Claudesk is behind", two lines, grey); probes/m5wp6/run-2026-12-21-wp6p3-all-2/tiles-nine.png: a 40-character name leaves "→" alone on line 1 and truncates the panel away
+    - [ ] align: arrow hold feel over the link  <!-- status: UNVERIFIED: undrivable — feel in the hand; context: requests ~0.55–0.63 s apart on a 0.5 s Claudesk, batches up to 12 -->
+  - [x] verify-human (F13 after one F12 back-loop; operator 2026-12-21)
+    - [ ] Leg race vs Claudesk's one-connection rule  <!-- status: SURFACED: with both legs reachable on the real Claudesk (dev's Wi-Fi listener is live), the link flaps forever (14:12: up leg=wifi, drop reason=eof up_ms=33, retry 4 s, 8 s, …). The phone races tailnet + Wi-Fi and keeps the first hello (WP4 D-e), but both legs authenticate and Claudesk §B "One phone, one live connection. A new authenticated connection replaces the old one" drops the winner for the loser, which the phone then closes. Latent since WP4 (the stand-in accepts both). Unblocked for testing by revoking the debug app's ACCESS_LOCAL_NETWORK (tailnet leg only; stable). Needs an arch decision (D-e) → F26 -->
+    - [x] Drivers restore the operator's real pairing at exit — done in P3 codify for m5wp6 (linkPinsSave/Restore); m5wp4/m5wp5 → backlog SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING  <!-- was SURFACED: every link driver (m5wp4/m5wp5/m5wp6) seeds stand-in pins with `linkSeed` and leaves them, so after any run the debug app no longer knows Claudesk (dev)'s address + certificate and the operator is asked to re-pair (operator, 2026-12-21: "why is it asking me to pair again?"). The phone's key and Claudesk's pin of it survive, so a restore needs no QR: save the pins before seeding and restore them at exit (debug extras), fixed in P3 codify for m5wp6, backlog for m5wp4/m5wp5 -->
+    - [x] P3.verify-human.1: re-pair with Claudesk (dev); with Claudesk behind another app, a CC question in a scratch workspace: tile, ↓, ⏎ → CC takes the answer, Claudesk stays behind — passed by the operator 2026-12-21 on the fixed build ("all good")
+      - operator 2026-12-21 14:1x: "the down arrow button is not enabled. must connect bluetooth first?" Agent dump (link up, focus ws present, HID off, dry run off): Esc enabled, but `Type 1…C`, `Type Return` and all four arrows disabled. Cause: `CompanionMode` passes the HID `enabled` flag to `TypingKeys`/`ArrowKeys` instead of the per-key `keyEnabled` (Phase 3 moved those keys to the link but not their rows' gate). verify-self missed it: every driver runs in the HID dry run, which counts as HID-ready.
+      - fixed in build (F12 re-entry): `TypingKeys`/`ArrowKeys` take the per-key rule; `drive-companion-link.sh keys` gained a carrier check with the dry run OFF and HID off (no tap) → `probes/m5wp6/run-2026-12-21-wp6p3-fix-keys` exit 0, "the link keys are enabled (off: none) and ⌘Tab is not"; nodes.py now reads a key's clipped wrapper (⌘Z beside ⋯) and the self-test pins it (31/31). Awaiting the operator's re-check.
+    - [x] P3.verify-human.2: over a Prompt draft in that workspace, `A` then ⏎ → an "A" and a newline, never a send — passed by the operator 2026-12-21 on the fixed build ("all good")
+    - [x] P3.verify-human.3: arrow hold feel over the link (a held ↓ in a long CC menu) vs M4's HID repeat — passed by the operator 2026-12-21 on the fixed build ("all good")
+    - [x] P3.verify-human.4: (decision) key-target wording "→ <name> · <panel>[ · Claudesk is behind]"; with a long name the panel is cut off: keep, or put the panel first ("terminal → <name>")?  — operator 2026-12-21: panel first; built ("terminal → beta · Claudesk is behind"), CompanionTilesTest + the driver's target check updated, gate OK
+  - [x] verify-codify
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 509s); not the last phase (Phase 4 added at this phase's verify-human)
+    — new tests: `CompanionModeGateSourceTest` (2): no Key/Tile gated on the bare HID flag; the rows get the per-key rule, the HID flag reaches only Dictate and the strip (would have failed on the P3.verify-human.1 bug); `PinsBackupTest` (2): the pairing backup round-trips (either address alone), "not paired"/unreadable → not paired
+    — driver: `keys` mode's carrier check with the dry run off (the bug's on-device pin); `linkPinsSave` before the first seed, `linkPinsRestore` at exit (self-test pins both, 32/32); nodes.py reads a clipped wrapper (⌘Z)
+    — on device: `drive-companion-link.sh keys …-wp6p3-restore` → exit 0; then "link: debug pins restored paired=yes", `up leg=tailnet`, `hello identity=dev lan=yes`: the operator's Claudesk (dev) pairing came back with no QR
+    — nearby run: `./scripts/verify-auto.sh` → OK (all unit tests, lint, assemble, manifest, input-safety)
+
+- [ ] Phase 4: One leg at a time: Wi-Fi first, then ask (operator decision 2026-12-21, replaces arch D-e)  <!-- status: NOT-STARTED; depends on Phase 3 -->
+  **Why:** racing both legs breaks against the real Claudesk (one live connection per phone, the newer replaces the older): the link flaps forever once both legs are reachable (SURFACE-2026-12-21-LEG-RACE-VS-CLAUDESK-ONE-CONNECTION; seen on Claudesk (dev) 14:12). [Plan revised 2026-12-21 at Phase 3 verify-human: operator chose "wifi first, then ask user to select either 'retry' or switch to tailnet".]
+  **Observable outcomes:**
+  - CLI: `./scripts/verify-auto.sh` exits 0. A pure `LegChoice` (or `LegRace` reworked) is unit-tested:
+    - a Wi-Fi address known and the grant given → Wi-Fi only;
+    - a Wi-Fi failure → an `AskLeg` state, with nothing else opened;
+    - Retry → Wi-Fi again; Use tailnet → tailnet only, kept until a network change, then Wi-Fi first again;
+    - no Wi-Fi address or no grant → tailnet only, no question;
+    - never two legs open at once.
+  - CLI (state-changing, phone): `bash probes/m5wp4/drive-link.sh both <out>` is rewritten for the new rule.
+    - **Setup:** the stand-in gains `--one-connection` (a new authenticated connection closes the older one, like Claudesk §B) and listens on both addresses.
+    - **Wi-Fi up:** the phone connects on the Wi-Fi leg only (`link: connecting legs=wifi`), and the stand-in logs one connection and no replaced connection; it stays up 30 s.
+    - **Wi-Fi refused** (its listener stopped): the strip shows Retry Wi-Fi / Use tailnet, and the phone opens no tailnet connection by itself.
+    - **Use tailnet** (dry_tap): up on the tailnet leg, held after a reconnect.
+  - CLI: the stand-in's self-test pins `--one-connection` (a second authenticated connection closes the first).
+  **Alignment questions:**
+  - Away from home (a hotspot or cellular, with Claudesk's Wi-Fi address cached): the strip asks once, you pick Use tailnet, and it stays on the tailnet until the network changes. Is that the right amount of asking?
+  - (decision) The strip's wording for the question, e.g. "Can't reach Claudesk on Wi-Fi" with Retry Wi-Fi / Use tailnet.
+  - [ ] P4.1 Leg choice: pure model + tests (replace LegRace's parallel race; keep its refusal verdicts).  <!-- status: NOT-STARTED -->
+  - [ ] P4.2 LinkEngine: one leg at a time per the model; the AskLeg state on `LinkState` + `LinkHub.retryWifi()` / `useTailnet()`; a network change resets to Wi-Fi first.  <!-- status: NOT-STARTED -->
+  - [ ] P4.3 The strip's link line: the question + its two buttons (test tags `strip-link-retry-wifi`, `strip-link-use-tailnet`); LinkView tests.  <!-- status: NOT-STARTED -->
+  - [ ] P4.4 Stand-in `--one-connection` + self-test; `drive-link.sh both` and `lan-learn` reworked; restore the debug app's ACCESS_LOCAL_NETWORK grant afterwards (revoked 2026-12-21 as the workaround).  <!-- status: NOT-STARTED -->
   - [ ] verify-auto  <!-- status: NOT-STARTED -->
   - [ ] verify-self  <!-- status: NOT-STARTED -->
   - [ ] verify-human  <!-- status: NOT-STARTED -->
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (tokens/⏎/arrows/Esc → `keys` to `focus.workspace_id`)
+- **Path:** Feature > Phase 4 > P4.1
+- **Active scope:** P4.1 (leg choice model: Wi-Fi first, then ask)
 - **Blocked:** none
-- **Unvisited:** none after Phase 3 (then ship)
-- **Open discoveries:** none
-- **Device state:** the debug app is paired with `~/Applications/Claudesk Dev.app` (a real Claudesk on the shared Mac); the drivers seed stand-in pins first, which replaces that pairing (re-pair for any real-Claudesk check)
+- **Unvisited:** none after Phase 4 (then ship)
+- **Open discoveries:** none beyond Phase 4's own (the leg race)
+- **Device state:** the debug app is paired with Claudesk (dev) (restored by the driver), on the tailnet leg; its ACCESS_LOCAL_NETWORK is REVOKED (leg-race workaround; restore in P4.4)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
@@ -199,6 +259,15 @@ First comes a cleanup phase:
 
 [SHORTCUT-2026-12-21] P2.6 — `probes/m5wp6/nodes.py` (written in P2.6) read a key's state only from a *clickable* ancestor, but a disabled key's wrapper loses `clickable` and keeps `enabled="false"`, so `down` failed on a correct app (first run kept in probes/m5wp6/run-2026-12-21-wp6p2-down-1st/). The verify-self subagent extended the ancestor rule to `clickable or enabled=false`, re-ran `down` (exit 0) and the self-test (29/29). A fresh-model re-verification of the trivial driver fix; no app code changed.
 
+[SHORTCUT-2026-12-21] P3.5 — two Phase 2 checks in `probes/m5wp6/drive-companion-link.sh` went stale when Phase 3 made Esc a link key and put the key target in the notice box: `down` expected Esc enabled with the link down (now correctly disabled), and `surface` expected an empty box after the notice cleared (it now shows "→ …"). `down`'s "no request" check also counted a `requests.jsonl` of a stopped stand-in (vacuous): it now reads the phone's log for `companion key=newWorkspace`. The verify-self subagent updated those checks (driver only), re-ran the self-test (30/30), the input-safety pins, `down`, and a full `all` (0 failed).
+
 **Device notes for this feature:**
 - The debug app is paired with Claudesk's **dev build** at plan time. Every driver seeds stand-in pins first, so it never sends a key to the real Claudesk on the shared Mac.
 - The verify-human checks that use the real Claudesk need a re-pair: ⌘⇧M in "Claudesk (dev)", scan, then Pair.
+
+## Test Triage — CompanionModeGateSourceTest.`the rows get the per-key rule, and only Dictate and the strip get the HID flag`
+Classification: Obsolete test (the test just written in this codify was wrong): its regex also matched `pointerInput(enabled, repeats)`, the Compose restart key inside `keyInput`, whose `enabled` is that key's own per-key parameter, not the screen's HID flag
+Confidence: high
+Evidence: the failure lists `pointerInput` as the only unexpected use; CompanionMode.kt:662 is `}.pointerInput(enabled, repeats) {` inside `Modifier.keyInput`
+Action: allow `pointerInput` in the test's set (a restart key, not a gate); re-run
+

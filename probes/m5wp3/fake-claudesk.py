@@ -619,6 +619,9 @@ class Server:
                         raise Err("bad_request")
                     if k not in NAMED_KEYS and len(k) > MAX_TOKEN:
                         raise Err("too_large")
+                # M5 WP6: the keys themselves, for the phone's drivers: a named key or one character as is; a longer
+                # token only by its length (a phrase key's words are delivered text, never logged).
+                rec["keys"] = [k if k in NAMED_KEYS or len(k) <= 1 else f"<{len(k)}>" for k in keys]
             elif t == "new_workspace":
                 world.picker_open = True
                 changed = ["focus"]

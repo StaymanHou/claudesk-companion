@@ -1,0 +1,33 @@
+package com.claudesk.companion
+
+import com.claudesk.companion.link.HostPort
+import com.claudesk.companion.link.LinkPins
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** The drivers' save/restore of the operator's real pairing (M5 WP6 Phase 3 codify). */
+class PinsBackupTest {
+    private val fp = "ab".repeat(32)
+
+    @Test
+    fun `pins round-trip as a seed payload, with either address alone`() {
+        val both = LinkPins(HostPort("100.64.0.1", 47824), HostPort("192.0.2.5", 47824), fp, "dev")
+        val p = PinsBackup.parse(PinsBackup.format(both))
+        assertEquals(both.tailnet, p?.tailnet)
+        assertEquals(both.lan, p?.lan)
+        assertEquals(fp, p?.fingerprint)
+        assertNull(p?.code, "a restore is a seed, never a pairing")
+        val wifiOnly = PinsBackup.parse(PinsBackup.format(LinkPins(null, HostPort("192.0.2.5", 1), fp, null)))
+        assertNull(wifiOnly?.tailnet)
+        assertEquals(HostPort("192.0.2.5", 1), wifiOnly?.lan)
+    }
+
+    @Test
+    fun `not paired, or an unreadable backup, restores as not paired`() {
+        assertNull(PinsBackup.parse(PinsBackup.format(null)))
+        assertNull(PinsBackup.parse(""))
+        assertNull(PinsBackup.parse("tailnet=\nlan=\nfp=$fp\n"))
+        assertNull(PinsBackup.parse("tailnet=100.64.0.1:1\nfp=\n"))
+    }
+}

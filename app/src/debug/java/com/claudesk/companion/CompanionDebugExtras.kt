@@ -71,6 +71,15 @@ import java.io.File
  *                                    scan bypassed: the real PairingFlow runs (logs `pair: state=…`, the URI's length
  *                                    only). Not limited to the stand-in: pairing is what the operator does anyway.
  *   am start … --ez pairCancel true  cancel a pairing in progress (the panel's Cancel).
+ *
+ * M5 WP6 (the drivers give back the operator's real pairing):
+ *   am start … --ez linkPinsSave true     copy the stored pins (address(es) + Claudesk's certificate pin, or "not
+ *                                    paired") to files/link/pins-backup, before a driver seeds stand-in pins. Logs
+ *                                    `link: debug pins saved paired=yes|no` only.
+ *   am start … --ez linkPinsRestore true  put that backup back (or clear the pins if it said not paired), delete it,
+ *                                    and reconnect: the link comes back to the real Claudesk with no QR (the phone's
+ *                                    key and Claudesk's pin of it never changed). Logs `link: debug pins restored
+ *                                    paired=yes|no`, or `… restore skipped reason=no_backup`.
  */
 object CompanionDebugExtras {
     fun handle(
@@ -179,16 +188,46 @@ object CompanionDebugExtras {
         val off = intent.getBooleanExtra(LINK_OFF, false).also { intent.removeExtra(LINK_OFF) }
         val reconnect = intent.getBooleanExtra(LINK_RECONNECT, false).also { intent.removeExtra(LINK_RECONNECT) }
         val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
+        val save = intent.getBooleanExtra(LINK_PINS_SAVE, false).also { intent.removeExtra(LINK_PINS_SAVE) }
+        val restore = intent.getBooleanExtra(LINK_PINS_RESTORE, false).also { intent.removeExtra(LINK_PINS_RESTORE) }
         intent.getStringExtra(PAIR_PAYLOAD)?.also { intent.removeExtra(PAIR_PAYLOAD) }?.let { LinkHub.pairUri(app, it) }
         if (intent.getBooleanExtra(PAIR_CANCEL, false).also { intent.removeExtra(PAIR_CANCEL) }) LinkHub.cancelPairing()
-        if (seed == null && !export && !forget && !off && !reconnect && req == null) return
+        if (seed == null && !export && !forget && !off && !reconnect && req == null && !save && !restore) return
         // Keystore and DataStore calls stay off the main thread. A throw (a locked key, a failed write) is logged by
         // class, so a driver sees a refusal instead of a crashed debug app (WP5 Phase 1, review MINOR).
         Thread({
-            runCatching { linkDebug(app, seed, export, forget, off, reconnect, req) }.onFailure {
+            runCatching {
+                if (save) savePins(app)
+                linkDebug(app, seed, export, forget, off, reconnect, req)
+                if (restore) restorePins(app)
+            }.onFailure {
                 Log.i(AppInfo.LOG_TAG, "link: debug error err=${it.javaClass.simpleName}")
             }
         }, "link-debug").start()
+    }
+
+    private fun backupFile(app: Context) = File(File(app.filesDir, "link").apply { mkdirs() }, "pins-backup")
+
+    private fun savePins(app: Context) {
+        val pins = runBlocking { LinkStore(app).pins() }
+        backupFile(app).writeText(PinsBackup.format(pins))
+        Log.i(AppInfo.LOG_TAG, "link: debug pins saved paired=${if (pins != null) "yes" else "no"}")
+    }
+
+    private fun restorePins(app: Context) {
+        val f = backupFile(app)
+        if (!f.exists()) {
+            Log.i(AppInfo.LOG_TAG, "link: debug pins restore skipped reason=no_backup")
+            return
+        }
+        val payload = PinsBackup.parse(f.readText())
+        runBlocking {
+            val store = LinkStore(app)
+            if (payload != null) store.setPins(payload) else store.clear()
+        }
+        f.delete()
+        Log.i(AppInfo.LOG_TAG, "link: debug pins restored paired=${if (payload != null) "yes" else "no"}")
+        LinkHub.restart(app)
     }
 
     private fun linkDebug(
@@ -239,6 +278,8 @@ object CompanionDebugExtras {
     private const val LINK_OFF = "linkOff"
     private const val LINK_RECONNECT = "linkReconnect"
     private const val LINK_REQUEST = "linkRequest"
+    private const val LINK_PINS_SAVE = "linkPinsSave"
+    private const val LINK_PINS_RESTORE = "linkPinsRestore"
     private const val PAIR_PAYLOAD = "pairPayload"
     private const val PAIR_CANCEL = "pairCancel"
 

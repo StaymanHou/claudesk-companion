@@ -14,6 +14,17 @@
 #                 (companion-notice) and logcat carries only code=surface_absent
 #     nine        fixture companion-nine (ten 40-character names): nine tiles, no 10th; the safe-area guard passes;
 #                 a screenshot (tiles.png) for the clipping look
+#     keys        (Phase 3) first, with the dry run OFF and the HID link off (a read-only dump, no tap): every token,
+#                 ⏎, arrow and Esc enabled (they ride the link) while ⌘Tab is disabled (HID): a key gated on the wrong
+#                 carrier can't hide behind the dry run (P3.verify-human.1). Then, back in the dry run, focus on beta
+#                 (ws-2, terminal): dry_tap 1, A, ⏎, ↑, Esc → the stand-in logs keys to ws-2 ["1"], ["A"], ["enter"],
+#                 ["up"], ["esc"] in order; logcat names keys and counts only
+#     target      (Phase 3) fixture companion-target: the key-target line reads target-terminal, then (15 s)
+#                 target-prompt, then (30 s) target-picker with "Claudesk is behind"; a token over the picker still goes
+#                 as keys
+#     hold        (Phase 3) the stand-in answers 0.5 s late (--fault slow=0.5): ↑ held ~2 s (dry_hold) → fewer keys
+#                 requests than presses (batched), each ≤ 64, and the stand-in's `up` entries add up to the app's
+#                 batch counts (nothing lost, nothing doubled)
 #     all         every mode above in order
 #   env: PORT (default random 20000-39999; never 47823/47824), UP_WAIT=25 (s), APK, STAMP
 #   Self-test (stub adb, no phone): probes/m5wp6/test-drive-companion-link.sh
@@ -27,7 +38,8 @@
 #
 # Safety: taps only through dry_tap (lib-adb-guard: the dry-run banner on the app's own window, then guard); starts
 # only the app's MainActivity, with relaunch; no text, no keys, no Mac focus. At exit the stand-ins are killed, the dry
-# run is turned off and the link held off (`linkOff`). Raw results: <out>/ (keep it under the gitignored
+# run is turned off, and the operator's real pairing is put back (`linkPinsSave` at the start, `linkPinsRestore` at
+# exit: no re-pair after a run; M5 WP6 Phase 3 codify), or the link is held off (`linkOff`) if nothing was saved. Raw results: <out>/ (keep it under the gitignored
 # probes/m5wp6/run-*/). Logs are hygiene-checked (no address, .local name or fingerprint; no workspace name).
 # Exit: 0 pass, 1 a check failed, 2 usage/setup, 3 install blocked or a guard refused, 4 the app never answered,
 # 5 phone locked or busy, 6 hygiene failed.
@@ -47,7 +59,7 @@ apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 UP_WAIT="${UP_WAIT:-25}"
 FIX="$root/probes/m5wp3/fixtures"
-MODES="tiles keys-tiles down surface nine"
+MODES="tiles keys-tiles down surface nine keys target hold"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -152,9 +164,14 @@ addr="$(sed -n 1p <<<"$addrs")"
 
 pids=()
 spid=""
+saved=0
 cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
-  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  if [[ $saved == 1 ]]; then
+    relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkPinsRestore true >/dev/null 2>&1
+  else
+    relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  fi
   return 0
 }
 trap cleanup EXIT
@@ -170,6 +187,12 @@ wait_line "$m0" 'link: cert exported' 20 >/dev/null || {
 mkdir -p "$out/pins"
 adb exec-out run-as "$pkg" cat files/link/client.pem >"$out/pins/phone.pem" </dev/null 2>/dev/null
 [[ -s "$out/pins/phone.pem" ]] || { echo "ABORT: the phone's link certificate didn't export" >&2; exit 4; }
+# The operator's real pairing (e.g. Claudesk (dev)), set aside before the first seed; the exit trap puts it back.
+ms="$(mark)"
+relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion --ez linkPinsSave true >/dev/null 2>&1
+if wait_line "$ms" 'link: debug pins saved paired=' 15 >/dev/null; then saved=1; else
+  echo "ABORT: the app never saved its pairing (no 'link: debug pins saved')" >&2; exit 4
+fi
 
 port="$PORT"
 # standin <name> <fixture> <args…>: a stand-in on the tailnet address and $port, pinning the phone; sets spid, fp.
@@ -210,7 +233,8 @@ for l in open(sys.argv[1]):
     r = json.loads(l)
     if r.get("type") in ("ping", "pong"):
         continue
-    print(r.get("type"), r.get("ws", "-"), "ok" if r.get("ok") else "code=" + str(r.get("code")))
+    keys = (" " + ",".join(r["keys"])) if "keys" in r else ""
+    print(r.get("type"), r.get("ws", "-"), "ok" if r.get("ok") else "code=" + str(r.get("code")), end=keys + "\n")
 PY
 }
 
@@ -285,13 +309,16 @@ mode_down() {
     sleep 2; t=$((t + 2))
   done
   [[ $bad == 0 ]]; check "down: the stand-in stopped → every tile, New and Focus Claudesk disabled (~${t}s)" $?
-  [[ "$(state 'Shortcut ⌘Tab')" == enabled && "$(state 'Esc key')" == enabled ]]; check "down: the shortcut row stays enabled (HID dry run)" $?
-  local before after
-  before="$(wc -l <"$out/down/requests.jsonl" 2>/dev/null || echo 0)"
+  # Phase 3: Esc goes over the link as keys ["esc"], so it is a link key now: disabled with the link down. The HID
+  # exception is ⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z.
+  [[ "$(state 'Shortcut ⌘Tab')" == enabled && "$(state 'Esc key')" == disabled ]]
+  check "down: the shortcut row stays enabled (HID dry run), Esc (a link key since Phase 3) disabled" $?
+  # The stand-in is stopped, so it can't log a request: the app's own log is the evidence (no key line for New).
+  local tm; tm="$(mark)"
   tap 'Workspace new' || true # disabled: dry_tap still touches; the app must send nothing
   sleep 2
-  after="$(wc -l <"$out/down/requests.jsonl" 2>/dev/null || echo 0)"
-  [[ "$before" == "$after" ]]; check "down: a tap on a disabled link key adds no request ($before → $after)" $?
+  if since "$tm" | grep -F 'companion key=newWorkspace' >/dev/null; then false; else true; fi
+  check "down: a tap on a disabled link key sends nothing (no companion key=newWorkspace)" $?
   shot down
   since "$m" >"$out/down.logcat"
   next_port
@@ -316,7 +343,9 @@ mode_surface() {
   check "surface: Claudesk's message never reaches logcat (code only)" $?
   sleep 6
   dump
-  [[ "$(row 'companion-notice' | cut -f3)" == - ]]; check "surface: the notice clears after ~6 s" $?
+  # Phase 3: once the notice clears, the same box shows the key-target line (→ <name> · <panel>), or nothing.
+  local after; after="$(row 'companion-notice' | cut -f3)"
+  [[ "$after" == - || "$after" == *" → "* ]]; check "surface: the notice clears after ~6 s (now: $after)" $?
   stop_standin; next_port
 }
 
@@ -331,6 +360,91 @@ mode_nine() {
   "$root/scripts/check-ui-safe-area.sh" "$pkg" "Focus Claudesk" >"$out/safe-area.txt" 2>&1
   check "nine: every node inside the safe area ($(tail -1 "$out/safe-area.txt"))" $?
   shot tiles-nine
+  stop_standin; next_port
+}
+
+mode_keys() {
+  standin keys companion-tiles.json
+  link_up keys
+  # The carrier check, dry run OFF (HID link off): read only, no tap, so no banner is needed.
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --es uiMode Companion >/dev/null 2>&1
+  sleep 2
+  dump || { check "keys: the Companion screen was dumped (dry run off)" 1; stop_standin; next_port; return; }
+  cp "$out/nodes.txt" "$out/keys-dryrun-off.txt"
+  local k off=""
+  for k in 'Type 1' 'Type 2' 'Type 3' 'Type 4' 'Type 5' 'Type A' 'Type B' 'Type C' 'Type Return' 'Arrow up' 'Arrow down' 'Arrow left' 'Arrow right' 'Esc key'; do
+    [[ "$(state "$k")" == enabled ]] || off="$off [$k]"
+  done
+  [[ -z "$off" && "$(state 'Shortcut ⌘Tab')" == disabled ]]
+  check "keys: with the HID link off and no dry run, the link keys are enabled (off:${off:- none}) and ⌘Tab is not ($(state 'Shortcut ⌘Tab'))" $?
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion >/dev/null 2>&1
+  sleep 2
+  dump || { check "keys: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  [[ -n "$(row 'target-terminal')" ]]; check "keys: the key target reads beta · terminal ($(row 'target-terminal' | cut -f3))" $?
+  local mk n; mk="$(mark)"
+  for n in 'Type 1' 'Type A' 'Type Return' 'Arrow up' 'Esc key'; do
+    tap "$n" || check "keys: '$n' was on screen" 1
+    sleep 1
+  done
+  wait_line "$mk" 'link: result type=keys' 10 >/dev/null
+  sleep 2
+  requests keys | grep '^keys' >"$out/keys-requests.txt"
+  [[ "$(cat "$out/keys-requests.txt")" == "$(printf 'keys ws-2 ok 1\nkeys ws-2 ok A\nkeys ws-2 ok enter\nkeys ws-2 ok up\nkeys ws-2 ok esc')" ]]
+  check "keys: the stand-in got keys to ws-2: 1, A, enter, up, esc, in order ($(tr '\n' ';' <"$out/keys-requests.txt"))" $?
+  since "$mk" >"$out/keys.logcat"
+  [[ "$(grep -c 'companion keys batch n=1' "$out/keys.logcat" || true)" == 5 ]]; check "keys: five one-key batches logged by count" $?
+  if grep -E 'alpha|beta|gamma|ws-[0-9]' "$out/keys.logcat" >/dev/null; then false; else true; fi
+  check "keys: no workspace name or id in logcat" $?
+  stop_standin; next_port
+}
+
+mode_target() {
+  standin target companion-target.json
+  link_up target
+  local m="$up_mark"
+  dump
+  [[ -n "$(row 'target-terminal')" ]]; check "target: terminal first ($(row 'target-terminal' | cut -f3))" $?
+  wait_line "$m" 'link: focus panel=prompt' 30 >/dev/null
+  sleep 1; dump
+  [[ -n "$(row 'target-prompt')" ]]; check "target: then the Prompt ($(row 'target-prompt' | cut -f3))" $?
+  wait_line "$m" 'link: focus panel=picker active=false' 30 >/dev/null
+  sleep 1; dump
+  [[ -n "$(row 'target-picker')" && "$(row 'target-picker' | cut -f3)" == "picker → "*"Claudesk is behind"* ]]
+  check "target: then the picker, with Claudesk behind ($(row 'target-picker' | cut -f3))" $?
+  shot target-picker
+  [[ "$(state 'Type 1')" == enabled ]]; check "target: Claudesk behind never gates a key" $?
+  local mk; mk="$(mark)"
+  tap 'Type 1' || check "target: '1' was on screen" 1
+  wait_line "$mk" 'link: result type=keys' 10 >/dev/null
+  requests target | grep -E '^keys ws-2 ok 1$' >/dev/null; check "target: a token over the picker still goes as keys (WP7.4 adds picker actions)" $?
+  stop_standin; next_port
+}
+
+mode_hold() {
+  standin hold companion-tiles.json --fault slow=0.5
+  link_up hold
+  dump
+  local xy x y mk; xy="$(centre 'Arrow up')"
+  [[ -n "$xy" ]] || { check "hold: ↑ was on screen" 1; stop_standin; next_port; return; }
+  read -r x y <<<"$xy"
+  mk="$(mark)"
+  dry_hold "$pkg" "$x" "$y" 2000
+  sleep 8 # the queue drains, one 0.5 s answer at a time
+  since "$mk" >"$out/hold.logcat"
+  local nreq sent ups maxn
+  nreq="$(grep -c 'companion keys batch n=' "$out/hold.logcat" || true)"
+  sent="$(grep -oE 'companion keys batch n=[0-9]+' "$out/hold.logcat" | awk -F= '{ s += $2 } END { print s + 0 }')"
+  maxn="$(grep -oE 'companion keys batch n=[0-9]+' "$out/hold.logcat" | awk -F= '$2 > m { m = $2 } END { print m + 0 }')"
+  ups="$(python3 -I - "$out/hold/requests.jsonl" <<'PY' 2>/dev/null || echo 0
+import json, sys
+print(sum(r.get("keys", []).count("up") for r in map(json.loads, open(sys.argv[1])) if r.get("type") == "keys" and r.get("ok")))
+PY
+)"
+  [[ "$nreq" -ge 1 && "$maxn" -gt 1 && "$nreq" -lt "$sent" ]]
+  check "hold: batched (requests=$nreq for $sent presses, largest batch $maxn)" $?
+  [[ "$maxn" -le 64 ]]; check "hold: every batch ≤ 64" $?
+  [[ "$sent" -gt 0 && "$ups" == "$sent" ]]; check "hold: the stand-in's up entries ($ups) = the app's batched presses ($sent): none lost or doubled" $?
+  if grep -F 'companion keys dropped' "$out/hold.logcat" >/dev/null; then false; else true; fi; check "hold: nothing dropped" $?
   stop_standin; next_port
 }
 

@@ -34,6 +34,20 @@ def inside(o, i):
     return o and i and o[0] <= i[0] and o[1] <= i[1] and o[2] >= i[2] and o[3] >= i[3]
 
 
+def wraps(outer, inner):
+    """companion_nodes.py's rule (M4 WP3): the control's box matches the label's, up to 40 px wider a side (a key
+    under 48 dp gets a widened touch target) or narrower where a neighbour's touch area clips it, still covering
+    >= 75 % of the label (⌘Z beside ⋯)."""
+    if not outer or not inner:
+        return False
+    if not all(-40 <= d <= 40 for d in (inner[0] - outer[0], inner[1] - outer[1], outer[2] - inner[2], outer[3] - inner[3])):
+        return False
+    w = min(outer[2], inner[2]) - max(outer[0], inner[0])
+    h = min(outer[3], inner[3]) - max(outer[1], inner[1])
+    area = (inner[2] - inner[0]) * (inner[3] - inner[1])
+    return w > 0 and h > 0 and area > 0 and w * h >= 0.75 * area
+
+
 for n in root.iter("node"):
     if n.get("package") != pkg:
         continue
@@ -41,7 +55,11 @@ for n in root.iter("node"):
     if not rid and not desc:
         continue
     ctl, p = n, n
-    if n.get("clickable") != "true":
+    q = parent.get(n)
+    if n.get("clickable") != "true" and q is not None and q.tag == "node" and wraps(box(q), box(n)) \
+            and not (q.get("content-desc") or q.get("text")):
+        ctl = q  # the key's own unlabelled wrapper (M5 WP6 P3: ⌘Z's, clipped by ⋯, read wrong without this)
+    elif n.get("clickable") != "true":
         while p in parent:
             p = parent[p]
             # A disabled key's wrapper loses clickable (no onClick) but keeps enabled="false" (M5 WP6 verify-self).
