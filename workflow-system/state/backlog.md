@@ -392,3 +392,11 @@
 - **Priority:** low
 - **Status:** pending
 
+## Code-quality findings — m5-wp6-companion-over-the-link (2026-12-21)
+- **Pointer:** 12 open findings from the M5 WP6 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp6-companion-over-the-link — 2026-12-21`.
+  - 2 MAJOR: the one-leg engine still carries the race code, and its docs still describe racing both legs (the behaviour the operator rejected); the debug pairing backup is overwritten on every save and the restore is unchecked, so a failed restore can lose the operator's real pairing.
+  - 10 MINOR, the most useful two: a network change while the UI is away leaves a stale Wi-Fi question; Pair again after Use tailnet keeps skipping Wi-Fi. The other eight are a keys-queue safety net, stale names and docs, dead code, a hidden default, a leaking driver loop, a brittle source test, and a doc placement.
+- **Priority:** medium (the MAJORs), low (the rest)
+- **Status:** pending
+- **Pickup shape:** WP7's first phase, before it adds to `LinkEngine`. Do one engine pass: one-leg docs, `LegRace` reduced to a single-leg verdict, the two leg-choice resets (each with a `LinkHubTest` case). Then make `linkPinsSave` refuse to overwrite and the driver check the restore, then the MINOR tidy-ups.
+

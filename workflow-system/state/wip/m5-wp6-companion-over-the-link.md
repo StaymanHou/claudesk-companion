@@ -273,10 +273,10 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
     — full run: `./scripts/verify-auto.sh` → OK (all unit tests, ktlint, lint, assemble, manifest guard, input-safety); `bash probes/test-check-probes.sh` (568 s, background) → 101 passed, 1 failed: the new m5wp6 self-test exited 126 (not executable; triaged above) → `chmod +x` both new m5wp6 scripts → the item re-run as the suite invokes it → exit 0
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** finalize (review-quality done: 0 CRITICAL, 2 MAJOR + 10 MINOR auto-backlogged)
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none open in the tree (backlog: LINK-DRIVERS-DONT-RESTORE-PAIRING, QUALITY-STANDIN-PAIR-REPLACE-FLAKY; WBS 10.0 carries the away-from-home check)
 - **Device state:** the debug app is paired with Claudesk (dev), up on Wi-Fi; ACCESS_LOCAL_NETWORK granted
 
@@ -284,6 +284,43 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
 - 2026-12-21, on `main` (no remote; this repo ships by commit). Phases: 66a7b29 (P1), 288c4f1 (P2), ada71da (P3), bc1d091 (P4).
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: gate OK; guard suite 101 passed + the +x fix re-run OK). Only WIP/ship notes changed since.
 - Fast checks at ship: `./scripts/verify-auto.sh` → OK; `bash probes/check-probes.sh --complete wp5-p2` → OK. Cleanup: no TODO/FIXME in the changed app/probes/scripts; run dirs are gitignored; scratch files live outside the repo.
+
+## Code-Quality Review
+
+Reviewer: code-quality-reviewer subagent, against ship bc3c89d (diff fb52375^..bc3c89d). 0 CRITICAL, 2 MAJOR, 10 MINOR. Per drive_mode=autopilot all were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp6-companion-over-the-link — 2026-12-21`; pointer in `backlog.md`.
+
+### Strengths
+- `LinkClaudeskActions` sits behind a narrow `LinkPort` seam. Its keys queue is disciplined: one request in flight, batches per workspace up to MAX_KEYS, refusal past MAX_QUEUED, and a failure drops the queue and says how many. The lock is released before calling into the link, and every path is fake-tested.
+- `Requests`' head-of-line clock is small, documented with its reason, and re-arms itself.
+- Every key now goes through one pure gate (`CompanionController.enabled`), with unit tests and a source pin; the bug class the operator found is closed.
+- The stand-in's `--one-connection` and `slow=` reproduce Claudesk's real protocol rules, so the leg-race bug can be reproduced without the real Claudesk.
+- Logging stays counts-only in all new code.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [link/LinkEngine.kt:17-19, 70-76, 372-431; link/LegRace.kt:4-8] The race code and the "both start together" docs survive Phase 4's one-leg design → SURFACE-2026-12-21-QUALITY-LEGRACE-DEAD-RACE-AND-STALE-DOCS
+- [debug CompanionDebugExtras.kt:211-232; probes/m5wp6/drive-companion-link.sh:177-185] The pairing backup is overwritten on every save and the restore is unchecked → SURFACE-2026-12-21-QUALITY-PINS-BACKUP-NOT-IDEMPOTENT
+
+**MINOR**
+- A network change while the UI is away leaves a stale `AskLeg` → SURFACE-2026-12-21-QUALITY-ASKLEG-STALE-AFTER-NETWORK-CHANGE-AWAY
+- Pairing's `adopt` doesn't reset the leg choice → SURFACE-2026-12-21-QUALITY-ADOPT-DOESNT-RESET-LEG-CHOICE
+- `keysInFlight` has no safety net if the request task throws → SURFACE-2026-12-21-QUALITY-KEYS-INFLIGHT-NO-SAFETY-NET
+- `SHORTCUTS` still lists the link key Esc → SURFACE-2026-12-21-QUALITY-SHORTCUTS-LIST-CONTAINS-LINK-ESC
+- `outlinedAsLastSent`/`lastAgent` are dead in production → SURFACE-2026-12-21-QUALITY-LASTAGENT-OUTLINE-DEAD-CODE
+- The `shortcuts` default hides a HID dependency → SURFACE-2026-12-21-QUALITY-SHORTCUTS-DEFAULT-HIDES-HID-DEP
+- The `focusWorkspace` doc still says ⌘⇧n → SURFACE-2026-12-21-QUALITY-FOCUSWORKSPACE-DOC-STALE
+- drive-panel's Confirm loop outlives an early exit → SURFACE-2026-12-21-QUALITY-DRIVE-PANEL-CONFIRM-LOOP-LEAKS
+- The gate source test is brittle → SURFACE-2026-12-21-QUALITY-GATE-SOURCE-TEST-BRITTLE
+- The stand-in header lists `--one-connection` among the faults → SURFACE-2026-12-21-QUALITY-STANDIN-ONE-CONNECTION-DOC-PLACEMENT
+
+### Assessment
+The feature is well built: the new Companion-side code is pure where it should be, tested through clear seams, and documented with reasons. The one serious slip, the HID gate found at verify-human, now has one pure rule and a regression pin. The debt is in `LinkEngine`: Phase 4 changed the strategy but kept the race code it replaced, and two `AskLeg` resets are missing. Fix these before WP7 adds more to the engine. The probe code follows the project's shell rules; the weak spot is the pairing save/restore, which isn't idempotent and isn't checked.
+
+### If you disagree
+Mark a finding `[DISMISSED]` in this section before `/feature-finalize` archives the WIP.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
