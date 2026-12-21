@@ -50,3 +50,5 @@ probes/m5wp4/run-*/
 probes/m5wp4/.installed-debug-apk.sha256
 probes/m5wp5/run-*/
 probes/m5wp5/.installed-debug-apk.sha256
+probes/m5wp6/run-*/
+probes/m5wp6/.installed-debug-apk.sha256

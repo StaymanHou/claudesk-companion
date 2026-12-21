@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Self-test for probes/m5wp6/drive-companion-link.sh and its nodes.py, against a stub `adb` (no phone, no stand-in).
+# It pins:
+#   1. usage: no mode or an unknown mode → exit 2, no adb call; PORT 47823/47824 (Claudesk's own) → exit 2;
+#   2. two phones without ANDROID_SERIAL → exit 2; a locked phone → exit 5; the release app in front → exit 5; each
+#      before any install or intent;
+#   3. nodes.py: a merged tile's tag, its children's text as its name, a key's state read from its clickable parent,
+#      the notice's text; a missing or broken dump → exit 2 (never "nothing on screen");
+#   4. (static) taps only through dry_tap (no bare `input`), starts only through relaunch, every relaunch with
+#      --ez hidDisconnect true and --ez hidDryRun true (except the exit trap's, which turns the dry run off and holds
+#      the link off); the stand-in binds the one tailnet address; link_up ABORTs unless the stand-in logged the
+#      phone's authenticated connection and is never called inside $(…); `all` runs every listed mode.
+# Exit 0 = all cases pass.
+# shellcheck disable=SC2319
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+drv="$here/drive-companion-link.sh"
+pass=0 failn=0
+d="$(mktemp -d "${TMPDIR:-/tmp}/m5wp6-drive-test.XXXXXX")"
+trap 'rm -rf "$d"' EXIT
+mkdir -p "$d/bin"
+printf 'apk' >"$d/app.apk"
+cat >"$d/bin/adb" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$STUB_DIR/calls"
+case "$1" in
+  devices)
+    echo "List of devices attached"
+    for ((i = 1; i <= ${STUB_DEVICES:-1}; i++)); do printf 'SERIAL%s\tdevice\n' "$i"; done
+    exit 0 ;;
+  shell) shift ;;
+  *) exit 0 ;;
+esac
+case "$*" in
+  "dumpsys window")
+    echo "  mCurrentFocus=Window{1 u0 ${STUB_FRONT:-com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}}"
+    [[ "${STUB_LOCKED:-0}" == 1 ]] && echo "    isKeyguardShowing=true" || echo "    isKeyguardShowing=false" ;;
+esac
+exit 0
+STUB
+chmod +x "$d/bin/adb"
+
+run() { # <expected exit> <name> <args…>
+  local want="$1" name="$2"; shift 2
+  rm -f "$d/calls"
+  PATH="$d/bin:$PATH" STUB_DIR="$d" APK="$d/app.apk" STAMP="$d/stamp" bash "$drv" "$@" >"$d/out" 2>&1
+  local got=$?
+  if [[ "$got" == "$want" ]]; then echo "ok   - $name"; pass=$((pass + 1)); else
+    echo "FAIL - $name (want exit $want, got $got)"; sed -n 's/^/       /;1,15p' "$d/out"; failn=$((failn + 1)); fi
+}
+ok() { if [[ "$2" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else echo "FAIL - $1"; failn=$((failn + 1)); fi; }
+untouched() { if grep -E 'install|am start' "$d/calls" >/dev/null 2>&1; then return 1; fi; return 0; }
+
+run 2 "usage: no mode → exit 2"
+[[ ! -s "$d/calls" ]]; ok "usage: no adb call" $?
+run 2 "usage: unknown mode → exit 2" bogus "$d/o"
+PORT=47823 run 2 "PORT 47823 (Claudesk prod) → exit 2" tiles "$d/o"
+PORT=47824 run 2 "PORT 47824 (Claudesk dev) → exit 2" tiles "$d/o"
+[[ ! -s "$d/calls" ]]; ok "… before any adb call" $?
+STUB_DEVICES=2 run 2 "two phones without ANDROID_SERIAL → exit 2" tiles "$d/o"
+untouched; ok "… before any install or intent" $?
+STUB_LOCKED=1 run 5 "a locked phone → exit 5" tiles "$d/o"
+untouched; ok "… before any install or intent" $?
+STUB_FRONT=com.claudesk.companion/com.claudesk.companion.MainActivity run 5 "the release app in front → exit 5" tiles "$d/o"
+untouched; ok "… before any install or intent" $?
+
+# --- nodes.py ---
+P=com.claudesk.companion.debug
+cat >"$d/ui.xml" <<EOF
+<hierarchy>
+<node package="$P" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+  <node package="$P" resource-id="tile-2-running-center" content-desc="Workspace 2" clickable="true" enabled="true" bounds="[100,200][300,400]">
+    <node package="$P" text="beta" bounds="[110,250][290,300]"/>
+  </node>
+  <node package="$P" resource-id="tile-4-empty" content-desc="Workspace 4" clickable="false" enabled="false" bounds="[500,200][700,400]"/>
+  <node package="$P" clickable="true" enabled="false" bounds="[0,500][400,540]">
+    <node package="$P" content-desc="Focus Claudesk" bounds="[0,500][400,540]"/>
+  </node>
+  <node package="$P" clickable="false" enabled="false" bounds="[0,560][400,600]">
+    <node package="$P" content-desc="Workspace new" enabled="true" bounds="[0,560][400,600]"/>
+  </node>
+  <node package="$P" resource-id="companion-notice" bounds="[420,500][1000,540]">
+    <node package="$P" text="That isn't available." bounds="[420,500][900,540]"/>
+  </node>
+  <node package="com.other.app" resource-id="tile-9-idle" content-desc="Workspace 9" enabled="true" bounds="[0,0][1,1]"/>
+</node>
+</hierarchy>
+EOF
+nodes="$(python3 -I "$here/nodes.py" "$d/ui.xml" "$P")"; rc=$?
+[[ $rc == 0 ]]; ok "nodes.py: a dump reads (exit $rc)" $?
+grep -F $'tile-2-running-center\tWorkspace 2\tbeta\tenabled\t200 300' <<<"$nodes" >/dev/null; ok "nodes.py: a merged tile: tag, description, its child's text as the name, enabled, centre" $?
+grep -F $'tile-4-empty\tWorkspace 4\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: an empty tile reads disabled" $?
+grep -F -e $'-\tFocus Claudesk\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a key's state comes from its clickable parent (disabled)" $?
+grep -F $'companion-notice\t-\tThat isn\'t available.' <<<"$nodes" >/dev/null; ok "nodes.py: the notice's text" $?
+# M5 WP6 verify-self: a disabled key's wrapper loses `clickable` but keeps enabled="false"; its inner node says enabled.
+grep -F $'Workspace new\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a disabled key's non-clickable wrapper (enabled=false) wins over its inner node" $?
+if grep -F 'tile-9-idle' <<<"$nodes" >/dev/null; then false; else true; fi; ok "nodes.py: another app's nodes are ignored" $?
+python3 -I "$here/nodes.py" "$d/missing.xml" "$P" >/dev/null 2>&1; [[ $? == 2 ]]; ok "nodes.py: a missing dump → exit 2" $?
+printf '<hierarchy><node' >"$d/broken.xml"
+python3 -I "$here/nodes.py" "$d/broken.xml" "$P" >/dev/null 2>&1; [[ $? == 2 ]]; ok "nodes.py: a broken dump → exit 2" $?
+
+# --- static ---
+src="$(grep -vE '^[[:space:]]*#' "$drv")"
+if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
+ok "static: no bare adb input (taps are dry_tap's)" $?
+if grep -E 'am start' >/dev/null <<<"$src"; then false; else true; fi
+ok "static: no direct am start (relaunch only)" $?
+rel="$(grep -E '^[[:space:]]*relaunch "\$pkg"' <<<"$src" | grep -v -- '--ez hidDryRun false')"
+[[ -n "$rel" ]] && ! grep -vF -- '--ez hidDisconnect true' <<<"$rel" >/dev/null && ! grep -vF -- '--ez hidDryRun true' <<<"$rel" >/dev/null
+ok "static: every relaunch carries --ez hidDisconnect true and --ez hidDryRun true" $?
+grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true' <<<"$src" >/dev/null &&
+  grep -E '^trap cleanup EXIT' <<<"$src" >/dev/null
+ok "static: the exit trap turns the dry run off and holds the link off" $?
+grep -E -- '--bind "\$addr"' <<<"$src" >/dev/null && [[ "$(grep -cE -- '--bind' <<<"$src")" == 1 ]]
+ok "static: the stand-in binds the one tailnet address" $?
+grep -F "conn open authenticated" <<<"$src" >/dev/null; ok "static: link_up checks the stand-in saw the phone's authenticated connection" $?
+if grep -E '\$\(link_up' <<<"$src" >/dev/null; then false; else true; fi; ok "static: link_up is never called inside \$(…)" $?
+if grep -E -- '--es linkSeed' <<<"$src" | grep -vF 'ts=$addr:$port' >/dev/null; then false; else true; fi
+ok "static: the seed names only the stand-in's address and port" $?
+modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
+missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done
+[[ -n "$modes" && -z "$missing" ]]; ok "static: every listed mode has its function (missing:${missing:- none})" $?
+
+echo "test-drive-companion-link: $pass passed, $failn failed"
+[[ $failn -eq 0 ]]

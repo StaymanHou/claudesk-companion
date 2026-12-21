@@ -42,6 +42,10 @@ HID_LABELS=('Type "hello"' '⌘⇧O' '⌘↵' 'Launch Claudesk' 'Type here' 'Tra
 # M4 WP3: every Companion key (CompanionKey descriptions: "Workspace N", "Type 1" … "Type Return", "Arrow up" …,
 # "Esc key", "Shortcut ⌘Tab" …). A unit test pins that each description starts with one of these.
 HID_LABELS+=('Workspace ' 'Type ' 'Arrow ' 'Esc key' 'Shortcut ')
+# M5 WP6: Focus Claudesk is a link key (`activate`), not HID, but a tap acts on the real Claudesk on the shared Mac
+# whenever the phone is paired with it, so a driver must reach it through dry_tap (whose banner check also proves
+# the debug app is in front) exactly like the HID keys.
+HID_LABELS+=('Focus Claudesk')
 # The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip (homing + wheel reports; off until M5).
 HID_LABELS+=('Dictate' 'Scroll strip')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").

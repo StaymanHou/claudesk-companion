@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,15 +65,22 @@ import androidx.compose.ui.unit.sp
 import com.claudesk.companion.companion.CompanionController
 import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionKey
+import com.claudesk.companion.companion.CompanionNotice
+import com.claudesk.companion.companion.CompanionTiles
 import com.claudesk.companion.companion.CompanionTuning
+import com.claudesk.companion.companion.LinkClaudeskActions
 import com.claudesk.companion.companion.Press
 import com.claudesk.companion.companion.SendSwipe
+import com.claudesk.companion.companion.TileView
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
+import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.pointer.ScrollMapper
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 
 /**
  * Companion mode (M4 WP3; layout decided at spec review, `docs/reference/m4-wp3-companion-layout/` v4,
@@ -84,18 +92,28 @@ import kotlinx.coroutines.coroutineScope
  *   two rows tall. The scroll strip (left thumb) is built but off until M5 (`CompanionTuning.SCROLL_STRIP`);
  * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
  *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
- * Every key is disabled until the link is ready, or in the debug dry run (prior
- * `visible-block-over-silent-buffer`), and calls only [CompanionController] → `ClaudeskActions`.
+ * Every key is disabled until its carrier is ready (prior `visible-block-over-silent-buffer`), and calls only
+ * [CompanionController] → `ClaudeskActions`:
+ * - **M5 WP6:** the agent tiles, New workspace and Focus Claudesk are Claudesk link requests
+ *   ([CompanionKey.LINK]), enabled only while the link is up (never sent as keystrokes). Each tile shows its
+ *   workspace's name and status dot ([CompanionTiles]), and the outline is Claudesk's center stage.
+ * - **The Claudesk line** above the tiles holds Focus Claudesk and the last refusal ([LinkClaudeskActions.notice]:
+ *   Claudesk's own words, a Reject haptic, cleared by the next link press or after [NOTICE_MS]).
+ * - **Everything else is HID:** ready when the HID link is, or in the debug dry run.
  */
 @Composable
 fun CompanionMode(
     modifier: Modifier = Modifier,
     controller: CompanionController = CompanionHub.controller,
+    link: LinkClaudeskActions = CompanionHub.link,
 ) {
     val dryRun by HidHub.dryRun.collectAsState()
     val ready = HidHub.state.collectAsState().value == HidState.Connected
     val enabled = controlsEnabled(ready, dryRun)
-    val lastAgent by controller.lastAgent.collectAsState()
+    val linkUp = LinkHub.state.collectAsState().value is LinkState.Up
+    val claudesk by LinkHub.view.collectAsState()
+    val tiles = CompanionTiles.of(claudesk)
+    val notice by link.notice.collectAsState()
     // While dictation is active, the keys that would move the Mac's focus out of the Prompt editor are off (WP5 AC 8).
     val dictating =
         controller.dictation.view
@@ -104,6 +122,9 @@ fun CompanionMode(
     // Leaving Companion mode (another mode, or the screen going away) stops listening (WP5 AC 12).
     DisposableEffect(controller) { onDispose { controller.dictation.leave() } }
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
+    // One rule for every key: its carrier is ready (the link for link keys, HID for the rest), dictation allows it, and
+    // an agent tile has a workspace in its slot.
+    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, tiles) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
@@ -119,7 +140,7 @@ fun CompanionMode(
             for (k in CompanionKey.SHORTCUTS) {
                 Key(
                     k,
-                    enabled && controller.enabled(k, dictating),
+                    keyEnabled(k),
                     press,
                     Modifier.weight(shortcutWeight(k)).fillMaxHeight(),
                     fontSize = 12,
@@ -128,7 +149,8 @@ fun CompanionMode(
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        AgentTiles({ k -> enabled && controller.enabled(k, dictating) }, lastAgent, press)
+        ClaudeskLine(keyEnabled(CompanionKey.FocusClaudesk), notice, link, press)
+        AgentTiles(keyEnabled, tiles, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (CompanionTuning.SCROLL_STRIP) {
                 val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
@@ -143,17 +165,58 @@ fun CompanionMode(
     }
 }
 
+/**
+ * The Claudesk line (M5 WP6): Focus Claudesk, and beside it the last thing Claudesk (or the link) refused, in its own
+ * words. A new notice buzzes Reject once; it clears after [NOTICE_MS] unless a newer one replaced it.
+ */
+@Composable
+private fun ClaudeskLine(
+    focusEnabled: Boolean,
+    notice: CompanionNotice?,
+    link: LinkClaudeskActions,
+    press: (CompanionKey, Boolean) -> Press,
+) {
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(notice) {
+        val n = notice ?: return@LaunchedEffect
+        haptic.performHapticFeedback(HapticFeedbackType.Reject)
+        delay(NOTICE_MS)
+        link.clearNotice(n)
+    }
+    Row(
+        Modifier.fillMaxWidth().height(40.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Key(CompanionKey.FocusClaudesk, focusEnabled, press, Modifier.weight(0.42f).fillMaxHeight(), fontSize = 13)
+        Box(Modifier.weight(0.58f).fillMaxHeight().testTag("companion-notice"), contentAlignment = Alignment.CenterStart) {
+            notice?.let {
+                Text(
+                    it.text,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun AgentTiles(
     enabled: (CompanionKey) -> Boolean,
-    lastAgent: Int,
+    tiles: List<TileView>,
     press: (CompanionKey, Boolean) -> Press,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The 10th slot is the New workspace tile (M4 WP8): a workspace-level function key, next to the workspaces.
         for (row in CompanionKey.TILES.chunked(TILES_PER_ROW)) {
             Row(Modifier.fillMaxWidth().height(TILE_HEIGHT), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (k in row) Tile(k, enabled(k), k.outlinedAsLastSent(lastAgent), press, Modifier.weight(1f).fillMaxHeight())
+                for (k in row) {
+                    val t = if (k.workspace > 0) tiles[k.workspace - 1] else null
+                    Tile(k, t, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
+                }
                 repeat(TILES_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -434,11 +497,17 @@ private fun Key(
     }
 }
 
+/**
+ * One tile: an agent tile shows its workspace's name and status dot ([tile], from the link; M5 WP6), outlined when it
+ * is Claudesk's center stage; New workspace shows "+". For device checks the tile's one (merged) node carries the test
+ * tag `tile-<n>-<display_state>` (or `tile-<n>-empty`), with `-center` appended at center stage: a child's tag would be
+ * merged away, and uiautomator shows no state-description (memory `uiautomator-no-state-description-use-testtag`).
+ */
 @Composable
 private fun Tile(
     key: CompanionKey,
+    tile: TileView?,
     enabled: Boolean,
-    outlined: Boolean,
     press: (CompanionKey, Boolean) -> Press,
     modifier: Modifier,
 ) {
@@ -446,6 +515,15 @@ private fun Tile(
     val onPress = rememberUpdatedState(press)
     val pressed = remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val outlined = tile?.centerStage == true
+    val tag =
+        when {
+            tile == null -> null
+            !tile.present -> "tile-${tile.slot}-empty"
+            else ->
+                "tile-${tile.slot}-${(tile.state ?: com.claudesk.companion.link.DisplayState.Unknown).wire}" +
+                    if (outlined) "-center" else ""
+        }
     val edge =
         when {
             !enabled -> colors.outline.copy(alpha = 0.38f)
@@ -454,6 +532,7 @@ private fun Tile(
         }
     Column(
         modifier
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             // Clipped, so the square title bar's hairline stays inside the rounded corners.
             .clip(TILE_SHAPE)
             .background(colors.surfaceVariant.copy(alpha = tileAlpha(pressed.value, enabled)), TILE_SHAPE)
@@ -462,6 +541,9 @@ private fun Tile(
     ) {
         // A window's title bar: the tile reads as a screen, like a filmstrip thumbnail, with no number on it.
         Box(Modifier.fillMaxWidth().height(8.dp).border(Dp.Hairline, edge.copy(alpha = 0.5f)))
+        if (tile?.present == true) {
+            TileFace(tile, enabled, Modifier.fillMaxWidth().weight(1f))
+        }
         // New workspace's "+" (M4 WP8): a screen with a plus on it, a new one. Agent tiles have no cap.
         if (key.cap.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -473,6 +555,38 @@ private fun Tile(
                 )
             }
         }
+    }
+}
+
+/** A workspace's name (up to two lines, ellipsized) over its status dot, in Claudesk's filmstrip colours. */
+@Composable
+private fun TileFace(
+    tile: TileView,
+    enabled: Boolean,
+    modifier: Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val state = tile.state ?: com.claudesk.companion.link.DisplayState.Unknown
+    Column(
+        modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Text(
+            tile.name.orEmpty(),
+            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+            fontSize = 11.sp,
+            lineHeight = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Box(
+            Modifier
+                .width(10.dp)
+                .height(10.dp)
+                .background(Color(CompanionTiles.dotArgb(state)), RoundedCornerShape(5.dp)),
+        )
     }
 }
 
@@ -572,6 +686,7 @@ private fun shortcutWeight(k: CompanionKey): Float =
     }
 
 private val KEY_SHAPE = RoundedCornerShape(12.dp)
+private const val NOTICE_MS = 6_000L
 private val TILE_SHAPE = RoundedCornerShape(6.dp)
 private val TILE_HEIGHT = 64.dp
 private const val TILES_PER_ROW = 5

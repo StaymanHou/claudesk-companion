@@ -46,7 +46,7 @@ class CompanionControllerTest {
 
             override fun escape() = r("escape")
 
-            override fun shortcut(s: Shortcut) = r("shortcut $s")
+            override fun focusClaudesk() = r("focusClaudesk")
 
             override fun scrollSession(): ScrollSession =
                 object : ScrollSession {
@@ -98,14 +98,18 @@ class CompanionControllerTest {
             }
         }
 
-    private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it }, dictation = dictation)
+    /** The shortcut row's own path (M5 WP6): never through [actions]. */
+    private val shortcuts = ShortcutKeys { s -> actions.r("shortcut $s") }
+
+    private val controller =
+        CompanionController(actions, shortcuts = shortcuts, log = { logged += it }, count = { counted += it }, dictation = dictation)
 
     @Test
     fun `each key calls its action`() {
         for (k in CompanionKey.entries) controller.press(k)
         assertEquals(
             (1..9).map { "workspace $it" } +
-                listOf("newWorkspace") +
+                listOf("newWorkspace", "focusClaudesk") +
                 listOf("1", "2", "3", "4", "5", "A", "B", "C").map { "token $it" } +
                 listOf("enter", "arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
                 Shortcut.entries.map { "shortcut $it" },

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -77,14 +77,20 @@ First comes a cleanup phase:
     — nearby run: `./scripts/verify-auto.sh` → OK (end of build, after the last app change); the three driver self-tests above; `bash probes/m5wp3/test-fake-claudesk.sh` → 119/119; `bash probes/check-probes.sh --complete wp5-p2` → OK (CLAUDE.md wording + hygiene)
     — the on-device drivers (drive-pair all incl. lan-only, drive-panel panel, drive-link request|slow) are the end-to-end codification; their runs are in verify-self
 
-- [ ] Phase 2: Live agent tiles, New workspace and Focus Claudesk over the link (WBS 6.1, 6.2, part of 6.3)  <!-- status: NOT-STARTED; depends on Phase 1 -->
+- [x] Phase 2: Live agent tiles, New workspace and Focus Claudesk over the link (WBS 6.1, 6.2, part of 6.3)
+  **Relevance check (before Phase 2):**
+  - Requester still needs this: yes — WBS WP6 unchanged; Claudesk's 2026-12-21 note says every command is live on its dev build
+  - Requirements unchanged: yes — Phase 1 changed only pairing/request internals (a second Claudesk note, `…-standalone-dev-build-and-v0.12.0.md`, arrived unread: by its name about how the dev build is run and a release; it can't change what the tiles send, and is left for the operator's "read the inbox")
+  - Solution still feasible: yes — `LinkHub.view` already carries workspaces/status/focus; the stand-in serves `focus_workspace`/`new_workspace`/`activate`
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0, with new unit tests:
     - `LinkClaudeskActionsTest`: tile n's `focus_workspace` carries the n-th item's `workspace_id`; New sends `new_workspace` and Focus Claudesk sends `activate`; with the link down every call is `NotSent` and nothing is sent; an async `error` reaches the notice with its code;
     - `CompanionTilesTest` (pure): filmstrip order, at most 9 plus New, an empty slot disabled, a `slot: null` item not shown, the `display_state` colour table, and the outline on `focus.workspace_id`'s tile.
   - CLI (state-changing, phone: seeds stand-in pins, replacing the dev-build pairing): `bash probes/m5wp6/drive-companion-link.sh tiles <out>`.
     - **Setup:** it seeds the stand-in first and aborts unless the stand-in logged the phone's `hello`, so it never presses a key on the real Claudesk.
-    - **Tiles:** against a fixture of 3 workspaces (one per `display_state`), test-tag dumps show the tiles' names in fixture order with each dot's state, and tiles 4–9 disabled.
+    - **Tiles:** against a fixture of 3 workspaces (one per `display_state`), test-tag dumps show the tiles' names in fixture order with each dot's state, and tiles 4–9 disabled. *[As built: one tag per tile, `tile-<n>-<display_state>[-center]` / `tile-<n>-empty`, because a child's tag is merged away; fixture `probes/m5wp3/fixtures/companion-tiles.json`.]*
     - **Live updates:** after the fixture's `status` and reorder steps, the tiles follow.
   - CLI (state-changing, phone): the same driver's `keys-tiles <out>` `dry_tap`s tile 2, New and Focus Claudesk. The stand-in logs `focus_workspace` with workspace 2's id, `new_workspace` and `activate`, in that order. Logcat shows `companion key=agent2`, `companion key=newWorkspace` and `companion key=focusClaudesk`, with no name or id.
   - CLI (state-changing, phone): the same driver's `down <out>` stops the stand-in. Within 30 s every tile, New and Focus Claudesk read `enabled=false`, while the shortcut row stays enabled (HID dry run). A press on a disabled tile adds no stand-in request.
@@ -93,28 +99,65 @@ First comes a cleanup phase:
   **Alignment questions:**
   - Tiles vs the real filmstrip (WBS 9.1b, tiles half). Re-pair the debug app with "Claudesk (dev)", which has a few `../claudesk-scratch` workspaces open. Do the tiles show the same names, order and dot colours as the filmstrip, and do they follow when you open, close or reorder one?
   - A tile press with Claudesk behind another app: does it bring that scratch workspace to center stage and Claudesk to the front? If macOS keeps Claudesk behind, is the notice clear?
-  - (decision) **Where Focus Claudesk sits:** in the top row beside ⋯, not in the shortcut row, which stays HID-only. WP7.1 redoes the whole button set, so this placement is provisional. Is it fine until WP7?
+  - (decision) **Where Focus Claudesk sits:** *as built*, on a new "Claudesk line" between the shortcut row and the tiles: Focus Claudesk on the left, the request notice on the right. The plan said "beside ⋯", but the shortcut row has no room left (⌘Space barely fits) and the notice needed a line anyway. WP7.1 redoes the whole button set, so this placement is provisional. Is it fine until WP7?
   - (decision) **The outline follows Claudesk's center stage** (`focus.workspace_id`), not the last tile pressed on the phone. With the link, the phone knows the truth instead of guessing. Still what you want?
   - (decision) **Request errors show as a short notice above the keys**, with Claudesk's own message (e.g. `surface_absent`'s "macOS did not bring Claudesk forward…"), plus the Reject haptic. They aren't shown on the strip. Is that the right place?
-  - [ ] P2.1 Separate the shortcut row from `ClaudeskActions`: a `ShortcutKeys` port (HID chords through `HidHub`) replaces `ClaudeskActions.shortcut`, and `CompanionController` takes both. Esc stays a Claudesk key (it becomes `keys ["esc"]` in Phase 3).  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `LinkClaudeskActions : ClaudeskActions` over `LinkHub`:
+  - [x] P2.1 Separate the shortcut row from `ClaudeskActions`: a `ShortcutKeys` port (HID chords through `HidHub`) replaces `ClaudeskActions.shortcut`, and `CompanionController` takes both. Esc stays a Claudesk key (it becomes `keys ["esc"]` in Phase 3).
+  - [x] P2.2 `LinkClaudeskActions : ClaudeskActions` over `LinkHub`:
     - `focusWorkspace(n)` → `focus_workspace` for the n-th tile's id;
     - `newWorkspace()` → `new_workspace`;
     - new `focusClaudesk()` → `activate`.
     - **Press semantics:** `Sent` once the request is queued on a live link; `NotSent` with the link down or no such workspace, with nothing sent.
     - **Async results:** go to a `LinkNotice` flow (code + Claudesk's message). Logs carry `type` and `code` only.
-    - **Not on the link yet:** `focusPrompt`/`deliverText`/`sendPrompt`/`showDocs` are not part of WP6. Dictation keeps its own `HidClaudeskActions` until WP8.  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `CompanionKey.FocusClaudesk` (`focusClaudesk`, description "Focus Claudesk", counted in usage), plus `CompanionHub` wiring: Companion's keys use `LinkClaudeskActions` + `ShortcutKeys`, and dictation keeps HID.  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Tiles UI from `LinkHub.view`:
+    - **Not on the link yet:** `focusPrompt`/`deliverText`/`sendPrompt`/`showDocs` are not part of WP6. Dictation keeps its own `HidClaudeskActions` until WP8.
+  - [x] P2.3 `CompanionKey.FocusClaudesk` (`focusClaudesk`, description "Focus Claudesk", counted in usage), plus `CompanionHub` wiring: Companion's keys use `LinkClaudeskActions` + `ShortcutKeys`, and dictation keeps HID.
+  - [x] P2.4 Tiles UI from `LinkHub.view`:
     - a pure `CompanionTiles` model (order, 9 + New, dots with WBS 6.2's palette, outline on `focus.workspace_id`);
     - name ellipsized, test tags `tile-<n>` and `tile-<n>-dot-<state>` on same-bounds wrappers (memory `uiautomator-no-state-description-use-testtag`);
-    - **Gating:** link keys are enabled only when `LinkState.Up`; the shortcut row is gated on HID readiness as before; dictation's focus-moving rule still applies.  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 The notice line above the keys plus the Reject haptic on an error result. It clears on the next press or after 6 s.  <!-- status: NOT-STARTED -->
-  - [ ] P2.6 `probes/m5wp6/drive-companion-link.sh tiles|keys-tiles|down|surface` (seeds stand-in pins first, `dry_tap` only, reads the phone's buffer for mid-run asserts), a stand-in fixture timeline `companion-tiles`, and the self-test `test-drive-companion-link.sh`.  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+    - **Gating:** link keys are enabled only when `LinkState.Up`; the shortcut row is gated on HID readiness as before; dictation's focus-moving rule still applies.
+  - [x] P2.5 The notice line above the keys plus the Reject haptic on an error result. It clears on the next press or after 6 s.
+  - **As built (P2.1–P2.6, 2026-12-21):**
+    - **`CompanionActions`, a routing `ClaudeskActions`, carries Companion's keys.** It sends the tiles, New and Focus Claudesk to `LinkClaudeskActions` and everything else to HID until its WP. The plan had `LinkClaudeskActions : ClaudeskActions`, but its dictation methods (`focusPrompt`/`deliverText`/`sendPrompt`/`showDocs`) can't be link calls before WP8. `LinkClaudeskActions` becomes the whole implementation once nothing is left on HID.
+    - **`ShortcutKeys` (HID) is the shortcut row's own port**, and `ClaudeskActions.shortcut` is gone.
+    - **`CompanionKey.LINK`** = the tiles + New + Focus Claudesk.
+    - **Keyboard tables and drivers:**
+      - `probes/m4wp3/keys.tsv` marks those `link`;
+      - the M4 driver `drive-companion.sh` now checks HID keys only, and its usage mode taps tokB×2 + tokA instead of agent2;
+      - `DriverKeyTableTest` pins the `link` rows to `CompanionKey.LINK`;
+      - `check-adb-input-safety.sh` adds `Focus Claudesk` to the labels that must be tapped through `dry_tap`.
+    - **The outline follows `focus.workspace_id`.** `controller.lastAgent` stays but the screen no longer uses it.
+  - [x] P2.6 `probes/m5wp6/drive-companion-link.sh tiles|keys-tiles|down|surface` (seeds stand-in pins first, `dry_tap` only, reads the phone's buffer for mid-run asserts), a stand-in fixture timeline `companion-tiles`, and the self-test `test-drive-companion-link.sh`.
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint, lint, all unit tests, assembleDebug; manifest guard OK; input-safety pins: 13 scripts OK incl. the new driver)
+    — evidence: test-results: LinkClaudeskActionsTest 8, CompanionTilesTest 6, CompanionControllerTest 28, DriverKeyTableTest 2, UsageCountsTest 7, all failures=0 errors=0
+    — evidence: `bash probes/m5wp6/test-drive-companion-link.sh` → "29 passed, 0 failed"; `bash probes/m4wp3/test-drive-companion.sh` → "55 passed, 0 failed"; `bash -n` + `py_compile nodes.py` OK
+    — evidence: the stand-in loads both new fixtures: companion-tiles → 3 items (slots 1–3: idle, running, awaiting_input), focus ws-2; companion-nine → 10 items, slots 1–9 + slot null
+  - [x] verify-self (subagent run 2026-12-21 13:30–13:37; all outcomes PASS, one driver fix)
+    - [x] unit tests — evidence: TEST-…LinkClaudeskActionsTest.xml tests=8 failures=0; …CompanionTilesTest.xml tests=6 failures=0
+    - [x] tiles — evidence: `drive-companion-link.sh tiles probes/m5wp6/run-2026-12-21-wp6p2-tiles` → exit 0; the stand-in logged "conn open authenticated" first; before: tile-1-idle alpha, tile-2-running-center beta, tile-3-awaiting_input gamma, 4–9 empty + disabled; after the status push + reorder: tile-1-awaiting_input gamma, tile-2-background_work alpha, tile-3-running-center beta (tiles-before/after.png)
+    - [x] keys-tiles — evidence: `… keys-tiles probes/m5wp6/run-2026-12-21-wp6p2-keys-tiles` → exit 0; stand-in requests "focus_workspace ws-3 ok / new_workspace - ok / activate - ok" in order; logcat `companion key=agent3|newWorkspace|focusClaudesk`, no name or id; the outline moved to tile 3 (tile-3-awaiting_input-center)
+    - [x] down — evidence: `… down probes/m5wp6/run-2026-12-21-wp6p2-down` → exit 0 (2nd run; the 1st failed on a driver bug, see Discoveries [SHORTCUT]); ~1 s after the stand-in stopped: tiles, New and Focus Claudesk disabled, Esc and ⌘Tab enabled; a tap on disabled New → 0 `companion key`/`request sent` lines
+    - [x] surface — evidence: `… surface probes/m5wp6/run-2026-12-21-wp6p2-surface` → exit 0; phone `result type=activate ok=false code=surface_absent`; companion-notice reads "That isn't available in this workspace right now." (the stand-in's text), never in logcat; cleared after ~6 s (surface-notice.png)
+    - [x] nine — evidence: `… nine probes/m5wp6/run-2026-12-21-wp6p2-nine` → exit 0; nine full tiles, no 10th; safe-area "checked 112 node(s) … OK"; tiles-nine.png: names wrap to two lines and end in "…", no glyph cut
+    - [x] align (decision): Focus Claudesk on the Claudesk line — evidence: CAPTURED probes/m5wp6/run-2026-12-21-wp6p2-surface/surface-notice.png (with a notice), probes/m5wp6/run-2026-12-21-wp6p2-tiles/tiles-before.png (without), probes/m5wp6/run-2026-12-21-wp6p2-down/down.png (disabled)
+    - [x] align (decision): outline follows center stage — evidence: CAPTURED probes/m5wp6/run-2026-12-21-wp6p2-keys-tiles/nodes.txt "tile-3-awaiting_input-center … gamma" after its focus_workspace; probes/m5wp6/run-2026-12-21-wp6p2-tiles/tiles-after.png (the outline moved with beta on a reorder, no press)
+    - [x] align (decision): request errors as a notice above the keys — evidence: CAPTURED probes/m5wp6/run-2026-12-21-wp6p2-surface/surface-notice.png; the haptic can't be observed from adb
+    - [ ] align: tiles vs the real filmstrip (WBS 9.1b tiles half)  <!-- status: UNVERIFIED: undrivable — needs the operator's re-pair with "Claudesk (dev)" (QR scan + Confirm on the Mac) and a look at its filmstrip -->
+    - [ ] align: a tile press with Claudesk behind another app  <!-- status: UNVERIFIED: undrivable — the real Claudesk and the Mac's window order; closest evidence probes/m5wp6/run-2026-12-21-wp6p2-surface/surface-notice.png -->
+    - [ ] tile names break mid-word ("workspac / e-1-xxxx…"), so a long name loses its end  <!-- status: FAILED-cosmetic -->
+  - [x] verify-human (F13, operator 2026-12-21)
+    - [x] P2.verify-human.1: re-pair with "Claudesk (dev)", then do the tiles match the filmstrip (names, order, dots) and follow open/close/reorder? (WBS 9.1b tiles half) — passed by the operator 2026-12-21 against ~/Applications/Claudesk Dev.app after a re-pair ("all good")
+    - [x] P2.verify-human.2: with Claudesk behind another app, a tile press on a scratch workspace: center stage + Claudesk forward, or a clear notice — passed by the operator 2026-12-21 against ~/Applications/Claudesk Dev.app after a re-pair ("all good")
+    - [x] P2.verify-human.3: (decision) Focus Claudesk on the Claudesk line between the shortcut row and the tiles, until WP7.1 — accepted by the operator 2026-12-21
+    - [x] P2.verify-human.4: (decision) the outline follows Claudesk's center stage, not the last tile pressed — accepted by the operator 2026-12-21
+    - [x] P2.verify-human.5: (decision) request errors as a notice on the Claudesk line, in Claudesk's own words, cleared after 6 s — accepted by the operator 2026-12-21
+    - [x] P2.verify-human.6: (cosmetic) long names break mid-word and lose their end: accept, or middle-ellipsize? — accepted by the operator 2026-12-21
+  - [x] verify-codify
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 509s); not the last phase
+    — new tests: `CompanionGateTest` (4): link keys follow only the link (disabled with the link down even when HID is ready: never a keystroke), HID keys only HID, an agent key needs a workspace in its slot, dictation still turns focus-moving keys off; the screen now calls this one pure rule (`CompanionController.enabled(k, dictating, linkUp, hidReady, tiles)`)
+    — new self-test case: nodes.py reads a disabled key's non-clickable `enabled=false` wrapper (the verify-self driver fix) → test-drive-companion-link 30/30
+    — already covered (no duplicate): outline on center stage + slot order + palette (CompanionTilesTest), notice seq/clear + routing never to HID (LinkClaudeskActionsTest), the on-device tiles/keys-tiles/down/surface/nine modes (drive-companion-link.sh, in the guard suite via its self-test)
+    — nearby run: `./scripts/verify-auto.sh` → OK (ktlint, lint, all unit tests, assemble, manifest, input-safety 13 scripts); test-drive-companion-link 30/30; test-drive-companion (m4) 55/55
 
 - [ ] Phase 3: Tokens, ⏎, arrows and Esc as `keys` to the focused workspace, and the key target (WBS 6.3, 6.4)  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -143,15 +186,18 @@ First comes a cleanup phase:
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (separate the shortcut row from `ClaudeskActions`)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (tokens/⏎/arrows/Esc → `keys` to `focus.workspace_id`)
 - **Blocked:** none
-- **Unvisited:** Phase 3 (keys, target, repeat batching)
+- **Unvisited:** none after Phase 3 (then ship)
 - **Open discoveries:** none
+- **Device state:** the debug app is paired with `~/Applications/Claudesk Dev.app` (a real Claudesk on the shared Mac); the drivers seed stand-in pins first, which replaces that pairing (re-pair for any real-Claudesk check)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+[SHORTCUT-2026-12-21] P2.6 — `probes/m5wp6/nodes.py` (written in P2.6) read a key's state only from a *clickable* ancestor, but a disabled key's wrapper loses `clickable` and keeps `enabled="false"`, so `down` failed on a correct app (first run kept in probes/m5wp6/run-2026-12-21-wp6p2-down-1st/). The verify-self subagent extended the ancestor rule to `clickable or enabled=false`, re-ran `down` (exit 0) and the self-test (29/29). A fresh-model re-verification of the trivial driver fix; no app code changed.
 
 **Device notes for this feature:**
 - The debug app is paired with Claudesk's **dev build** at plan time. Every driver seeds stand-in pins first, so it never sends a key to the real Claudesk on the shared Mac.

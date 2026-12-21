@@ -1,0 +1,13 @@
+{
+  "_doc": "M5 WP6 (drive-companion-link.sh): three workspaces, one per display_state shown on the tiles, beta at center stage; at 20 s alpha's status changes and at 22 s the filmstrip is reordered, so the tiles must follow.",
+  "workspaces": [
+    {"name": "alpha", "display_state": "idle", "agent": "claude", "commands": ["clear", "session_restore"]},
+    {"name": "beta", "display_state": "running", "agent": "claude", "commands": ["clear"]},
+    {"name": "gamma", "display_state": "awaiting_input", "agent": "claude", "commands": ["clear"]}
+  ],
+  "focus": {"center": "beta", "claudesk_active": true},
+  "timeline": [
+    {"at_ms": 20000, "op": "status", "name": "alpha", "display_state": "background_work"},
+    {"at_ms": 22000, "op": "reorder", "order": ["gamma", "alpha", "beta"]}
+  ]
+}

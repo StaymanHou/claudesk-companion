@@ -4,9 +4,11 @@ import com.claudesk.companion.hid.TextResult
 
 /**
  * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
- * UI calls only this, never `HidHub` or `HidService`. M4's one implementation, [HidClaudeskActions], sends
- * Claudesk's existing hotkeys over Bluetooth HID; M5 can put a network link behind the same interface.
- * Every call reports what became of it ([Press]), so the UI can give a `Reject` haptic when nothing was sent.
+ * UI calls only this, never `HidHub` or `HidService`. M4's implementation, [HidClaudeskActions], sends
+ * Claudesk's existing hotkeys over Bluetooth HID; M5 moves the calls onto the link one by one ([CompanionActions]
+ * routes each, WP6–WP8, prior `companion-talks-to-claudesk-not-the-os`). The shortcut row is not Claudesk's: it is
+ * [ShortcutKeys], always HID. Every call reports what became of it ([Press]), so the UI can give a `Reject` haptic
+ * when nothing was sent.
  */
 interface ClaudeskActions {
     /** Promote filmstrip tile [n] (1–9; ⌘⇧n). Claudesk then focuses that workspace's CC terminal. */
@@ -50,11 +52,19 @@ interface ClaudeskActions {
 
     fun escape(): Press
 
-    /** One of the hard-coded macOS shortcuts (spec Assumed 1b). */
-    fun shortcut(s: Shortcut): Press
+    /** Bring Claudesk's window forward (M5 WP6, `activate`): link only; HID has no such key ([Press.NotSent]). */
+    fun focusClaudesk(): Press
 
     /** One scroll-strip gesture (spec AC 10c): call [ScrollSession.begin] first, then wheel, then close. */
     fun scrollSession(): ScrollSession
+}
+
+/**
+ * The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z; spec Assumed 1b): macOS's keys, not Claudesk's, so they stay HID chords
+ * through the one queue whatever carries Claudesk's keys (M5 WP6; CLAUDE.md "the one HID exception").
+ */
+fun interface ShortcutKeys {
+    fun shortcut(s: Shortcut): Press
 }
 
 /**

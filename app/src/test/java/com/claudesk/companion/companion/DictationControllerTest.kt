@@ -255,7 +255,7 @@ class DictationControllerTest {
 
             override fun escape() = Press.Sent
 
-            override fun shortcut(s: Shortcut) = Press.Sent
+            override fun focusClaudesk() = Press.Sent
 
             override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
         }

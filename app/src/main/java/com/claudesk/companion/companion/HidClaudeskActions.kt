@@ -46,7 +46,11 @@ class HidClaudeskActions(
 
     override fun escape(): Press = sendOrNot(ESCAPE)
 
-    override fun shortcut(s: Shortcut): Press = sendOrNot(shortcutItems(s))
+    /** No HID key brings Claudesk forward: Focus Claudesk is a link call only (M5 WP6). */
+    override fun focusClaudesk(): Press = Press.NotSent
+
+    /** The shortcut row's chords ([ShortcutKeys]): the same queue as every other HID item. */
+    fun shortcut(s: Shortcut): Press = sendOrNot(shortcutItems(s))
 
     override fun scrollSession(): ScrollSession = HidScroll()
 

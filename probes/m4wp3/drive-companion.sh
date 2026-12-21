@@ -31,7 +31,7 @@
 #   probes/m4wp3/drive-companion.sh usage <package> <out-dir>
 #       (Phase 3) The usage record: opens ⋯ (the Usage sheet, which repeats the dry-run banner) and reads every
 #       row ("Usage <name> <count>"), taps Workspace 2 twice and Type A once (`dry_tap`), reopens the sheet and
-#       checks agent2 +2, tokA +1, every other count unchanged. Then Copy logs `companion usage copied
+#       checks tokB +2, tokA +1, every other count unchanged (M5 WP6: was agent2, now a link key). Then Copy logs `companion usage copied
 #       lines=<rows>` (a count, never the content), and the counts are on disk: the debug app's DataStore file
 #       (`run-as`, read-only), decoded, holds the same non-zero counts as the sheet. No force-stop (the guard
 #       rules), so the file stands in for a process restart.
@@ -54,8 +54,13 @@ fails=0
 ok() { echo "ok   - $1"; }
 no() { echo "FAIL - $1"; fails=$((fails + 1)); }
 BANNER="Dry run — nothing reaches the Mac"
-KEYS="$here/keys.tsv"
-NKEYS="$(grep -c . "$KEYS")"  # one row per CompanionKey (DriverKeyTableTest pins it)
+# keys.tsv has one row per CompanionKey (DriverKeyTableTest pins it). Since M5 WP6 the agent tiles, New workspace and
+# Focus Claudesk (kind `link`) are link requests, enabled only while the Claudesk link is up: this M4 dry-run driver
+# checks the HID keys only, and probes/m5wp6/drive-companion-link.sh covers the link ones.
+KEYS="$(mktemp "${TMPDIR:-/tmp}/m4wp3-keys-hid.XXXXXX")"
+trap 'rm -f "$KEYS"' EXIT
+grep -v $'\tlink$' "$here/keys.tsv" >"$KEYS"
+NKEYS="$(grep -c . "$KEYS")"
 
 ui() { # fresh dump of every window → $out/ui.xml (a failed dump leaves the old file, so delete it first)
   local w
@@ -222,12 +227,13 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 34 ]]; then ok "Usage sheet: 34 rows (every key, zeros included; scroll off until M5)"; else no "Usage sheet: $rows rows, want 34"; fi
+  if [[ "$rows" -eq 35 ]]; then ok "Usage sheet: 35 rows (every key incl. M5 WP6's focusClaudesk, zeros included; scroll off)"; else no "Usage sheet: $rows rows, want 35"; fi
   start_dry || return
   to_companion || return
   ui
   centres="$(python3 -I "$here/companion_nodes.py" "$out/ui.xml" "$pkg" "$KEYS" enabled 1 2>/dev/null)" || { no "keys not on screen"; return; }
-  for n in agent2 agent2 tokA; do
+  # HID keys only (M5 WP6: the agent tiles are link keys, disabled in this driver's link-less dry run).
+  for n in tokB tokB tokA; do
     line="$(grep -E "^$n " <<<"$centres")" || { no "$n: not on screen"; return; }
     read -r _ x y <<<"$line"
     m="$(mark)"
@@ -235,8 +241,8 @@ usage() {
     for _ in 1 2 3 4 5 6 7 8; do since "$m" | grep -F "companion key=$n" >/dev/null && break; sleep 0.5; done
   done
   sheet_counts "$out/usage-after.txt" || return
-  if python3 -I "$here/usage_counts.py" diff "$out/usage-before.txt" "$out/usage-after.txt" agent2=2 tokA=1 >"$out/usage-diff.txt"; then
-    ok "after agent2 ×2 and tokA ×1: agent2 +2, tokA +1, the other $((rows - 2)) counts unchanged"
+  if python3 -I "$here/usage_counts.py" diff "$out/usage-before.txt" "$out/usage-after.txt" tokB=2 tokA=1 >"$out/usage-diff.txt"; then
+    ok "after tokB ×2 and tokA ×1: tokB +2, tokA +1, the other $((rows - 2)) counts unchanged"
   else
     no "usage counts: $(tr '\n' ';' <"$out/usage-diff.txt")"
   fi
@@ -287,7 +293,7 @@ disabled() {
   fi
 }
 
-trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
+trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1; rm -f "$KEYS"' EXIT
 case "$mode" in
   dry) dry ;;
   mode) modecheck ;;

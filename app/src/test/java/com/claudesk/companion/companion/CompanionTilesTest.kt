@@ -1,0 +1,153 @@
+package com.claudesk.companion.companion
+
+import com.claudesk.companion.link.ClaudeskView
+import com.claudesk.companion.link.DisplayState
+import com.claudesk.companion.link.Inbound
+import com.claudesk.companion.link.Panel
+import com.claudesk.companion.link.WorkspaceItem
+import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** M5 WP6 Phase 2 (WBS 6.2): the agent tiles from the link's view. */
+class CompanionTilesTest {
+    private fun ws(
+        slot: Int?,
+        id: String,
+        state: DisplayState = DisplayState.Idle,
+    ) = WorkspaceItem(slot, id, "name-$id", state, false, "claude", emptySet())
+
+    @Test
+    fun `nine tiles in filmstrip slot order, whatever order the snapshot lists them in`() {
+        val v = ClaudeskView(listOf(ws(3, "c"), ws(1, "a"), ws(2, "b")))
+        val t = CompanionTiles.of(v)
+        assertEquals(9, t.size)
+        assertEquals((1..9).toList(), t.map { it.slot })
+        assertEquals(listOf("a", "b", "c", null, null, null, null, null, null), t.map { it.workspaceId })
+        assertEquals(listOf("name-a", "name-b", "name-c"), t.take(3).map { it.name })
+        assertTrue(t.drop(3).none { it.present }, "slots 4–9 empty")
+    }
+
+    @Test
+    fun `a workspace from the 10th tile on (slot null) has no tile`() {
+        val v = ClaudeskView((1..9).map { ws(it, "w$it") } + ws(null, "w10"))
+        assertTrue(CompanionTiles.of(v).none { it.workspaceId == "w10" })
+        assertNull(CompanionTiles.idAt(v, 10))
+    }
+
+    @Test
+    fun `each tile carries its status, and a status push moves the dot`() {
+        var v = ClaudeskView(listOf(ws(1, "a", DisplayState.Running), ws(2, "b", DisplayState.AwaitingInput)))
+        assertEquals(listOf(DisplayState.Running, DisplayState.AwaitingInput), CompanionTiles.of(v).take(2).map { it.state })
+        v = v.apply(Inbound.Status("b", DisplayState.Idle, null))
+        assertEquals(DisplayState.Idle, CompanionTiles.of(v)[1].state)
+    }
+
+    @Test
+    fun `the outline is Claudesk's center stage, and nothing is outlined without a focus`() {
+        val ws = listOf(ws(1, "a"), ws(2, "b"))
+        assertTrue(CompanionTiles.of(ClaudeskView(ws)).none { it.centerStage })
+        val t = CompanionTiles.of(ClaudeskView(ws, Inbound.Focus(false, "b", Panel.Prompt)))
+        assertEquals(listOf(false, true), t.take(2).map { it.centerStage })
+        assertTrue(CompanionTiles.of(ClaudeskView(ws, Inbound.Focus(true, null, Panel.Other))).none { it.centerStage })
+    }
+
+    @Test
+    fun `the dot colours are Claudesk's filmstrip palette, with no red`() {
+        assertEquals(0xFFD97757, CompanionTiles.dotArgb(DisplayState.Running))
+        assertEquals(0xFF6E7681, CompanionTiles.dotArgb(DisplayState.Idle))
+        assertEquals(0xFF539BF5, CompanionTiles.dotArgb(DisplayState.AwaitingInput))
+        assertEquals(0xFFA371F7, CompanionTiles.dotArgb(DisplayState.BackgroundWork))
+        assertEquals(0xFF484F58, CompanionTiles.dotArgb(DisplayState.Unknown))
+        for (s in DisplayState.entries) {
+            val c = CompanionTiles.dotArgb(s)
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            assertTrue(!(r > 0xC0 && g < 0x60 && b < 0x60), "$s is not a routine red")
+        }
+    }
+
+    @Test
+    fun `the link keys are the tiles, New workspace and Focus Claudesk`() {
+        assertEquals((CompanionKey.TILES + CompanionKey.FocusClaudesk).toSet(), CompanionKey.LINK)
+        assertTrue(CompanionKey.SHORTCUTS.none { it in CompanionKey.LINK }, "Phase 2: Esc and the shortcut row stay HID")
+    }
+}
+
+/** M5 WP6 Phase 2 codify: the Companion screen's one enable rule (`CompanionController.enabled`, pure). */
+class CompanionGateTest {
+    private val controller = CompanionController(LinkActionsStub, shortcuts = { Press.NotSent }, log = {})
+    private val tiles =
+        CompanionTiles.of(
+            ClaudeskView(listOf(WorkspaceItem(1, "a", "a", DisplayState.Idle, false, "claude", emptySet()))),
+        )
+
+    private fun on(
+        k: CompanionKey,
+        linkUp: Boolean = true,
+        hidReady: Boolean = true,
+        dictating: Boolean = false,
+    ) = controller.enabled(k, dictating, linkUp, hidReady, tiles)
+
+    @Test
+    fun `link keys follow the link only, never HID readiness`() {
+        for (k in CompanionKey.LINK.filter { it.workspace == 0 || it.workspace == 1 }) {
+            assertTrue(on(k, linkUp = true, hidReady = false), "$k up on the link, HID down")
+            assertTrue(!on(k, linkUp = false, hidReady = true), "$k link down: disabled even with HID ready (no keystroke)")
+        }
+    }
+
+    @Test
+    fun `HID keys follow HID readiness only`() {
+        for (k in CompanionKey.entries.filter { it !in CompanionKey.LINK }) {
+            assertTrue(on(k, linkUp = false, hidReady = true), "$k")
+            assertTrue(!on(k, linkUp = true, hidReady = false), "$k")
+        }
+    }
+
+    @Test
+    fun `an agent key needs a workspace in its slot`() {
+        assertTrue(on(CompanionKey.Agent1))
+        assertTrue(!on(CompanionKey.Agent2), "slot 2 is empty")
+        assertTrue(on(CompanionKey.NewWorkspace), "New has no slot")
+    }
+
+    @Test
+    fun `dictation still turns the focus-moving keys off`() {
+        assertTrue(!on(CompanionKey.Agent1, dictating = true))
+        assertTrue(!on(CompanionKey.NewWorkspace, dictating = true))
+        assertTrue(on(CompanionKey.FocusClaudesk, dictating = true), "activate doesn't move focus inside Claudesk")
+    }
+}
+
+/** A [ClaudeskActions] that sends nothing: the gate tests never press. */
+private object LinkActionsStub : ClaudeskActions {
+    override fun focusWorkspace(n: Int) = Press.NotSent
+
+    override fun newWorkspace() = Press.NotSent
+
+    override fun focusPrompt() = Press.NotSent
+
+    override fun deliverText(
+        text: String,
+        onResult: (com.claudesk.companion.hid.TextResult) -> Unit,
+    ) = Unit
+
+    override fun sendPrompt() = Press.NotSent
+
+    override fun showDocs() = Press.NotSent
+
+    override fun typeToken(token: Token) = Press.NotSent
+
+    override fun arrow(dir: Arrow) = Press.NotSent
+
+    override fun enter() = Press.NotSent
+
+    override fun escape() = Press.NotSent
+
+    override fun focusClaudesk() = Press.NotSent
+
+    override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
+}

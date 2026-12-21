@@ -37,6 +37,9 @@ enum class CompanionKey(
 
     /** The agent grid's 10th slot (M4 WP8): ⌘⇧N opens Claudesk's project picker. Not an agent key ([workspace] is 0). */
     NewWorkspace("newWorkspace", "+", "Workspace new"),
+
+    /** Bring Claudesk's window forward (M5 WP6, `activate`): a link key with no HID meaning, on the Claudesk line. */
+    FocusClaudesk("focusClaudesk", "Focus Claudesk", "Focus Claudesk"),
     Tok1("tok1", "1", "Type 1"),
     Tok2("tok2", "2", "Type 2"),
     Tok3("tok3", "3", "Type 3"),
@@ -83,6 +86,12 @@ enum class CompanionKey(
 
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
         val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter).toSet()
+
+        /**
+         * Keys carried by the Claudesk link (M5 WP6 Phase 2): enabled only while it is up, and never sent as keystrokes
+         * (prior `companion-talks-to-claudesk-not-the-os`). Phase 3 adds the tokens, ⏎, arrows and Esc.
+         */
+        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk).toSet()
     }
 }
 
@@ -94,6 +103,8 @@ enum class CompanionKey(
  */
 class CompanionController(
     private val actions: ClaudeskActions,
+    /** The shortcut row: always HID chords, a separate path from Claudesk's keys (M5 WP6). */
+    private val shortcuts: ShortcutKeys = ShortcutKeys(HidClaudeskActions()::shortcut),
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
     private val count: (String) -> Unit = {},
     /** The Dictate key's half (M4 WP5); none in tests that don't need it. */
@@ -141,6 +152,23 @@ class CompanionController(
         key: CompanionKey,
         active: Boolean,
     ): Boolean = !(active && key in CompanionKey.FOCUS_MOVING)
+
+    /**
+     * The screen's one enable rule (M5 WP6): [key]'s carrier is ready ([linkUp] for [CompanionKey.LINK], [hidReady] for
+     * the rest: the HID link or the debug dry run), dictation allows it, and an agent key has a workspace in its slot
+     * ([tiles]). A link key with the link down is therefore never enabled, so it can't be sent as a keystroke.
+     */
+    fun enabled(
+        key: CompanionKey,
+        dictating: Boolean,
+        linkUp: Boolean,
+        hidReady: Boolean,
+        tiles: List<TileView>,
+    ): Boolean {
+        val carrier = if (key in CompanionKey.LINK) linkUp else hidReady
+        val slotFilled = key.workspace == 0 || tiles.getOrNull(key.workspace - 1)?.present == true
+        return carrier && enabled(key, dictating) && slotFilled
+    }
 
     /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */
     fun dictate(): Press {
@@ -200,6 +228,7 @@ class CompanionController(
             CompanionKey.Agent6, CompanionKey.Agent7, CompanionKey.Agent8, CompanionKey.Agent9,
             -> actions.focusWorkspace(key.workspace)
             CompanionKey.NewWorkspace -> actions.newWorkspace()
+            CompanionKey.FocusClaudesk -> actions.focusClaudesk()
             CompanionKey.Tok1 -> actions.typeToken(Token.One)
             CompanionKey.Tok2 -> actions.typeToken(Token.Two)
             CompanionKey.Tok3 -> actions.typeToken(Token.Three)
@@ -214,12 +243,12 @@ class CompanionController(
             CompanionKey.Left -> actions.arrow(Arrow.Left)
             CompanionKey.Right -> actions.arrow(Arrow.Right)
             CompanionKey.Esc -> actions.escape()
-            CompanionKey.CmdTab -> actions.shortcut(Shortcut.CmdTab)
-            CompanionKey.CmdSpace -> actions.shortcut(Shortcut.CmdSpace)
-            CompanionKey.MissionControl -> actions.shortcut(Shortcut.MissionControl)
-            CompanionKey.CmdC -> actions.shortcut(Shortcut.Copy)
-            CompanionKey.CmdV -> actions.shortcut(Shortcut.Paste)
-            CompanionKey.CmdZ -> actions.shortcut(Shortcut.Undo)
+            CompanionKey.CmdTab -> shortcuts.shortcut(Shortcut.CmdTab)
+            CompanionKey.CmdSpace -> shortcuts.shortcut(Shortcut.CmdSpace)
+            CompanionKey.MissionControl -> shortcuts.shortcut(Shortcut.MissionControl)
+            CompanionKey.CmdC -> shortcuts.shortcut(Shortcut.Copy)
+            CompanionKey.CmdV -> shortcuts.shortcut(Shortcut.Paste)
+            CompanionKey.CmdZ -> shortcuts.shortcut(Shortcut.Undo)
         }
 
     /** One log line per press; the usage record counts it only if it went out (spec Assumed 1). */
@@ -255,12 +284,17 @@ object CompanionHub {
         DictationHub.attach(context)
     }
 
+    /** The Claudesk link's half of Companion's keys (M5 WP6): its [LinkClaudeskActions.notice] is shown on the screen. */
+    val link: LinkClaudeskActions by lazy { LinkClaudeskActions() }
+
     val controller: CompanionController by lazy {
-        val actions = HidClaudeskActions()
+        val hid = HidClaudeskActions()
         CompanionController(
-            actions,
+            CompanionActions(link, hid),
+            shortcuts = ShortcutKeys(hid::shortcut),
             count = { name -> settings?.let { s -> scope.launch { s.countUsage(name) } } },
-            dictation = DictationHub.controller(actions),
+            // Dictation stays on HID until WP8 moves it to the link as a whole (focus, text, Send + Docs).
+            dictation = DictationHub.controller(hid),
         )
     }
 }

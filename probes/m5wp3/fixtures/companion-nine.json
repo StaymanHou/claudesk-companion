@@ -1,0 +1,90 @@
+{
+  "_doc": "M5 WP6 (drive-companion-link.sh nine): ten workspaces with 40-character names, so nine full tiles (the 10th has slot null, no tile): the safe-area and clipping check.",
+  "workspaces": [
+    {
+      "name": "workspace-1-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-2-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "running",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-3-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "awaiting_input",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-4-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "background_work",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-5-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "unknown",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-6-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-7-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "running",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-8-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "awaiting_input",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-9-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "background_work",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "workspace-10-xxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    }
+  ],
+  "focus": {
+    "center": "workspace-1-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "claudesk_active": true
+  },
+  "timeline": []
+}

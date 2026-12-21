@@ -31,8 +31,8 @@ object UsageNames {
     const val DICTATE_SEND = "dictateSend"
     const val SCROLL = "scroll"
 
-    /** The shortcut row, the agent tiles and the New workspace tile: the sheet's first column. */
-    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.TILES).map { it.usageName }
+    /** The shortcut row, the agent tiles, the New workspace tile and Focus Claudesk (M5 WP6): the sheet's first column. */
+    fun top(): List<String> = (CompanionKey.SHORTCUTS + CompanionKey.TILES + CompanionKey.FocusClaudesk).map { it.usageName }
 
     /**
      * The strip (while it's on), the typing keys, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send
