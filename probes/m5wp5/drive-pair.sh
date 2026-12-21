@@ -15,6 +15,10 @@
 #                  confirmed → up on B
 #     unpair       paired, then the debug linkForget (LinkHub.unpair) → the stand-in answers one `unpair`, the phone
 #                  logs `link: unpaired pins=cleared key=deleted` and `link: state=not_paired`
+#     lan-only     (M5 WP6, Claudesk M21 WP5) a stand-in on the Mac's Wi-Fi address with a Wi-Fi-only code (`lan=`, no
+#                  `ts=`) → connecting(wifi) with no tailnet attempt → paired → up on the Wi-Fi leg; then a reconnect
+#                  with the stored Wi-Fi-only pins races the Wi-Fi leg alone. Grants ACCESS_LOCAL_NETWORK for the run
+#                  (restored at exit); needs the phone and the Mac on one network
 #     all          every mode above in order (under 2 min on the Pixel, 2026-12-21)
 #   env: PORT (default random 20000-39999; never 47823/47824), UP_WAIT=25 (s), APK, STAMP
 #   Self-test (stub adb, no phone): probes/m5wp5/test-drive-pair.sh
@@ -45,7 +49,7 @@ apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 UP_WAIT="${UP_WAIT:-25}"
 FIXTURE="$root/probes/m5wp3/fixtures/static.json"
-MODES="ok declined wrong not-pairing unreachable mismatch replace unpair"
+MODES="ok declined wrong not-pairing unreachable mismatch replace unpair lan-only"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -124,6 +128,15 @@ tsbin=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 addrs="$({ [[ -x "$tsbin" ]] && "$tsbin" ip -4; } 2>/dev/null || tailscale ip -4 2>/dev/null || true)"
 addr="$(sed -n 1p <<<"$addrs")"
 [[ -n "$addr" ]] || { echo "ABORT: no tailnet address on the Mac (is Tailscale up?)" >&2; exit 2; }
+lan=""
+need_lan() {
+  local wifi_if
+  wifi_if="${MAC_IF:-$(networksetup -listallhardwareports 2>/dev/null | awk '/Hardware Port: Wi-Fi/ { getline; print $2; exit }')}"
+  lan="$(ipconfig getifaddr "${wifi_if:-en1}" 2>/dev/null || true)"
+  [[ -n "$lan" ]] || { echo "ABORT: no Wi-Fi address on the Mac (lan-only needs the phone and the Mac on one network)" >&2; exit 2; }
+}
+perm=android.permission.ACCESS_LOCAL_NETWORK
+grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | sed -n 1p)"
 
 # Did the app answer? linkReconnect always logs `link: debug reconnect` (and clears a previous run's linkOff hold); a
 # bare start may log nothing when the link's state doesn't change (a held-off link stays Off, silently).
@@ -136,6 +149,8 @@ pids=()
 spid=""
 cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  # lan-only grants the local-network permission: back to what it was before the run.
+  if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
   [[ -z "${KEEP_LINK:-}" ]] && app_am --ez linkOff true
   return 0
 }
@@ -143,12 +158,12 @@ trap cleanup EXIT
 
 port="$PORT"
 next_port() { port=$((port + 2)); }
-# standin <name> <args…>: a stand-in with run dir $out/<name> on the tailnet address and $port; sets spid, fp.
+# standin <name> <args…>: a stand-in with run dir $out/<name> on the tailnet address (or $BIND) and $port; sets spid, fp.
 standin() {
   local name="$1"; shift
   local ready="${out:?}/${name:?}.ready"
   [[ -f "$ready" ]] && rm -f "$ready"
-  python3 -I "$root/probes/m5wp3/fake-claudesk.py" --bind "$addr" --port "$port" --dir "$out/$name" \
+  python3 -I "$root/probes/m5wp3/fake-claudesk.py" --bind "${BIND:-$addr}" --port "$port" --dir "$out/$name" \
     --fixture "$FIXTURE" --ready-file "$ready" "$@" >>"$out/$name.log" 2>&1 &
   local pid=$!
   pids+=("$pid")
@@ -169,7 +184,7 @@ pair_end() {
   codes+=("$(code_of "$u")")
   m="$(mark)"
   pair "$u"
-  line="$(wait_line "$m" 'pair: state=(paired|cancelled|invalid|unreachable|key_mismatch|not_pairing|code_refused|declined|timed_out|dropped|key_locked|other)' "$secs")" || line=""
+  line="$(wait_line "$m" 'pair: state=(paired|cancelled|invalid|unreachable|key_mismatch|not_pairing|code_refused|declined|timed_out|dropped|key_locked|local_network|other)' "$secs")" || line=""
   sleep 2
   since "$m" >"$out/$name.logcat"
   echo "${line#*pair: }"
@@ -279,6 +294,30 @@ mode_unpair() {
   check "unpair: sent while up, then the pins and the key deleted" $?
   grep -E 'link: result type=unpair ok=true' "$out/unpair-forget.logcat" >/dev/null; check "unpair: Claudesk answered it ok" $?
   grep -F 'unpaired: pin removed, server key replaced' "$out/unpair.log" >/dev/null; check "unpair: the stand-in removed the pin" $?
+  stop_standin; next_port
+}
+
+mode_lan_only() {
+  need_lan
+  ash pm grant "$pkg" "$perm" >/dev/null 2>&1
+  BIND="$lan" standin lanonly --pair --confirm yes --lan-only
+  local u end m; u="$(payload lanonly)"
+  [[ "$u" == *"&lan="* && "$u" != *"ts="* ]]; check "lan-only: the stand-in's code has lan= and no ts=" $?
+  end="$(pair_end lanonly "$u" 'pair: state=paired' 40)"; check "lan-only: paired ($end)" $?
+  grep -E 'pair: state=connecting leg=wifi' "$out/lanonly.logcat" >/dev/null &&
+    ! grep -E 'pair: state=connecting leg=tailnet' "$out/lanonly.logcat" >/dev/null
+  check "lan-only: straight to the Wi-Fi leg, no tailnet attempt" $?
+  grep -E 'link: state=up leg=wifi' "$out/lanonly.logcat" >/dev/null; check "lan-only: the link is up on the Wi-Fi leg" $?
+  # The stored pins have no tailnet address: a reconnect races the Wi-Fi leg alone.
+  stop_standin
+  BIND="$lan" standin lanonly
+  m="$(mark)"
+  app_am --ez linkReconnect true
+  wait_line "$m" 'link: state=up leg=wifi' "$UP_WAIT" >/dev/null; local r=$?
+  since "$m" >"$out/lanonly-reconnect.logcat"
+  [[ $r == 0 ]] && grep -F 'link: connecting legs=wifi' "$out/lanonly-reconnect.logcat" >/dev/null &&
+    ! grep -E 'link: connecting legs=.*tailnet' "$out/lanonly-reconnect.logcat" >/dev/null
+  check "lan-only: a reconnect on the stored Wi-Fi-only pins tries the Wi-Fi leg alone and comes up" $?
   stop_standin; next_port
 }
 

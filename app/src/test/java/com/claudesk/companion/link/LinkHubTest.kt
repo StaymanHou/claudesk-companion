@@ -25,8 +25,9 @@ class LinkHubTest {
     private val hello = Inbound.Hello(1, "0.0.0-test", "dev", null)
 
     /** A connection fed from a queue; [sendFails]/[sendThrows] model a dead or buggy socket. */
-    private inner class FakeChannel : LinkChannel {
-        override val leg = Leg.Tailnet
+    private inner class FakeChannel(
+        override val leg: Leg = Leg.Tailnet,
+    ) : LinkChannel {
         override val hello = this@LinkHubTest.hello
         override val openMs = 1L
         val sent: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -64,16 +65,20 @@ class LinkHubTest {
     private inner class FakeDeps : LinkDeps {
         @Volatile var pinsFn: () -> LinkPins? = { pins }
 
-        @Volatile var openerFn: (LinkPins) -> (Leg, HostPort) -> LinkConnection.Opened = { { _, _ -> ok() } }
+        @Volatile var openerFn: (LinkPins) -> (Leg, HostPort) -> LinkConnection.Opened = { { leg, _ -> ok(leg) } }
         val channels = CopyOnWriteArrayList<FakeChannel>()
 
-        fun ok(): LinkConnection.Opened = LinkConnection.Opened.Ok(FakeChannel().also { channels += it })
+        @Volatile var granted = true
+
+        @Volatile var storeThrows = false
+
+        fun ok(leg: Leg = Leg.Tailnet): LinkConnection.Opened = LinkConnection.Opened.Ok(FakeChannel(leg).also { channels += it })
 
         override fun pins() = pinsFn()
 
         override fun storeHello(hello: Inbound.Hello) = Unit
 
-        override fun wifiGranted() = true
+        override fun wifiGranted() = granted
 
         override fun idleLimitMs() = 60_000L
 
@@ -95,6 +100,7 @@ class LinkHubTest {
         @Volatile var pairOpenerFn: (PairPayload) -> PairOpener = { PairOpener { _, _, _, _ -> error("no pairing in this test") } }
 
         override fun storePins(payload: PairPayload) {
+            if (storeThrows) throw IllegalStateException("datastore")
             stored += payload
             pinsFn = { LinkPins(payload.tailnet, payload.lan, payload.fingerprint, null) }
         }
@@ -418,6 +424,210 @@ class LinkHubTest {
         e.unpair()
         eventually("not paired") { e.state.value == LinkState.NotPaired }
         assertEquals(1, deps.keysDeleted)
+    }
+
+    // ---------------------------------------------------------------- WP6 Phase 1: WP5's review + Claudesk's 2026-12-21 note
+
+    @Test
+    fun `a cancel during the tailnet attempt never moves on to the Wi-Fi leg or sends pair (review MAJOR)`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { null }
+        val release = java.util.concurrent.CountDownLatch(1)
+        val legs = CopyOnWriteArrayList<Leg>()
+        var sent = false
+        deps.pairOpenerFn = {
+            PairOpener { leg, _, _, onSent ->
+                legs += leg
+                if (leg == Leg.Tailnet) {
+                    release.await(3, TimeUnit.SECONDS)
+                    LinkConnection.PairOutcome(PairingFlow.Attempt.NetworkBeforePair, null, "timeout")
+                } else {
+                    sent = true
+                    onSent()
+                    LinkConnection.PairOutcome(answered(true), FakeChannel(Leg.Wifi), "ok")
+                }
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        e.pairUri(qr) // has lan=, and the grant is there
+        eventually("connecting on the tailnet leg") { e.pairing.value == PairingState.Connecting(Leg.Tailnet) }
+        e.cancelPairing()
+        eventually("cancelled") { e.pairing.value == PairingState.Ended.Cancelled }
+        release.countDown()
+        Thread.sleep(200)
+        e.sync()
+        assertEquals(listOf(Leg.Tailnet), legs.toList(), "no Wi-Fi attempt after the cancel")
+        assertTrue(!sent, "no pair sent: the code isn't spent")
+        assertEquals(PairingState.Ended.Cancelled, e.pairing.value)
+        assertTrue(deps.stored.isEmpty())
+        assertTrue(logs.none { it == "pair: state=connecting leg=wifi" }, logs.toString())
+    }
+
+    @Test
+    fun `a pairing opener that throws ends the pairing as failed and the link connects again (review MAJOR)`() {
+        val deps = FakeDeps()
+        deps.pairOpenerFn = { throw IllegalStateException("keystore") }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("up on the old pins") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        e.pairUri(qr)
+        eventually("failed") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Other) }
+        eventually("up again") { e.state.value == LinkState.Up(Leg.Tailnet) && deps.channels.size == 2 }
+        assertTrue(logs.contains("link: control error err=IllegalStateException"), logs.toString())
+        e.cancelPairing() // nothing running: a no-op, never a stall
+        e.sync()
+        assertEquals(PairingState.Ended.Failed(PairFailure.Other), e.pairing.value)
+    }
+
+    @Test
+    fun `a pins write that throws closes the confirmed connection and ends as failed (review MAJOR)`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { null }
+        deps.storeThrows = true
+        val conn = FakeChannel()
+        deps.pairOpenerFn = {
+            PairOpener { _, _, _, onSent ->
+                onSent()
+                LinkConnection.PairOutcome(answered(true), conn, "ok")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        e.pairUri(qr)
+        eventually("failed") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Other) }
+        eventually("the pairing connection is closed") { conn.closed }
+        eventually("not paired again") { e.state.value == LinkState.NotPaired }
+        assertEquals(false, e.paired.value)
+    }
+
+    @Test
+    fun `paired comes from the pins, never from the link state (review MAJOR)`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { null }
+        val release = java.util.concurrent.CountDownLatch(1)
+        val pairConn = FakeChannel()
+        deps.pairOpenerFn = {
+            PairOpener { _, _, _, onSent ->
+                onSent()
+                release.await(3, TimeUnit.SECONDS)
+                LinkConnection.PairOutcome(answered(true), pairConn, "ok")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("not paired") { e.state.value == LinkState.NotPaired }
+        e.pairUri(qr)
+        eventually("awaiting confirm") { e.pairing.value == PairingState.AwaitingConfirm }
+        assertEquals(LinkState.Connecting, e.state.value)
+        assertEquals(false, e.paired.value, "connecting, but nothing is paired yet")
+        release.countDown()
+        eventually("paired") { e.paired.value && e.state.value == LinkState.Up(Leg.Tailnet) }
+        e.unpair()
+        eventually("unpair sent") { pairConn.sent.any { it.contains("\"type\":\"unpair\"") } }
+        pairConn.deliver("""{"type":"result","req_id":"r1","ok":true}""")
+        eventually("unpaired") { !e.paired.value && e.state.value == LinkState.NotPaired }
+    }
+
+    @Test
+    fun `a failed pairing doesn't undo a hold (review MINOR)`() {
+        val deps = FakeDeps()
+        deps.pairOpenerFn = {
+            PairOpener { _, _, _, onSent ->
+                onSent()
+                LinkConnection.PairOutcome(answered(false, ErrorCode.PairingDeclined), null, "declined")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        e.stop("link_off", hold = true)
+        eventually("off") { e.state.value == LinkState.Off }
+        e.pairUri(qr)
+        eventually("declined") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
+        e.sync()
+        assertEquals(LinkState.Off, e.state.value)
+        assertEquals(1, deps.channels.size, "held: no reconnect")
+    }
+
+    @Test
+    fun `an ended pairing clears when the panel closes, and when the link is refused`() {
+        val deps = FakeDeps()
+        deps.pairOpenerFn = {
+            PairOpener { _, _, _, onSent ->
+                onSent()
+                LinkConnection.PairOutcome(answered(false, ErrorCode.PairingDeclined), null, "declined")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        e.pairUri(qr)
+        eventually("declined") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
+        e.clearPairingEnd()
+        eventually("idle") { e.pairing.value == PairingState.Idle }
+        assertTrue(logs.contains("pair: state=idle"), logs.toString())
+
+        e.pairUri(qr)
+        eventually("declined again") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
+        deps.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegRace.Failure.PinMismatch, "client_rejected") } }
+        e.restart()
+        eventually("refused, and the old end is gone") {
+            e.state.value is LinkState.Refused && e.pairing.value == PairingState.Idle
+        }
+    }
+
+    @Test
+    fun `a Wi-Fi-only code pairs on the Wi-Fi leg, or asks for the grant with nothing opened`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { null }
+        val legs = CopyOnWriteArrayList<Leg>()
+        val wifiOnly = "claudesk-companion://pair?v=1&lan=192.0.2.2:41000&fp=$fp&code=CODE1"
+        deps.pairOpenerFn = {
+            PairOpener { leg, _, _, onSent ->
+                legs += leg
+                onSent()
+                LinkConnection.PairOutcome(answered(true), FakeChannel(Leg.Wifi), "ok")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        deps.granted = false
+        e.pairUri(wifiOnly)
+        eventually("needs the grant") { e.pairing.value == PairingState.Ended.Failed(PairFailure.LocalNetwork) }
+        assertTrue(legs.isEmpty(), "nothing opened: the code isn't spent")
+
+        deps.granted = true
+        e.pairUri(wifiOnly)
+        eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
+        assertEquals(listOf(Leg.Wifi), legs.toList())
+        assertEquals(null, deps.stored.single().tailnet)
+    }
+
+    @Test
+    fun `Wi-Fi-only pins race the Wi-Fi leg alone, and without the grant the link is off with Allow`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { LinkPins(null, HostPort.parse("192.0.2.2:41000"), fp, null) }
+        val tried = CopyOnWriteArrayList<Leg>()
+        deps.openerFn = {
+            { leg, _ ->
+                tried += leg
+                deps.ok(leg)
+            }
+        }
+        deps.granted = false
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("no leg") { logs.contains("link: no leg reason=permission") }
+        e.sync()
+        assertEquals(LinkState.Off, e.state.value)
+        assertTrue(e.wifiPermissionNeeded.value)
+        assertTrue(tried.isEmpty())
+
+        deps.granted = true
+        e.restart()
+        eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
+        assertEquals(listOf(Leg.Wifi), tried.toList())
+        assertTrue(logs.contains("link: connecting legs=wifi"), logs.toString())
     }
 
     private companion object {

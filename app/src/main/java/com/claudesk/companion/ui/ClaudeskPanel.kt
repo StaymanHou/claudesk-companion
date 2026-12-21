@@ -39,15 +39,17 @@ import com.claudesk.companion.link.QrScan
 @Composable
 fun ClaudeskPanel(
     scanQr: () -> Unit,
+    askLocalNetwork: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val paired by LinkHub.paired.collectAsState()
     val link by LinkHub.state.collectAsState()
     val pairing by LinkHub.pairing.collectAsState()
     val identity by LinkHub.identity.collectAsState()
     val scan by QrScan.state.collectAsState()
     val dryRun by HidHub.dryRun.collectAsState()
-    val view = claudeskPanelView(link, pairing, identity, scan)
+    val view = claudeskPanelView(paired, link, pairing, identity, scan)
     var confirmUnpair by remember { mutableStateOf(false) }
     var confirmPairAgain by remember { mutableStateOf(false) }
 
@@ -61,7 +63,10 @@ fun ClaudeskPanel(
             scanQr()
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = {
+        LinkHub.clearPairingEnd() // an old "Paired." or failure doesn't greet the next opening (WP5 review MINOR)
+        onDismiss()
+    }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -90,6 +95,7 @@ fun ClaudeskPanel(
                         PanelAction.PairAgain -> confirmPairAgain = true
                         PanelAction.Cancel -> LinkHub.cancelPairing()
                         PanelAction.Unpair -> confirmUnpair = true
+                        PanelAction.AllowLocalNetwork -> askLocalNetwork()
                     }
                 }
                 if (i == 0 && a != PanelAction.Unpair) {

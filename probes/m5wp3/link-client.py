@@ -59,7 +59,7 @@ class Client:
             from urllib.parse import parse_qs, urlsplit
             u = urlsplit(open(a.payload).read().strip())
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
-            hostport = q["ts"]
+            hostport = q.get("ts") or q["lan"]  # a Wi-Fi-only code (Claudesk M21 WP5) has no ts=
             host, _, port = hostport.rpartition(":")
             a.host, a.port = host.strip("[]"), int(port)
             self.pin = q["fp"].lower()

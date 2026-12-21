@@ -46,7 +46,7 @@ class RequestsTest {
     }
 
     @Test
-    fun `a request with no result times out, oldest first`() {
+    fun `the head times out first, and the next one's clock starts only then`() {
         r.register(Request.Activate)
         t = 3_000
         r.register(Request.NewWorkspace)
@@ -54,11 +54,44 @@ class RequestsTest {
         t = 9_999
         assertTrue(r.expire().isEmpty())
         t = 10_000
-        val out = r.expire()
-        assertEquals(listOf("r1"), out.map { it.pending.reqId })
-        t = 13_000
+        assertEquals(listOf("r1"), r.expire().map { it.pending.reqId })
+        // r2 was queued behind r1 at Claudesk: its own time starts now (WP6 Phase 1, Claudesk's serial deadline).
+        assertEquals(10_000, r.nextExpiryInMs())
+        t = 19_999
+        assertTrue(r.expire().isEmpty())
+        t = 20_000
         assertEquals(listOf("r2"), r.expire().map { it.pending.reqId })
         assertNull(r.nextExpiryInMs())
+    }
+
+    @Test
+    fun `requests queued back to back and answered 4 s apart never time out (Claudesk's 7 s deadline is per request)`() {
+        val ids = (1..3).map { r.register(Request.Activate) }
+        for ((i, id) in ids.withIndex()) {
+            t = 4_000L * (i + 1) // 4, 8, 12 s after the sends: the third is past 10 s since its send
+            assertTrue(r.expire().isEmpty(), "nothing expires at $t")
+            assertIs<Requests.Outcome.Answered>(r.onResult(result(id)))
+        }
+        assertNull(r.nextExpiryInMs())
+    }
+
+    @Test
+    fun `an answer out of order leaves the head's clock alone`() {
+        val a = r.register(Request.Activate)
+        val b = r.register(Request.NewWorkspace)
+        t = 6_000
+        r.onResult(result(b))
+        assertEquals(4_000, r.nextExpiryInMs(), "the head is still r1, on its clock from 0")
+        t = 10_000
+        assertEquals(listOf(a), r.expire().map { it.pending.reqId })
+    }
+
+    @Test
+    fun `a request sent to an idle link starts its clock at its send`() {
+        r.register(Request.Activate).let { r.onResult(result(it)) }
+        t = 50_000
+        r.register(Request.Activate)
+        assertEquals(10_000, r.nextExpiryInMs())
     }
 
     @Test

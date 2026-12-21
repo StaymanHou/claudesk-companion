@@ -63,7 +63,8 @@ import java.io.File
  *                                    unless hello.claudesk_version ends in "-stand-in", so it can never act on a real
  *                                    Claudesk). Kinds: activate | keys-over-limit (65 keys: refused locally, nothing
  *                                    sent) | picker-bad (a raw `picker` with `action: []`: Claudesk answers
- *                                    bad_request) | focus-ws1 (focus_workspace ws-1).
+ *                                    bad_request) | focus-ws1 (focus_workspace ws-1) | focus-ws1x3 (three of
+ *                                    those back to back).
  *
  * M5 WP5 (pairing):
  *   am start … --es pairPayload <uri>  pair with the Claudesk in a pairing-QR URI (the stand-in's payload.uri), the
@@ -253,6 +254,8 @@ object CompanionDebugExtras {
             "activate" -> LinkHub.request(Request.Activate, done)
             "keys-over-limit" -> LinkHub.request(Request.Keys("ws-1", List(65) { "up" }), done)
             "focus-ws1" -> LinkHub.request(Request.FocusWorkspace("ws-1"), done)
+            // WP6 Phase 1: three back to back, for the head-of-line clock against the stand-in's `--fault slow=4`.
+            "focus-ws1x3" -> repeat(3) { LinkHub.request(Request.FocusWorkspace("ws-1"), done) }
             "picker-bad" -> LinkHub.sendRawForDebug("""{"type":"picker","req_id":"dbg-1","action":[]}""")
             else -> Log.i(AppInfo.LOG_TAG, "link: debug request refused (unknown kind)")
         }

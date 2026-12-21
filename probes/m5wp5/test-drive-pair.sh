@@ -68,6 +68,10 @@ starts="$(grep -E 'am start' <<<"$src")"
 ok "static: every app start carries --ez hidDisconnect true" $?
 if grep -E 'echo[^|]*(\$u|\$\(payload)' >/dev/null <<<"$src"; then false; else true; fi
 ok "static: the pairing URI is never echoed" $?
+# lan-only (M5 WP6) grants ACCESS_LOCAL_NETWORK: the exit trap must revoke it again when it wasn't granted before.
+grep -E 'grant0.*granted=false.*pm revoke' "$drv" >/dev/null; ok "static: the exit trap restores a missing local-network grant" $?
+grep -E 'BIND="\$lan" standin lanonly --pair --confirm yes --lan-only' "$drv" >/dev/null
+ok "static: lan-only binds the stand-in to the Wi-Fi address only, with a Wi-Fi-only code" $?
 modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
 missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done
 [[ -n "$modes" && -z "$missing" ]]; ok "static: every listed mode has its function (missing:${missing:- none})" $?

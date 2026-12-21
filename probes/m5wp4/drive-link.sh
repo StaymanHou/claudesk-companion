@@ -14,6 +14,8 @@
 #     version     --fault version=2 → refused (protocol), no new attempt for VERSION_WAIT (60) s
 #     pair-again  a rotated Claudesk key, then a Claudesk that no longer pins the phone → refused (pair_again) both
 #     request     debug linkRequest: 65 keys refused locally, a malformed picker → bad_request, activate → ok;
+#     slow        (M5 WP6) the stand-in on `--fault slow=4`, three focus_workspace back to back: all three ok, none timed
+#                 out (the third answers ~12 s after its send: the phone's clock starts at the head of the line);
 #                 with the link down → refused (not the stand-in)
 #     idle        --ei idleStopSec 20, the launcher in front (HOME intent), twice: with HidService's foreground service
 #                 (debug fake Mac, dry run) the link stays up until the idle stop closes it; with none, Android 17
@@ -70,8 +72,8 @@ UP_WAIT="${UP_WAIT:-25}"
 FIXTURE="${FIXTURE:-$root/probes/m5wp3/fixtures/static.json}"
 
 mode="${1:-}"; out="${2:-}"
-case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | local-network | strip | many | reset | all) ;; *) mode="" ;; esac
-[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|local-network|strip|many|reset|all <out>" >&2; exit 2; }
+case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | slow | idle | restart | local-network | strip | many | reset | all) ;; *) mode="" ;; esac
+[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|slow|idle|restart|local-network|strip|many|reset|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
 mkdir -p "$out"
@@ -418,6 +420,28 @@ mode_request() {
   next_port
 }
 
+mode_slow() {
+  standin slow --bind "$addr" --fault slow=4
+  local m n_ok n_to; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
+  app_am --ez hidDisconnect true --es linkRequest focus-ws1x3
+  local t=0
+  while ((t < 25)); do
+    n_ok="$(since "$m" | grep -c 'debug request kind=focus-ws1x3 outcome=' || true)"
+    ((n_ok >= 3)) && break
+    sleep 1; t=$((t + 1))
+  done
+  since "$m" >"$out/slow.logcat"
+  n_ok="$(grep -c 'debug request kind=focus-ws1x3 outcome=ok' "$out/slow.logcat" || true)"
+  n_to="$(grep -c 'link: request timed out' "$out/slow.logcat" || true)"
+  [[ "$n_ok" == 3 && "$n_to" == 0 ]]
+  check "slow: 3 requests queued behind a 4 s Claudesk all answer ok, none timed out (ok=$n_ok timed_out=$n_to, ~${t}s)" $?
+  [[ "$(grep -c '"type": "focus_workspace"' "$out/slow/requests.jsonl" 2>/dev/null || true)" == 3 ]]
+  check "slow: the stand-in answered all three" $?
+  stop_standin; next_port
+}
+
 mode_idle() {
   idle_pass fgs   # real use: HidService's foreground service (here for the debug fake Mac, dry run) holds the process
   idle_pass nofgs # the HID service stopped: nothing holds the process once the UI leaves
@@ -625,7 +649,7 @@ mode_reset() {
 
 case "$mode" in
   # strip runs last: its final state (not paired) deletes the link key, and the stand-ins pin the key exported at the start.
-  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart local_network many reset strip; do "mode_$f"; done ;;
+  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request slow idle restart local_network many reset strip; do "mode_$f"; done ;;
   *) "mode_${mode//-/_}" ;;
 esac
 since "$m0" >"$out/logcat-all.txt"

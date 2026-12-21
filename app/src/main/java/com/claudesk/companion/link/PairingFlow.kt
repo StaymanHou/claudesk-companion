@@ -8,7 +8,8 @@ package com.claudesk.companion.link
  * waits while Claudesk asks "Pair this phone?". `result ok` → Claudesk has pinned the phone; the phone stores its
  * pins and the **same connection** carries on as the link (`hello` follows). Every attempt spends the code, so:
  * - **one leg at a time (D-c):** the tailnet leg first, the Wi-Fi leg (the QR's `lan=`, with the local-network grant)
- *   only when the tailnet leg failed **before** `pair` was sent;
+ *   only when the tailnet leg failed **before** `pair` was sent. A Wi-Fi-only code (no `ts=`, Claudesk M21 WP5) goes
+ *   straight to the Wi-Fi leg; without the grant it ends as [PairFailure.LocalNetwork] with nothing sent;
  * - every end names why, in words the strip/panel show ([message]).
  *
  * The phone can't check the code's 2-minute expiry (the QR has no timestamp, D-b): an expired code shows up as
@@ -21,9 +22,12 @@ class PairingFlow(
     /** The legs to try, in order. */
     private val legs: List<Pair<Leg, HostPort>> =
         buildList {
-            add(Leg.Tailnet to payload.tailnet)
+            payload.tailnet?.let { add(Leg.Tailnet to it) }
             if (payload.lan != null && wifiGranted) add(Leg.Wifi to payload.lan)
         }
+
+    /** No leg at all only because the grant is missing: a Wi-Fi-only code without `ACCESS_LOCAL_NETWORK`. */
+    private val needsGrant = payload.tailnet == null && payload.lan != null && !wifiGranted
     private var next = 0
 
     /** What the pairing layer does next. */
@@ -69,7 +73,7 @@ class PairingFlow(
     }
 
     /** The first step. */
-    fun start(): Step = connectNext() ?: Step.Done(PairingState.Ended.Failed(PairFailure.Unreachable))
+    fun start(): Step = connectNext() ?: done(if (needsGrant) PairFailure.LocalNetwork else PairFailure.Unreachable)
 
     /** The next step after an attempt on the current leg. */
     fun onAttempt(a: Attempt): Step =
@@ -117,6 +121,8 @@ class PairingFlow(
                 PairFailure.TimedOut -> "No answer from the Mac in time. Click New code in Claudesk and scan again."
                 PairFailure.Dropped -> "The connection dropped while pairing. Click New code in Claudesk and scan again."
                 PairFailure.KeyLocked -> "Unlock the phone with your PIN, then scan again."
+                PairFailure.LocalNetwork ->
+                    "This code reaches Claudesk only over Wi-Fi, which needs local network access. Tap Allow, then scan again."
                 PairFailure.Other -> "Claudesk couldn't pair. Click New code in Claudesk and scan again."
             }
     }
@@ -135,6 +141,9 @@ enum class PairFailure(
     TimedOut("timed_out"),
     Dropped("dropped"),
     KeyLocked("key_locked"),
+
+    /** A Wi-Fi-only code (no `ts=`) and no `ACCESS_LOCAL_NETWORK`: nothing was sent, the code isn't spent. */
+    LocalNetwork("local_network"),
     Other("other"),
 }
 

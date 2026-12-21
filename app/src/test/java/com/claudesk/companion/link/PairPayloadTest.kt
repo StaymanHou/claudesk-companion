@@ -38,6 +38,16 @@ class PairPayloadTest {
     }
 
     @Test
+    fun `a Wi-Fi-only code has lan and no ts (Claudesk M21 WP5), and at least one address is required`() {
+        val p = ok("claudesk-companion://pair?v=1&lan=192.0.2.10:47824&fp=$fp&code=X")
+        assertNull(p.tailnet)
+        assertEquals(HostPort("192.0.2.10", 47824), p.lan)
+        assertEquals("PairPayload(lan=true, code=true)", p.toString())
+        assertEquals(PairPayload.Reason.BadAddress, invalid("claudesk-companion://pair?v=1&ts=&lan=192.0.2.10:1&fp=$fp&code=X"))
+        assertEquals(PairPayload.Reason.BadAddress, invalid("claudesk-companion://pair?v=1&lan=&fp=$fp&code=X"))
+    }
+
+    @Test
     fun `a seed (debug, WP4) needs no code, pairing (WP5) does`() {
         val seed = "claudesk-companion://pair?v=1&ts=100.64.0.1:47830&fp=$fp"
         assertNull(ok(seed, requireCode = false).code)

@@ -19,7 +19,29 @@ class ClaudeskPanelModelTest {
         pairing: PairingState = PairingState.Idle,
         identity: String? = "prod",
         scan: ScanState = ScanState.Idle,
-    ) = claudeskPanelView(link, pairing, identity, scan)
+        paired: Boolean = link != LinkState.NotPaired,
+    ) = claudeskPanelView(paired, link, pairing, identity, scan)
+
+    @Test
+    fun `a first pairing never reads paired before the Mac confirms (WP5 review MAJOR)`() {
+        // startPairing sets the link to Connecting with no pins stored: the status comes from the pins, not the link.
+        for (p in listOf(PairingState.Connecting(Leg.Tailnet), PairingState.AwaitingConfirm)) {
+            val v = view(link = LinkState.Connecting, pairing = p, identity = null, paired = false)
+            assertEquals("Not paired with Claudesk", v.status, "$p")
+            assertEquals(listOf(PanelAction.Cancel), v.actions)
+        }
+        // And a recovery's Off before any pins: still not paired.
+        assertEquals("Not paired with Claudesk", view(link = LinkState.Off, identity = null, paired = false).status)
+    }
+
+    @Test
+    fun `a Wi-Fi-only code without the grant offers Allow first, then Pair`() {
+        val end = PairingState.Ended.Failed(PairFailure.LocalNetwork)
+        val v = view(link = LinkState.NotPaired, pairing = end, identity = null)
+        assertEquals(listOf(PanelAction.AllowLocalNetwork, PanelAction.Pair), v.actions)
+        assertEquals(PairingFlow.message(PairFailure.LocalNetwork), v.step)
+        assertEquals(listOf(PanelAction.AllowLocalNetwork, PanelAction.PairAgain, PanelAction.Unpair), view(pairing = end).actions)
+    }
 
     @Test
     fun `not paired offers Pair and says how to start on the Mac`() {

@@ -3,8 +3,13 @@ package com.claudesk.companion.link
 /**
  * `req_id` allocation and matching (pure; `RequestsTest`). One tracker per connection: ids are `r1`, `r2`, … and a
  * result is matched by id, so results may arrive in any order (Claudesk answers in arrival order today, but the phone
- * doesn't rely on it for matching). A request with no result after [timeoutMs] expires. The caller completes whatever
- * it was waiting on with the returned [Outcome].
+ * doesn't rely on it for matching). The caller completes whatever it was waiting on with the returned [Outcome].
+ *
+ * **The clock is the head of the line's** (WP6 Phase 1, Claudesk M21 WP4/WP5): Claudesk handles one request at a time,
+ * in arrival order, with one overall deadline of about 7 s each, so a request queued behind others starts its own
+ * time only when it reaches the head. Only the oldest unanswered request can expire, [timeoutMs] after it became the
+ * head (its send, or the moment the one before it settled); the next one's clock starts then. Measured from the send
+ * instead, three requests answered 4 s apart would time the third out at 10 s while Claudesk was still on time.
  */
 class Requests(
     private val now: () -> Long,
@@ -39,37 +44,55 @@ class Requests(
     private var next = 1
     private val pending = LinkedHashMap<String, Pending>()
 
+    /** When the current head (the oldest pending request) became the head. */
+    private var headSince = 0L
+
+    private fun head(): Pending? = pending.values.firstOrNull()
+
+    /** Removes [id]; when it was the head, the next one's clock starts now. */
+    private fun take(id: String): Pending? {
+        val wasHead = head()?.reqId == id
+        val p = pending.remove(id) ?: return null
+        if (wasHead) headSince = now()
+        return p
+    }
+
     val inFlight: Int get() = pending.size
 
     /** Registers [request] and returns its `req_id`. */
     fun register(request: Request): String {
         val id = "r${next++}"
-        pending[id] = Pending(id, request, now())
+        val t = now()
+        if (pending.isEmpty()) headSince = t
+        pending[id] = Pending(id, request, t)
         return id
     }
 
     /** A `result` → its outcome, or null for an id this connection never sent (or already settled): ignored. */
     fun onResult(result: Inbound.Result): Outcome? {
-        val p = result.reqId?.let { pending.remove(it) } ?: return null
+        val p = result.reqId?.let { take(it) } ?: return null
         return Outcome.Answered(p, result.ok, result.error)
     }
 
-    /** Requests past [timeoutMs], oldest first, removed from the tracker. */
+    /** The head, if it has been the head for [timeoutMs], removed from the tracker (the next one's clock starts now). */
     fun expire(): List<Outcome.TimedOut> {
-        val t = now()
-        val out = pending.values.filter { t - it.sentAt >= timeoutMs }.map { Outcome.TimedOut(it) }
-        out.forEach { pending.remove(it.pending.reqId) }
-        return out
+        val h = head() ?: return emptyList()
+        if (now() - headSince < timeoutMs) return emptyList()
+        take(h.reqId)
+        return listOf(Outcome.TimedOut(h))
     }
 
-    /** The ms until the oldest request expires, or null with nothing in flight (for the caller's timer). */
-    fun nextExpiryInMs(): Long? = pending.values.minOfOrNull { it.sentAt }?.let { (it + timeoutMs - now()).coerceAtLeast(0) }
+    /** The ms until the head expires, or null with nothing in flight (for the caller's timer). */
+    fun nextExpiryInMs(): Long? = head()?.let { (headSince + timeoutMs - now()).coerceAtLeast(0) }
 
     /** The connection ended: every request still waiting is dropped. */
     fun dropAll(): List<Outcome.Dropped> = pending.values.map { Outcome.Dropped(it) }.also { pending.clear() }
 
     companion object {
-        /** Claudesk gives up on its webview after 5 s and answers `timeout`; the phone waits longer than that. */
+        /**
+         * Claudesk answers `timeout` itself once a request has run ~7 s (its overall deadline, M21 WP5; the webview's own
+         * limit is 5 s); the phone's backstop waits longer than that, counted from when the request reached the head.
+         */
         const val DEFAULT_TIMEOUT_MS = 10_000L
     }
 }

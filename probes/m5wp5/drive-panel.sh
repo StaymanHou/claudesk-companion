@@ -7,9 +7,11 @@
 #    Claudesk.
 # 2. dry_tap Pair → Google's scanner opens (a com.google.android.gms window has focus; log `pair: scanner opened`);
 #    the app is relaunched clear-task (nothing is typed or tapped in the scanner) and is back in front.
-# 3. Paired with a stand-in (`--pair --confirm yes --identity dev`) through the debug `pairPayload` extra; dry_tap
-#    Claudesk → the panel reads "Paired with Claudesk (dev build)" with Pair again and Unpair; the safe-area guard passes
-#    with it open (scripts/check-ui-safe-area.sh).
+# 3. A first pairing with a stand-in (`--pair --confirm stdin --identity dev`) through the debug `pairPayload` extra,
+#    its Confirm held back: dry_tap Claudesk while it waits → the panel reads "Not paired with Claudesk" and "Click
+#    Pair on the Mac to finish." with Cancel only, never "Paired" (M5 WP6 Phase 1, WP5 review MAJOR
+#    PANEL-PAIRED-FROM-LINK-STATE). Then the Confirm → the panel reads "Paired with Claudesk (dev build)" with Pair
+#    again and Unpair; the safe-area guard passes with it open (scripts/check-ui-safe-area.sh).
 # 4. dry_tap Pair again → its dialog shows and nothing reaches the stand-in (no new connection); its Cancel closes it.
 # 5. dry_tap Unpair → its dialog → dry_tap its Unpair → the stand-in answers one `unpair`, the phone logs `link:
 #    unpaired pins=cleared key=deleted` and `link: state=not_paired`; `linkExportCert` then makes a NEW key (`gen_ms=`
@@ -179,17 +181,33 @@ relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true >/dev/null 2>&1
 since "$m" >"$out/scanner.logcat"
 
 # 3. paired with a stand-in, the panel
-python3 -I "$root/probes/m5wp3/fake-claudesk.py" --bind "$addr" --port "$PORT" --dir "$out/standin" \
-  --fixture "$root/probes/m5wp3/fixtures/static.json" --identity dev --pair --confirm yes \
-  --ready-file "$out/standin.ready" >>"$out/standin.log" 2>&1 &
+# The Mac's Confirm is a stdin line, written only once $out/confirm.go exists (after the panel was read mid-pairing).
+rm -f "$out/confirm.go"
+(while [[ ! -f "$out/confirm.go" ]]; do sleep 0.2; done; echo y) |
+  python3 -I "$root/probes/m5wp3/fake-claudesk.py" --bind "$addr" --port "$PORT" --dir "$out/standin" \
+    --fixture "$root/probes/m5wp3/fixtures/static.json" --identity dev --pair --confirm stdin \
+    --ready-file "$out/standin.ready" >>"$out/standin.log" 2>&1 &
 spid=$!
 for _ in $(seq 1 100); do [[ -f "$out/standin.ready" ]] && break; sleep 0.05; done
 [[ -f "$out/standin.ready" ]] || { echo "ABORT: the stand-in never became ready" >&2; exit 2; }
 m="$(mark)"
 relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es pairPayload "'$(cat "$out/standin/payload.uri")'" >/dev/null 2>&1
-wait_line "$m" 'link: state=up leg=tailnet' "$UP_WAIT"; check "paired: the link is up after pairing" $?
-tap_tag strip-link-claudesk || check "panel: Claudesk was on screen" 1
+wait_line "$m" 'pair: state=awaiting_confirm' 20; check "first pairing: waiting for the Mac's Confirm" $?
+tap_tag strip-link-claudesk || check "first pairing: Claudesk was on screen" 1
 line="$(wait_node claudesk-panel-status 10)"; txt="${line#*$'\t'}"
+step="$(node claudesk-panel-step)"; step="${step#*$'\t'}"
+[[ "$txt" == "Not paired with Claudesk" && "$step" == "Click Pair on the Mac to finish." ]]
+check "first pairing: the panel reads \"$txt\" / \"$step\", never Paired before the Confirm" $?
+[[ -n "$(node claudesk-panel-cancel)" && -z "$(node claudesk-panel-unpair)" ]]; check "first pairing: Cancel only" $?
+shot panel-first-pairing
+touch "$out/confirm.go"
+wait_line "$m" 'link: state=up leg=tailnet' "$UP_WAIT"; check "paired: the link is up after the Confirm" $?
+sleep 1
+line="$(wait_node claudesk-panel-status 10)"; txt="${line#*$'\t'}"
+if [[ "$txt" != "Paired with Claudesk (dev build)" ]]; then
+  tap_tag strip-link-claudesk || check "panel: Claudesk was on screen" 1
+  line="$(wait_node claudesk-panel-status 10)"; txt="${line#*$'\t'}"
+fi
 [[ "$txt" == "Paired with Claudesk (dev build)" ]]; check "panel: \"$txt\"" $?
 [[ -n "$(node claudesk-panel-pairagain)" && -n "$(node claudesk-panel-unpair)" ]]; check "panel: Pair again and Unpair are offered" $?
 shot panel-paired

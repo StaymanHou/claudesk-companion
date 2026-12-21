@@ -6,7 +6,7 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
     python3 -I probes/m5wp3/fake-claudesk.py --bind <one address> [--bind <a second one>] --port <p> --dir <run dir> \\
         [--pins <dir>] [--fixture <json>] [--identity dev|prod] [--lan <host:port>] \\
         [--ping-interval 10] [--ping-timeout 25] [--fault <f>]... [--ready-file <f>] \\
-        [--pair [--code-ttl 120] [--pair-wait 10] [--confirm stdin|yes|no] [--qr-terminal]]
+        [--pair [--lan-only] [--code-ttl 120] [--pair-wait 10] [--confirm stdin|yes|no] [--qr-terminal]]
 
 - Binds the one address given (the Mac's tailnet address, or its LAN address while at home) and refuses a wildcard,
   an empty value or a host name: exit 2. A second --bind (M5 WP4) adds a second listener on another named address
@@ -29,12 +29,16 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   `version=N` (hello.protocol N), `reject=<type>:<code>` (that request answered ok:false with that code),
   `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `reset-before-hello`
   (M5 WP5: a TCP RST right after the TLS handshake, before `hello`, as a Claudesk dying mid-hello), `crash=<type>`
-  (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only).
+  (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only),
+  `slow=<s>` (M5 WP6: every request is answered <s> seconds late, one at a time, as Claudesk's serial queue with a slow
+  webview; lines behind it wait, as at Claudesk).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
 - Pairing (`--pair`, Claudesk §D): one 128-bit code (Crockford base32), live for --code-ttl seconds. The QR
   `claudesk-companion://pair?v=1&ts=<bind host:port>[&lan=<--lan>]&fp=<server sha256>&code=<code>` goes to
   <run dir>/qr.png and <run dir>/payload.uri (both mode 600), never to stdout (`--qr-terminal` draws it on the terminal,
-  for a human run). While the code is live, an unpinned P-256 client certificate passes the handshake (key possession
+  for a human run). `--lan-only` (M5 WP6, Claudesk M21 WP5: a trusted network with Tailscale down) writes a Wi-Fi-only
+  QR, `…?v=1&lan=<bind host:port>&fp=…&code=…` with no `ts=`, and `hello.lan` = the bound address: bind the Mac's Wi-Fi
+  address for it (the phone needs `ACCESS_LOCAL_NETWORK`). While the code is live, an unpinned P-256 client certificate passes the handshake (key possession
   is still proven) and the connection may only send `pair {req_id, code, phone_label}` within --pair-wait seconds;
   anything else, or nothing, closes it. Any attempt spends the code. A wrong code closes with no result; the right
   one asks for the Confirm (a `y`/`n` line on stdin, or --confirm yes|no for agent runs). Confirm → the phone's
@@ -432,7 +436,7 @@ class Server:
         self.accept_any = None
         self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False,
                        "reset_before_hello": False,
-                       "crash": set()}
+                       "crash": set(), "slow": 0.0}
         for f in a.fault:
             if f.startswith("drop-after="):
                 self.faults["drop_after"] = int(f.split("=", 1)[1])
@@ -451,9 +455,11 @@ class Server:
                 self.faults["reset_before_hello"] = True
             elif f.startswith("crash="):
                 self.faults["crash"].add(f.split("=", 1)[1])
+            elif f.startswith("slow="):
+                self.faults["slow"] = float(f.split("=", 1)[1])
             else:
                 die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, reset-before-hello, "
-                    "crash=<type>)")
+                    "crash=<type>, slow=<s>)")
 
     # --- logging ---
     def log_request(self, **rec):
@@ -512,6 +518,8 @@ class Server:
             return
         if t == "pong":
             return
+        if self.faults["slow"] > 0:
+            time.sleep(self.faults["slow"])  # on the reader thread: later lines wait, as in Claudesk's serial queue
         after = None
         try:
             if t == "pair":
@@ -731,8 +739,11 @@ class Server:
         host = f"[{ip}]" if ip.version == 6 else str(ip)
         with open(self.keys.pin) as f:
             fp = f.read().strip()
-        uri = f"claudesk-companion://pair?v=1&ts={host}:{self.a.port}"
-        if self.a.lan:
+        if self.a.lan_only:
+            uri = f"claudesk-companion://pair?v=1&lan={host}:{self.a.port}"  # a Wi-Fi-only code: no ts=
+        else:
+            uri = f"claudesk-companion://pair?v=1&ts={host}:{self.a.port}"
+        if self.a.lan and not self.a.lan_only:
             uri += f"&lan={self.a.lan}"
         uri += f"&fp={fp}&code={code}"
         payload = os.path.join(self.a.dir, "payload.uri")
@@ -1026,6 +1037,7 @@ def main():
     ap.add_argument("--fault", action="append", default=[])
     ap.add_argument("--ready-file")
     ap.add_argument("--pair", action="store_true")
+    ap.add_argument("--lan-only", action="store_true")
     ap.add_argument("--code-ttl", type=float, default=120.0)
     ap.add_argument("--pair-wait", type=float, default=10.0)
     ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")
@@ -1041,6 +1053,11 @@ def main():
         die("the two --bind addresses must differ")
     if a.port is None:
         die("give --port (there is no default, so Claudesk's own 47823/47824 are never shadowed)")
+    if a.lan_only:
+        if not a.pair or len(a.bind) != 1 or a.lan:
+            die("--lan-only needs --pair and one --bind (the Wi-Fi address), and no --lan")
+        ip = ipaddress.ip_address(a.bind[0].strip())
+        a.lan = f"[{ip}]:{a.port}" if ip.version == 6 else f"{ip}:{a.port}"  # hello.lan = the one listener
     signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
     # A thread that dies anyway logs one line, never a traceback: those carry file paths (the account name).
     threading.excepthook = lambda h: say(f"thread error type={h.exc_type.__name__}")

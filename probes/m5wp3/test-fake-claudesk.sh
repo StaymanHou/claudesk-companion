@@ -12,7 +12,8 @@
 #   6. ping/pong; a silent client dropped after --ping-timeout; an answering one kept;
 #   7. the fixture timeline (open, reorder, rename, close, awaiting_input, Claudesk not in front, Restore leaving
 #      and rejoining, a restart renumbering the ids from ws-1 so a kept id names another workspace);
-#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello; slot null from the 10th tile;
+#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello, slow (M5 WP6); slot null from
+#      the 10th tile;
 #   9. unpair: answered, closed, the pin removed and the server key replaced;
 #  10. the logs (stdout + requests.jsonl) carry no address, fingerprint or delivered text (lib-link-hygiene);
 #  11. pairing (Claudesk §D): the QR (PNG decodes to payload.uri, mode 600; v, ts, lan only with --lan, fp, a
@@ -21,7 +22,8 @@
 #      message or no pair in time closes; an expired code and a declined Confirm → pairing_declined; the Confirm by
 #      a stdin line (no label in the log); a new pairing replaces the old pin and drops the old phone; `pair` on a
 #      paired connection → not_in_pairing_mode; an RSA certificate is refused in pairing mode; --qr-terminal draws
-#      the code as blocks, never as text.
+#      the code as blocks, never as text; --lan-only (M5 WP6) writes a Wi-Fi-only QR (lan=, no ts=) that pairs, with
+#      hello.lan = the bound address, and refuses a second --bind, a --lan or no --pair.
 #  12. robustness (M5 WP4 Phase 1): a malformed picker action of any shape → bad_request and the connection lives on;
 #      a handler bug → internal (type only in the log); hello → workspaces → focus first on 50 connects during a
 #      broadcasting timeline; link-client's reconnect keeps per-connection reader state; two --bind listeners (one
@@ -323,6 +325,16 @@ mkdir -p "$d/f2/pins"; cp "$d/phone.pem" "$d/f2/pins/"
 start f2 --fixture "$here/fixtures/static.json" --fault no-pong --ping-interval 1
 printf 'expect hello\nsend {"type":"ping","req_id":"x"}\nexpect pong 2\n' | client f2 f2.out "${phone[@]}" --no-auto-pong; rc=$?
 [[ $rc == 5 ]] && grep -F 'timeout waiting for pong' "$d/f2.out" >/dev/null; check "--fault no-pong → no pong, no server ping (exit $rc)" $? "$d/f2.out"
+# slow (M5 WP6): requests are answered <s> late, one at a time, in arrival order (Claudesk's serial queue).
+mkdir -p "$d/f5/pins"; cp "$d/phone.pem" "$d/f5/pins/"
+start f5 --fixture "$here/fixtures/static.json" --fault slow=1
+t0=$SECONDS
+printf '%s\n' 'expect hello' \
+  'pipeline 3 {"type":"activate"} {"type":"new_workspace"} {"type":"focus_workspace","workspace_id":"ws-1"}' |
+  client f5 f5.out "${phone[@]}"
+rc=$?; el=$((SECONDS - t0))
+[[ $rc == 0 && $el -ge 3 ]] && grep -F 'order activate,new_workspace,focus_workspace' "$d/f5.out" >/dev/null
+check "--fault slow=1 → 3 pipelined requests answered in order, one at a time (${el}s, exit $rc)" $? "$d/f5.out"
 # rotate-key: a phone pinned to the key from before is refused by its own pin check.
 mkdir -p "$d/f3/pins"; cp "$d/phone.pem" "$d/f3/pins/"
 start f3 --fixture "$here/fixtures/static.json"
@@ -398,6 +410,21 @@ kill "$pid_p1" 2>/dev/null; sleep 0.3
 start p1 --fixture "$here/fixtures/static.json"
 echo "expect hello" | client p1 pair-restart.out "${phone[@]}"; rc=$?
 [[ $rc == 0 ]]; check "pairing: the paired phone survives a restart without --pair (its pin in pins/)" $? "$d/pair-restart.out"
+
+# --lan-only (M5 WP6, Claudesk M21 WP5): a Wi-Fi-only QR, no ts=; it pairs on the address in lan=.
+start p3 --fixture "$here/fixtures/static.json" --pair --confirm yes --lan-only
+uri3="$(cat "$d/p3/payload.uri")"
+[[ "$uri3" == "claudesk-companion://pair?v=1&lan=127.0.0.1:$port_p3&fp="* && "$uri3" != *"ts="* ]]
+check "pairing: --lan-only → lan=<bound host:port> and no ts= in the URI" $?
+printf 'pair\nexpect hello\n' | pclient p3 pair-lan-only.out phone3; rc=$?
+[[ $rc == 0 ]] && grep -F 'result pair ok=true' "$d/pair-lan-only.out" >/dev/null &&
+  grep -F "\"lan\":\"127.0.0.1:$port_p3\"" "$d/pair-lan-only.out" >/dev/null
+check "pairing: a Wi-Fi-only code pairs, and hello.lan is the bound address (exit $rc)" $? "$d/pair-lan-only.out"
+for bad in "--lan-only" "--pair --lan-only --lan 192.0.2.9:1" "--pair --lan-only --bind 127.0.0.2"; do
+  # shellcheck disable=SC2086
+  python3 -I "$srv" --bind 127.0.0.1 --port "$(newport)" --dir "$d/refuse-lan" $bad >/dev/null 2>&1; rc=$?
+  [[ $rc == 2 ]]; check "--lan-only refuses '$bad' (exit $rc)" $?
+done
 
 start p2 --fixture "$here/fixtures/static.json" --pair --confirm yes --lan 192.0.2.8:47830
 grep -F '&lan=192.0.2.8:47830&' "$d/p2/payload.uri" >/dev/null; check "pairing: --lan → lan= in the URI" $?

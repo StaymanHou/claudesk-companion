@@ -12,7 +12,8 @@ private val Context.linkStore: DataStore<Preferences> by preferencesDataStore(na
 
 /** What pairing leaves on the phone (plan D-f): where Claudesk listens and which certificate it must present. */
 data class LinkPins(
-    val tailnet: HostPort,
+    /** The tailnet address; null when paired from a Wi-Fi-only code (no `ts=`, Claudesk M21 WP5). */
+    val tailnet: HostPort?,
     /** The last Wi-Fi address Claudesk reported (the QR's `lan=`, then any `hello.lan`; plan D-a). */
     val lan: HostPort?,
     /** Claudesk's certificate SHA-256, lowercase hex. */
@@ -20,7 +21,22 @@ data class LinkPins(
     /** The last `hello.identity` (`prod`/`dev`), shown on the strip when `dev`; null until a hello. */
     val identity: String?,
 ) {
-    override fun toString() = "LinkPins(lan=${lan != null}, identity=$identity)" // no addresses or pin
+    override fun toString() = "LinkPins(tailnet=${tailnet != null}, lan=${lan != null}, identity=$identity)" // no addresses or pin
+
+    companion object {
+        /** Stored values → pins (pure; `LinkPinsTest`): null without a fingerprint or without any address. */
+        fun read(
+            tailnet: String?,
+            lan: String?,
+            fingerprint: String?,
+            identity: String?,
+        ): LinkPins? {
+            val ts = HostPort.parse(tailnet)
+            val wifi = HostPort.parse(lan)
+            if (fingerprint == null || (ts == null && wifi == null)) return null
+            return LinkPins(ts, wifi, fingerprint, identity)
+        }
+    }
 }
 
 /**
@@ -50,15 +66,14 @@ class LinkStore(
 
     suspend fun pins(): LinkPins? {
         val p = store.data.first()
-        val tailnet = HostPort.parse(p[TAILNET]) ?: return null
-        val fp = p[FINGERPRINT] ?: return null
-        return LinkPins(tailnet, HostPort.parse(p[LAN]), fp, p[IDENTITY])
+        return LinkPins.read(p[TAILNET], p[LAN], p[FINGERPRINT], p[IDENTITY])
     }
 
     /** Pairing finished (WP5), or the debug seed (WP4): the payload's addresses and pin replace any older ones. */
     suspend fun setPins(payload: PairPayload) {
         store.edit {
-            it[TAILNET] = payload.tailnet.toString()
+            val ts = payload.tailnet
+            if (ts != null) it[TAILNET] = ts.toString() else it.remove(TAILNET)
             val lan = LanCache.afterPairing(payload.lan)
             if (lan != null) it[LAN] = lan.toString() else it.remove(LAN)
             it[FINGERPRINT] = payload.fingerprint

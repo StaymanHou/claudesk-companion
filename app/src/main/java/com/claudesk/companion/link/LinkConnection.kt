@@ -125,8 +125,8 @@ class LinkConnection private constructor(
             handshook: Boolean,
             keyUsable: () -> Boolean,
         ): Pair<LegRace.Failure, String> {
-            val chain = generateSequence(e) { it.cause }.take(6).toList()
-            val names = chain.joinToString("<") { it.javaClass.simpleName }
+            val chain = chainOf(e)
+            val names = namesOf(chain)
             return when {
                 chain.any { it is PinnedTls.PinMismatch } -> LegRace.Failure.PinMismatch to "server_not_pinned"
                 handshook && isAlert(chain) -> LegRace.Failure.PinMismatch to "client_rejected:$names"
@@ -144,6 +144,31 @@ class LinkConnection private constructor(
         internal fun isAlert(chain: List<Throwable>): Boolean = chain.any { ALERT.containsMatchIn(it.message ?: "") }
 
         private val ALERT = Regex("(SSLV3|TLSV1)_ALERT_[A-Z_]+")
+
+        /** [e] and its causes, at most 6 deep. */
+        private fun chainOf(e: Throwable): List<Throwable> = generateSequence(e) { it.cause }.take(6).toList()
+
+        /** The chain's class names (never a message: those can carry an address). */
+        private fun namesOf(chain: List<Throwable>): String = chain.joinToString("<") { it.javaClass.simpleName }
+
+        /**
+         * The one TLS path both [open] and [openPairing] take (WP6 Phase 1, review MINOR
+         * SURFACE-2026-12-21-QUALITY-OPEN-PAIRING-DUPLICATES-HANDSHAKE): TCP connect within [timeoutMs], then TLS 1.3
+         * only over [raw], with [tls]'s pinned server check. Throws what the socket throws; the callers classify it.
+         */
+        private fun handshake(
+            raw: Socket,
+            to: HostPort,
+            tls: javax.net.ssl.SSLContext,
+            timeoutMs: Int,
+        ): SSLSocket {
+            raw.connect(InetSocketAddress(to.host, to.port), timeoutMs)
+            raw.soTimeout = timeoutMs
+            val s = tls.socketFactory.createSocket(raw, to.host, to.port, true) as SSLSocket
+            s.enabledProtocols = arrayOf("TLSv1.3")
+            s.startHandshake()
+            return s
+        }
 
         const val PAIR_REQ_ID = "pair-1"
 
@@ -181,11 +206,7 @@ class LinkConnection private constructor(
             }
             try {
                 onSocket(raw)
-                raw.connect(InetSocketAddress(to.host, to.port), timeoutMs)
-                raw.soTimeout = timeoutMs
-                val s = tls.socketFactory.createSocket(raw, to.host, to.port, true) as SSLSocket
-                s.enabledProtocols = arrayOf("TLSv1.3")
-                s.startHandshake()
+                val s = handshake(raw, to, tls, timeoutMs)
                 handshook = true
                 val reader = LineReader(s.inputStream)
                 s.outputStream.apply {
@@ -210,8 +231,8 @@ class LinkConnection private constructor(
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 return PairOutcome(PairingFlow.Attempt.Answered(true, null), LinkConnection(leg, s, reader, hello, ms), "ok")
             } catch (e: SSLException) {
-                val chain = generateSequence<Throwable>(e) { it.cause }.take(6).toList()
-                val names = chain.joinToString("<") { it.javaClass.simpleName }
+                val chain = chainOf(e)
+                val names = namesOf(chain)
                 return when {
                     !handshook -> {
                         val (f, why) = classify(e, handshook = false, keyUsable)
@@ -259,11 +280,7 @@ class LinkConnection private constructor(
             var handshook = false
             try {
                 beforeConnect(raw)
-                raw.connect(InetSocketAddress(to.host, to.port), timeoutMs)
-                raw.soTimeout = timeoutMs
-                val s = tls.socketFactory.createSocket(raw, to.host, to.port, true) as SSLSocket
-                s.enabledProtocols = arrayOf("TLSv1.3")
-                s.startHandshake()
+                val s = handshake(raw, to, tls, timeoutMs)
                 handshook = true
                 val reader = LineReader(s.inputStream)
                 val first =

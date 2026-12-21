@@ -41,12 +41,14 @@ data class HostPort(
 }
 
 /**
- * The pairing QR's payload (Claudesk §D): `claudesk-companion://pair?v=1&ts=<host:port>[&lan=<host:port>]&fp=<sha256
- * hex>&code=<code>` (pure; `PairPayloadTest`). WP4's debug seed reads it without a code; WP5's `PairingFlow` requires
- * one. Its fields are never logged.
+ * The pairing QR's payload (Claudesk §D): `claudesk-companion://pair?v=1[&ts=<host:port>][&lan=<host:port>]&fp=<sha256
+ * hex>&code=<code>` (pure; `PairPayloadTest`). **`ts=` is optional** since Claudesk M21 WP5 (2026-12-21: on a trusted
+ * network with Tailscale down the QR carries `lan=` alone); at least one address is required. WP4's debug seed reads it
+ * without a code; WP5's `PairingFlow` requires one. Its fields are never logged.
  */
 data class PairPayload(
-    val tailnet: HostPort,
+    /** The tailnet `host:port`; null in a Wi-Fi-only code. */
+    val tailnet: HostPort?,
     val lan: HostPort?,
     /** Claudesk's certificate SHA-256, lowercase hex (64 characters). */
     val fingerprint: String,
@@ -84,8 +86,9 @@ data class PairPayload(
                     return Parsed.Invalid(Reason.NotAPairingCode)
                 }
             if (q["v"] != "1") return Parsed.Invalid(Reason.WrongVersion)
-            val ts = HostPort.parse(q["ts"]) ?: return Parsed.Invalid(Reason.BadAddress)
+            val ts = q["ts"]?.let { HostPort.parse(it) ?: return Parsed.Invalid(Reason.BadAddress) }
             val lan = q["lan"]?.let { HostPort.parse(it) ?: return Parsed.Invalid(Reason.BadAddress) }
+            if (ts == null && lan == null) return Parsed.Invalid(Reason.BadAddress)
             val fp = q["fp"]?.lowercase()?.takeIf { HEX64.matches(it) } ?: return Parsed.Invalid(Reason.BadFingerprint)
             val code = q["code"]?.takeIf { it.isNotEmpty() }
             if (requireCode && code == null) return Parsed.Invalid(Reason.MissingCode)

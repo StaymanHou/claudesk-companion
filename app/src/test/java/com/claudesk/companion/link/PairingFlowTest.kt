@@ -19,6 +19,16 @@ class PairingFlowTest {
     private fun failed(f: PairFailure) = Step.Done(PairingState.Ended.Failed(f))
 
     @Test
+    fun `a Wi-Fi-only code goes straight to the Wi-Fi leg, or ends asking for the grant with nothing sent`() {
+        assertEquals(Step.Connect(Leg.Wifi, lan), PairingFlow(PairPayload(null, lan, fp, "CODE"), true).start())
+        assertEquals(failed(PairFailure.LocalNetwork), PairingFlow(PairPayload(null, lan, fp, "CODE"), false).start())
+        val f = PairingFlow(PairPayload(null, lan, fp, "CODE"), true)
+        f.start()
+        assertEquals(failed(PairFailure.Unreachable), f.onAttempt(Attempt.NetworkBeforePair))
+        assertTrue("Allow" in PairingFlow.message(PairFailure.LocalNetwork))
+    }
+
+    @Test
     fun `the tailnet leg goes first`() {
         assertEquals(Step.Connect(Leg.Tailnet, ts), flow().start())
     }

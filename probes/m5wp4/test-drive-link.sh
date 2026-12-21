@@ -120,7 +120,12 @@ ok "static: the driver never asks for hidConnect (a connect to the remembered, r
 #     stand-in pins the certificate exported at the start, so a mode after it is refused (pair_again) on every run.
 allmodes="$(grep -E '^[[:space:]]*all\) for f in ' "$drv" | sed -E 's/.*for f in ([^;]*);.*/\1/')"
 [[ -n "$allmodes" && "${allmodes##* }" == strip ]]; ok "static: all runs strip last (got: ${allmodes##* })" $?
-for m in many reset; do grep -E " $m( |$)" <<<"$allmodes" >/dev/null; ok "static: all includes $m" $?; done
+for m in many reset slow; do grep -E " $m( |$)" <<<"$allmodes" >/dev/null; ok "static: all includes $m" $?; done
+# slow (M5 WP6) asks the debug app for kind focus-ws1x3: the app must still offer it, three requests back to back.
+dbg="$here/../../app/src/debug/java/com/claudesk/companion/CompanionDebugExtras.kt"
+grep -F -- '--es linkRequest focus-ws1x3' "$drv" >/dev/null && grep -E '"focus-ws1x3" -> repeat\(3\)' "$dbg" >/dev/null
+ok "static: slow's focus-ws1x3 request kind exists in the debug app (three back to back)" $?
+grep -E -- '--fault slow=4' "$drv" >/dev/null; ok "static: slow runs the stand-in 4 s per answer (3 queued > the phone's 10 s per-send clock)" $?
 # 10. no input of any kind (P5.3: the strip is read, never tapped)
 if grep -v '^[[:space:]]*#' "$drv" | grep -E '(^|[^a-zA-Z_])input[[:space:]]+(tap|swipe|text|keyevent|motionevent|press|roll|draganddrop|keycombination)' >/dev/null; then false; else true; fi
 ok "static: the driver sends no adb input (taps, keys, text, touch streams)" $?

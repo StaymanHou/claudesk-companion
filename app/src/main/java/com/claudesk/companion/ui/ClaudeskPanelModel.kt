@@ -1,6 +1,7 @@
 package com.claudesk.companion.ui
 
 import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.PairFailure
 import com.claudesk.companion.link.PairingFlow
 import com.claudesk.companion.link.PairingState
 import com.claudesk.companion.link.QrScan
@@ -15,6 +16,9 @@ enum class PanelAction(
     PairAgain("Pair again"),
     Cancel("Cancel"),
     Unpair("Unpair"),
+
+    /** A Wi-Fi-only code ended as [PairFailure.LocalNetwork]: ask for `ACCESS_LOCAL_NETWORK`, then scan again. */
+    AllowLocalNetwork("Allow local network access"),
 }
 
 data class ClaudeskPanelView(
@@ -28,18 +32,21 @@ data class ClaudeskPanelView(
 )
 
 /**
- * What the Claudesk panel shows (pure; `ClaudeskPanelModelTest`). [identity] is the live `hello.identity` (` (dev
- * build)` when `dev`). Pairing in progress offers only Cancel; paired offers Pair again and Unpair (each confirms first
- * in the panel, D-f/D-g); not paired offers Pair.
+ * What the Claudesk panel shows (pure; `ClaudeskPanelModelTest`). [paired] is whether pins are stored (`LinkHub.paired`,
+ * never inferred from [link]: a first pairing reads `Connecting` with no pins, WP5 review MAJOR). [identity] is the live
+ * `hello.identity` (` (dev build)` when `dev`). Pairing in progress offers only Cancel; paired offers Pair again and
+ * Unpair (each confirms first in the panel, D-f/D-g); not paired offers Pair; a Wi-Fi-only code that needs the
+ * local-network grant offers Allow first.
  */
 fun claudeskPanelView(
+    paired: Boolean,
     link: LinkState,
     pairing: PairingState,
     identity: String?,
     scan: ScanState,
 ): ClaudeskPanelView {
     val busy = pairing is PairingState.Connecting || pairing == PairingState.AwaitingConfirm
-    val paired = link != LinkState.NotPaired
+    val needsGrant = pairing == PairingState.Ended.Failed(PairFailure.LocalNetwork)
     val status =
         when {
             !paired -> PANEL_NOT_PAIRED
@@ -63,6 +70,8 @@ fun claudeskPanelView(
     val actions =
         when {
             busy -> listOf(PanelAction.Cancel)
+            needsGrant && !paired -> listOf(PanelAction.AllowLocalNetwork, PanelAction.Pair)
+            needsGrant -> listOf(PanelAction.AllowLocalNetwork, PanelAction.PairAgain, PanelAction.Unpair)
             !paired -> listOf(PanelAction.Pair)
             else -> listOf(PanelAction.PairAgain, PanelAction.Unpair)
         }

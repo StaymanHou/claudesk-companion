@@ -47,7 +47,7 @@ class StripActions(
     /** The Claudesk link's Wi-Fi leg: ask for `ACCESS_LOCAL_NETWORK` (WP4 D-c); a grant reconnects with both legs. */
     val askLocalNetwork: () -> Unit,
     /** Open Google's code scanner for Claudesk's pairing QR (WP5); a scanned code starts the pairing. */
-    val scanQr: () -> Unit = {},
+    val scanQr: () -> Unit,
 )
 
 /**
@@ -121,7 +121,7 @@ fun ConnectionStrip(actions: StripActions) {
         }) { panel = false }
     }
     if (passwordSheet) MacPasswordSheet(dryRun) { passwordSheet = false }
-    if (claudeskPanel) ClaudeskPanel(actions.scanQr) { claudeskPanel = false }
+    if (claudeskPanel) ClaudeskPanel(actions.scanQr, actions.askLocalNetwork) { claudeskPanel = false }
 }
 
 /** The HID line: state, notice, the contextual button and "Mac". */

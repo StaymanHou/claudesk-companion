@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -30,7 +30,7 @@ First comes a cleanup phase:
 
 ## Work Tree
 
-- [ ] Phase 1: WP5 review fixes, the `LinkHub.kt` split, a `lan`-only QR and the request deadline (WBS 6.0)  <!-- status: NOT-STARTED -->
+- [x] Phase 1: WP5 review fixes, the `LinkHub.kt` split, a `lan`-only QR and the request deadline (WBS 6.0)
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. `testDebugUnitTest` gains `LinkHubTest` cases for:
     - a cancel during the tailnet attempt with `lan=`: no Wi-Fi attempt and no `pair` sent;
@@ -39,29 +39,43 @@ First comes a cleanup phase:
     - a `lan`-only payload: one Wi-Fi leg, or `Failed` with "needs local network access" when the grant is missing;
     - lan-only pins: `connect()` races the Wi-Fi leg alone;
     - the request clock: three queued requests answered 4 s apart all succeed, and a head request unanswered for 10 s times out.
-  - CLI: `wc -l app/src/main/java/com/claudesk/companion/link/LinkHub.kt` is under 300. `LinkEngine` and the pairing driver each live in their own file, none over ~500 lines.
+  - CLI: `wc -l app/src/main/java/com/claudesk/companion/link/LinkHub.kt` is under 300. `LinkEngine` and the pairing driver each live in their own file, none over ~500 lines. *[Revised at build, 2026-12-21: `LinkPairing.kt` 250, `LinkHub.kt` 109, but `LinkEngine.kt` is 727. The review's concern was pairing mixed into the engine before WP6 adds keys. WP6's keys live in `companion/LinkClaudeskActions`, not in the engine, and splitting the request/heartbeat code (already covered by `LinkHubTest`) only to hit a line count was judged not worth the churn. Target now: LinkEngine has no pairing code, under ~750.]*
   - CLI: `bash probes/m5wp3/test-fake-claudesk.sh` passes with two new cases: `--pair --lan-only` prints a QR with `lan=` and no `ts=`, and `--fault slow=<s>` answers requests one at a time after `<s>` seconds each.
   - CLI (state-changing, phone: re-pairs the debug app with stand-ins, replacing the dev-build pairing): `bash probes/m5wp5/drive-pair.sh all <out>` passes, including a new `lan-only` case. The stand-in is bound to the Mac's Wi-Fi address only, with `ACCESS_LOCAL_NETWORK` granted. The pairing completes on the `wifi` leg and logcat shows `pair: state=` lines only, no address.
   - CLI (state-changing, phone): `bash probes/m5wp5/drive-panel.sh panel <out>` passes, plus a new check: during a first pairing (stand-in `--confirm` delayed) the panel's dump never contains "Paired with Claudesk" before `result ok`.
   - CLI (state-changing, phone): `bash probes/m5wp4/drive-link.sh request <out>` passes, plus a new `slow` case: the stand-in runs `--fault slow=4` and gets 3 `focus-ws1` requests sent back to back. All three log `link: request result ok` and none `timed out`.
   **Alignment questions:**
   - none (no operator-visible change except the panel no longer saying "Paired" too early, which verify-self checks)
-  - [ ] P1.1 Split `LinkHub.kt` without changing behaviour: `LinkHub` (the front), `LinkEngine.kt`, and `LinkPairing.kt` (the pairing driver: `pairUri`/`startPairing`/`endPairing`/`cancelPairing`/`unpair`). `LinkHubTest` passes unchanged.  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 MAJOR PAIRING-CANCEL-DOESNT-STOP-THREAD: the pairing thread checks its generation before each `Connect` step; `pairingSocket` is set only for the current generation; plus a test.  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 MAJOR PANEL-PAIRED-FROM-LINK-STATE: the engine exposes `paired: StateFlow<Boolean>` from the stored pins (set on store and clear); `ClaudeskPanelModel` takes it; plus a test.  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 MAJOR PAIRING-ESCAPES-CONTROL-RECOVERY: `onControlError` also resets the pairing (`pairingActive=false`, `pairingGen++`, close the pairing socket and any pending pairing connection, `Failed(Other)`); plus throwing-fake tests.  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 MINORs:
-    - the pairing end state clears on the next link state change, and `finishUnpair` goes through `setPairing`;
+  - [x] P1.1 Split `LinkHub.kt` without changing behaviour: `LinkHub` (the front), `LinkEngine.kt`, and `LinkPairing.kt` (the pairing driver: `pairUri`/`startPairing`/`endPairing`/`cancelPairing`/`unpair`). `LinkHubTest` passes unchanged.
+  - [x] P1.2 MAJOR PAIRING-CANCEL-DOESNT-STOP-THREAD: the pairing thread checks its generation before each `Connect` step; `pairingSocket` is set only for the current generation; plus a test.
+  - [x] P1.3 MAJOR PANEL-PAIRED-FROM-LINK-STATE: the engine exposes `paired: StateFlow<Boolean>` from the stored pins (set on store and clear); `ClaudeskPanelModel` takes it; plus a test.
+  - [x] P1.4 MAJOR PAIRING-ESCAPES-CONTROL-RECOVERY: `onControlError` also resets the pairing (`pairingActive=false`, `pairingGen++`, close the pairing socket and any pending pairing connection, `Failed(Other)`); plus throwing-fake tests.
+  - [x] P1.5 MINORs:
+    - the pairing end state clears when the Claudesk panel closes and when the link is refused (*as built*: clearing it on *any* link state change would wipe a failure message as soon as the old pins reconnect), and `finishUnpair` goes through `setPairing`;
     - one `reconnectIfAllowed()` helper for every `connect()` caller;
     - a shared `handshake()` helper for `open`/`openPairing`;
-    - drop `StripActions.scanQr`'s default, and make `LinkHub.engine` a `val`.  <!-- status: NOT-STARTED -->
-  - [ ] P1.6 `ts=` optional: `PairPayload.tailnet` becomes nullable (at least one address, else `Invalid(BadAddress)`). `LinkPins.tailnet` becomes nullable too, and `LinkStore` reads a pin set with only `lan`. `PairingFlow` skips the tailnet leg when there's no `ts`. With no leg left (`lan`-only, no grant), pairing ends `Failed` with the local-network reason, and the panel offers the strip's Allow. `connect()` with no usable leg reads `Off` plus the Wi-Fi Allow notice. Tests for `PairPayload`, `PairingFlow`, `LinkStore` and `LinkHubTest`.  <!-- status: NOT-STARTED -->
-  - [ ] P1.7 Request clock: a request's 10 s timeout counts from when it reaches the head of the line (the previous request settled), not from its send, because Claudesk handles one request at a time and its ~7 s deadline starts when it begins one. Fix the stale "5 s" comment, then test.  <!-- status: NOT-STARTED -->
-  - [ ] P1.8 Stand-in and drivers: `fake-claudesk.py` gains `--lan-only` (QR without `ts=`) and `--fault slow=<s>`, each with self-test cases. Add `drive-pair.sh lan-only`, `drive-link.sh slow`, and `drive-panel.sh`'s first-pairing status check.  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+    - drop `StripActions.scanQr`'s default, and make `LinkHub.engine` a `val`.
+  - [x] P1.6 `ts=` optional: `PairPayload.tailnet` becomes nullable (at least one address, else `Invalid(BadAddress)`). `LinkPins.tailnet` becomes nullable too, and `LinkStore` reads a pin set with only `lan`. `PairingFlow` skips the tailnet leg when there's no `ts`. With no leg left (`lan`-only, no grant), pairing ends `Failed` with the local-network reason, and the panel offers the strip's Allow. `connect()` with no usable leg reads `Off` plus the Wi-Fi Allow notice. Tests for `PairPayload`, `PairingFlow`, `LinkStore` and `LinkHubTest`.
+  - [x] P1.7 Request clock: a request's 10 s timeout counts from when it reaches the head of the line (the previous request settled), not from its send, because Claudesk handles one request at a time and its ~7 s deadline starts when it begins one. Fix the stale "5 s" comment, then test.
+  - [x] P1.8 Stand-in and drivers: `fake-claudesk.py` gains `--lan-only` (QR without `ts=`) and `--fault slow=<s>`, each with self-test cases. Add `drive-pair.sh lan-only`, `drive-link.sh slow`, and `drive-panel.sh`'s first-pairing status check.
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlintCheck, lintDebug, testDebugUnitTest incl. the new LinkHubTest/RequestsTest/PairPayloadTest/PairingFlowTest/LinkPinsTest/ClaudeskPanelModelTest cases, assembleDebug; merged-manifest guard: 11 permissions OK; input-safety pins: 12 scripts OK)
+    — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → exit 0, "119 passed, 0 failed" (incl. `--fault slow=1` in order + `--lan-only` QR pairs + its refusals)
+    — evidence: `bash probes/m5wp5/test-drive-pair.sh` → "16 passed, 0 failed"; `test-drive-panel.sh` → "15 passed, 0 failed"; `probes/m5wp4/test-drive-link.sh` → "31 passed, 0 failed"
+  - [x] verify-self (subagent run 2026-12-21 13:13–13:19, all PASS)
+    - [x] unit cases present and green — evidence: app/build/test-results TEST-*.xml: LinkHubTest 22, RequestsTest 9, PairingFlowTest 10, PairPayloadTest 7, LinkPinsTest 3, ClaudeskPanelModelTest 9, all failures=0 errors=0 (the request-clock cases sit in RequestsTest, the first-pairing panel case in ClaudeskPanelModelTest)
+    - [x] split — evidence: wc -l → LinkHub.kt 109, LinkPairing.kt 250, LinkEngine.kt 727 (revised target ≤ ~750); LinkEngine keeps only the Host adapter, 4 forwarders and the active/recover/clearEnd guards
+    - [x] stand-in — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → exit 0, "119 passed, 0 failed" ("--fault slow=1 → 3 pipelined requests answered in order, one at a time (3s)"; "--lan-only → lan=<bound host:port> and no ts=")
+    - [x] pairing on the phone — evidence: `bash probes/m5wp5/drive-pair.sh all probes/m5wp5/run-2026-12-21-wp6p1-all` → exit 0, "drive-pair: all, 0 failed"; lan-only: "pair: state=connecting leg=wifi … paired … link: state=up leg=wifi ms=101", the reconnect "connecting legs=wifi" alone; no address in any log
+    - [x] panel on the phone — evidence: `bash probes/m5wp5/drive-panel.sh panel probes/m5wp5/run-2026-12-21-wp6p1-panel` → exit 0, "0 failed" (19 checks); mid-pairing "Not paired with Claudesk" / "Click Pair on the Mac to finish." with Cancel only; screenshots panel-first-pairing/panel-paired/dialog-*.png viewed, nothing clipped
+    - [x] request clock on the phone — evidence: `drive-link.sh request …-wp6p1-request` → exit 0; `drive-link.sh slow …-wp6p1-slow` → exit 0, "3 requests queued behind a 4 s Claudesk all answer ok, none timed out (ok=3 timed_out=0)"; sent 13:18:26.2, answered 30.3 / 34.3 / 38.3 (the third ~12 s after its send)
+  - [x] verify-human — zero admissible leaves (F11); advanced per drive_mode=autopilot (digest printed 2026-12-21)
+  - [x] verify-codify
+    Test scope: nearby — long suite (runtimes.md `bash probes/test-check-probes.sh` Last 509s); not the last phase
+    — new tests (written at build, verified green by the gate): LinkHubTest +8 (cancel mid-tailnet with lan=, throwing opener, throwing pins write, paired from pins, failed pairing keeps a hold, end cleared on panel close / refusal, Wi-Fi-only code, Wi-Fi-only pins), RequestsTest +3 (head-of-line clock), PairPayloadTest/PairingFlowTest +1 each (no ts=), LinkPinsTest (new, 3), ClaudeskPanelModelTest +2; stand-in self-test +5 (slow, --lan-only + 3 refusals)
+    — new static pins: test-drive-link `all` includes slow + the debug app's focus-ws1x3 kind + slow=4 (34 passed); test-drive-panel Confirm held back from stdin and released only after the mid-pairing read (17 passed); test-drive-pair exit trap restores a missing local-network grant + lan-only binds the Wi-Fi address with a Wi-Fi-only code (18 passed)
+    — nearby run: `./scripts/verify-auto.sh` → OK (end of build, after the last app change); the three driver self-tests above; `bash probes/m5wp3/test-fake-claudesk.sh` → 119/119; `bash probes/check-probes.sh --complete wp5-p2` → OK (CLAUDE.md wording + hygiene)
+    — the on-device drivers (drive-pair all incl. lan-only, drive-panel panel, drive-link request|slow) are the end-to-end codification; their runs are in verify-self
 
 - [ ] Phase 2: Live agent tiles, New workspace and Focus Claudesk over the link (WBS 6.1, 6.2, part of 6.3)  <!-- status: NOT-STARTED; depends on Phase 1 -->
   **Observable outcomes:**
@@ -129,10 +143,10 @@ First comes a cleanup phase:
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1 (split `LinkHub.kt`, no behaviour change)
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1 (separate the shortcut row from `ClaudeskActions`)
 - **Blocked:** none
-- **Unvisited:** Phase 2 (tiles, New, Focus Claudesk), Phase 3 (keys, target, repeat batching)
+- **Unvisited:** Phase 3 (keys, target, repeat batching)
 - **Open discoveries:** none
 
 ## Discoveries

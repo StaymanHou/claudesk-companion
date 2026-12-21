@@ -71,6 +71,13 @@ ok "static: the exit trap turns the dry run off and holds the link off" $?
 scan_block="$(awk '/# 2\. Pair opens/,/# 3\. paired/' "$drv" | grep -vE '^[[:space:]]*#')"
 if grep -E '(^|[^_])shot ' >/dev/null <<<"$scan_block"; then false; else true; fi
 ok "static: no screenshot while the scanner (the camera) is in front" $?
+# M5 WP6 Phase 1: the first pairing's Confirm is held back until the panel was read mid-pairing (else the check is vacuous).
+grep -F -- '--confirm stdin' "$drv" >/dev/null && ! grep -F -- '--confirm yes' "$drv" >/dev/null
+ok "static: the panel's stand-in confirms from stdin (held back), never --confirm yes" $?
+read_at="$(grep -n 'first pairing: the panel reads' "$drv" | head -1 | cut -d: -f1)"
+go_at="$(grep -n 'touch "\$out/confirm.go"' "$drv" | head -1 | cut -d: -f1)"
+[[ -n "$read_at" && -n "$go_at" && "$read_at" -lt "$go_at" ]]
+ok "static: the Confirm is released only after the mid-pairing panel check (lines $read_at < $go_at)" $?
 
 echo "test-drive-panel: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]
