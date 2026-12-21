@@ -30,6 +30,9 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `reset-before-hello`
   (M5 WP5: a TCP RST right after the TLS handshake, before `hello`, as a Claudesk dying mid-hello), `crash=<type>`
   (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only),
+  `--one-connection` (M5 WP6, not a fault: Claudesk's own rule, §B "One phone, one live connection. A new
+  authenticated connection replaces the old one": a new authenticated connection closes every older one,
+  `conn closed reason=replaced_by_new_connection`),
   `slow=<s>` (M5 WP6: every request is answered <s> seconds late, one at a time, as Claudesk's serial queue with a slow
   webview; lines behind it wait, as at Claudesk).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
@@ -915,14 +918,21 @@ class Conn:
         if self.s.a.lan:
             hello["lan"] = self.s.a.lan
         failed = False
+        olds = []
         with self.wlock:
             self.authed = True
             with self.s.conns_lock:
+                if self.s.a.one_connection:
+                    olds = [c for c in self.s.conns if c.authed and c is not self]
                 self.s.conns.add(self)
             with self.s.world.lock:  # one consistent snapshot (RLock: the msg builders take it too)
                 snap = (self.s.world.workspaces_msg(), self.s.world.focus_msg())
             for m in (hello, *snap):
                 failed = failed or self._send_locked(m)
+        # --one-connection (M5 WP6, Claudesk §B): "One phone, one live connection. A new authenticated connection
+        # replaces the old one."
+        for c in olds:
+            c.close("replaced_by_new_connection")
         if failed:
             self.close("send_failed")
         self.s.timeline_started.set()
@@ -1041,6 +1051,7 @@ def main():
     ap.add_argument("--ready-file")
     ap.add_argument("--pair", action="store_true")
     ap.add_argument("--lan-only", action="store_true")
+    ap.add_argument("--one-connection", action="store_true")
     ap.add_argument("--code-ttl", type=float, default=120.0)
     ap.add_argument("--pair-wait", type=float, default=10.0)
     ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")

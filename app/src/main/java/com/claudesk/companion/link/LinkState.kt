@@ -42,4 +42,10 @@ sealed interface LinkState {
     data class Refused(
         val reason: RefuseReason,
     ) : LinkState
+
+    /**
+     * The Wi-Fi leg failed and a tailnet leg exists: the phone waits for the operator to pick Retry Wi-Fi or Use tailnet
+     * (WP6 Phase 4, [LegChoice]). Nothing is opened or retried meanwhile; a network change starts over, Wi-Fi first.
+     */
+    data object AskLeg : LinkState
 }

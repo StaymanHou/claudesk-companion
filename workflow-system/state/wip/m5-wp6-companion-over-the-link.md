@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** verify-codify (phase 3 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -218,7 +218,7 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
     — on device: `drive-companion-link.sh keys …-wp6p3-restore` → exit 0; then "link: debug pins restored paired=yes", `up leg=tailnet`, `hello identity=dev lan=yes`: the operator's Claudesk (dev) pairing came back with no QR
     — nearby run: `./scripts/verify-auto.sh` → OK (all unit tests, lint, assemble, manifest, input-safety)
 
-- [ ] Phase 4: One leg at a time: Wi-Fi first, then ask (operator decision 2026-12-21, replaces arch D-e)  <!-- status: NOT-STARTED; depends on Phase 3 -->
+- [x] Phase 4: One leg at a time: Wi-Fi first, then ask (operator decision 2026-12-21, replaces arch D-e)
   **Why:** racing both legs breaks against the real Claudesk (one live connection per phone, the newer replaces the older): the link flaps forever once both legs are reachable (SURFACE-2026-12-21-LEG-RACE-VS-CLAUDESK-ONE-CONNECTION; seen on Claudesk (dev) 14:12). [Plan revised 2026-12-21 at Phase 3 verify-human: operator chose "wifi first, then ask user to select either 'retry' or switch to tailnet".]
   **Observable outcomes:**
   - CLI: `./scripts/verify-auto.sh` exits 0. A pure `LegChoice` (or `LegRace` reworked) is unit-tested:
@@ -236,22 +236,49 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
   **Alignment questions:**
   - Away from home (a hotspot or cellular, with Claudesk's Wi-Fi address cached): the strip asks once, you pick Use tailnet, and it stays on the tailnet until the network changes. Is that the right amount of asking?
   - (decision) The strip's wording for the question, e.g. "Can't reach Claudesk on Wi-Fi" with Retry Wi-Fi / Use tailnet.
-  - [ ] P4.1 Leg choice: pure model + tests (replace LegRace's parallel race; keep its refusal verdicts).  <!-- status: NOT-STARTED -->
-  - [ ] P4.2 LinkEngine: one leg at a time per the model; the AskLeg state on `LinkState` + `LinkHub.retryWifi()` / `useTailnet()`; a network change resets to Wi-Fi first.  <!-- status: NOT-STARTED -->
-  - [ ] P4.3 The strip's link line: the question + its two buttons (test tags `strip-link-retry-wifi`, `strip-link-use-tailnet`); LinkView tests.  <!-- status: NOT-STARTED -->
-  - [ ] P4.4 Stand-in `--one-connection` + self-test; `drive-link.sh both` and `lan-learn` reworked; restore the debug app's ACCESS_LOCAL_NETWORK grant afterwards (revoked 2026-12-21 as the workaround).  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P4.1 Leg choice: pure model + tests (replace LegRace's parallel race; keep its refusal verdicts).
+  - [x] P4.2 LinkEngine: one leg at a time per the model; the AskLeg state on `LinkState` + `LinkHub.retryWifi()` / `useTailnet()`; a network change resets to Wi-Fi first.
+  - [x] P4.3 The strip's link line: the question + its two buttons (test tags `strip-link-retry-wifi`, `strip-link-use-tailnet`); LinkView tests.
+  - [x] P4.4 Stand-in `--one-connection` + self-test; `drive-link.sh both` and `lan-learn` reworked; restore the debug app's ACCESS_LOCAL_NETWORK grant afterwards (revoked 2026-12-21 as the workaround).
+  - **As built (P4.1–P4.4, 2026-12-21):**
+    - **Model and engine:** a pure `LegChoice`, with `LegRace` kept and run with one leg, and a new `LinkState.AskLeg`. `LinkHub.retryWifi()`/`useTailnet()` log `link: leg choice=…`. A network change or new pins reset to Wi-Fi first. The UI's return never retries while asking.
+    - **Strip:** "Can't reach Claudesk on Wi-Fi" with Retry Wi-Fi / Use tailnet.
+    - **Stand-in:** `--one-connection`, plus a self-test case.
+    - **Drivers:**
+      - `drive-link.sh both` (Wi-Fi alone, one connection, held 30 s) and `lan-learn` (Wi-Fi first after the hello teaches it) are reworked;
+      - the Phase 6 driver gains `legs`: ask → no fallback → `dry_tap` Use tailnet → up; a drop on the same network → tailnet, no question;
+      - the drivers grant and restore `ACCESS_LOCAL_NETWORK`.
+    - **Grant restored:** the debug app's `ACCESS_LOCAL_NETWORK` is back. Against the real Claudesk (dev) with both legs reachable it went Wi-Fi alone (`connecting legs=wifi`, `legs tried=1`, `up leg=wifi ms=102`), with no drop in 40 s; before, the same setup flapped.
+    - **Flake:** one stand-in self-test run failed `pairing: a new pairing replaces the old pin…` once, then passed 2/2. Timing (a `sleep 1` before the second pairing): backlog SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY.
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, "verify-auto: OK" (ktlint, lint, all unit tests, assemble, manifest, input-safety)
+    — evidence: test-results: LegChoiceTest 3, LinkHubTest 26 (+4: only the Wi-Fi leg with both addresses; a failed Wi-Fi leg asks and tries nothing else, Use tailnet → up; Retry Wi-Fi, Use tailnet held across a drop, Wi-Fi first after a network change; no grant → tailnet, Wi-Fi-only pins retry), LegRaceTest 6, LinkViewTest 8 (+1 ask), all failures=0
+    — evidence: stand-in self-test 123/123 (incl. `--one-connection`); test-drive-companion-link 32/32; test-drive-link 34/34; `py_compile` + `bash -n` OK
+  - [x] verify-self (subagent run 2026-12-21 14:32–14:35; all PASS, no driver changes)
+    - [x] unit tests — evidence: LegChoiceTest 3, LinkHubTest 26, LinkViewTest 8, failures=0 (14:31)
+    - [x] both — evidence: `drive-link.sh both …/m5wp4/run-2026-12-21-wp6p4-both` → exit 0; `connecting legs=wifi`, `legs tried=1`, `up leg=wifi`, no drop in 30 s; stand-in (`--one-connection`, both addresses): 1 authenticated connection, none replaced
+    - [x] lan-learn — evidence: `… lan-learn …-wp6p4-lanlearn` → exit 0: tailnet first (no lan), hello lan=yes, after a reconnect Wi-Fi alone
+    - [x] legs — evidence: `drive-companion-link.sh legs …/m5wp6/run-2026-12-21-wp6p4-legs` → exit 0: Wi-Fi refused (ConnectException) → `state=ask_leg`, no tailnet attempt, no stand-in connection; strip "Can't reach Claudesk on Wi-Fi" + Retry Wi-Fi + Use tailnet; dry_tap Use tailnet → `up leg=tailnet`; a drop (stand-in restart) → back on the tailnet, no question
+    - [x] stand-in self-test — evidence: `bash probes/m5wp3/test-fake-claudesk.sh` → 123/123 incl. "--one-connection → a second authenticated connection closes the first"
+    - [x] restore — evidence: `linkPinsSave`/`linkPinsRestore` around drive-link → "link: debug pins restored paired=yes", `up leg=wifi ms=119`, `hello identity=dev lan=yes` (14:35:23): the operator is back on Claudesk (dev) over Wi-Fi
+    - [ ] align: away from home, ask once → Use tailnet → stays until the network changes  <!-- status: UNVERIFIED: undrivable — needs the operator away from home; home-network evidence: legs-ask.logcat / legs-after.logcat (ask once, Use tailnet, held after a drop); the reset on a real network change is unit-tested only -->
+    - [x] align (decision): the strip's wording — evidence: CAPTURED probes/m5wp6/run-2026-12-21-wp6p4-legs/legs-ask.png ("Can't reach Claudesk on Wi-Fi" wraps to three lines beside Retry Wi-Fi / Use tailnet / Claudesk; nothing clipped)
+  - [x] verify-human (F13, operator 2026-12-21)
+    - [x] P4.verify-human.1: (decision) the question's wording and layout on the strip ("Can't reach Claudesk on Wi-Fi" + Retry Wi-Fi / Use tailnet; the text wraps to three lines) — operator 2026-12-21: keep as is ("all good")
+    - [x] P4.verify-human.2: away from home (hotspot/cellular): asked once, Use tailnet, holds until the network changes — the right amount of asking? — operator 2026-12-21: accepted on the design ("all good"); not yet exercised away from home: carried into WBS WP10\'s working day
+  - [x] verify-codify
+    Test scope: full — last phase
+    — new pins: test-drive-link (m5wp4) `both`/`lan-learn` run the stand-in with `--one-connection` and `both` fails on any two-leg attempt (37/37); test-drive-companion-link `legs` runs `--one-connection`, grants local network and the exit trap revokes it (33/33)
+    — already covered (no duplicate): LegChoiceTest + LinkHubTest's 4 engine cases + LinkViewTest's ask case (unit); the stand-in's `--one-connection` self-test case; the on-device both/lan-learn/legs runs (verify-self)
+    — full run: `./scripts/verify-auto.sh` → OK (all unit tests, ktlint, lint, assemble, manifest guard, input-safety); `bash probes/test-check-probes.sh` (568 s, background) → 101 passed, 1 failed: the new m5wp6 self-test exited 126 (not executable; triaged above) → `chmod +x` both new m5wp6 scripts → the item re-run as the suite invokes it → exit 0
 
 ## Current Node
-- **Path:** Feature > Phase 4 > P4.1
-- **Active scope:** P4.1 (leg choice model: Wi-Fi first, then ask)
+- **Path:** Feature > ship
+- **Active scope:** ship (all four phases verified and codified)
 - **Blocked:** none
-- **Unvisited:** none after Phase 4 (then ship)
-- **Open discoveries:** none beyond Phase 4's own (the leg race)
-- **Device state:** the debug app is paired with Claudesk (dev) (restored by the driver), on the tailnet leg; its ACCESS_LOCAL_NETWORK is REVOKED (leg-race workaround; restore in P4.4)
+- **Unvisited:** ship → review-quality → finalize
+- **Open discoveries:** none open in the tree (backlog: LINK-DRIVERS-DONT-RESTORE-PAIRING, QUALITY-STANDIN-PAIR-REPLACE-FLAKY; WBS 10.0 carries the away-from-home check)
+- **Device state:** the debug app is paired with Claudesk (dev), up on Wi-Fi; ACCESS_LOCAL_NETWORK granted
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
@@ -265,9 +292,17 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
 - The debug app is paired with Claudesk's **dev build** at plan time. Every driver seeds stand-in pins first, so it never sends a key to the real Claudesk on the shared Mac.
 - The verify-human checks that use the real Claudesk need a re-pair: ⌘⇧M in "Claudesk (dev)", scan, then Pair.
 
+[LATE-REGRESSION-2026-12-21] Phase 2 — test-check-probes.sh › m5wp6 self-test — the m5wp6 driver and self-test were created without the executable bit in Phase 2; every nearby run invoked them as `bash …`, so only the last phase's full guard suite (which runs them by path) caught it.
+
 ## Test Triage — CompanionModeGateSourceTest.`the rows get the per-key rule, and only Dictate and the strip get the HID flag`
 Classification: Obsolete test (the test just written in this codify was wrong): its regex also matched `pointerInput(enabled, repeats)`, the Compose restart key inside `keyInput`, whose `enabled` is that key's own per-key parameter, not the screen's HID flag
 Confidence: high
 Evidence: the failure lists `pointerInput` as the only unexpected use; CompanionMode.kt:662 is `}.pointerInput(enabled, repeats) {` inside `Modifier.keyInput`
 Action: allow `pointerInput` in the test's set (a restart key, not a gate); re-run
+
+## Test Triage — test-check-probes.sh › "m5wp6: test-drive-companion-link.sh passes" (exit 126)
+Classification: Code regression (in this feature's own new files, not a test logic failure): `probes/m5wp6/drive-companion-link.sh` and `test-drive-companion-link.sh` were created without the executable bit, and the guard suite runs the self-test by path, so the shell refused to execute it (126)
+Confidence: high
+Evidence: `ls -l probes/m5wp6/*.sh` shows `-rw-r--r--` while every sibling driver/self-test is `-rwxr-xr-x`; run with `bash …` (as every earlier phase did) the same self-test passes 33/33
+Action: `chmod +x` both scripts (git records the mode), then re-run the failing item exactly as the suite invokes it
 

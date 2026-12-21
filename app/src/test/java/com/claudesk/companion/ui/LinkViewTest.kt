@@ -64,4 +64,16 @@ class LinkViewTest {
             assertEquals(null, linkView(st, null, wifiPermissionNeeded = false).action, "$st offers nothing")
         }
     }
+
+    @Test
+    fun `after a failed Wi-Fi leg the line asks, with Retry Wi-Fi and Use tailnet (WP6 Phase 4)`() {
+        for (grantMissing in listOf(false, true)) {
+            val v = linkView(LinkState.AskLeg, "dev", wifiPermissionNeeded = grantMissing)
+            assertEquals("Can't reach Claudesk on Wi-Fi", v.text)
+            assertEquals(StripAction.RetryWifi, v.action)
+            assertEquals(StripAction.UseTailnet, v.action2)
+            assertEquals(null, v.notice)
+        }
+        assertEquals(null, linkView(LinkState.Up(Leg.Wifi), null, wifiPermissionNeeded = false).action2)
+    }
 }

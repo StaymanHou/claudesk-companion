@@ -203,6 +203,7 @@ updated: 2026-12-21
 **Dependencies:** WP9
 **Size:** S
 **Tasks:**
+- [ ] 10.0 (from WP6 Phase 4, operator 2026-12-21) Away from home (hotspot or cellular, Claudesk's Wi-Fi address cached): the strip asks once (Can't reach Claudesk on Wi-Fi → Retry Wi-Fi / Use tailnet), Use tailnet holds until the network changes, and at home again Wi-Fi comes first. Accepted on the design at WP6; first real check here.
 - [ ] 10.1 Release build installed (signing guard), paired for real, the passive capture started (link state changes, refusals, counts; no text, no addresses).
 - [ ] 10.2 The exit day: the agent keys agree with the filmstrip all day (the operator reports any mismatch; the capture counts `status` events and reconnects), plus one offline stretch on the phone's hotspot if the day allows.
 - [ ] 10.3 Record the verdict in `probes.md` §M5 acceptance, and route button-set notes to the backlog for M6.

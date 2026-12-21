@@ -6,8 +6,8 @@
 #                                                   # pins, connects on the tailnet leg: up, hello, workspaces, focus
 #   Phase 4 modes (each starts its own stand-in on a new port, seeds the phone, asserts, stops it):
 #     wifi        stand-in on the Mac's Wi-Fi address only; the tailnet pin points at a dead port → up on the Wi-Fi leg
-#     both        one stand-in on both addresses (one key) → exactly one leg comes up, the other is closed
-#     lan-learn   seeded without lan=, the hello carries one → after a reconnect both legs are tried
+#     both        one stand-in on both addresses (one key, --one-connection like Claudesk) → only the Wi-Fi leg is tried, up once, held 30 s (M5 WP6 Phase 4)
+#     lan-learn   seeded without lan=, the hello carries one → after a reconnect the Wi-Fi leg alone (M5 WP6 Phase 4)
 #     drop        --fault drop-after=1 → reconnects, backoff 1000, 2000, 4000 ms
 #     silent      --fault no-pong → dropped as silent 25 ± 3 s after the last line, then a retry
 #     pong        the stand-in pings every 1 s and drops a silent phone after 4 s → still up after 13 s
@@ -263,34 +263,32 @@ mode_wifi() {
 }
 
 mode_both() {
+  # M5 WP6 Phase 4 (operator, 2026-12-21): one leg at a time, Wi-Fi first. The stand-in keeps one connection per phone
+  # like Claudesk (--one-connection), so a race of two legs would show as a replaced connection and a flapping link.
   need_lan; grant
-  standin both --bind "$addr" --bind "$lan" --lan "$lan:$port"
-  local m ups opens closes; m="$(mark)"
+  standin both --bind "$addr" --bind "$lan" --lan "$lan:$port" --one-connection
+  local m ups opens; m="$(mark)"
   seed "$(uri "$addr:$port" "$lan:$port")"
   wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
-  sleep 3
+  sleep 30 # a flapping link (the WP4 race against Claudesk's rule) drops within ms; this one must hold
   since "$m" >"$out/both.logcat"
   ups="$(grep -cE 'link: state=up leg=' "$out/both.logcat" || true)"
   opens="$(grep -cE 'conn open authenticated listener=[12]' "$out/both.log" || true)"
-  closes="$(grep -cE 'conn closed reason=.* listener=[12]' "$out/both.log" || true)"
-  [[ "$ups" == 1 ]]; check "both: exactly one leg comes up ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
-  grep -F 'link: legs tried=2' "$out/both.logcat" >/dev/null; check "both: both legs were tried" $?
-  # The loser is the other leg (review MINOR, WP5 Phase 1): either it came up too and the phone closed it at once
-  # ("leg lost", and the stand-in saw that leg's listener close: --bind order makes tailnet listener 1, Wi-Fi 2), or it
-  # failed before the winner's hello ("leg failed" for that leg). Any other leg's failure doesn't count.
-  local win lose lnum
-  win="$(grep -m1 -oE 'state=up leg=[a-z]+' "$out/both.logcat" | sed 's/.*leg=//')"
-  if [[ "$win" == tailnet ]]; then lose=wifi; lnum=2; else lose=tailnet; lnum=1; fi
-  { grep -F "link: leg lost leg=$lose" "$out/both.logcat" >/dev/null &&
-    grep -E "conn closed reason=.* listener=$lnum$" "$out/both.log" >/dev/null; } ||
-    grep -F "link: leg failed leg=$lose" "$out/both.logcat" >/dev/null
-  check "both: the losing leg ($lose) was closed at once or had failed first (stand-in: $opens authenticated, $closes closed)" $?
+  [[ "$ups" == 1 ]] && grep -F 'link: state=up leg=wifi' "$out/both.logcat" >/dev/null
+  check "both: up once, on the Wi-Fi leg ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
+  grep -F 'link: connecting legs=wifi' "$out/both.logcat" >/dev/null && ! grep -E 'link: connecting legs=.*,' "$out/both.logcat" >/dev/null
+  check "both: only the Wi-Fi leg was tried, never two at once" $?
+  [[ "$opens" == 1 ]] && ! grep -F 'replaced_by_new_connection' "$out/both.log" >/dev/null
+  check "both: the stand-in saw one authenticated connection, none replaced ($opens)" $?
+  if grep -F 'link: drop ' "$out/both.logcat" >/dev/null; then false; else true; fi; check "both: no drop in 30 s" $?
   stop_standin; next_port
 }
 
 mode_lan_learn() {
+  # Seeded without lan=, the hello teaches it; after a reconnect the phone goes Wi-Fi first, one leg at a time (M5 WP6
+  # Phase 4: was "1 leg before, 2 after").
   need_lan; grant
-  standin lanlearn --bind "$addr" --bind "$lan" --lan "$lan:$port"
+  standin lanlearn --bind "$addr" --bind "$lan" --lan "$lan:$port" --one-connection
   local m m2; m="$(mark)"
   seed "$(uri "$addr:$port")" # no lan: the hello must teach it
   wait_link "$m" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null
@@ -298,15 +296,11 @@ mode_lan_learn() {
   app_am --ez hidDisconnect true --ez linkReconnect true
   wait_link "$m2" 'link: state=up leg=' "$UP_WAIT" >/dev/null
   since "$m" >"$out/lanlearn.logcat"
+  since "$m2" >"$out/lanlearn-after.logcat"
   grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
-  # Count from the seed on: until the seed lands, the app may still retry with the previous mode's pins (lan included).
-  # A retry that had already read the old pins can still log after the `seeded` line, so the attempt judged is the one
-  # that brought the link up: the last `legs tried` before the first `state=up` after the seed.
-  sed -n '/link: seeded /,$p' "$out/lanlearn.logcat" | grep -F 'link: legs tried=' >"$out/lanlearn.tried"
-  local first
-  first="$(sed -n '/link: seeded /,$p' "$out/lanlearn.logcat" | awk '/link: legs tried=/ { t = $0 } /link: state=up leg=/ { print t; exit }')"
-  [[ "$first" == *"legs tried=1"* && "$(tail -1 "$out/lanlearn.tried")" == *"legs tried=2"* ]]
-  check "lan-learn: tried 1 leg before, 2 legs after the reconnect" $?
+  grep -F 'link: connecting legs=wifi' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: state=up leg=wifi' "$out/lanlearn-after.logcat" >/dev/null &&
+    ! grep -F 'link: legs tried=2' "$out/lanlearn.logcat" >/dev/null
+  check "lan-learn: after the reconnect, Wi-Fi first and alone (never 2 legs)" $?
   stop_standin; next_port
 }
 

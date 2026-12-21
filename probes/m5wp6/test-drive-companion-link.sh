@@ -121,12 +121,17 @@ save_at="$(grep -n -- '--ez linkPinsSave true' "$drv" | grep -vE '^[0-9]+:[[:spa
 seed_at="$(grep -n -- '--es linkSeed' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
 [[ -n "$save_at" && -n "$seed_at" && "$save_at" -lt "$seed_at" ]]
 ok "static: the pairing is saved before the first stand-in seed (lines $save_at < $seed_at)" $?
-grep -E -- '--bind "\$addr"' <<<"$src" >/dev/null && [[ "$(grep -cE -- '--bind' <<<"$src")" == 1 ]]
-ok "static: the stand-in binds the one tailnet address" $?
+binds="$(grep -oE -- '--bind [^ ]+' <<<"$src" | sort -u)"
+[[ "$binds" == "$(printf -- '--bind "$addr"\n--bind "$lan"')" ]]
+ok "static: the stand-in binds only the Mac's tailnet address and, for legs, its Wi-Fi address (named, never a wildcard)" $?
 grep -F "conn open authenticated" <<<"$src" >/dev/null; ok "static: link_up checks the stand-in saw the phone's authenticated connection" $?
 if grep -E '\$\(link_up' <<<"$src" >/dev/null; then false; else true; fi; ok "static: link_up is never called inside \$(…)" $?
 if grep -E -- '--es linkSeed' <<<"$src" | grep -vF 'ts=$addr:$port' >/dev/null; then false; else true; fi
 ok "static: the seed names only the stand-in's address and port" $?
+legs="$(sed -n '/^mode_legs() {/,/^}/p' "$drv")"
+grep -F -- '--one-connection' <<<"$legs" >/dev/null && grep -F 'pm grant' <<<"$legs" >/dev/null &&
+  grep -E 'grant0.*granted=false.*pm revoke' "$drv" >/dev/null
+ok "static: legs runs Claudesk's one-connection rule, grants local network and the exit trap revokes it again" $?
 modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
 missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done
 [[ -n "$modes" && -z "$missing" ]]; ok "static: every listed mode has its function (missing:${missing:- none})" $?

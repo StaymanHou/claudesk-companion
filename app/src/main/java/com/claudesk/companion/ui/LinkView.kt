@@ -10,6 +10,8 @@ data class LinkView(
     val notice: String?,
     /** [StripAction.Allow] (the Wi-Fi leg's local-network grant, plan D-c), [StripAction.PairClaudesk] (not paired), or none. */
     val action: StripAction?,
+    /** A second button: [StripAction.UseTailnet] beside [StripAction.RetryWifi] while the link asks (WP6 Phase 4). */
+    val action2: StripAction? = null,
 )
 
 /**
@@ -37,7 +39,10 @@ fun linkView(
                     RefuseReason.PairAgain -> LINK_REFUSED_PAIR_AGAIN
                     RefuseReason.KeyLocked -> LINK_REFUSED_KEY_LOCKED
                 }
+            LinkState.AskLeg -> LINK_ASK_LEG
         }
+    // WP6 Phase 4: the Wi-Fi leg failed; the operator picks, nothing falls back on its own.
+    if (state == LinkState.AskLeg) return LinkView(text, null, StripAction.RetryWifi, StripAction.UseTailnet)
     val ask = wifiPermissionNeeded && state != LinkState.NotPaired
     // Not paired (WP5): the line offers Pair, which opens the scanner (D-a).
     val action =
@@ -56,5 +61,6 @@ const val LINK_REFUSED_PROTOCOL = "Link refused: Claudesk speaks another protoco
 const val LINK_REFUSED_PAIR_AGAIN = "Link refused: pair again"
 const val LINK_REFUSED_KEY_LOCKED = "Link refused: unlock the phone with your PIN"
 const val LINK_WIFI_NEEDS_GRANT = "Direct Wi-Fi to Claudesk needs local network access"
+const val LINK_ASK_LEG = "Can't reach Claudesk on Wi-Fi"
 const val DEV_IDENTITY = "dev"
 const val DEV_SUFFIX = " (dev build)"

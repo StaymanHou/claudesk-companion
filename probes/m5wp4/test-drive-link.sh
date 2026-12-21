@@ -121,6 +121,13 @@ ok "static: the driver never asks for hidConnect (a connect to the remembered, r
 allmodes="$(grep -E '^[[:space:]]*all\) for f in ' "$drv" | sed -E 's/.*for f in ([^;]*);.*/\1/')"
 [[ -n "$allmodes" && "${allmodes##* }" == strip ]]; ok "static: all runs strip last (got: ${allmodes##* })" $?
 for m in many reset slow; do grep -E " $m( |$)" <<<"$allmodes" >/dev/null; ok "static: all includes $m" $?; done
+# M5 WP6 Phase 4: both and lan-learn run the stand-in with Claudesk's one-connection rule, so a phone that races two
+# legs again shows up as a replaced connection / a flapping link instead of passing against a lenient stand-in.
+for m in both lan_learn; do
+  body="$(sed -n "/^mode_${m}() {/,/^}/p" "$drv")"
+  grep -F -- '--one-connection' <<<"$body" >/dev/null; ok "static: $m runs the stand-in with --one-connection" $?
+done
+grep -F "legs=.*," <<<"$(sed -n '/^mode_both() {/,/^}/p' "$drv")" >/dev/null; ok "static: both fails on any attempt with two legs" $?
 # slow (M5 WP6) asks the debug app for kind focus-ws1x3: the app must still offer it, three requests back to back.
 dbg="$here/../../app/src/debug/java/com/claudesk/companion/CompanionDebugExtras.kt"
 grep -F -- '--es linkRequest focus-ws1x3' "$drv" >/dev/null && grep -E '"focus-ws1x3" -> repeat\(3\)' "$dbg" >/dev/null

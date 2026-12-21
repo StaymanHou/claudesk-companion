@@ -12,7 +12,8 @@
 #   6. ping/pong; a silent client dropped after --ping-timeout; an answering one kept;
 #   7. the fixture timeline (open, reorder, rename, close, awaiting_input, Claudesk not in front, Restore leaving
 #      and rejoining, a restart renumbering the ids from ws-1 so a kept id names another workspace);
-#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello, slow (M5 WP6); slot null from
+#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello, slow (M5 WP6); --one-connection
+#      (Claudesk's one live connection per phone, M5 WP6); slot null from
 #      the 10th tile;
 #   9. unpair: answered, closed, the pin removed and the server key replaced;
 #  10. the logs (stdout + requests.jsonl) carry no address, fingerprint or delivered text (lib-link-hygiene);
@@ -329,6 +330,17 @@ mkdir -p "$d/f2/pins"; cp "$d/phone.pem" "$d/f2/pins/"
 start f2 --fixture "$here/fixtures/static.json" --fault no-pong --ping-interval 1
 printf 'expect hello\nsend {"type":"ping","req_id":"x"}\nexpect pong 2\n' | client f2 f2.out "${phone[@]}" --no-auto-pong; rc=$?
 [[ $rc == 5 ]] && grep -F 'timeout waiting for pong' "$d/f2.out" >/dev/null; check "--fault no-pong → no pong, no server ping (exit $rc)" $? "$d/f2.out"
+# --one-connection (M5 WP6, Claudesk §B): a second authenticated connection closes the first.
+mkdir -p "$d/o1/pins"; cp "$d/phone.pem" "$d/o1/pins/"
+start o1 --fixture "$here/fixtures/static.json" --one-connection
+printf 'expect hello\nexpect-close 8\n' | client o1 o1-first.out "${phone[@]}" &
+o1pid=$!
+sleep 1.5
+printf 'expect hello\nwait 1\n' | client o1 o1-second.out "${phone[@]}"; rc=$?
+wait "$o1pid"; rc1=$?
+[[ $rc == 0 && $rc1 == 0 ]] && grep -F 'closed after=' "$d/o1-first.out" >/dev/null &&
+  grep -F 'conn closed reason=replaced_by_new_connection' "$d/o1.server.log" >/dev/null
+check "--one-connection → a second authenticated connection closes the first (exits $rc1/$rc)" $? "$d/o1-first.out"
 # slow (M5 WP6): requests are answered <s> late, one at a time, in arrival order (Claudesk's serial queue).
 mkdir -p "$d/f5/pins"; cp "$d/phone.pem" "$d/f5/pins/"
 start f5 --fixture "$here/fixtures/static.json" --fault slow=1

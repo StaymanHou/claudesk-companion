@@ -65,6 +65,11 @@ internal class LinkEngine(
     // ---- control-thread state ----
 
     private val presence = UiPresence()
+    private val choice = LegChoice()
+
+    /** The current attempt's one leg, and whether the pins have a tailnet address (for [LegChoice.askAfterFailure]). */
+    private var raceLeg: Leg? = null
+    private var raceHasTailnet = false
     private var held = false
     private var live: Live? = null
     private var race: LegRace? = null
@@ -205,6 +210,8 @@ internal class LinkEngine(
             idleStop = null
             if (held) return@post
             backoff.reset()
+            // Waiting for Retry Wi-Fi / Use tailnet: the UI's return doesn't silently try again (WP6 Phase 4).
+            if (_state.value == LinkState.AskLeg) return@post
             if (live == null && race == null) {
                 cancelRetry()
                 connect()
@@ -234,10 +241,29 @@ internal class LinkEngine(
         post {
             held = false
             backoff.reset()
+            choice.reset() // new pins or a debug reconnect: Wi-Fi first again
             cancelRetry()
             abandonRace()
             closeLive("restart")
             connect()
+        }
+
+    /** The strip's Retry Wi-Fi (WP6 Phase 4): try the Wi-Fi leg again now. */
+    fun retryWifi() =
+        post {
+            log("link: leg choice=retry_wifi")
+            choice.retryWifi()
+            backoff.reset()
+            if (live == null && race == null) connect()
+        }
+
+    /** The strip's Use tailnet (WP6 Phase 4): the tailnet leg until the network changes. */
+    fun useTailnet() =
+        post {
+            log("link: leg choice=use_tailnet")
+            choice.useTailnet()
+            backoff.reset()
+            if (live == null && race == null) connect()
         }
 
     /**
@@ -281,6 +307,7 @@ internal class LinkEngine(
     private fun onNetworkChange(what: String) {
         log("link: network change what=$what")
         backoff.reset()
+        choice.reset() // a new network: Wi-Fi first again (a "Use tailnet" holds only on the network it was picked on)
         if (held || !presence.visible) return
         val l = live
         if (l != null) {
@@ -337,17 +364,19 @@ internal class LinkEngine(
         key.generatedMs?.let { log("link: key level=${key.level.wire} gen_ms=$it unlocked_required=${key.unlockedDeviceRequired}") }
         val open = deps.opener(pins)
 
-        val legs = linkedMapOf<Leg, HostPort>()
-        pins.tailnet?.let { legs[Leg.Tailnet] = it }
+        // ONE leg per attempt (WP6 Phase 4, LegChoice): Claudesk keeps one live connection per phone, so two legs that
+        // both authenticate leave the phone with none.
         val granted = deps.wifiGranted()
-        if (pins.lan != null) {
-            if (granted) {
-                legs[Leg.Wifi] = pins.lan
-            } else {
-                log("link: wifi leg skipped reason=permission")
-            }
-        }
+        if (pins.lan != null && !granted) log("link: wifi leg skipped reason=permission")
         _wifiPermissionNeeded.value = pins.lan != null && !granted
+        val legs = linkedMapOf<Leg, HostPort>()
+        when (choice.legFor(wifiUsable = pins.lan != null && granted, hasTailnet = pins.tailnet != null)) {
+            Leg.Wifi -> pins.lan?.let { legs[Leg.Wifi] = it }
+            Leg.Tailnet -> pins.tailnet?.let { legs[Leg.Tailnet] = it }
+            null -> Unit
+        }
+        raceLeg = legs.keys.firstOrNull()
+        raceHasTailnet = pins.tailnet != null
         if (legs.isEmpty()) {
             // Paired from a Wi-Fi-only code (no `ts=`) without the local-network grant: nothing to try until Allow.
             log("link: no leg reason=permission")
@@ -420,7 +449,14 @@ internal class LinkEngine(
             is LegRace.Verdict.Refused -> setState(LinkState.Refused(v.reason))
             is LegRace.Verdict.Retry -> {
                 if (v.permissionNeeded) _wifiPermissionNeeded.value = true
-                scheduleRetry()
+                val leg = raceLeg
+                if (leg != null && !v.permissionNeeded && presence.visible && choice.askAfterFailure(leg, raceHasTailnet)) {
+                    // No silent fallback to the tailnet (operator, 2026-12-21): ask, and try nothing until answered.
+                    cancelRetry()
+                    setState(LinkState.AskLeg)
+                } else {
+                    scheduleRetry()
+                }
             }
         }
     }
@@ -714,6 +750,7 @@ internal class LinkEngine(
                 LinkState.Connecting -> "connecting"
                 is LinkState.Up -> "up leg=${s.leg.wire}"
                 is LinkState.Refused -> "refused reason=${s.reason.wire}"
+                LinkState.AskLeg -> "ask_leg"
             }
         log("link: state=$name$extra")
     }

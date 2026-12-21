@@ -382,3 +382,13 @@
 - **Priority:** medium
 - **Status:** pending
 
+## SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY
+- **Source:** feature:build (M5 WP6 Phase 4)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** `probes/m5wp3/test-fake-claudesk.sh`'s "a new pairing replaces the old pin and drops the old phone's connection" (and its follow-up) failed once in three runs on 2026-12-21; the next two passed.
+- **Context:** The case starts the old phone's client in the background and pairs a new one after a fixed `sleep 1`; on a loaded Mac the old client may not be authenticated yet, so nothing is replaced.
+- **Suggested action:** wait for the old client's `got hello` (poll its output) instead of sleeping, as the --one-connection case could too.
+- **Priority:** low
+- **Status:** pending
+

@@ -106,7 +106,14 @@ fun ConnectionStrip(actions: StripActions) {
                                 claudeskPanel = true
                                 actions.scanQr()
                             }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
+                        StripAction.RetryWifi ->
+                            TextButton(onClick = { LinkHub.retryWifi() }, Modifier.testTag("strip-link-retry-wifi")) { Text(a.label) }
                         else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
+                    }
+                }
+                if (link.action2 == StripAction.UseTailnet) {
+                    TextButton(onClick = { LinkHub.useTailnet() }, Modifier.testTag("strip-link-use-tailnet")) {
+                        Text(StripAction.UseTailnet.label)
                     }
                 }
                 // WP5 (D-a): the Claudesk panel, beside the Mac panel.
@@ -154,7 +161,7 @@ private fun HidRow(
                         actions.pair()
                         onPanel()
                     }
-                    StripAction.PairClaudesk -> Unit // only on the link line
+                    StripAction.PairClaudesk, StripAction.RetryWifi, StripAction.UseTailnet -> Unit // only on the link line
                 }
             }) { Text(a.label) }
         }

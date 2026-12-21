@@ -30,9 +30,10 @@ updated: 2026-12-21
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 509s (2026-12-21), all guard self-tests (101), M5 WP5 Phase 3 codify (+ the panel driver's self-test); run it in the background. ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy).
+- **Last:** 568s (2026-12-21), all guard self-tests (102), M5 WP6 Phase 4 codify (+ the companion-link driver's self-test); run it in the background. ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy). At ~570 s it is close to the cap: split it or run it as `run_in_background`.
 - **Use timeout:** 600000
 - **History:**
+  - 568s — 2026-12-21
   - 509s — 2026-12-21
   - 501s — 2026-12-21
   - 452s — 2026-12-19 (M5 WP4 P5 codify, 98 cases)

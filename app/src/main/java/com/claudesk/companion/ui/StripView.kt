@@ -16,6 +16,12 @@ enum class StripAction(
 
     /** The Claudesk link's line while not paired (WP5): opens the scanner. */
     PairClaudesk("Pair"),
+
+    /** The Claudesk link asks after a failed Wi-Fi leg (WP6 Phase 4): try Wi-Fi again. */
+    RetryWifi("Retry Wi-Fi"),
+
+    /** … or switch to the tailnet until the network changes. */
+    UseTailnet("Use tailnet"),
 }
 
 data class StripView(

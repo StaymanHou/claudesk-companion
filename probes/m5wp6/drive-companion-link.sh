@@ -22,6 +22,11 @@
 #     target      (Phase 3) fixture companion-target: the key-target line reads target-terminal, then (15 s)
 #                 target-prompt, then (30 s) target-picker with "Claudesk is behind"; a token over the picker still goes
 #                 as keys
+#     legs        (Phase 4) one stand-in on the tailnet and Wi-Fi addresses, one connection per phone like Claudesk
+#                 (--one-connection); the phone is seeded with a Wi-Fi address nothing answers on → the strip asks
+#                 "Can't reach Claudesk on Wi-Fi" (Retry Wi-Fi / Use tailnet) and no tailnet connection is opened by
+#                 itself; dry_tap Use tailnet → up on the tailnet; the stand-in restarted (a drop, same network) → back
+#                 on the tailnet with no question. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
 #     hold        (Phase 3) the stand-in answers 0.5 s late (--fault slow=0.5): ↑ held ~2 s (dry_hold) → fewer keys
 #                 requests than presses (batched), each ≤ 64, and the stand-in's `up` entries add up to the app's
 #                 batch counts (nothing lost, nothing doubled)
@@ -59,7 +64,7 @@ apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 UP_WAIT="${UP_WAIT:-25}"
 FIX="$root/probes/m5wp3/fixtures"
-MODES="tiles keys-tiles down surface nine keys target hold"
+MODES="tiles keys-tiles down surface nine keys target hold legs"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -165,8 +170,12 @@ addr="$(sed -n 1p <<<"$addrs")"
 pids=()
 spid=""
 saved=0
+perm=android.permission.ACCESS_LOCAL_NETWORK
+grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | sed -n 1p)"
 cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
+  # legs grants the local-network permission: back to what it was before the run.
+  if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
   if [[ $saved == 1 ]]; then
     relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkPinsRestore true >/dev/null 2>&1
   else
@@ -445,6 +454,44 @@ PY
   [[ "$maxn" -le 64 ]]; check "hold: every batch ≤ 64" $?
   [[ "$sent" -gt 0 && "$ups" == "$sent" ]]; check "hold: the stand-in's up entries ($ups) = the app's batched presses ($sent): none lost or doubled" $?
   if grep -F 'companion keys dropped' "$out/hold.logcat" >/dev/null; then false; else true; fi; check "hold: nothing dropped" $?
+  stop_standin; next_port
+}
+
+mode_legs() {
+  local lan wifi_if
+  wifi_if="${MAC_IF:-$(networksetup -listallhardwareports 2>/dev/null | awk '/Hardware Port: Wi-Fi/ { getline; print $2; exit }')}"
+  lan="$(ipconfig getifaddr "${wifi_if:-en1}" 2>/dev/null || true)"
+  [[ -n "$lan" ]] || { check "legs: the Mac has a Wi-Fi address (the phone and the Mac on one network)" 1; return; }
+  ash pm grant "$pkg" "$perm" >/dev/null 2>&1
+  standin legs companion-tiles.json --bind "$lan" --one-connection
+  local dead=$((port + 1)) m mk
+  m="$(mark)"
+  # A Wi-Fi address nothing answers on (the port beside the stand-in's): the Wi-Fi leg fails on the network.
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion \
+    --es linkSeed "'claudesk-companion://pair?v=1&ts=$addr:$port&lan=$lan:$dead&fp=$fp'" >/dev/null 2>&1
+  wait_line "$m" 'link: state=ask_leg' 20 >/dev/null; check "legs: a failed Wi-Fi leg asks (link: state=ask_leg)" $?
+  sleep 3
+  since "$m" >"$out/legs-ask.logcat"
+  ! grep -F 'link: connecting legs=tailnet' "$out/legs-ask.logcat" >/dev/null &&
+    ! grep -E '^conn open authenticated' "$out/legs.log" >/dev/null
+  check "legs: nothing falls back to the tailnet by itself (no tailnet attempt, no stand-in connection)" $?
+  dump
+  [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk on Wi-Fi" && -n "$(row 'strip-link-retry-wifi')" && -n "$(row 'strip-link-use-tailnet')" ]]
+  check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Retry Wi-Fi and Use tailnet" $?
+  shot legs-ask
+  mk="$(mark)"
+  tap 'strip-link-use-tailnet' || check "legs: Use tailnet was on screen" 1
+  wait_line "$mk" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null; check "legs: Use tailnet → up on the tailnet" $?
+  since "$mk" | grep -F 'link: leg choice=use_tailnet' >/dev/null; check "legs: the choice was logged (use_tailnet)" $?
+  # A drop on the same network: the stand-in restarts (same dir, key and port), the phone comes back on the tailnet.
+  stop_standin
+  standin legs companion-tiles.json --bind "$lan" --one-connection
+  wait_line "$mk" 'link: drop ' 30 >/dev/null
+  local m2; m2="$(mark)"
+  wait_line "$m2" 'link: state=up leg=tailnet' 40 >/dev/null; local r=$?
+  since "$mk" >"$out/legs-after.logcat"
+  [[ $r == 0 ]] && ! since "$m2" | grep -F 'link: state=ask_leg' >/dev/null
+  check "legs: after a drop on the same network, back on the tailnet with no question" $?
   stop_standin; next_port
 }
 
