@@ -354,29 +354,10 @@
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
 - **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
 
-## Code-quality findings — m5-wp4-link-core (2026-12-19)
-- **Pointer:** 11 open findings from the M5 WP4 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp4-link-core — 2026-12-19`.
-  - 3 MAJOR: `LinkHub`'s control executor swallows exceptions and leg threads have no catch-all (a throw stalls the link at "connecting…" with no log); a first-read `SSLException` is always `PinMismatch` → sticky "pair again" even for a reset; the local-network Allow has no settings fallback after a denial.
-  - 8 MINOR: send failure drops every request's expiry; stale "tests swap it" comment; `claudeskVersion` placement; dead `KeyHold.reset()`; formatter-wrapped conditions; the debug `link-debug` thread has no catch; `drive-link.sh both`'s loser check is loose; two probe-build recovery recipes.
-- **Priority:** medium (the MAJORs), low (the rest)
-- **Status:** pending
-- **Pickup shape:** one `LinkHub`/`LinkConnection` robustness pass (control-task catch-all + leg `runCatching` + alert-only `PinMismatch`, with JVM tests using fakes), plus the Allow → settings fallback; **before WP5 leans on `pair_again` and WP6 on request callbacks**, best folded into WP5's plan as its first phase, as WP4 did with WP3's findings.
-
-
-## SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT
-- **Source:** inbox `2026-12-19-claudesk-m21-dev-build-reachable.md` (read 2026-12-21), checked against Claudesk's `companion-link.md` WP3 as-built (5)
-- **Target level:** feature (M5 WP5's first phase, with WP4's review findings; must land before WP6 reads tiles)
-- **Type:** bug
-- **Priority:** medium
-- **Summary:** Claudesk sends `workspaces.items[].slot` as 1–9 and **`null` from the 10th tile on**. `LinkProtocol.workspaceItem` requires an integer (`o.int("slot") ?: throw MalformedItem()`), so one null item turns the whole snapshot into `Inbound.Malformed`, which `LinkHub` logs and ignores. With 10+ workspaces open, the tiles would freeze on the last snapshot taken with ≤9.
-- **Context:** the stand-in (`probes/m5wp3/fake-claudesk.py`, `"slot": i + 1`) never sends `null`, so no test covers it.
-- **Suggested action:** make `WorkspaceItem.slot` an `Int?` (null = beyond ⌘⇧9; the phone shows up to 9 tiles + New anyway), keep the item; a `LinkProtocolTest` case with a 10-item snapshot; the stand-in emits `null` from the 10th item and gets a fixture with ≥10 workspaces.
-
 ## Code-quality findings — m5-wp5-pairing (2026-12-21)
-- **Pointer:** 8 open findings from the M5 WP5 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp5-pairing — 2026-12-21`.
+- **Pointer:** 7 open findings from the M5 WP5 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp5-pairing — 2026-12-21`.
   - 3 MAJOR: a cancel during the tailnet attempt doesn't stop the pairing thread (it can go on to the Wi-Fi leg and send `pair`); the panel infers "Paired" from the link state, so a first pairing reads "Paired with Claudesk"; the control-error recovery doesn't reset the pairing fields (a throw can leave pairing stuck).
-  - 5 MINOR: pairing end states never clear; `connect()` after pairing skips the hold check; `openPairing` duplicates `open()`'s handshake; two unused seams (`scanQr` default, `engine` var); CLAUDE.md's WP5 status/timing drift.
+  - 4 MINOR: pairing end states never clear; `connect()` after pairing skips the hold check; `openPairing` duplicates `open()`'s handshake; two unused seams (`scanQr` default, `engine` var). (The fifth, CLAUDE.md's WP5 status drift, was fixed at WP5's finalize.)
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
 - **Pickup shape:** one pairing robustness pass in `LinkHub` (a per-attempt cancel checked by the pairing thread, pairing fields in `onControlError`, an engine `paired` flag from the pins for the panel), each with a `LinkHubTest`/`ClaudeskPanelModelTest` case; best as WP6's first phase, as WP5 did with WP4's findings.
-

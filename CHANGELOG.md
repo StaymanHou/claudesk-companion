@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-21
+
+- **Feature shipped:** M5 WP5 pairing: the phone pairs with Claudesk by scanning its Pair Phone QR, the same TLS connection becomes the link, and a Claudesk panel on the strip offers Pair, Pair again and a confirmed Unpair (verified for real against Claudesk's dev build).
+- **Milestone:** WP5: Pairing — QR scan, `PairingFlow`, Unpair
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-HUB-SWALLOWED-EXCEPTIONS — every `LinkHub` control task, scheduled task and heartbeat tick now runs guarded and logs `link: control error err=<Class>` before a retry, leg and reader threads that throw settle as network failures, and `LinkHubTest` pins it on the JVM.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-FIRST-READ-SSL-AS-PIN-MISMATCH — a first-read TLS error is "pair again" only when Claudesk sent an alert; a reset is the network and is retried (`drive-link.sh reset`).
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LOCAL-NETWORK-ALLOW-NO-SETTINGS-FALLBACK — the strip's Wi-Fi Allow opens the app's settings page once Android stops showing the dialog (`LocalNetworkAsk`, `drive-allow.sh denied`).
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-SEND-FAIL-DROPS-ALL-EXPIRY — a failed send now closes the connection, so every request in flight settles as dropped.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-HUB-STALE-LOG-COMMENT — the log hook is a constructor parameter that `LinkHubTest` really uses.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-CLAUDESK-VERSION-PLACEMENT — `claudeskVersion` is set beside the identity when a connection comes up and cleared when it ends.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-KEYHOLD-RESET-DEAD — the unused `KeyHold.reset()` and its test were removed.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-FORMATTER-WRAPPED-CONDITIONS — the formatter-wrapped conditions in `LinkProtocol` and `ClaudeskView` were rewritten to read on one line.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-LINK-DEBUG-THREAD-NO-CATCH — the debug `link-debug` thread logs `link: debug error err=<Class>` instead of crashing the app.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-DRIVE-LINK-BOTH-LOSER-CHECK-LOOSE — `drive-link.sh both` now requires the losing leg by name to be closed or to have failed first.
+- **Backlog resolved:** SURFACE-2026-12-19-QUALITY-PROBE-BUILD-RECOVERY-DOC-DRIFT — CLAUDE.md now points at the one recovery recipe in `probes/m5wp1/drive-link.sh`.
+- **Backlog resolved:** SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT — a `workspaces` item with `slot: null` (the 10th tile on) is now kept, and the stand-in sends it too (`many.json`).
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-CLAUDE-MD-WP5-STATUS-DRIFT — CLAUDE.md records WP5 as done and gives `drive-pair.sh all` its measured time.
+
 ## 2026-12-19
 
 - **Feature shipped:** M5 WP4 link core: the phone holds a paired, mutually authenticated TLS 1.3 link to Claudesk over the tailnet and, when granted, direct Wi-Fi (both raced, with reconnect, heartbeat, idle stop and refusals that never loop), shown as a second line on the connection strip.

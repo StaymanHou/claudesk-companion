@@ -15,7 +15,7 @@
 #                  confirmed → up on B
 #     unpair       paired, then the debug linkForget (LinkHub.unpair) → the stand-in answers one `unpair`, the phone
 #                  logs `link: unpaired pins=cleared key=deleted` and `link: state=not_paired`
-#     all          every mode above in order (~4 min)
+#     all          every mode above in order (under 2 min on the Pixel, 2026-12-21)
 #   env: PORT (default random 20000-39999; never 47823/47824), UP_WAIT=25 (s), APK, STAMP
 #   Self-test (stub adb, no phone): probes/m5wp5/test-drive-pair.sh
 #

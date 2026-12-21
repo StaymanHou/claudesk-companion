@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP5 — Pairing (QR scan, `PairingFlow`, Unpair) + the WP4 review pass
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-21 (finalize)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP5 (tasks 5.1–5.4). Design: `arch.md` → "Milestone 5 design detail" → "Pairing (QR, operator 2026-12-18) and authentication", "Protocol v1", "Phone side" (`PairingFlow`). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §C–§D (read-only). Inputs: backlog "Code-quality findings — m5-wp4-link-core (2026-12-19)" (11 findings, bodies in `backlog-quality-findings.md`), SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT (from inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`).
 
@@ -198,10 +198,10 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
     — evidence (full): `./scripts/verify-auto.sh` → `verify-auto: OK` (11 permissions); all unit tests 950, 0 failures; `bash probes/test-check-probes.sh` → 0, `101 passed, 0 failed`
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** review-quality done 2026-12-21 (0 CRITICAL, 3 MAJOR + 5 MINOR auto-backlogged); next: feature-finalize
+- **Path:** Feature > done
+- **Active scope:** none — finalized 2026-12-21
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** none
 
 ## Ship (2026-12-21)
@@ -239,6 +239,16 @@ A well-built feature that leaves the codebase better than WP4 did. Phase 1 reall
 
 ### If you disagree
 Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
+
+## Retrospect
+- **What changed in our understanding:** Google's code scanner leaves a scan open across a clear-task relaunch and Play services cancels it only when the next scan starts, so a late "cancelled" can arrive while a newer scanner is on screen. And Claudesk's dev build already sends `hello.lan`, so its Wi-Fi listener is live sooner than the WBS assumed.
+- **Assumptions that held:** the stand-in's `--pair` mode was a faithful enough oracle that the real pairing with Claudesk's dev build worked first time (same-connection hello, `identity: dev`); Conscrypt's pinned TLS 1.3 works against rustls; the engine seam (`LinkDeps`) made every pairing rule testable on the JVM; BoringSSL names a received alert in its message (`*_ALERT_*`), so "pair again" vs "the network" is decidable.
+- **Assumptions that were wrong:** that a tapping check could live in `drive-link.sh` (input-safety rule 4 forbids it beside a HOME intent: separate drivers); that a driver's preflight could wait for a `link: state=` line (a held-off link logs nothing); that `drive-link.sh all` could take new modes at the end (`strip` deletes the key); and the verify-self runner's reading that the scanner's task was cancelled at once (it was the previous scan's).
+- **Approach delta:** three phases as planned. Phase 1 grew a pure `LocalNetworkAsk` and its own tapping driver (`drive-allow.sh`); Phase 2 dropped the plan's separate `sent` state (the phone goes straight to `awaiting_confirm`) and added `LinkPairingTest` (real TLS on the JVM) at codify; Phase 3 put the panel check in its own driver (`drive-panel.sh`, no screenshot of the camera), added `ScanSequence` after the back-loop, and used Claudesk's real dev build for the human ceremony instead of the stand-in. Two in-place/back-loop driver fixes (preflight, `all` ordering + two timing races).
+
+## Closure
+> **Feature complete:** M5 WP5 pairing has shipped. The phone pairs with Claudesk by scanning the QR from Claudesk's Pair Phone (⌘⇧M) and the operator's Pair on the Mac; the same TLS connection becomes the link, and the Claudesk panel on the strip offers Pair again and a confirmed Unpair. Verified for real against Claudesk's dev build on 2026-12-21 ("Paired with Claudesk (dev build)").
+Requester = operator — closure notice for self-record.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

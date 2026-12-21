@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 # WBS — Milestone 5: Claudesk link (local)
@@ -135,15 +135,15 @@ updated: 2026-12-19
 
 ---
 
-### WP5: Pairing — QR scan, `PairingFlow`, Unpair
+### WP5: Pairing — QR scan, `PairingFlow`, Unpair ✅ SHIPPED 2026-12-21 (commit 9d76a92; archive `workflow-system/state/archive/m5-wp5-pairing.md`; first phase fixed WP4's review; this review: 3 MAJOR + 5 MINOR backlogged; a real pairing with Claudesk's dev build passed)
 **Milestone:** 5
 **Dependencies:** WP4
 **Size:** M
 **Tasks:**
-- [ ] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent (within Claudesk's 10 s) → awaiting Confirm → paired (pins stored, **the same connection carries on as the link**: no reconnect) / declined (`pairing_declined`: the code is spent, "click New code in Claudesk and scan again") / not in pairing mode / expired / cancelled. Each end state has its message. Unit-tested.
-- [ ] 5.2 Google code scanner (`play-services-code-scanner` 16.1.0 as WP1 pinned it, moved from the probe build into `implementation`) behind a `QrScanner` port, so tests use a fake. A missing module shows "Getting the scanner ready…" while `ModuleInstallClient.installModules` runs (WP1: already on this Pixel, so the first download is unmeasured). Its `datatransport` telemetry is accepted (operator, WP1). Log the payload's length only.
-- [ ] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", plus "(dev build)" when `hello.identity` is `dev`; no names or addresses on screen), "Pair again" when the stored pin no longer matches, and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`), sends `unpair {}` if the link is up, and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog. **No Pair Phone (⌘⇧M) key** (operator, 2026-12-18: pairing is one-time).
-- [ ] 5.4 Verify-self with the stand-in's `--confirm yes` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
+- [x] 5.1 `PairingFlow` (pure): scanned → payload valid (version, fields, not expired) → connecting → `pair` sent (within Claudesk's 10 s) → awaiting Confirm → paired (pins stored, **the same connection carries on as the link**: no reconnect) / declined (`pairing_declined`: the code is spent, "click New code in Claudesk and scan again") / not in pairing mode / expired / cancelled. Each end state has its message. Unit-tested.
+- [x] 5.2 Google code scanner (`play-services-code-scanner` 16.1.0 as WP1 pinned it, moved from the probe build into `implementation`) behind a `QrScanner` port, so tests use a fake. A missing module shows "Getting the scanner ready…" while `ModuleInstallClient.installModules` runs (WP1: already on this Pixel, so the first download is unmeasured). Its `datatransport` telemetry is accepted (operator, WP1). Log the payload's length only.
+- [x] 5.3 Settings → "Claudesk link": Pair (scan), the paired state ("Paired with Claudesk", plus "(dev build)" when `hello.identity` is `dev`; no names or addresses on screen), "Pair again" when the stored pin no longer matches, and **Unpair**, which confirms in a dialog (prior `confirm-destructive-actions`), sends `unpair {}` if the link is up, and deletes the pins and the Keystore key. Pairing again replaces the old pin, also after a dialog. **No Pair Phone (⌘⇧M) key** (operator, 2026-12-18: pairing is one-time).
+- [x] 5.4 Verify-self with the stand-in's `--confirm yes` and a debug `--es pairPayload <uri>` (the scan bypassed in debug only); verify-human: a real scan of the stand-in's QR on the Mac screen, then the Confirm keypress.
 
 ---
 
