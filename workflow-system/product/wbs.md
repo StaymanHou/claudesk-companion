@@ -190,7 +190,7 @@ updated: 2026-12-19
 **Size:** M
 **Tasks:**
 - [x] 9.1 Claudesk's reply read and reconciled 2026-12-18 (M21: 11 changes folded into arch and WP3–WP8 before WP3). The follow-up (`workflow-system/outbox/2026-12-18-claudesk-companion-m21-hello-lan-and-key-order.md`, sent directly) was answered the same day: **`hello.lan` accepted** (ships with Claudesk's Wi-Fi listener WP) and **requests apply in arrival order**, except after a `timeout` error (then the phone holds `keys` until the workspace re-syncs; WP4.1/WP8.1).
-- [ ] 9.1b **Early check at Claudesk's M21 WP3:** pair the Pixel against Claudesk's dev build (port 47824, `identity = "dev"`) once our WP5 is built, to test Conscrypt against Claudesk's verifier (its probes covered OpenSSL/LibreSSL only). Claudesk sends a note when it's reachable.
+- [ ] 9.1b **Early check at Claudesk's M21 WP3:** pair the Pixel against Claudesk's dev build (port 47824, `identity = "dev"`) once our WP5 is built, to test Conscrypt against Claudesk's verifier (its probes covered OpenSSL/LibreSSL only). **Reachable since 2026-12-19** (inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`): in the dev build (window "Claudesk (dev)"), ⌘⇧M (a Mac-side key, not ours) opens the Phone sheet with a 120 s QR; the operator presses **Pair** (Cancel is focused), then `hello` + the snapshot follow on the same connection. Tailnet only until Claudesk's WP5 (no `lan=`/`hello.lan` yet). Claudesk's WP4 (the input commands) shipped the same day (`287bc0e`), so the commands answer too, not only `ping`/`unpair`. Report back to Claudesk's inbox: do the tiles match the filmstrip, does the pinned TLS 1.3 handshake complete on Conscrypt, and any field read differently.
 - [ ] 9.2 The real QR ceremony with Claudesk's sheet (operator: scan + Confirm), against `../claudesk-scratch` workspaces only.
 - [ ] 9.3 End to end on both legs: tiles vs the filmstrip through open, close, reorder and a verify-human overlay; dictation into a workspace with Claudesk behind another app; Clear and Restore; scroll; picker. Anything that acts on the real Mac goes to verify-human or a greenlit window (CLAUDE.md: the Mac is shared).
 - [ ] 9.4 **The security exit check:** `openssl s_client` from the Mac with no client certificate and with a wrong one → refused on the tailnet and Wi-Fi addresses. On an untrusted network → `nc -z` on the Wi-Fi address times out. From a second tailnet device if available → refused.
@@ -222,6 +222,3 @@ WP2 (request to Claudesk) ··· Claudesk builds ···············�
 - **Parallel:** WP2 alongside WP1 (day one); WP5 alongside WP6; WP7 alongside WP8.
 - **Order of work:** WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → (wait for Claudesk) → WP9 → WP10.
 - **Not in M5:** the M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) stays its own item. It can run any day on the installed release build, and its Usage Copy feeds WP7.1 if it lands first.
-
-## Session Handoff — 2026-12-19 15:54
-Handed off. See `workflow-system/state/.session.md` to restore.

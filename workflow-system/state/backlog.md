@@ -362,3 +362,12 @@
 - **Status:** pending
 - **Pickup shape:** one `LinkHub`/`LinkConnection` robustness pass (control-task catch-all + leg `runCatching` + alert-only `PinMismatch`, with JVM tests using fakes), plus the Allow → settings fallback; **before WP5 leans on `pair_again` and WP6 on request callbacks**, best folded into WP5's plan as its first phase, as WP4 did with WP3's findings.
 
+
+## SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT
+- **Source:** inbox `2026-12-19-claudesk-m21-dev-build-reachable.md` (read 2026-12-21), checked against Claudesk's `companion-link.md` WP3 as-built (5)
+- **Target level:** feature (M5 WP5's first phase, with WP4's review findings; must land before WP6 reads tiles)
+- **Type:** bug
+- **Priority:** medium
+- **Summary:** Claudesk sends `workspaces.items[].slot` as 1–9 and **`null` from the 10th tile on**. `LinkProtocol.workspaceItem` requires an integer (`o.int("slot") ?: throw MalformedItem()`), so one null item turns the whole snapshot into `Inbound.Malformed`, which `LinkHub` logs and ignores. With 10+ workspaces open, the tiles would freeze on the last snapshot taken with ≤9.
+- **Context:** the stand-in (`probes/m5wp3/fake-claudesk.py`, `"slot": i + 1`) never sends `null`, so no test covers it.
+- **Suggested action:** make `WorkspaceItem.slot` an `Int?` (null = beyond ⌘⇧9; the phone shows up to 9 tiles + New anyway), keep the item; a `LinkProtocolTest` case with a 10-item snapshot; the stand-in emits `null` from the 10th item and gets a fixture with ≥10 workspaces.
