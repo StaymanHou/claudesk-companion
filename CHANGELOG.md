@@ -17,6 +17,16 @@
 - **Backlog resolved:** SURFACE-2026-12-19-QUALITY-PROBE-BUILD-RECOVERY-DOC-DRIFT — CLAUDE.md now points at the one recovery recipe in `probes/m5wp1/drive-link.sh`.
 - **Backlog resolved:** SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT — a `workspaces` item with `slot: null` (the 10th tile on) is now kept, and the stand-in sends it too (`many.json`).
 - **Backlog resolved:** SURFACE-2026-12-21-QUALITY-CLAUDE-MD-WP5-STATUS-DRIFT — CLAUDE.md records WP5 as done and gives `drive-pair.sh all` its measured time.
+- **Feature shipped:** M5 WP6 Companion over the link: the agent tiles show each Claudesk workspace's live name and status dot, and New, Focus Claudesk and the tokens/⏎/arrows/Esc are link requests that work with Claudesk behind other apps; the link opens one leg at a time (Wi-Fi first, then it asks before using the tailnet).
+- **Milestone:** WP6: Companion over the link — live tiles, keys, Focus Claudesk
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PAIRING-CANCEL-DOESNT-STOP-THREAD — the pairing thread checks its generation before each leg, so a cancel never goes on to the Wi-Fi leg or sends `pair`.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PANEL-PAIRED-FROM-LINK-STATE — the Claudesk panel's "Paired" comes from the stored pins (`LinkHub.paired`), so a first pairing reads "Not paired" until the Mac confirms.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PAIRING-ESCAPES-CONTROL-RECOVERY — a control error also ends a pairing as failed and closes its socket and any unadopted connection, so the link connects again.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PAIRING-END-STATE-STICKS — an ended pairing clears when the panel closes or the link is refused, and Unpair's idle state is logged like every other pairing state.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PAIRING-CONNECT-SKIPS-HOLD — every reconnect outside the UI's return goes through one `reconnectIfAllowed()` that respects the debug hold and the UI being away.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-OPEN-PAIRING-DUPLICATES-HANDSHAKE — `open` and `openPairing` share one TLS 1.3 handshake helper and one exception-chain naming.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-UNUSED-SEAMS — `StripActions.scanQr` has no silent default and `LinkHub.engine` is a `val`.
+- **Backlog resolved:** SURFACE-2026-12-21-LEG-RACE-VS-CLAUDESK-ONE-CONNECTION — the link no longer races both legs: one leg at a time, Wi-Fi first, and a failed Wi-Fi leg asks Retry Wi-Fi / Use tailnet (verified against Claudesk (dev): up on Wi-Fi in ~100 ms and held).
 
 ## 2026-12-19
 

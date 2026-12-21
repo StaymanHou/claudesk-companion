@@ -354,24 +354,6 @@
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
 - **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
 
-## Code-quality findings — m5-wp5-pairing (2026-12-21)
-- **Pointer:** 7 open findings from the M5 WP5 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp5-pairing — 2026-12-21`.
-  - 3 MAJOR: a cancel during the tailnet attempt doesn't stop the pairing thread (it can go on to the Wi-Fi leg and send `pair`); the panel infers "Paired" from the link state, so a first pairing reads "Paired with Claudesk"; the control-error recovery doesn't reset the pairing fields (a throw can leave pairing stuck).
-  - 4 MINOR: pairing end states never clear; `connect()` after pairing skips the hold check; `openPairing` duplicates `open()`'s handshake; two unused seams (`scanQr` default, `engine` var). (The fifth, CLAUDE.md's WP5 status drift, was fixed at WP5's finalize.)
-- **Priority:** medium (the MAJORs), low (the rest)
-- **Status:** pending
-- **Pickup shape:** one pairing robustness pass in `LinkHub` (a per-attempt cancel checked by the pairing thread, pairing fields in `onControlError`, an engine `paired` flag from the pins for the panel), each with a `LinkHubTest`/`ClaudeskPanelModelTest` case; best as WP6's first phase, as WP5 did with WP4's findings.
-
-## SURFACE-2026-12-21-LEG-RACE-VS-CLAUDESK-ONE-CONNECTION
-- **Source:** feature:build (M5 WP6 Phase 3 verify-human back-loop)
-- **Target level:** product:arch
-- **Type:** bug
-- **Summary:** Against the real Claudesk with both legs reachable, the link flaps forever: the phone races tailnet + Wi-Fi and keeps the first `hello` (arch D-e), but both legs authenticate and Claudesk replaces the older connection with the newer one (its companion-link.md §B "One phone, one live connection"), so the winner is dropped and the phone closes the loser.
-- **Context:** Latent since WP4: the stand-in accepts concurrent connections. Seen 2026-12-21 14:12 on Claudesk (dev) (`up leg=wifi … drop reason=eof up_ms=33`, backoff growing). Workaround in place: the debug app's ACCESS_LOCAL_NETWORK revoked (tailnet leg only).
-- **Suggested action:** stagger the legs (one leg first, the other only if it hasn't produced `hello` within a short delay or failed; never open the second after a win), and when both still authenticate, keep the newest; plus a stand-in mode that replaces the older connection like Claudesk, with a drive-link case. Operator decision pending (WP6 F26).
-- **Priority:** high
-- **Status:** pending
-
 ## SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING
 - **Source:** feature:verify-codify (M5 WP6 Phase 3)
 - **Target level:** product:wbs
@@ -399,4 +381,3 @@
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
 - **Pickup shape:** WP7's first phase, before it adds to `LinkEngine`. Do one engine pass: one-leg docs, `LegRace` reduced to a single-leg verdict, the two leg-choice resets (each with a `LinkHubTest` case). Then make `linkPinsSave` refuse to overwrite and the driver check the restore, then the MINOR tidy-ups.
-

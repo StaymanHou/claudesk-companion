@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP6 — Companion over the link (live tiles, keys, Focus Claudesk)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-21 (finalize)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP6 (6.0–6.4)
 
@@ -347,4 +347,31 @@ Classification: Code regression (in this feature's own new files, not a test log
 Confidence: high
 Evidence: `ls -l probes/m5wp6/*.sh` shows `-rw-r--r--` while every sibling driver/self-test is `-rwxr-xr-x`; run with `bash …` (as every earlier phase did) the same self-test passes 33/33
 Action: `chmod +x` both scripts (git records the mode), then re-run the failing item exactly as the suite invokes it
+
+## Retrospect
+- **What changed in our understanding:**
+  - Claudesk's "one phone, one live connection" rule and our WP4 leg race can't coexist. The stand-in accepted concurrent connections, so the race looked fine for two WPs. It took the real Claudesk with both legs reachable to show the link flapping.
+  - The HID dry run that every driver uses counts as "HID ready", so it hid a link key gated on the wrong carrier. Only the operator's real use caught it.
+  - Drivers that seed stand-in pins silently destroy the operator's real pairing. That cost a re-pair complaint until save/restore existed.
+- **Assumptions that held:**
+  - The protocol v1 commands worked against Claudesk (dev) as specified, with no change on either side.
+  - Pure models (tiles, key target, leg choice, request clock) plus fake-link tests carried most of the logic.
+  - The stand-in plus `dry_tap` drivers verified everything except feel and the real Mac.
+- **Assumptions that were wrong:**
+  - That racing both legs was safe: arch D-e is now revised.
+  - That splitting `LinkHub.kt` would leave every file under ~500 lines: the engine is 764.
+  - That moving a key onto the link meant changing only its call path: its row's enable gate had to change too.
+  - That the drivers' HID dry run proves link-key gating.
+- **Approach delta:**
+  - 3 phases became 4. Phase 4 (one leg at a time, Wi-Fi first, then ask) came from the operator's decision at Phase 3's verify-human.
+  - `LinkClaudeskActions` became a plain class behind a `CompanionActions` router instead of `: ClaudeskActions`, because the dictation half stays HID until WP8.
+  - Focus Claudesk sits on a new Claudesk line (with the notice and the key target) rather than beside ⋯.
+  - The key-target text was reordered panel-first.
+  - Added along the way: `linkPinsSave`/`linkPinsRestore` and a dry-run-off carrier check in the driver.
+  - Two driver fixes went in under the SHORTCUT clause; one new script was missing `+x`, a late regression caught by the full guard suite.
+
+## Closure
+> **Feature complete:** M5 WP6, Companion over the link, has shipped. Companion's Claudesk keys now ride the paired link: live agent tiles (names and status dots, outlined on center stage), New workspace, Focus Claudesk, and tokens/⏎/arrows/Esc as `keys` to the focused workspace, working with Claudesk behind other apps; the link uses one leg at a time, Wi-Fi first, and asks before switching to the tailnet. See it in the debug app's Companion tab while paired with Claudesk (dev); `bash probes/m5wp6/drive-companion-link.sh all <out>` replays every check against the stand-in.
+
+Requester = operator — closure notice for self-record. Claudesk was told via its inbox (`workflow-system/outbox/2026-12-21-claudesk-companion-m21-tiles-match-and-one-connection.md`).
 
