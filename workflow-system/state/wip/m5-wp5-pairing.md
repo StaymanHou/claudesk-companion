@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP5 — Pairing (QR scan, `PairingFlow`, Unpair) + the WP4 review pass
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-21
 **WBS:** `workflow-system/product/wbs.md` → WP5 (tasks 5.1–5.4). Design: `arch.md` → "Milestone 5 design detail" → "Pairing (QR, operator 2026-12-18) and authentication", "Protocol v1", "Phone side" (`PairingFlow`). Protocol reference: `../claudesk/workflow-system/product/arch/companion-link.md` §C–§D (read-only). Inputs: backlog "Code-quality findings — m5-wp4-link-core (2026-12-19)" (11 findings, bodies in `backlog-quality-findings.md`), SURFACE-2026-12-21-WORKSPACES-SLOT-NULL-DROPS-SNAPSHOT (from inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`).
 
@@ -198,11 +198,16 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
     — evidence (full): `./scripts/verify-auto.sh` → `verify-auto: OK` (11 permissions); all unit tests 950, 0 failures; `bash probes/test-check-probes.sh` → 0, `101 passed, 0 failed`
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** all three phases done 2026-12-21; next: feature-ship
+- **Path:** Feature > review-quality
+- **Active scope:** shipped on main 2026-12-21 (phase commits d270e25, 73d303a, 90d4184); next: feature-review-quality against the ship commit
 - **Blocked:** none
-- **Unvisited:** ship → review-quality → finalize
+- **Unvisited:** review-quality → finalize
 - **Open discoveries:** none
+
+## Ship (2026-12-21)
+- Cleanup: no TODO/FIXME/debug output in WP5's files (only `mktemp` templates matched); scratch experiments live outside the repo.
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto: OK`, unit 950/0, guard suite 101/0); nothing changed since.
+- Release: the project ships on `main` directly (no remote; the phases are committed there).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
