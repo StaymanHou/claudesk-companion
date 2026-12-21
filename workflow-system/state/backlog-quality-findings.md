@@ -826,3 +826,85 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** Make CLAUDE.md point at the driver's fuller recipe.
 - **Priority:** low
 - **Status:** pending
+
+# m5-wp5-pairing — 2026-12-21
+
+## SURFACE-2026-12-21-QUALITY-PAIRING-CANCEL-DOESNT-STOP-THREAD
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/link/LinkHub.kt:685-702, 735-743
+- **Summary:** `cancelPairing` (and a superseding `pairUri`) only bumps `pairingGen` and closes `pairingSocket`; the `link-pairing` thread never checks either. A cancel during the tailnet attempt (before `pair`) makes it fail as `NetworkBeforePair`, so `PairingFlow` moves on to the Wi-Fi leg (when the QR has `lan=` and the grant): a new socket (written into a `pairingSocket` that may belong to a newer attempt) sends `pair`, spending the code and making Claudesk ask "Pair this phone?" after the operator cancelled; a confirm is then discarded. `LinkHubTest`'s cancel case only covers a cancel after `pair`, with no `lan=`.
+- **Why it matters:** breaks "cancel: nothing changes" and "every attempt spends the code"; latent only while Claudesk's QR is tailnet-only (its dev `hello` now carries `lan`, so its QR may soon too).
+- **Suggested action:** a per-attempt cancelled flag (or the generation) checked by the pairing thread before each `Connect` step, `pairingSocket` set only for the current generation; a `LinkHubTest` case: cancel during the tailnet attempt with `lan=` → no Wi-Fi attempt.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-PANEL-PAIRED-FROM-LINK-STATE
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/ClaudeskPanelModel.kt:42 (and LinkHub.kt:673 `setState(Connecting)` in `startPairing`)
+- **Summary:** `paired = link != LinkState.NotPaired` infers "paired" from the link state, but a first pairing sets `LinkState.Connecting` with no pins stored, so the panel reads "Paired with Claudesk" beside "Click Pair on the Mac to finish." (and `onControlError`'s `setState(Off)` briefly does the same). The busy-state test passes `link = Connecting` and never checks `status`.
+- **Why it matters:** the feature's core screen shows the wrong status at the moment that matters.
+- **Suggested action:** the engine exposes `paired: StateFlow<Boolean>` from the pins (set on store/clear) and the panel model takes it; a test for the first-pairing busy state's status.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-PAIRING-ESCAPES-CONTROL-RECOVERY
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MAJOR
+- **Location:** app/src/main/java/com/claudesk/companion/link/LinkHub.kt:229-240, 666-684, 720-726
+- **Summary:** `onControlError` resets the race and the live connection but not the pairing fields. If `deps.pairOpener`/`PairingFlow(...)` throws after `pairingActive = true`, every later `connect()` returns early (the link stays "connecting" until Cancel); if `deps.storePins` throws in `endPairing`, `_pairing` stays `AwaitingConfirm`, Cancel is a no-op (`!pairingActive`) and the opened connection is never closed.
+- **Why it matters:** Phase 1's "never stalls silently" guarantee doesn't cover the pairing path.
+- **Suggested action:** in the recovery, `pairingActive = false; pairingGen++; closePairingSocket(); setPairing(Failed(Other))`, and close a pending pairing connection; a throwing-fake `LinkHubTest` case for each.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-PAIRING-END-STATE-STICKS
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/link/LinkHub.kt:723, 729, 788
+- **Summary:** Terminal pairing states never return to `Idle`, so "Paired." or an old failure message stays in the panel, even beside a later "Claudesk no longer accepts this phone"; `finishUnpair` writes `_pairing.value` directly, the one pairing change with no `pair: state=` line.
+- **Why it matters:** stale text in the panel; an uneven log trail.
+- **Suggested action:** clear the end state on the next link state change (or when the panel closes); route `finishUnpair` through `setPairing`.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-PAIRING-CONNECT-SKIPS-HOLD
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/link/LinkHub.kt:726, 730, 742
+- **Summary:** `endPairing` and `cancelPairing` call `connect()` without the `held` / `presence.visible` checks every other caller makes, e.g. a failed pair undoes a debug `linkOff` hold.
+- **Why it matters:** inconsistent call sites; a driver relying on the hold gets surprises.
+- **Suggested action:** one `reconnectIfAllowed()` helper used by every caller.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-OPEN-PAIRING-DUPLICATES-HANDSHAKE
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/link/LinkConnection.kt:158-237 vs 248-305
+- **Summary:** `openPairing` repeats `open()`'s socket/connect/TLS 1.3/handshake setup and re-derives the exception-chain names `classify` already builds.
+- **Why it matters:** WP4's MAJOR was exactly this kind of drift between two copies of the TLS path.
+- **Suggested action:** a shared `handshake(leg, to, tls, timeout)` helper both use.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-UNUSED-SEAMS
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/ui/ConnectionStrip.kt:50; app/src/main/java/com/claudesk/companion/link/LinkHub.kt:20
+- **Summary:** `StripActions.scanQr` defaults to a silent no-op (no other action has a default) and `LinkHub.engine` is an `internal var` nothing reassigns.
+- **Why it matters:** a missed wiring fails silently; `var` suggests a swap point that doesn't exist.
+- **Suggested action:** drop the default; make `engine` a `val`.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-21-QUALITY-CLAUDE-MD-WP5-STATUS-DRIFT
+- **Source:** feature:review-quality (ship 9d76a92)
+- **Severity:** MINOR
+- **Location:** CLAUDE.md:187, 190
+- **Summary:** CLAUDE.md says "Phases 1–2 shipped on `main`" though Phase 3 shipped too, and gives `drive-pair.sh all` as "~1–2 min" while the script's header says ~4 min.
+- **Why it matters:** the next session reads the wrong status and timing.
+- **Suggested action:** fix at WP5's finalize (it rewrites the WP5 line anyway).
+- **Priority:** low
+- **Status:** pending

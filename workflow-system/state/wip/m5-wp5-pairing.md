@@ -198,16 +198,47 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
     — evidence (full): `./scripts/verify-auto.sh` → `verify-auto: OK` (11 permissions); all unit tests 950, 0 failures; `bash probes/test-check-probes.sh` → 0, `101 passed, 0 failed`
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** shipped on main 2026-12-21 (phase commits d270e25, 73d303a, 90d4184); next: feature-review-quality against the ship commit
+- **Path:** Feature > finalize
+- **Active scope:** review-quality done 2026-12-21 (0 CRITICAL, 3 MAJOR + 5 MINOR auto-backlogged); next: feature-finalize
 - **Blocked:** none
-- **Unvisited:** review-quality → finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none
 
 ## Ship (2026-12-21)
 - Cleanup: no TODO/FIXME/debug output in WP5's files (only `mktemp` templates matched); scratch experiments live outside the repo.
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto: OK`, unit 950/0, guard suite 101/0); nothing changed since.
 - Release: the project ships on `main` directly (no remote; the phases are committed there).
+
+## Code-Quality Review — m5-wp5-pairing (2026-12-21, ship 9d76a92)
+
+### Strengths
+- The `LinkDeps`/`LinkChannel` seam makes `LinkEngine` testable on the JVM, and WP4's three MAJORs are really closed: every control task is guarded, leg threads that throw post `Failed(Network, leg_error:…)`, heartbeat ticks are guarded per tick, and one throwing callback can't stop the others. `LinkHubTest` pins each case, and a mutation check backed it.
+- The first-read TLS error goes through `classify(…, handshook = true)` with an alert-only refusal grounded in device captures; the tested classifier and `open()` no longer disagree.
+- `PairingFlow` is a small pure state machine; the one-leg rule is data (`legs` + `connectNext`), each end has its own message, and it is tested at three levels (`PairingFlowTest`, `LinkHubTest`, `LinkPairingTest` over real TLS).
+- Careful log hygiene: only the payload's length is logged; the code and label go on the wire only; `drive-pair.sh` greps every saved log for codes and the label; the new scripts follow the shell rules.
+- D-f (a failed re-pair keeps the old pins) via `pairingGen`, and `ScanSequence` for the scanner's late cancel: small pure mechanisms, each tested.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR** (auto-backlogged, drive_mode=autopilot)
+- [LinkHub.kt:685-702, 735-743] **Cancel doesn't stop the pairing thread.** A cancel during the tailnet attempt fails it as `NetworkBeforePair`, so the flow moves on to the Wi-Fi leg (with `lan=` and the grant). It sends `pair`, spending the code and making the Mac ask after the operator cancelled; `pairingSocket` can be overwritten by an old attempt. → SURFACE-2026-12-21-QUALITY-PAIRING-CANCEL-DOESNT-STOP-THREAD
+- [ClaudeskPanelModel.kt:42] **The panel says "Paired" during a first pairing**, because it infers "paired" from the link state (`startPairing` sets `Connecting` with no pins), so it shows "Paired with Claudesk" beside "Click Pair on the Mac to finish." → SURFACE-2026-12-21-QUALITY-PANEL-PAIRED-FROM-LINK-STATE
+- [LinkHub.kt:229-240, 666-684, 720-726] **Pairing escapes the Phase-1 recovery.** `onControlError` doesn't reset `pairingActive`/`_pairing`, so a throw can leave the link stuck "connecting" or the panel at AwaitingConfirm with a Cancel that does nothing. → SURFACE-2026-12-21-QUALITY-PAIRING-ESCAPES-CONTROL-RECOVERY
+
+**MINOR** (auto-backlogged)
+- [LinkHub.kt:723, 729, 788] Pairing end states never return to Idle; `finishUnpair` bypasses `setPairing` (no log line). → SURFACE-2026-12-21-QUALITY-PAIRING-END-STATE-STICKS
+- [LinkHub.kt:726, 730, 742] `endPairing`/`cancelPairing` call `connect()` without the `held`/visible checks. → SURFACE-2026-12-21-QUALITY-PAIRING-CONNECT-SKIPS-HOLD
+- [LinkConnection.kt:158-237 vs 248-305] `openPairing` duplicates `open()`'s handshake setup and chain-name logic. → SURFACE-2026-12-21-QUALITY-OPEN-PAIRING-DUPLICATES-HANDSHAKE
+- [ConnectionStrip.kt:50; LinkHub.kt:20] `StripActions.scanQr` silent default; `LinkHub.engine` an unused `internal var`. → SURFACE-2026-12-21-QUALITY-UNUSED-SEAMS
+- [CLAUDE.md:187, 190] WP5 status says Phases 1–2 shipped; `drive-pair.sh all` timing. → SURFACE-2026-12-21-QUALITY-CLAUDE-MD-WP5-STATUS-DRIFT
+
+### Assessment
+A well-built feature that leaves the codebase better than WP4 did. Phase 1 really closes the earlier review's findings, and the `LinkDeps` seam pays off at once in the pairing tests. `PairingFlow`, `LocalNetworkAsk`, `ClaudeskPanelModel` and `ScanSequence` keep decisions pure. The weak spot is cancelling and superseding a pairing: the control-thread state is carefully set, but the pairing thread is never told to stop, and the Phase-1 recovery doesn't cover the pairing fields. Two latent holes sit in the one ceremony where every attempt spends the code. The panel's "paired" status also reads the wrong source. All three are local fixes the existing fakes can test. `LinkHub.kt` is now about 900 lines; splitting out the pairing section before WP6 adds keys would help.
+
+### If you disagree
+Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` archives the WIP.
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
