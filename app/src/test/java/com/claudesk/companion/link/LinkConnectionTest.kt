@@ -19,9 +19,38 @@ class LinkConnectionTest {
 
     @Test
     fun `an alert after our side finished the handshake is Claudesk refusing this phone`() {
-        val (f, why) = LinkConnection.classify(javax.net.ssl.SSLException("alert"), handshook = true) { true }
+        // Conscrypt's shape for a received alert: the BoringSSL error name in the message.
+        val alert =
+            javax.net.ssl.SSLException(
+                "Read error: ssl=0x7b: Failure in SSL library, usually a protocol error\n" +
+                    "error:10000412:SSL routines:OPENSSL_internal:SSLV3_ALERT_BAD_CERTIFICATE (external/boringssl/src/ssl/tls_record.cc:592 0x7b:0x00000001)",
+            )
+        val (f, why) = LinkConnection.classify(alert, handshook = true) { true }
         assertEquals(LegRace.Failure.PinMismatch, f)
         assertEquals("client_rejected:SSLException", why)
+        val tls1 = javax.net.ssl.SSLException("x", javax.net.ssl.SSLProtocolException("error:...:TLSV1_ALERT_CERTIFICATE_REQUIRED"))
+        assertEquals(LegRace.Failure.PinMismatch, LinkConnection.classify(tls1, handshook = true) { true }.first)
+    }
+
+    @Test
+    fun `a reset or timeout after the handshake is the network, retried, never pair again`() {
+        val reset =
+            javax.net.ssl.SSLException(
+                "Read error: ssl=0x7b: I/O error during system call, Connection reset by peer",
+                java.net.SocketException("Connection reset by peer"),
+            )
+        assertEquals(
+            LegRace.Failure.Network to "after_handshake:SSLException<SocketException",
+            LinkConnection.classify(reset, handshook = true) { true },
+        )
+        val timeout = javax.net.ssl.SSLException("Read timed out", java.net.SocketTimeoutException("Read timed out"))
+        assertEquals(LegRace.Failure.Network, LinkConnection.classify(timeout, handshook = true) { true }.first)
+        val bare = javax.net.ssl.SSLException("alert")
+        assertEquals(
+            LegRace.Failure.Network,
+            LinkConnection.classify(bare, handshook = true) { true }.first,
+            "the word alone isn't an alert code",
+        )
     }
 
     @Test

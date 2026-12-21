@@ -12,7 +12,7 @@
 #   6. ping/pong; a silent client dropped after --ping-timeout; an answering one kept;
 #   7. the fixture timeline (open, reorder, rename, close, awaiting_input, Claudesk not in front, Restore leaving
 #      and rejoining, a restart renumbering the ids from ws-1 so a kept id names another workspace);
-#   8. faults: drop-after, no-pong, version, reject, rotate-key;
+#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello; slot null from the 10th tile;
 #   9. unpair: answered, closed, the pin removed and the server key replaced;
 #  10. the logs (stdout + requests.jsonl) carry no address, fingerprint or delivered text (lib-link-hygiene);
 #  11. pairing (Claudesk §D): the QR (PNG decodes to payload.uri, mode 600; v, ts, lan only with --lan, fp, a
@@ -338,6 +338,22 @@ if grep -E 'Traceback|/Users/|/home/' "$d/f3.server.log" >/dev/null; then false;
 check "a client hanging up after the handshake leaves no traceback or path in the log" $? "$d/f3.server.log"
 echo "expect hello" | client f3 f3-new.out "${phone[@]}"; rc=$?
 [[ $rc == 0 ]]; check "the stand-in still serves after that (new-pin client connects, exit $rc)" $? "$d/f3-new.out"
+# reset-before-hello (M5 WP5 Phase 1): a TCP RST right after the TLS handshake, before hello (a Claudesk dying mid-hello).
+mkdir -p "$d/f4/pins"; cp "$d/phone.pem" "$d/f4/pins/"
+start f4 --fixture "$here/fixtures/static.json" --fault reset-before-hello
+echo "expect hello 3" | client f4 f4.out "${phone[@]}"; rc=$?
+[[ $rc == 3 ]] && ! grep -F 'got hello' "$d/f4.out" >/dev/null && grep -F 'conn reset reason=fault_reset_before_hello' "$d/f4.server.log" >/dev/null
+check "--fault reset-before-hello → reset after the handshake, no hello (exit $rc)" $? "$d/f4.out"
+echo "expect hello 3" | client f4 f4b.out "${phone[@]}"; rc=$?
+nreset="$(grep -c 'conn reset reason=fault_reset_before_hello' "$d/f4.server.log" || true)"
+[[ $rc == 3 && "$nreset" == 2 ]]; check "… and it serves (and resets) the next connection too ($nreset)" $? "$d/f4.server.log"
+
+# slot null from the 10th tile on (M5 WP5 Phase 1; Claudesk M21 WP3 as built): fixture many.json, 11 workspaces.
+mkdir -p "$d/many/pins"; cp "$d/phone.pem" "$d/many/pins/"
+start many --fixture "$here/fixtures/many.json"
+printf 'expect hello\nexpect workspaces\n' | client many many.out "${phone[@]}"; rc=$?
+slots="$(sed -n 's/^got workspaces //p' "$d/many.out" | python3 -I -c 'import json,sys; print(",".join(str(i["slot"]) for i in json.load(sys.stdin)["items"]))')"
+[[ $rc == 0 && "$slots" == "1,2,3,4,5,6,7,8,9,None,None" ]]; check "workspaces slots 1–9 then null (got $slots)" $? "$d/many.out"
 
 # ---------- 9. unpair ----------
 old_pin="$(cat "$d/a/server.sha256")"
@@ -571,14 +587,14 @@ check "the app's golden request lines ($ngold) are each answered ok:true by the 
 # ---------- 10. log hygiene ----------
 printf 'expect hello\nreq deliver_text {"workspace_id":"ws-1","text":"10.1.2.3 fe80::1 host.local %s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" | client hb leak.out "${phone[@]}"
-link_hygiene "$d"/{a,hb,day,f1,f2,f3,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb,gold}.server.log "$d/a/requests.jsonl" \
+link_hygiene "$d"/{a,hb,day,f1,f2,f3,f4,many,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb,gold}.server.log "$d/a/requests.jsonl" \
   "$d/hb/requests.jsonl" "$d/p1/requests.jsonl" "$d/two/requests.jsonl" "$d/crash/requests.jsonl"
 check "no address, .local name, fingerprint or delivered text in the stand-in's logs (incl. --lan and a leaky text)" $?
 
 # kill + wait with stderr off: bash would otherwise print a "Terminated: 15" job notice for each helper it reaps
 for p in "${pids[@]}"; do { kill "$p" && wait "$p"; } 2>/dev/null; done
 sleep 0.3
-left=0; for n in a hb day f1 f2 f3 p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb gold; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+left=0; for n in a hb day f1 f2 f3 f4 many p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb gold; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
 [[ $left == 0 ]]; check "nothing left listening" $?
 
 echo "test-fake-claudesk: $pass passed, $failn failed"

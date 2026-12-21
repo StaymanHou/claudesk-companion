@@ -8,6 +8,25 @@ import java.net.SocketTimeoutException
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLSocket
 
+/** What the hub needs of a live connection (a [LinkConnection], or a fake in `LinkHubTest`). */
+interface LinkChannel {
+    val leg: Leg
+
+    /** The first message, already read and checked. */
+    val hello: Inbound.Hello
+
+    /** Connect + handshake + hello, in ms. */
+    val openMs: Long
+
+    /** Writes one line (no newline in it); false when the connection is gone. */
+    fun send(line: String): Boolean
+
+    /** Reads until the connection ends, handing each line to [onLine]; returns why it ended. Blocks. */
+    fun readLoop(onLine: (String) -> Unit): String
+
+    fun close()
+}
+
 /**
  * One TLS connection to Claudesk on one leg. [open] does the TCP connect, the TLS 1.3 handshake against the pinned
  * certificate, and reads the first line, which must be `hello`: in TLS 1.3 only that first read proves Claudesk
@@ -15,14 +34,12 @@ import javax.net.ssl.SSLSocket
  * [send] writes one line at a time. Logs nothing itself: the hub logs the leg, the outcome class and counts.
  */
 class LinkConnection private constructor(
-    val leg: Leg,
+    override val leg: Leg,
     private val socket: SSLSocket,
     private val reader: LineReader,
-    /** The first message, already read and checked. */
-    val hello: Inbound.Hello,
-    /** Connect + handshake + hello, in ms. */
-    val openMs: Long,
-) {
+    override val hello: Inbound.Hello,
+    override val openMs: Long,
+) : LinkChannel {
     private val out: OutputStream = socket.outputStream
     private val writeLock = Any()
 
@@ -32,7 +49,7 @@ class LinkConnection private constructor(
 
     sealed interface Opened {
         data class Ok(
-            val connection: LinkConnection,
+            val connection: LinkChannel,
         ) : Opened
 
         data class Failed(
@@ -42,8 +59,7 @@ class LinkConnection private constructor(
         ) : Opened
     }
 
-    /** Writes one line (no newline in [line]); false when the connection is gone. */
-    fun send(line: String): Boolean {
+    override fun send(line: String): Boolean {
         val bytes = (line + "\n").toByteArray(Charsets.UTF_8)
         synchronized(writeLock) {
             if (closed) return false
@@ -61,7 +77,7 @@ class LinkConnection private constructor(
      * Reads until the connection ends, handing each line to [onLine]; returns why it ended (`eof`, `closed`,
      * `line_too_long`, or an exception's class name). Runs on the caller's thread.
      */
-    fun readLoop(onLine: (String) -> Unit): String =
+    override fun readLoop(onLine: (String) -> Unit): String =
         try {
             socket.soTimeout = 0
             var line = reader.readLine()
@@ -78,7 +94,7 @@ class LinkConnection private constructor(
             close()
         }
 
-    fun close() {
+    override fun close() {
         if (closed) return
         closed = true
         runCatching { socket.close() }
@@ -87,10 +103,13 @@ class LinkConnection private constructor(
     companion object {
         /**
          * A TLS failure → its kind (pure; `LinkConnectionTest`). The pin check's own exception anywhere in the chain is
-         * a wrong server key; an alert after our side finished the handshake is Claudesk refusing this phone's
-         * certificate; a handshake failure when the link key can't sign (asked of [keyUsable] only then, so the happy
-         * path costs nothing) is a locked key; anything else is the network. `why` is the exception chain's class
-         * names (never a message: those can carry an address), so a dogfood log can tell new failure shapes apart.
+         * a wrong server key. After our side finished the handshake ([handshook], the first read), only a TLS
+         * **alert** is Claudesk refusing this phone's certificate; anything else there (a reset while Claudesk
+         * restarts, a cellular hiccup) is the network and is retried (WP5 Phase 1, review MAJOR
+         * SURFACE-2026-12-19-QUALITY-LINK-FIRST-READ-SSL-AS-PIN-MISMATCH). A handshake failure when the link key can't
+         * sign (asked of [keyUsable] only then, so the happy path costs nothing) is a locked key; anything else is the
+         * network. `why` is the exception chain's class names (never a message: those can carry an address), so a
+         * dogfood log can tell new failure shapes apart.
          */
         fun classify(
             e: Throwable,
@@ -101,11 +120,21 @@ class LinkConnection private constructor(
             val names = chain.joinToString("<") { it.javaClass.simpleName }
             return when {
                 chain.any { it is PinnedTls.PinMismatch } -> LegRace.Failure.PinMismatch to "server_not_pinned"
-                handshook -> LegRace.Failure.PinMismatch to "client_rejected:$names"
+                handshook && isAlert(chain) -> LegRace.Failure.PinMismatch to "client_rejected:$names"
+                handshook -> LegRace.Failure.Network to "after_handshake:$names"
                 !keyUsable() -> LegRace.Failure.KeyLocked to "key_locked:$names"
                 else -> LegRace.Failure.Network to names
             }
         }
+
+        /**
+         * Whether the peer sent a TLS alert. Conscrypt (BoringSSL) names a received alert in the exception's message
+         * by its error code, `SSLV3_ALERT_<NAME>` or `TLSV1_ALERT_<NAME>`, e.g. `SSLV3_ALERT_BAD_CERTIFICATE` when
+         * Claudesk doesn't pin this phone. A reset or a timeout names no alert. The message is read here, never logged.
+         */
+        internal fun isAlert(chain: List<Throwable>): Boolean = chain.any { ALERT.containsMatchIn(it.message ?: "") }
+
+        private val ALERT = Regex("(SSLV3|TLSV1)_ALERT_[A-Z_]+")
 
         /** WP1: an already-up Tailscale goes direct after one 5 s timeout; the plan takes 5 s a leg (D-e). */
         const val OPEN_TIMEOUT_MS = 5_000
@@ -141,9 +170,11 @@ class LinkConnection private constructor(
                     try {
                         reader.readLine()
                     } catch (e: SSLException) {
-                        // The handshake finished on our side, but Claudesk's verdict on our certificate comes now.
+                        // The handshake finished on our side, but Claudesk's verdict on our certificate comes now: an
+                        // alert is a refusal; anything else is the network.
                         runCatching { s.close() }
-                        return Opened.Failed(LegRace.Failure.PinMismatch, "client_rejected:" + e.javaClass.simpleName)
+                        val (failure, why) = classify(e, handshook = true, keyUsable)
+                        return Opened.Failed(failure, why)
                     }
                 if (first == null) {
                     runCatching { s.close() }

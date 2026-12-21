@@ -27,7 +27,8 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   workspace or none).
 - Faults: `drop-after=N` (close after N received lines), `no-pong` (never answer a ping and send none),
   `version=N` (hello.protocol N), `reject=<type>:<code>` (that request answered ok:false with that code),
-  `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `crash=<type>`
+  `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `reset-before-hello`
+  (M5 WP5: a TCP RST right after the TLS handshake, before `hello`, as a Claudesk dying mid-hello), `crash=<type>`
   (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
 - Pairing (`--pair`, Claudesk §D): one 128-bit code (Crockford base32), live for --code-ttl seconds. The QR
@@ -67,6 +68,7 @@ import select
 import signal
 import socket
 import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -326,7 +328,8 @@ class World:
 
     def workspaces_msg(self):
         with self.lock:
-            items = [{"slot": i + 1, **{k: w[k] for k in
+            # slot is 1-9 as Cmd-Shift-digit addresses the tile, null from the 10th tile on (Claudesk M21 WP3 as built).
+            items = [{"slot": i + 1 if i < 9 else None, **{k: w[k] for k in
                                          ("workspace_id", "name", "display_state", "remote", "agent", "commands")}}
                      for i, w in enumerate(self.ws)]
         return {"type": "workspaces", "items": items}
@@ -428,6 +431,7 @@ class Server:
         self.pair_expires = 0.0
         self.accept_any = None
         self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False,
+                       "reset_before_hello": False,
                        "crash": set()}
         for f in a.fault:
             if f.startswith("drop-after="):
@@ -443,10 +447,13 @@ class Server:
                 self.faults["reject"][t] = code
             elif f == "rotate-key":
                 self.faults["rotate_key"] = True
+            elif f == "reset-before-hello":
+                self.faults["reset_before_hello"] = True
             elif f.startswith("crash="):
                 self.faults["crash"].add(f.split("=", 1)[1])
             else:
-                die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, crash=<type>)")
+                die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, reset-before-hello, "
+                    "crash=<type>)")
 
     # --- logging ---
     def log_request(self, **rec):
@@ -868,11 +875,27 @@ class Conn:
             pass
         say(f"conn closed reason={reason} lines={self.lines} listener={self.listener}")
 
+    def reset(self, reason):
+        """Close with a TCP RST (SO_LINGER 0, no TLS close_notify): a Claudesk that died mid-hello, as a phone sees it."""
+        self.closed.set()
+        try:
+            self.tls.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        except OSError:
+            pass
+        try:
+            self.tls.close()  # SSLSocket.close() sends no close_notify; with linger 0 the kernel sends a RST
+        except OSError:
+            pass
+        say(f"conn reset reason={reason} lines={self.lines} listener={self.listener}")
+
     def start_session(self):
         """Join the broadcast set and send hello → workspaces → focus as one unit (hello first is a protocol rule).
         wlock is held from before the join until focus is written, so a timeline broadcast that already sees this
         connection waits behind the session lines; the snapshot is built after the join, so a change applied before
         a broadcast that missed this connection is already in it. Nothing is lost, nothing precedes hello."""
+        if self.s.faults["reset_before_hello"]:
+            self.reset("fault_reset_before_hello")
+            return
         hello = {"type": "hello", "protocol": self.s.faults["version"], "claudesk_version": CLAUDESK_VERSION,
                  "identity": self.s.a.identity}
         if self.s.a.lan:

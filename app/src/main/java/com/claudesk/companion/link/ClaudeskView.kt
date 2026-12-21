@@ -17,18 +17,8 @@ data class ClaudeskView(
                 if (workspaces.none { it.workspaceId == m.workspaceId }) {
                     this
                 } else {
-                    copy(
-                        workspaces =
-                            workspaces.map {
-                                if (it.workspaceId ==
-                                    m.workspaceId
-                                ) {
-                                    it.copy(displayState = m.displayState)
-                                } else {
-                                    it
-                                }
-                            },
-                    )
+                    val id = m.workspaceId
+                    copy(workspaces = workspaces.map { if (it.workspaceId == id) it.copy(displayState = m.displayState) else it })
                 }
             is Inbound.Focus -> copy(focus = m)
             else -> this

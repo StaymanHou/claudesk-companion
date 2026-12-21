@@ -48,3 +48,5 @@ probes/m5wp3/run-*/
 # M5 WP4: the link driver's runs (stand-in logs, logcat captures, the phone's exported certificate) and its install stamp
 probes/m5wp4/run-*/
 probes/m5wp4/.installed-debug-apk.sha256
+probes/m5wp5/run-*/
+probes/m5wp5/.installed-debug-apk.sha256

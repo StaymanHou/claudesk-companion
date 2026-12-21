@@ -27,6 +27,10 @@
 #                 down (stand-in stopped: "connecting…", a retry is always due), off (linkOff), refused (rotated key),
 #                 not paired (linkForget: clears the pins and the key)
 #                 → strip.tsv + one screenshot per state and mode
+#   WP5 Phase 1 modes:
+#     many        the many.json fixture (11 workspaces: slot null from the 10th) → workspaces n=11, nothing malformed
+#     reset       --fault reset-before-hello (a TCP RST after the handshake, before hello) → a network failure and a
+#                 retry, never "pair again"
 #     all         every mode above in order (~6 min)
 #   The Wi-Fi modes need the phone and the Mac on one Wi-Fi network; they grant ACCESS_LOCAL_NETWORK to the debug app
 #   for the run and revoke it at exit if it wasn't granted before.
@@ -66,8 +70,8 @@ UP_WAIT="${UP_WAIT:-25}"
 FIXTURE="${FIXTURE:-$root/probes/m5wp3/fixtures/static.json}"
 
 mode="${1:-}"; out="${2:-}"
-case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | local-network | strip | all) ;; *) mode="" ;; esac
-[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|local-network|strip|all <out>" >&2; exit 2; }
+case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pong | version | pair-again | request | idle | restart | local-network | strip | many | reset | all) ;; *) mode="" ;; esac
+[[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|idle|restart|local-network|strip|many|reset|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
 mkdir -p "$out"
@@ -269,8 +273,16 @@ mode_both() {
   closes="$(grep -cE 'conn closed reason=.* listener=[12]' "$out/both.log" || true)"
   [[ "$ups" == 1 ]]; check "both: exactly one leg comes up ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
   grep -F 'link: legs tried=2' "$out/both.logcat" >/dev/null; check "both: both legs were tried" $?
-  [[ "$opens" == 2 && "$closes" -ge 1 ]] || grep -F 'link: leg failed' "$out/both.logcat" >/dev/null
-  check "both: the losing leg was closed at once (stand-in: $opens authenticated, $closes closed; or it failed first)" $?
+  # The loser is the other leg (review MINOR, WP5 Phase 1): either it came up too and the phone closed it at once
+  # ("leg lost", and the stand-in saw that leg's listener close: --bind order makes tailnet listener 1, Wi-Fi 2), or it
+  # failed before the winner's hello ("leg failed" for that leg). Any other leg's failure doesn't count.
+  local win lose lnum
+  win="$(grep -m1 -oE 'state=up leg=[a-z]+' "$out/both.logcat" | sed 's/.*leg=//')"
+  if [[ "$win" == tailnet ]]; then lose=wifi; lnum=2; else lose=tailnet; lnum=1; fi
+  { grep -F "link: leg lost leg=$lose" "$out/both.logcat" >/dev/null &&
+    grep -E "conn closed reason=.* listener=$lnum$" "$out/both.log" >/dev/null; } ||
+    grep -F "link: leg failed leg=$lose" "$out/both.logcat" >/dev/null
+  check "both: the losing leg ($lose) was closed at once or had failed first (stand-in: $opens authenticated, $closes closed)" $?
   stop_standin; next_port
 }
 
@@ -286,8 +298,12 @@ mode_lan_learn() {
   since "$m" >"$out/lanlearn.logcat"
   grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
   # Count from the seed on: until the seed lands, the app may still retry with the previous mode's pins (lan included).
+  # A retry that had already read the old pins can still log after the `seeded` line, so the attempt judged is the one
+  # that brought the link up: the last `legs tried` before the first `state=up` after the seed.
   sed -n '/link: seeded /,$p' "$out/lanlearn.logcat" | grep -F 'link: legs tried=' >"$out/lanlearn.tried"
-  [[ "$(sed -n 1p "$out/lanlearn.tried")" == *"legs tried=1"* && "$(tail -1 "$out/lanlearn.tried")" == *"legs tried=2"* ]]
+  local first
+  first="$(sed -n '/link: seeded /,$p' "$out/lanlearn.logcat" | awk '/link: legs tried=/ { t = $0 } /link: state=up leg=/ { print t; exit }')"
+  [[ "$first" == *"legs tried=1"* && "$(tail -1 "$out/lanlearn.tried")" == *"legs tried=2"* ]]
   check "lan-learn: tried 1 leg before, 2 legs after the reconnect" $?
   stop_standin; next_port
 }
@@ -311,8 +327,10 @@ mode_silent() {
   seed "$(uri "$addr:$port")"
   wait_link "$m" 'link: drop leg=tailnet' 40 >/dev/null
   since "$m" >"$out/silent.logcat"
-  last="$(grep -E 'link: focus ' "$out/silent.logcat" | tail -1)"
+  # The last line received before the drop: the retry that follows reconnects and logs a new `focus`, which may already
+  # be in the capture.
   drop="$(grep -E 'link: silent for 25s' "$out/silent.logcat" | sed -n 1p)"
+  last="$(awk '/link: silent for 25s/ { exit } /link: focus / { l = $0 } END { print l }' "$out/silent.logcat")"
   d="$(awk -v a="$(secs "$last")" -v b="$(secs "$drop")" 'BEGIN { printf "%.1f", b - a }')"
   [[ -n "$drop" ]] && awk -v d="$d" 'BEGIN { exit !(d >= 22 && d <= 28) }'
   check "silent: dropped as silent ${d}s after the last line (25 ± 3)" $?
@@ -575,8 +593,39 @@ mode_restart() {
   stop_standin; next_port
 }
 
+mode_many() {
+  SFIX="$root/probes/m5wp3/fixtures/many.json" standin many --bind "$addr"
+  local m; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: workspaces n=' "$UP_WAIT" >/dev/null
+  sleep 1
+  since "$m" >"$out/many.logcat"
+  grep -F 'link: workspaces n=11' "$out/many.logcat" >/dev/null
+  check "many: all 11 workspaces kept (slot null from the 10th) ($(grep -m1 -oE 'workspaces n=[0-9]+' "$out/many.logcat"))" $?
+  if grep -F 'link: malformed line ignored' "$out/many.logcat" >/dev/null; then false; else true; fi
+  check "many: no line dropped as malformed" $?
+  stop_standin; next_port
+}
+
+mode_reset() {
+  standin reset --bind "$addr" --fault reset-before-hello
+  local m why; m="$(mark)"
+  seed "$(uri "$addr:$port")"
+  wait_link "$m" 'link: retry backoff_ms=' "$UP_WAIT" >/dev/null
+  sleep 12
+  since "$m" >"$out/reset.logcat"
+  why="$(grep -m1 -oE 'link: leg failed leg=tailnet failure=[A-Za-z]+ why=[^ ]+' "$out/reset.logcat")" || why=""
+  [[ "$why" == *failure=Network* ]]; check "reset: a RST before hello is a network failure (${why#link: })" $?
+  grep -F 'link: retry backoff_ms=1000' "$out/reset.logcat" >/dev/null; check "reset: … and is retried (backoff 1000 ms)" $?
+  if grep -F 'reason=pair_again' "$out/reset.logcat" >/dev/null; then false; else true; fi
+  check "reset: never refused as pair_again" $?
+  grep -F 'conn reset reason=fault_reset_before_hello' "$out/reset.log" >/dev/null; check "reset: the stand-in reset the connection" $?
+  stop_standin; next_port
+}
+
 case "$mode" in
-  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart local_network strip; do "mode_$f"; done ;;
+  # strip runs last: its final state (not paired) deletes the link key, and the stand-ins pin the key exported at the start.
+  all) for f in tailnet wifi both lan_learn drop silent pong version pair_again request idle restart local_network many reset strip; do "mode_$f"; done ;;
   *) "mode_${mode//-/_}" ;;
 esac
 since "$m0" >"$out/logcat-all.txt"

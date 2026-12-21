@@ -130,13 +130,11 @@ class KeyHoldTest {
     }
 
     @Test
-    fun `a workspaces snapshot releases everything, as does a new connection`() {
+    fun `a workspaces snapshot releases everything (a new connection starts with a new KeyHold)`() {
         h.onOutcome(timedOut(Request.Keys("ws-1", listOf("up"))))
         h.onOutcome(timedOut(Request.Keys("ws-2", listOf("up"))))
         h.onSnapshot()
         assertEquals(0, h.heldCount)
-        h.onOutcome(timedOut(Request.Keys("ws-1", listOf("up"))))
-        h.reset()
         assertFalse(h.isHeld("ws-1"))
     }
 }

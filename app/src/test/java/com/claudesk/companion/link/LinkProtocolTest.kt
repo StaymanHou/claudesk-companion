@@ -32,6 +32,21 @@ class LinkProtocolTest {
     }
 
     @Test
+    fun `a slot of null from the 10th tile on keeps the item and the whole snapshot`() {
+        // Claudesk M21 WP3 as built: slot is 1–9, then null (inbox 2026-12-19-claudesk-m21-dev-build-reachable.md).
+        val items =
+            (1..11).joinToString(",") { i ->
+                val slot = if (i <= 9) "$i" else "null"
+                """{"slot":$slot,"workspace_id":"ws-$i","name":"w$i","display_state":"idle","remote":false,"agent":"claude","commands":["clear"]}"""
+            }
+        val w = LinkProtocol.decode("""{"type":"workspaces","items":[$items]}""")
+        assertTrue(w is Inbound.Workspaces, "not Malformed: $w")
+        assertEquals(11, w.items.size)
+        assertEquals((1..9).toList() + listOf(null, null), w.items.map { it.slot })
+        assertEquals("ws-11", w.items.last().workspaceId)
+    }
+
+    @Test
     fun `workspaces items in filmstrip order with every field`() {
         val w = inbound.filterIsInstance<Inbound.Workspaces>().single()
         assertEquals(listOf(1, 2, 3), w.items.map { it.slot })

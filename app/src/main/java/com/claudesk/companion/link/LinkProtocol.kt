@@ -91,7 +91,8 @@ object LinkProtocol {
     private fun workspaceItem(e: JsonElement): WorkspaceItem {
         val o = e as? JsonObject ?: throw MalformedItem()
         return WorkspaceItem(
-            slot = o.int("slot") ?: throw MalformedItem(),
+            // 1–9 as ⌘⇧digit addresses the tile, null from the 10th tile on (Claudesk M21 WP3): the item is kept.
+            slot = o.int("slot"),
             workspaceId = o.str("workspace_id") ?: throw MalformedItem(),
             name = o.str("name") ?: "",
             displayState = DisplayState.of(o.str("display_state")),
@@ -109,14 +110,10 @@ object LinkProtocol {
     }
 
     /** `hello` → null when this phone speaks its protocol, else the refusal. */
-    fun checkHello(hello: Inbound.Hello): LinkState.Refused? =
-        if (hello.protocol ==
-            VERSION
-        ) {
-            null
-        } else {
-            LinkState.Refused(RefuseReason.Protocol)
-        }
+    fun checkHello(hello: Inbound.Hello): LinkState.Refused? {
+        val speaksOurs = hello.protocol == VERSION
+        return if (speaksOurs) null else LinkState.Refused(RefuseReason.Protocol)
+    }
 
     /**
      * Checks a request against Claudesk's limits before it is sent (a refusal here sends nothing). Returns null when it
@@ -229,7 +226,8 @@ sealed interface Inbound {
 }
 
 data class WorkspaceItem(
-    val slot: Int,
+    /** The filmstrip slot, 1–9; null from the 10th tile on (no ⌘⇧digit reaches it). */
+    val slot: Int?,
     val workspaceId: String,
     val name: String,
     val displayState: DisplayState,

@@ -13,6 +13,7 @@
 #      never sends `adb shell input`;
 #   9. (static, the driver's source) the one place that starts the HID service, `idle`'s fgs pass
 #      (`hidDisconnect false`), also sets the debug fake Mac and the HID dry run, and the pass clears both again.
+#  11. (static) `all` runs `strip` last (it deletes the link key the stand-ins pin) and includes `many` and `reset`.
 #  10. (static) the driver never sends input (`adb shell input …`, any kind): its screen modes (`strip`,
 #      `local-network`) read uiautomator dumps and pick the mode with the debug `uiMode` extra, never a tap.
 # Exit 0 = all cases pass.
@@ -115,6 +116,11 @@ grep -E "hidDisconnect true --es fakePairedMac '' --ez hidDryRun false" "$drv" >
 ok "static: the fgs pass clears the fake Mac and the dry run (with the HID service stopped)" $?
 if grep -E 'hidConnect true' "$drv" >/dev/null; then false; else true; fi
 ok "static: the driver never asks for hidConnect (a connect to the remembered, real Mac)" $?
+# 11. (M5 WP5 Phase 1 F9b) `all` runs `strip` last: its final state (not paired) deletes the phone's link key, and every
+#     stand-in pins the certificate exported at the start, so a mode after it is refused (pair_again) on every run.
+allmodes="$(grep -E '^[[:space:]]*all\) for f in ' "$drv" | sed -E 's/.*for f in ([^;]*);.*/\1/')"
+[[ -n "$allmodes" && "${allmodes##* }" == strip ]]; ok "static: all runs strip last (got: ${allmodes##* })" $?
+for m in many reset; do grep -E " $m( |$)" <<<"$allmodes" >/dev/null; ok "static: all includes $m" $?; done
 # 10. no input of any kind (P5.3: the strip is read, never tapped)
 if grep -v '^[[:space:]]*#' "$drv" | grep -E '(^|[^a-zA-Z_])input[[:space:]]+(tap|swipe|text|keyevent|motionevent|press|roll|draganddrop|keycombination)' >/dev/null; then false; else true; fi
 ok "static: the driver sends no adb input (taps, keys, text, touch streams)" $?

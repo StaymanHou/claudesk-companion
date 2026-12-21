@@ -106,9 +106,4 @@ class KeyHold {
     fun onSnapshot() {
         held.clear()
     }
-
-    /** A new connection starts with nothing held (ids don't outlive a connection anyway). */
-    fun reset() {
-        held.clear()
-    }
 }

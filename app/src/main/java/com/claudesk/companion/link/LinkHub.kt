@@ -1,101 +1,66 @@
 package com.claudesk.companion.link
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.os.Build
 import android.util.Log
 import com.claudesk.companion.AppInfo
-import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.UiPresence
-import com.claudesk.companion.settings.CompanionSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * The one Claudesk link (arch → Phone side; like `HidHub`, a process-wide handle). It runs while the UI is in front,
- * plus the same idle stop as HID after the UI leaves, inside the app's process (no new foreground-service type).
- *
- * - **Legs (plan D-a, D-e):** the tailnet address always, plus the last Wi-Fi address Claudesk reported when
- *   `ACCESS_LOCAL_NETWORK` is granted (else that leg is skipped and [wifiPermissionNeeded] says so). Both start
- *   together; the first leg whose `hello` arrives wins ([LegRace]) and the others are closed.
- * - **Retry (plan D-d):** while the UI is in front, a network failure retries with [Backoff] (1, 2, 4, 8, 16, 30 s;
- *   reset by a UI return, a network change, new pins, or a connection that stayed up 30 s). A refusal (protocol,
- *   pair again, key locked) waits for one of those triggers instead.
- * - **Health:** the phone answers Claudesk's `ping` and sends its own every 10 s; a connection with no line for 25 s
- *   is dropped. A network change while up sends an immediate ping with a 5 s deadline.
- * - **Requests:** [request] sends one request and calls back with its outcome; the limits and the `keys` hold after
- *   a `timeout` are checked first, and nothing is sent when they refuse.
- *
- * Threads: one scheduled control thread owns every field below; each leg attempt and each connection's reader run on
- * their own thread and post back to it. **Logs carry the leg, outcome classes and counts only** (M5 rule): never an
- * address, a fingerprint, a workspace name or delivered text.
+ * The one Claudesk link (arch → Phone side; like `HidHub`, a process-wide handle): a thin front for one [LinkEngine]
+ * built on the Android [AndroidLinkDeps]. The UI and the debug extras call this; `LinkHubTest` drives a [LinkEngine]
+ * of its own with fakes.
  */
-@SuppressLint("StaticFieldLeak") // `app` only ever holds the application context, which lives as long as the process
 object LinkHub {
-    private val _state = MutableStateFlow<LinkState>(LinkState.Off)
-    val state: StateFlow<LinkState> = _state.asStateFlow()
+    internal var engine: LinkEngine = LinkEngine(AndroidLinkDeps)
 
-    private val _view = MutableStateFlow(ClaudeskView())
+    val state: StateFlow<LinkState> get() = engine.state
 
     /** The live connection's workspaces and focus (WP6's tiles); empty while the link is down. */
-    val view: StateFlow<ClaudeskView> = _view.asStateFlow()
+    val view: StateFlow<ClaudeskView> get() = engine.view
 
-    private val _identity = MutableStateFlow<String?>(null)
-
-    /** The connected Claudesk's `hello.identity` (`dev` is shown on the strip, Phase 5). */
-    val identity: StateFlow<String?> = _identity.asStateFlow()
-
-    private val _wifiPermissionNeeded = MutableStateFlow(false)
+    /** The connected Claudesk's `hello.identity` (`dev` is shown on the strip). */
+    val identity: StateFlow<String?> get() = engine.identity
 
     /** A Wi-Fi address is known but `ACCESS_LOCAL_NETWORK` isn't granted, so that leg is skipped (plan D-c). */
-    val wifiPermissionNeeded: StateFlow<Boolean> = _wifiPermissionNeeded.asStateFlow()
+    val wifiPermissionNeeded: StateFlow<Boolean> get() = engine.wifiPermissionNeeded
 
-    /** Where the hub's log lines go (tag `Companion`); tests swap it. */
-    internal var log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) }
+    /** The connected Claudesk's `claudesk_version` (the debug request guard sends only to the stand-in). */
+    val claudeskVersion: String? get() = engine.claudeskVersion
 
-    private val control =
-        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "link-control").apply { isDaemon = true } }
-
-    // ---- control-thread state ----
-
-    /** Always the APPLICATION context (every setter takes `applicationContext`): it lives as long as the process. */
-    private var app: Context? = null
-    private val presence = UiPresence()
-    private var held = false
-    private var live: Live? = null
-    private var race: LegRace? = null
-    private var raceGen = 0
-    private val backoff = Backoff()
-    private var retry: ScheduledFuture<*>? = null
-    private var idleStop: ScheduledFuture<*>? = null
-    private var heartbeat: ScheduledFuture<*>? = null
-    private var expiry: ScheduledFuture<*>? = null
-    private var networkWatched = false
-
-    /** One live connection and what belongs to it. */
-    private class Live(
-        val c: LinkConnection,
-        val upAt: Long,
-    ) {
-        @Volatile var lastRx: Long = System.currentTimeMillis()
-
-        @Volatile var lines = 0
-
-        /** Why this side closed it (e.g. `silent`), so the drop line names the cause rather than the reader's error. */
-        @Volatile var closeWhy: String? = null
-        val requests = Requests(now = System::currentTimeMillis)
-        val keyHold = KeyHold()
-        val callbacks = HashMap<String, (RequestResult) -> Unit>()
+    /** The UI came to the front (MainActivity onStart). */
+    fun uiStarted(context: Context) {
+        AndroidLinkDeps.attach(context)
+        engine.uiStarted()
     }
+
+    /** The UI left (MainActivity onStop). */
+    fun uiStopped() = engine.uiStopped()
+
+    /** New pins (the debug seed; WP5's pairing) or a debug reconnect: drop everything, connect with what's stored. */
+    fun restart(context: Context) {
+        AndroidLinkDeps.attach(context)
+        engine.restart()
+    }
+
+    /** Stop the link (the debug `linkOff`); see [LinkEngine.stop]. */
+    fun stop(
+        reason: String,
+        hold: Boolean = false,
+    ) = engine.stop(reason, hold)
+
+    fun request(
+        request: Request,
+        onResult: (RequestResult) -> Unit = {},
+    ) = engine.request(request, onResult)
+
+    /** Debug only: one raw line on the live connection (a malformed request the encoder can't make). */
+    fun sendRawForDebug(line: String) = engine.sendRawForDebug(line)
 
     /** A request's end (the WP6+ keys read it; the debug extra logs it). */
     sealed interface RequestResult {
@@ -117,50 +82,172 @@ object LinkHub {
         data object LinkOff : RequestResult
     }
 
+    /** The permission's name (the `Manifest.permission` field is API 37+; minSdk is 31). */
+    const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+}
+
+/**
+ * The link's state machine. It runs while the UI is in front, plus the same idle stop as HID after the UI leaves,
+ * inside the app's process (no new foreground-service type).
+ *
+ * - **Legs (plan D-a, D-e):** the tailnet address always, plus the last Wi-Fi address Claudesk reported when
+ *   `ACCESS_LOCAL_NETWORK` is granted (else that leg is skipped and [wifiPermissionNeeded] says so). Both start
+ *   together; the first leg whose `hello` arrives wins ([LegRace]) and the others are closed.
+ * - **Retry (plan D-d):** while the UI is in front, a network failure retries with [Backoff] (1, 2, 4, 8, 16, 30 s;
+ *   reset by a UI return, a network change, new pins, or a connection that stayed up 30 s). A refusal (protocol,
+ *   pair again, key locked) waits for one of those triggers instead.
+ * - **Health:** the phone answers Claudesk's `ping` and sends its own every 10 s; a connection with no line for 25 s
+ *   is dropped. A network change while up sends an immediate ping with a 5 s deadline.
+ * - **Requests:** [request] sends one request and calls back with its outcome; the limits and the `keys` hold after
+ *   a `timeout` are checked first, and nothing is sent when they refuse. A failed send closes the connection, so
+ *   every request in flight settles as dropped.
+ * - **Errors (WP5 Phase 1):** every control task runs guarded. An exception logs `link: control error err=<Class>`,
+ *   drops the race and the connection, and schedules a retry, so the state machine never stalls silently. A leg or
+ *   reader thread that throws reports a network failure; a request callback that throws is logged and skipped.
+ *
+ * Threads: one scheduled control thread owns every field below; each leg attempt and each connection's reader run on
+ * their own thread and post back to it. **Logs carry the leg, outcome classes and counts only** (M5 rule): never an
+ * address, a fingerprint, a workspace name or delivered text.
+ */
+internal class LinkEngine(
+    private val deps: LinkDeps,
+    /** Where log lines go (tag `Companion`); `LinkHubTest` collects them. */
+    private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
+    private val backoff: Backoff = Backoff(),
+    private val tickMs: Long = TICK_MS,
+    private val pingEveryMs: Long = PING_EVERY_MS,
+    private val silentMs: Long = SILENT_MS,
+) {
+    private val _state = MutableStateFlow<LinkState>(LinkState.Off)
+    val state: StateFlow<LinkState> = _state.asStateFlow()
+
+    private val _view = MutableStateFlow(ClaudeskView())
+    val view: StateFlow<ClaudeskView> = _view.asStateFlow()
+
+    private val _identity = MutableStateFlow<String?>(null)
+    val identity: StateFlow<String?> = _identity.asStateFlow()
+
+    private val _wifiPermissionNeeded = MutableStateFlow(false)
+    val wifiPermissionNeeded: StateFlow<Boolean> = _wifiPermissionNeeded.asStateFlow()
+
+    /** The connected Claudesk's `claudesk_version`, set beside [identity]. */
+    @Volatile
+    var claudeskVersion: String? = null
+        private set
+
+    private val control =
+        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "link-control").apply { isDaemon = true } }
+
+    // ---- control-thread state ----
+
+    private val presence = UiPresence()
+    private var held = false
+    private var live: Live? = null
+    private var race: LegRace? = null
+    private var raceGen = 0
+    private var retry: ScheduledFuture<*>? = null
+    private var idleStop: ScheduledFuture<*>? = null
+    private var heartbeat: ScheduledFuture<*>? = null
+    private var expiry: ScheduledFuture<*>? = null
+    private var networkWatched = false
+    private var firstNetworkCall = true
+
+    /** One live connection and what belongs to it. */
+    private class Live(
+        val c: LinkChannel,
+        val upAt: Long,
+    ) {
+        @Volatile var lastRx: Long = System.currentTimeMillis()
+
+        @Volatile var lines = 0
+
+        /** Why this side closed it (e.g. `silent`), so the drop line names the cause rather than the reader's error. */
+        @Volatile var closeWhy: String? = null
+        val requests = Requests(now = System::currentTimeMillis)
+        val keyHold = KeyHold()
+        val callbacks = HashMap<String, (LinkHub.RequestResult) -> Unit>()
+    }
+
+    // ---------------------------------------------------------------- guarded control tasks
+
+    /** Runs [task] on the control thread, guarded. */
+    private fun post(task: () -> Unit) = control.execute { guarded(task) }
+
+    private fun later(
+        ms: Long,
+        task: () -> Unit,
+    ): ScheduledFuture<*> = control.schedule({ guarded(task) }, ms, TimeUnit.MILLISECONDS)
+
+    private fun guarded(task: () -> Unit) {
+        try {
+            task()
+        } catch (e: Exception) {
+            onControlError(e)
+        }
+    }
+
+    /** A control task threw: name it, drop what's in flight, and try again later (never a silent stall). */
+    private fun onControlError(e: Exception) {
+        log("link: control error err=${e.javaClass.simpleName}")
+        try {
+            cancelRetry()
+            abandonRace()
+            closeLive("control_error")
+            setState(LinkState.Off)
+            scheduleRetry()
+        } catch (again: Exception) {
+            log("link: control error err=${again.javaClass.simpleName} during recovery")
+        }
+    }
+
+    /** Test hook: returns once every task queued before it has run. */
+    internal fun sync() {
+        control.submit {}.get(5, TimeUnit.SECONDS)
+    }
+
+    /** Test hook: stop the control thread. */
+    internal fun shutdown() {
+        control.shutdownNow()
+    }
+
     // ---------------------------------------------------------------- lifecycle
 
-    /** The UI came to the front (MainActivity onStart): cancel the idle stop, reset the backoff, connect if paired. */
-    fun uiStarted(context: Context) {
-        val a = context.applicationContext
-        control.execute {
-            app = a
-            watchNetwork(a)
+    /** The UI came to the front: cancel the idle stop, reset the backoff, connect if paired. */
+    fun uiStarted() =
+        post {
+            watchNetwork()
             presence.onStart()
             idleStop?.cancel(false)
             idleStop = null
-            if (held) return@execute
+            if (held) return@post
             backoff.reset()
             if (live == null && race == null) {
                 cancelRetry()
                 connect()
             }
         }
-    }
 
-    /** The UI left (MainActivity onStop): when no activity is started, the idle stop counts down. */
-    fun uiStopped() {
-        control.execute {
-            if (presence.onStop() != false) return@execute
-            val ms = HidHub.debugIdleStopMs ?: idleLimitMs()
+    /** The UI left: when no activity is started, the idle stop counts down. */
+    fun uiStopped() =
+        post {
+            if (presence.onStop() != false) return@post
+            val ms = deps.idleLimitMs()
             idleStop?.cancel(false)
             idleStop =
-                control.schedule({
+                later(ms) {
                     idleStop = null
-                    if (presence.visible) return@schedule
+                    if (presence.visible) return@later
                     log("link: idle stop")
                     cancelRetry()
                     abandonRace()
                     closeLive("idle_stop")
                     setOffUnlessPaused()
-                }, ms, TimeUnit.MILLISECONDS)
+                }
         }
-    }
 
-    /** New pins (the debug seed; WP5's pairing) or a debug reconnect: drop everything, connect with what's stored. */
-    fun restart(context: Context) {
-        val a = context.applicationContext
-        control.execute {
-            app = a
+    /** New pins or a debug reconnect: drop everything, connect with what's stored. */
+    fun restart() =
+        post {
             held = false
             backoff.reset()
             cancelRetry()
@@ -168,7 +255,6 @@ object LinkHub {
             closeLive("restart")
             connect()
         }
-    }
 
     /**
      * Stop the link (the debug `linkOff`). Pins stay. With [hold], neither a UI return nor a network change
@@ -177,45 +263,32 @@ object LinkHub {
     fun stop(
         reason: String,
         hold: Boolean = false,
-    ) {
-        control.execute {
-            if (hold) held = true
-            cancelRetry()
-            abandonRace()
-            closeLive(reason)
-            setOffUnlessPaused()
-        }
+    ) = post {
+        if (hold) held = true
+        cancelRetry()
+        abandonRace()
+        closeLive(reason)
+        setOffUnlessPaused()
     }
 
-    private fun idleLimitMs(): Long {
-        val a = app ?: return CompanionSettings.DEFAULT_IDLE_STOP_MINUTES * 60_000L
-        val minutes = runBlocking { CompanionSettings(a).idleStopMinutes.first() }
-        return minutes * 60_000L
-    }
-
-    private fun watchNetwork(a: Context) {
+    private fun watchNetwork() {
         if (networkWatched) return
         networkWatched = true
-        val cm = a.getSystemService(ConnectivityManager::class.java) ?: return
-        var first = true
-        cm.registerDefaultNetworkCallback(
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    // The first call reports the network that was already there at registration: not a change.
-                    control.execute {
-                        if (first) {
-                            first = false
-                        } else {
-                            onNetworkChange("available")
-                        }
+        deps.watchNetwork(
+            onAvailable = {
+                // The first call reports the network that was already there at registration: not a change.
+                post {
+                    if (firstNetworkCall) {
+                        firstNetworkCall = false
+                    } else {
+                        onNetworkChange("available")
                     }
                 }
-
-                override fun onLost(network: Network) {
-                    control.execute {
-                        first = false
-                        onNetworkChange("lost")
-                    }
+            },
+            onLost = {
+                post {
+                    firstNetworkCall = false
+                    onNetworkChange("lost")
                 }
             },
         )
@@ -230,12 +303,12 @@ object LinkHub {
             // Still the same path? One immediate ping; no line within 5 s means it's gone.
             val now = System.currentTimeMillis()
             l.c.send(LinkProtocol.PING_LINE)
-            control.schedule({
+            later(PROBE_MS) {
                 if (live === l && l.lastRx < now) {
                     log("link: no answer after a network change")
                     l.c.close()
                 }
-            }, PROBE_MS, TimeUnit.MILLISECONDS)
+            }
         } else if (race == null) {
             cancelRetry()
             connect()
@@ -245,8 +318,7 @@ object LinkHub {
     // ---------------------------------------------------------------- connecting
 
     private fun connect() {
-        val a = app ?: return
-        val pins = runBlocking { LinkStore(a).pins() }
+        val pins = deps.pins()
         if (pins == null) {
             _wifiPermissionNeeded.value = false
             setState(LinkState.NotPaired)
@@ -254,17 +326,17 @@ object LinkHub {
         }
         val key =
             try {
-                LinkKey.ensure()
+                deps.ensureKey()
             } catch (e: Exception) {
                 log("link: key unavailable err=${e.javaClass.simpleName}")
                 setState(LinkState.Refused(RefuseReason.KeyLocked))
                 return
             }
         key.generatedMs?.let { log("link: key level=${key.level.wire} gen_ms=$it unlocked_required=${key.unlockedDeviceRequired}") }
-        val tls = PinnedTls.context(LinkKey.ALIAS, LinkKey.privateKey(), arrayOf(LinkKey.certificate()), pins.fingerprint)
+        val open = deps.opener(pins)
 
         val legs = linkedMapOf(Leg.Tailnet to pins.tailnet)
-        val granted = wifiGranted()
+        val granted = deps.wifiGranted()
         if (pins.lan != null) {
             if (granted) {
                 legs[Leg.Wifi] = pins.lan
@@ -280,8 +352,14 @@ object LinkHub {
         race = LegRace(legs.keys)
         for ((leg, to) in legs) {
             Thread({
-                val r = LinkConnection.open(leg, to, tls, keyUsable = LinkKey::canSign)
-                control.execute { onLegResult(gen, leg, r) }
+                // A leg that throws (a bug, not the network's answer) still settles the race.
+                val r =
+                    try {
+                        open(leg, to)
+                    } catch (e: Exception) {
+                        LinkConnection.Opened.Failed(LegRace.Failure.Network, "leg_error:${e.javaClass.simpleName}")
+                    }
+                post { onLegResult(gen, leg, r) }
             }, "link-leg-${leg.wire}").apply { isDaemon = true }.start()
         }
     }
@@ -315,7 +393,7 @@ object LinkHub {
                 }
             is LinkConnection.Opened.Failed -> {
                 val failure =
-                    if (leg == Leg.Wifi && r.failure == LegRace.Failure.Network && !wifiGranted()) {
+                    if (leg == Leg.Wifi && r.failure == LegRace.Failure.Network && !deps.wifiGranted()) {
                         LegRace.Failure.LocalNetworkPermission
                     } else {
                         r.failure
@@ -327,13 +405,6 @@ object LinkHub {
             }
         }
     }
-
-    /**
-     * Whether the Wi-Fi leg may connect: below API 37 there is no local-network permission (nothing to grant), from 37
-     * `ACCESS_LOCAL_NETWORK` must be granted (WP1: without it the connect times out silently).
-     */
-    private fun wifiGranted(): Boolean =
-        Build.VERSION.SDK_INT < 37 || app?.checkSelfPermission(ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 
     private fun onAllFailed(v: LegRace.Verdict) {
         when (v) {
@@ -355,10 +426,10 @@ object LinkHub {
         log("link: retry backoff_ms=$ms")
         cancelRetry()
         retry =
-            control.schedule({
+            later(ms) {
                 retry = null
                 if (live == null && race == null && !held && presence.visible) connect()
-            }, ms, TimeUnit.MILLISECONDS)
+            }
     }
 
     private fun cancelRetry() {
@@ -375,24 +446,30 @@ object LinkHub {
 
     // ---------------------------------------------------------------- a live connection
 
-    private fun onUp(c: LinkConnection) {
+    private fun onUp(c: LinkChannel) {
         val l = Live(c, System.currentTimeMillis())
         live = l
         val h = c.hello
         _identity.value = h.identity
+        claudeskVersion = h.claudeskVersion
         _view.value = ClaudeskView()
         setState(LinkState.Up(c.leg), " ms=${c.openMs}")
         log("link: hello protocol=${h.protocol} identity=${h.identity} lan=${if (h.lan != null) "yes" else "no"}")
-        app?.let { a -> runBlocking { LinkStore(a).onHello(h) } }
+        deps.storeHello(h)
         startHeartbeat()
         Thread({
             val why =
-                c.readLoop { line ->
-                    l.lastRx = System.currentTimeMillis()
-                    l.lines++
-                    control.execute { onLine(l, line) }
+                try {
+                    c.readLoop { line ->
+                        l.lastRx = System.currentTimeMillis()
+                        l.lines++
+                        post { onLine(l, line) }
+                    }
+                } catch (e: Exception) {
+                    c.close()
+                    "reader_error:${e.javaClass.simpleName}"
                 }
-            control.execute { onDropped(l, why) }
+            post { onDropped(l, why) }
         }, "link-reader").apply { isDaemon = true }.start()
     }
 
@@ -436,8 +513,8 @@ object LinkHub {
         }
         l.keyHold.onOutcome(o)
         log("link: result type=${o.pending.request.type} ok=${m.ok}$code")
-        val r = if (m.ok) RequestResult.Ok else RequestResult.Error(m.error ?: LinkError(ErrorCode.Other, ""))
-        l.callbacks.remove(o.pending.reqId)?.invoke(r)
+        val r = if (m.ok) LinkHub.RequestResult.Ok else LinkHub.RequestResult.Error(m.error ?: LinkError(ErrorCode.Other, ""))
+        l.callbacks.remove(o.pending.reqId)?.let { settle(it, r) }
     }
 
     private fun onDropped(
@@ -447,9 +524,8 @@ object LinkHub {
         if (live !== l) return
         live = null
         stopHeartbeat()
-        settleAll(l, RequestResult.Dropped)
-        _view.value = ClaudeskView()
-        _identity.value = null
+        settleAll(l, LinkHub.RequestResult.Dropped)
+        clearConnectionInfo()
         val upFor = System.currentTimeMillis() - l.upAt
         // ui=away: with no foreground service holding the process (HidService is the only one), Android cuts a
         // background app's network a few seconds after the UI leaves, before the idle stop (P4 verify-self, 2026-12-19).
@@ -464,40 +540,60 @@ object LinkHub {
         val l = live ?: return
         live = null
         stopHeartbeat()
-        settleAll(l, RequestResult.Dropped)
-        _view.value = ClaudeskView()
-        _identity.value = null
+        settleAll(l, LinkHub.RequestResult.Dropped)
+        clearConnectionInfo()
         l.c.close()
         log("link: closed leg=${l.c.leg.wire} reason=$reason")
     }
 
+    private fun clearConnectionInfo() {
+        _view.value = ClaudeskView()
+        _identity.value = null
+        claudeskVersion = null
+    }
+
     private fun settleAll(
         l: Live,
-        r: RequestResult,
+        r: LinkHub.RequestResult,
     ) {
         l.requests.dropAll()
         val cbs = l.callbacks.values.toList()
         l.callbacks.clear()
-        cbs.forEach { it(r) }
+        cbs.forEach { settle(it, r) }
     }
 
-    /** A 1 s tick: drop a connection silent for 25 s (checked every second, so it lands at 25–26 s), ping every 10 s. */
+    /** Calls one request's callback; one that throws is logged and skipped, never stopping the others or the link. */
+    private fun settle(
+        cb: (LinkHub.RequestResult) -> Unit,
+        r: LinkHub.RequestResult,
+    ) {
+        try {
+            cb(r)
+        } catch (e: Exception) {
+            log("link: callback error err=${e.javaClass.simpleName}")
+        }
+    }
+
+    /** A tick: drop a connection silent for [silentMs] (checked every tick, so it lands within one), ping every [pingEveryMs]. */
     private fun startHeartbeat() {
         stopHeartbeat()
         var lastPing = System.currentTimeMillis()
+        // Guarded per tick: a throw is logged and recovered, and can't cancel the later ticks of a new connection.
         heartbeat =
             control.scheduleWithFixedDelay({
-                val l = live ?: return@scheduleWithFixedDelay
-                val now = System.currentTimeMillis()
-                if (now - l.lastRx > SILENT_MS) {
-                    log("link: silent for ${SILENT_MS / 1000}s")
-                    l.closeWhy = "silent"
-                    l.c.close() // the reader ends and onDropped runs
-                } else if (now - lastPing >= PING_EVERY_MS) {
-                    lastPing = now
-                    l.c.send(LinkProtocol.PING_LINE)
+                guarded {
+                    val l = live ?: return@guarded
+                    val now = System.currentTimeMillis()
+                    if (now - l.lastRx > silentMs) {
+                        log("link: silent for ${silentMs / 1000}s")
+                        l.closeWhy = "silent"
+                        l.c.close() // the reader ends and onDropped runs
+                    } else if (now - lastPing >= pingEveryMs) {
+                        lastPing = now
+                        l.c.send(LinkProtocol.PING_LINE)
+                    }
                 }
-            }, TICK_MS, TICK_MS, TimeUnit.MILLISECONDS)
+            }, tickMs, tickMs, TimeUnit.MILLISECONDS)
     }
 
     private fun stopHeartbeat() {
@@ -512,40 +608,40 @@ object LinkHub {
     /** Sends [request] if the link is up and the limits allow it; [onResult] runs on the control thread. */
     fun request(
         request: Request,
-        onResult: (RequestResult) -> Unit = {},
-    ) {
-        control.execute {
-            val l = live
-            if (l == null) {
-                log("link: request refused locally type=${request.type} reason=link_off")
-                onResult(RequestResult.LinkOff)
-                return@execute
-            }
-            LinkProtocol.check(request)?.let {
-                log("link: request refused locally type=${request.type} reason=${it.wire}")
-                onResult(RequestResult.RefusedLocally(it.wire))
-                return@execute
-            }
-            if (request is Request.Keys && l.keyHold.isHeld(request.workspaceId)) {
-                log("link: request refused locally type=keys reason=held_after_timeout")
-                onResult(RequestResult.RefusedLocally("held_after_timeout"))
-                return@execute
-            }
-            val id = l.requests.register(request)
-            l.callbacks[id] = onResult
-            if (!l.c.send(LinkProtocol.encode(request, id))) {
-                l.requests.dropAll()
-                l.callbacks.remove(id)?.invoke(RequestResult.Dropped)
-                return@execute
-            }
-            log("link: request sent type=${request.type}")
-            scheduleExpiry(l)
+        onResult: (LinkHub.RequestResult) -> Unit = {},
+    ) = post {
+        val l = live
+        if (l == null) {
+            log("link: request refused locally type=${request.type} reason=link_off")
+            settle(onResult, LinkHub.RequestResult.LinkOff)
+            return@post
         }
+        LinkProtocol.check(request)?.let {
+            log("link: request refused locally type=${request.type} reason=${it.wire}")
+            settle(onResult, LinkHub.RequestResult.RefusedLocally(it.wire))
+            return@post
+        }
+        if (request is Request.Keys && l.keyHold.isHeld(request.workspaceId)) {
+            log("link: request refused locally type=keys reason=held_after_timeout")
+            settle(onResult, LinkHub.RequestResult.RefusedLocally("held_after_timeout"))
+            return@post
+        }
+        val id = l.requests.register(request)
+        l.callbacks[id] = onResult
+        if (!l.c.send(LinkProtocol.encode(request, id))) {
+            // The connection is gone: close it, so the reader ends and onDropped settles every request in flight.
+            log("link: send failed type=${request.type}")
+            l.closeWhy = "send_failed"
+            l.c.close()
+            return@post
+        }
+        log("link: request sent type=${request.type}")
+        scheduleExpiry(l)
     }
 
     /** Debug only: one raw line on the live connection (a malformed request the encoder can't make). */
-    fun sendRawForDebug(line: String) {
-        control.execute {
+    fun sendRawForDebug(line: String) =
+        post {
             val l = live
             if (l == null) {
                 log("link: raw refused reason=link_off")
@@ -554,27 +650,21 @@ object LinkHub {
                 log("link: raw sent bytes=${line.length}")
             }
         }
-    }
-
-    /** The connected Claudesk's `claudesk_version` (the debug request guard sends only to the stand-in). */
-    @Volatile
-    var claudeskVersion: String? = null
-        private set
 
     private fun scheduleExpiry(l: Live) {
         if (expiry != null) return
         val ms = l.requests.nextExpiryInMs() ?: return
         expiry =
-            control.schedule({
+            later(ms) {
                 expiry = null
-                if (live !== l) return@schedule
+                if (live !== l) return@later
                 for (o in l.requests.expire()) {
                     l.keyHold.onOutcome(o)
                     log("link: request timed out type=${o.pending.request.type}")
-                    l.callbacks.remove(o.pending.reqId)?.invoke(RequestResult.TimedOut)
+                    l.callbacks.remove(o.pending.reqId)?.let { settle(it, LinkHub.RequestResult.TimedOut) }
                 }
                 scheduleExpiry(l)
-            }, ms, TimeUnit.MILLISECONDS)
+            }
     }
 
     // ---------------------------------------------------------------- state
@@ -590,7 +680,6 @@ object LinkHub {
         s: LinkState,
         extra: String = "",
     ) {
-        claudeskVersion = if (s is LinkState.Up) live?.c?.hello?.claudeskVersion else null
         if (_state.value == s && extra.isEmpty()) return
         _state.value = s
         val name =
@@ -604,10 +693,10 @@ object LinkHub {
         log("link: state=$name$extra")
     }
 
-    /** The permission's name (the `Manifest.permission` field is API 37+; minSdk is 31). */
-    const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-    private const val TICK_MS = 1_000L
-    private const val PING_EVERY_MS = 10_000L
-    private const val SILENT_MS = 25_000L
-    private const val PROBE_MS = 5_000L
+    private companion object {
+        const val TICK_MS = 1_000L
+        const val PING_EVERY_MS = 10_000L
+        const val SILENT_MS = 25_000L
+        const val PROBE_MS = 5_000L
+    }
 }

@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# M5 WP5 Phase 1: the strip's local-network Allow after the system has stopped asking (review MAJOR
+# SURFACE-2026-12-19-QUALITY-LOCAL-NETWORK-ALLOW-NO-SETTINGS-FALLBACK). The HID Allow opens the app's settings page
+# once Android no longer shows the dialog; the Wi-Fi Allow must do the same.
+#
+#   bash probes/m5wp5/drive-allow.sh denied <out>
+#
+# Steps: preflight (one phone, unlocked, the release app not in front), install the debug APK if it changed, revoke
+# ACCESS_LOCAL_NETWORK from the debug app and flag it user-fixed (as after "Don't allow" twice: no dialog), seed pins
+# that carry a Wi-Fi address (TEST-NET addresses 192.0.2.x and an all-zero pin: nothing listens, nothing is reached),
+# start the app in its HID dry run with the HID link off, wait for the strip's Allow, tap it with dry_tap (only while
+# the dry-run banner shows; lib-adb-guard.sh), and check: the log says `link: local network grant=no` then
+# `link: local network settings opened`, and the system's app-info page for the debug app has focus. Then the app is
+# relaunched (clear-task: it comes back without touching the settings page), the permission flag and grant are put
+# back as they were, and the link is held off (`linkOff`).
+#
+# Safety: one tap, on the app's own node, through dry_tap (banner + guard); no text, no keys, no other app touched (the
+# settings page is only read from `dumpsys window`, then left by relaunching the app); no Mac focus, nothing reaches
+# the Mac (HID off and dry run). Logs are checked with link_hygiene. Raw results: <out>/ (keep it under a gitignored
+# probes/m5wp5/run-*/).
+# Exit: 0 pass, 1 a check failed, 2 usage/setup, 3 install blocked or a guard refused, 4 the app never answered,
+# 5 phone locked or busy, 6 hygiene failed.
+# SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose.
+# shellcheck disable=SC2319
+set -uo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+# shellcheck source=../../scripts/lib-adb-guard.sh
+. "$root/scripts/lib-adb-guard.sh"
+# shellcheck source=../lib-link-hygiene.sh
+. "$here/../lib-link-hygiene.sh"
+pkg=com.claudesk.companion.debug
+release=com.claudesk.companion
+perm=android.permission.ACCESS_LOCAL_NETWORK
+apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
+INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
+
+mode="${1:-}"; out="${2:-}"
+[[ "$mode" == denied && -n "$out" ]] || { echo "usage: $0 denied <out>" >&2; exit 2; }
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+
+ash() { adb shell "$@" </dev/null; }
+front() {
+  local w c
+  w="$(ash dumpsys window)"
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -m1 -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
+  echo "${c:-unknown}"
+}
+mark() { ash "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18; }
+since() { adb logcat -d -s 'Companion:*' -T "$1" </dev/null 2>/dev/null | grep -F 'link: ' || true; }
+wait_link() { # <mark> <regex> <secs>
+  local t=0 lines
+  while ((t < $3)); do
+    lines="$(since "$1")"
+    grep -E "$2" >/dev/null <<<"$lines" && return 0
+    sleep 1; t=$((t + 1))
+  done
+  return 1
+}
+fails=0
+check() { if [[ "$2" == 0 ]]; then echo "ok   - $1"; else echo "FAIL - $1"; fails=$((fails + 1)); fi; }
+
+install_if_changed() {
+  local stamp="${STAMP:-$here/.installed-debug-apk.sha256}" sum
+  sum="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
+  if [[ -f "$stamp" && "$(cat "$stamp")" == "$sum" && "$(ash pm path "$pkg")" == *package:* ]]; then return 0; fi
+  adb install -r "$apk" >/dev/null 2>&1 &
+  local pid=$! t=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if ((t >= INSTALL_TIMEOUT)); then
+      local f; f="$(front)"
+      kill "$pid" 2>/dev/null
+      if [[ "$f" == *PlayProtect* || "$f" == com.android.vending/* ]]; then
+        echo "ABORT: Play Protect is asking on the phone ('Send app for a security check?'). Ask the operator to tap 'Don't send', then re-run." >&2
+      else
+        echo "ABORT: adb install still running after ${INSTALL_TIMEOUT}s (front: $f)" >&2
+      fi
+      exit 3
+    fi
+    sleep 2; t=$((t + 2))
+  done
+  wait "$pid" || { echo "ABORT: adb install failed" >&2; exit 3; }
+  echo "$sum" >"$stamp"
+}
+
+# The centre "x y" of the node tagged $1 in a fresh dump of the app's window, or nothing.
+node_center() {
+  ash rm -f /sdcard/wp5-allow.xml >/dev/null 2>&1
+  ash uiautomator dump /sdcard/wp5-allow.xml >/dev/null 2>&1
+  adb exec-out cat /sdcard/wp5-allow.xml 2>/dev/null >"$out/last.xml" </dev/null
+  python3 -I - "$out/last.xml" "$1" <<'PY' 2>/dev/null || true
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(0)
+for n in root.iter("node"):
+    if n.get("resource-id") == sys.argv[2]:
+        b = [int(v) for v in re.findall(r"\d+", n.get("bounds", ""))]
+        if len(b) == 4:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+        break
+PY
+}
+
+# --- preflight ---
+[[ -f "$apk" ]] || { echo "build the debug APK first: zsh -lc './gradlew assembleDebug'" >&2; exit 2; }
+ndev="$(adb devices </dev/null | awk 'NR>1 && $2=="device"' | wc -l | tr -d ' ')"
+[[ "$ndev" == 1 || -n "${ANDROID_SERIAL:-}" ]] || { echo "ABORT: $ndev phones attached; set ANDROID_SERIAL" >&2; exit 2; }
+kg="$(ash dumpsys window)"
+grep -E 'isKeyguardShowing=true|mDreamingLockscreen=true' >/dev/null <<<"$kg" && { echo "ABORT: the phone is locked; ask the operator to unlock it" >&2; exit 5; }
+front0="$(front)"
+echo "front before the run: $front0"
+if [[ "$front0" == "$release"/* ]]; then
+  echo "ABORT: the release app is in front: the operator may be using it (dictating). Ask before taking the phone." >&2
+  exit 5
+fi
+install_if_changed
+
+grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | sed -n 1p)"
+restore() {
+  ash pm clear-permission-flags "$pkg" "$perm" user-fixed >/dev/null 2>&1
+  if [[ "$grant0" == *granted=true* ]]; then ash pm grant "$pkg" "$perm" >/dev/null 2>&1; fi
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  return 0
+}
+trap restore EXIT
+
+# Revoking a runtime permission ends the app's process; the relaunch below brings it back without the grant.
+ash pm revoke "$pkg" "$perm" >/dev/null 2>&1
+ash pm set-permission-flags "$pkg" "$perm" user-fixed >/dev/null 2>&1
+flags="$(ash dumpsys package "$pkg" | grep -m1 -E "$perm: granted=")" || flags=""
+[[ "$flags" == *granted=false* && "$flags" == *USER_FIXED* ]]
+check "the debug app's local-network grant is revoked and user-fixed (${flags##*flags=})" $?
+
+zeros="$(printf '0%.0s' $(seq 1 64))"
+seedu="claudesk-companion://pair?v=1&ts=192.0.2.1:9&lan=192.0.2.2:9&fp=$zeros"
+m="$(mark)"
+relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es linkSeed "'$seedu'" ||
+  { echo "ABORT: the app never took focus (front: $(front))" >&2; exit 4; }
+wait_link "$m" 'link: seeded lan=yes' 20 || { echo "ABORT: no 'link: seeded' (front: $(front))" >&2; exit 4; }
+
+xy=""
+for _ in $(seq 1 10); do
+  xy="$(node_center strip-link-allow)"
+  [[ -n "$xy" ]] && break
+  sleep 1
+done
+[[ -n "$xy" ]]; check "the strip offers Allow for the Wi-Fi leg" $?
+[[ -n "$xy" ]] || exit 1
+read -r ax ay <<<"$xy"
+m="$(mark)"
+dry_tap "$pkg" "$ax" "$ay"
+wait_link "$m" 'link: local network settings opened' 10; s=$?
+sleep 2
+f="$(front)"
+echo "front after the tap: $f"
+since "$m" >"$out/allow.logcat"
+grep -F 'link: local network grant=no' "$out/allow.logcat" >/dev/null; check "Allow, with no dialog left: the answer is no" $?
+[[ $s == 0 ]]; check "… so the app opens its settings page (log)" $?
+[[ "$f" == com.android.settings/* || "$f" == *AppInfo* || "$f" == *ApplicationDetails* || "$f" == com.google.android.permissioncontroller/* ]]
+check "… and a system settings window has focus ($f)" $?
+adb exec-out screencap -p >"$out/after-allow.png" 2>/dev/null </dev/null
+
+relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1 || true
+[[ "$(front)" == "$pkg"/* ]]; check "the app is back in front after the relaunch" $?
+
+link_hygiene "$out/allow.logcat" || { echo "hygiene failed" >&2; exit 6; }
+echo "drive-allow: $mode, $fails failed"
+exit $((fails > 0))

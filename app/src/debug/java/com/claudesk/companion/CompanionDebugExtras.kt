@@ -172,8 +172,25 @@ object CompanionDebugExtras {
         val reconnect = intent.getBooleanExtra(LINK_RECONNECT, false).also { intent.removeExtra(LINK_RECONNECT) }
         val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
         if (seed == null && !export && !forget && !off && !reconnect && req == null) return
-        // Keystore and DataStore calls stay off the main thread.
+        // Keystore and DataStore calls stay off the main thread. A throw (a locked key, a failed write) is logged by
+        // class, so a driver sees a refusal instead of a crashed debug app (WP5 Phase 1, review MINOR).
         Thread({
+            runCatching { linkDebug(app, seed, export, forget, off, reconnect, req) }.onFailure {
+                Log.i(AppInfo.LOG_TAG, "link: debug error err=${it.javaClass.simpleName}")
+            }
+        }, "link-debug").start()
+    }
+
+    private fun linkDebug(
+        app: Context,
+        seed: String?,
+        export: Boolean,
+        forget: Boolean,
+        off: Boolean,
+        reconnect: Boolean,
+        req: String?,
+    ) {
+        run {
             if (off) LinkHub.stop("debug_off", hold = true)
             if (forget) {
                 LinkHub.stop("debug_forget")
@@ -208,7 +225,7 @@ object CompanionDebugExtras {
                 LinkHub.restart(app)
             }
             if (req != null) debugRequest(req)
-        }, "link-debug").start()
+        }
     }
 
     private const val UI_MODE = "uiMode"

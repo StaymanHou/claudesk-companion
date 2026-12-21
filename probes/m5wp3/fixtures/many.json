@@ -1,0 +1,98 @@
+{
+  "_doc": "M5 WP5 Phase 1: eleven workspaces, so the 10th and 11th carry slot null (Claudesk M21 WP3 as built). No timeline.",
+  "workspaces": [
+    {
+      "name": "w01",
+      "display_state": "running",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w02",
+      "display_state": "awaiting_input",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w03",
+      "display_state": "background_work",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w04",
+      "display_state": "unknown",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w05",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w06",
+      "display_state": "running",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w07",
+      "display_state": "awaiting_input",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w08",
+      "display_state": "background_work",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w09",
+      "display_state": "unknown",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w10",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "w11",
+      "display_state": "running",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    }
+  ],
+  "focus": {
+    "center": "w01",
+    "claudesk_active": true
+  },
+  "timeline": []
+}

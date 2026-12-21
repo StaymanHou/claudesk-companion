@@ -20,6 +20,7 @@ import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidService
 import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LocalNetworkAsk
 import com.claudesk.companion.ui.CompanionApp
 import com.claudesk.companion.ui.StripActions
 import com.claudesk.companion.ui.theme.CompanionTheme
@@ -46,11 +47,20 @@ class MainActivity : ComponentActivity() {
         }
 
     // M5 WP4 (D-c): the Wi-Fi leg's local-network grant is asked only from the strip's Allow, never on its own. A grant
-    // reconnects with both legs; a denial keeps the notice. No address in the log, only the answer.
+    // reconnects with both legs; a denial keeps the notice, and once Android stops showing the dialog the app's
+    // settings page opens, as the HID Allow does (WP5 Phase 1). No address in the log, only the answer.
     private val askLocalNetwork =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             Log.i(AppInfo.LOG_TAG, "link: local network grant=${if (ok) "yes" else "no"}")
-            if (ok) LinkHub.restart(this)
+            val rationale = shouldShowRequestPermissionRationale(LinkHub.ACCESS_LOCAL_NETWORK)
+            when (LocalNetworkAsk.afterResult(ok, rationale)) {
+                LocalNetworkAsk.Outcome.Reconnect -> LinkHub.restart(this)
+                LocalNetworkAsk.Outcome.KeepNotice -> Unit
+                LocalNetworkAsk.Outcome.OpenSettings -> {
+                    Log.i(AppInfo.LOG_TAG, "link: local network settings opened")
+                    openAppSettings()
+                }
+            }
         }
 
     /** True after the operator tapped "Allow" on the strip: a second denial then opens the app's settings. */
@@ -130,10 +140,13 @@ class MainActivity : ComponentActivity() {
         HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))
         // After "Don't allow" twice Android stops showing the dialog; the app's settings page is the way back.
         if (askedFromStrip && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            openAppSettings()
         }
         askedFromStrip = false
     }
+
+    private fun openAppSettings() =
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     /** Pair a Mac (AC10): BLUETOOTH_ADVERTISE, then the system's "make visible" prompt; the Mac does the rest. */
     private fun pairMac() {

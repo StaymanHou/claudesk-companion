@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-19
+updated: 2026-12-21
 ---
 
 # Runtime Registry
@@ -91,7 +91,8 @@ updated: 2026-12-19
   - 175s — 2026-12-16
 
 ## bash probes/m5wp4/drive-link.sh all <out>
-- **Last:** 191s (2026-12-19), Phase 4's device run (14 modes, 41 checks; the phone unlocked, Tailscale on).
-- **Use timeout:** 347000
+- **Last:** 341s (2026-12-21), WP5 Phase 1's re-verify run (18 modes incl. `many`/`reset`, 71 checks; the phone unlocked, Tailscale on). Run it in the background.
+- **Use timeout:** 572000
 - **History:**
+  - 341s — 2026-12-21
   - 191s — 2026-12-19
