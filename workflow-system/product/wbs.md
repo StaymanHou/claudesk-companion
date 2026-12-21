@@ -152,6 +152,7 @@ updated: 2026-12-21
 **Dependencies:** WP4 (WP5 for the release path)
 **Size:** M
 **Tasks:**
+- [ ] 6.0 First phase (as WP5 did with WP4's): WP5's review findings (backlog "Code-quality findings — m5-wp5-pairing (2026-12-21)") **plus Claudesk's 2026-12-21 note** (`workflow-system/inbox/archive/2026-12-21-claudesk-m21-commands-and-trusted-wifi-live.md`): (a) **`ts=` is optional in the pairing QR**: `PairPayload` accepts a QR with `lan=` alone (at least one address), and such a pairing goes straight to the Wi-Fi leg (it needs `ACCESS_LOCAL_NETWORK`); stored state with no tailnet address is handled by the link too; (b) **Claudesk's ~7 s overall request deadline**: check the phone's 10 s request timeout (`Requests.DEFAULT_TIMEOUT_MS`) against it, counting time queued behind earlier requests, and fix the stale "5 s" comment. Unit-tested.
 - [ ] 6.1 `LinkClaudeskActions : ClaudeskActions`, the only implementation for Companion's Claudesk keys. Link down → every call refused with "Claudesk link is off" (no HID fallback). `HidClaudeskActions` retires from Companion. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) keeps its HID chords through `HidHub` on a separate path. Unit-tested.
 - [ ] 6.2 Agent tiles from `workspaces`/`status`: name + status dot in filmstrip order, up to 9 + New, with **`display_state`** colours from Claudesk's `App.css` status-dot palette (running `#d97757`, idle `#6e7681`, awaiting_input `#539bf5`, background_work `#a371f7`, unknown `#484f58`; **confirmed by Claudesk M21**; `[PRIOR: red-means-error-only]`: surface any routine red). A press sends `focus_workspace {workspace_id}`. Link down → the tiles are disabled (no ⌘⇧N fallback, prior `companion-talks-to-claudesk-not-the-os`). Long names are ellipsized; safe-area and clipping checks (memory `uiautomator-blank-dumps-and-clipping`: screenshot it).
 - [ ] 6.3 Keys and Focus Claudesk: tokens, ⏎, arrows and Esc → `keys` to `focus.workspace_id`. They land in the terminal after a tile press and in the Prompt after dictation, with Claudesk in front or not, and the key area shows the target from `focus.panel`. An agent tile's `focus_workspace` brings Claudesk forward. A new **Focus Claudesk** key → `activate`. `focus.claudesk_active` is shown as information only and never gates a key. Unit-tested key → message table.
@@ -222,6 +223,3 @@ WP2 (request to Claudesk) ··· Claudesk builds ···············�
 - **Parallel:** WP2 alongside WP1 (day one); WP5 alongside WP6; WP7 alongside WP8.
 - **Order of work:** WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → (wait for Claudesk) → WP9 → WP10.
 - **Not in M5:** the M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) stays its own item. It can run any day on the installed release build, and its Usage Copy feeds WP7.1 if it lands first.
-
-## Session Handoff — 2026-12-21 12:47
-Handed off. See `workflow-system/state/.session.md` to restore.
