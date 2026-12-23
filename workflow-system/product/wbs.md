@@ -1,7 +1,7 @@
 ---
 stage: wbs
 state: complete
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 # WBS — Milestone 5: Claudesk link (local)
@@ -160,7 +160,7 @@ updated: 2026-12-21
 
 ---
 
-### WP7: New link-only keys — Clear, Restore, scroll both panels, project picker; the button set
+### WP7: New link-only keys — Clear, Restore, scroll both panels, project picker; the button set ✅ SHIPPED 2026-12-23 (commit 4b74394; archive `workflow-system/state/archive/m5-wp7-link-only-keys.md`)
 **Milestone:** 5
 **Dependencies:** WP6
 **Size:** M
@@ -193,7 +193,7 @@ updated: 2026-12-21
 - [x] 9.1 Claudesk's reply read and reconciled 2026-12-18 (M21: 11 changes folded into arch and WP3–WP8 before WP3). The follow-up (`workflow-system/outbox/2026-12-18-claudesk-companion-m21-hello-lan-and-key-order.md`, sent directly) was answered the same day: **`hello.lan` accepted** (ships with Claudesk's Wi-Fi listener WP) and **requests apply in arrival order**, except after a `timeout` error (then the phone holds `keys` until the workspace re-syncs; WP4.1/WP8.1).
 - [ ] 9.1b **Early check at Claudesk's M21 WP3:** pair the Pixel against Claudesk's dev build (port 47824, `identity = "dev"`) once our WP5 is built, to test Conscrypt against Claudesk's verifier (its probes covered OpenSSL/LibreSSL only). **Reachable since 2026-12-19** (inbox `2026-12-19-claudesk-m21-dev-build-reachable.md`): in the dev build (window "Claudesk (dev)"), ⌘⇧M (a Mac-side key, not ours) opens the Phone sheet with a 120 s QR; the operator presses **Pair** (Cancel is focused), then `hello` + the snapshot follow on the same connection. Tailnet only until Claudesk's WP5 (no `lan=`/`hello.lan` yet). Claudesk's WP4 (the input commands) shipped the same day (`287bc0e`), so the commands answer too, not only `ping`/`unpair`. Report back to Claudesk's inbox: do the tiles match the filmstrip, does the pinned TLS 1.3 handshake complete on Conscrypt, and any field read differently. **Handshake half ✅ 2026-12-21** (WP5 Phase 3 verify-human: the Pixel paired with "Claudesk (dev)" from its QR, same-connection `hello` with `identity: dev` and `lan`; reported in `workflow-system/outbox/2026-12-21-claudesk-companion-m21-dev-pairing-works.md`). **Tiles half ✅ 2026-12-21** (WP6 Phase 2 verify-human: the operator re-paired with the standalone `~/Applications/Claudesk Dev.app` and the tiles matched the filmstrip's names, order and dots and followed open/close/reorder; a tile press brought a scratch workspace forward with Claudesk behind another app). Report it to Claudesk's inbox at WP6's close.
 - [ ] 9.2 The real QR ceremony with Claudesk's sheet (operator: scan + Confirm), against `../claudesk-scratch` workspaces only.
-- [ ] 9.3 End to end on both legs: tiles vs the filmstrip through open, close, reorder and a verify-human overlay; dictation into a workspace with Claudesk behind another app; Clear and Restore; scroll; picker. Anything that acts on the real Mac goes to verify-human or a greenlit window (CLAUDE.md: the Mac is shared).
+- [ ] 9.3 End to end on both legs: tiles vs the filmstrip through open, close, reorder and a verify-human overlay; dictation into a workspace with Claudesk behind another app; Clear and Restore; scroll (on Docs the document must move, not the list: SURFACE-2026-12-23-DOCS-SCROLL-AWAITS-CLAUDESK); picker. Anything that acts on the real Mac goes to verify-human or a greenlit window (CLAUDE.md: the Mac is shared).
 - [ ] 9.4 **The security exit check:** `openssl s_client` from the Mac with no client certificate and with a wrong one → refused on the tailnet and Wi-Fi addresses. On an untrusted network → `nc -z` on the Wi-Fi address times out. From a second tailnet device if available → refused.
 
 ---

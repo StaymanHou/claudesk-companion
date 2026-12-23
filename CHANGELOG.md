@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-23
+
+- **Feature shipped:** M5 WP7 link-only keys: Companion gets Clear (two taps), Restore, eight short-reply keys counted from the operator's own messages, project picking with the arrows, and a scroll strip with momentum for both of Claudesk's panels, all over the link in a new one-screen layout.
+- **Milestone:** WP7: New link-only keys — Clear, Restore, scroll both panels, project picker; the button set
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-LEGRACE-DEAD-RACE-AND-STALE-DOCS — the race code is gone: `LinkEngine` holds one connection attempt at a time, with `LegFailure` for its verdict.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-PINS-BACKUP-NOT-IDEMPOTENT — a second pins save keeps the first backup, and a driver whose restore isn't confirmed warns loudly with the recovery.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-ASKLEG-STALE-AFTER-NETWORK-CHANGE-AWAY — a network change while the app is away clears the Wi-Fi question, so the return tries Wi-Fi first.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-ADOPT-DOESNT-RESET-LEG-CHOICE — a new pairing resets the leg choice, so Wi-Fi is tried again.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-KEYS-INFLIGHT-NO-SAFETY-NET — the keys queue clears whenever the link leaves `Up`, so a lost answer can't block it.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-SHORTCUTS-LIST-CONTAINS-LINK-ESC — the list is now `SHORTCUT_ROW_LAYOUT`, a layout and not a claim about the carrier.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-LASTAGENT-OUTLINE-DEAD-CODE — the unused last-sent-tile code was removed.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-SHORTCUTS-DEFAULT-HIDES-HID-DEP — `CompanionController.shortcuts` is a required parameter.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-FOCUSWORKSPACE-DOC-STALE — the `focusWorkspace` doc describes the link request.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-DRIVE-PANEL-CONFIRM-LOOP-LEAKS — `drive-panel.sh`'s confirm loop ends with its stand-in.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-GATE-SOURCE-TEST-BRITTLE — the gate source test says what it pins and why.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-STANDIN-ONE-CONNECTION-DOC-PLACEMENT — the stand-in's `--one-connection` doc sits with its options.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-COMPANION-TUNING-LOCATION — `CompanionTuning` has its own file, without the retired strip switches.
+- **Backlog resolved:** SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING — every link driver sets the operator's real pairing aside and puts it back (`lib-link-pins.sh`); modes that delete the link key refuse without `ALLOW_REPAIR=1`.
+- **Backlog resolved:** SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 — the scroll strip is back, over the link with no pointer jump, 2.5 times faster and with momentum.
+- **Backlog resolved:** SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO — a ◧/◨ toggle picks the panel the strip scrolls (on Docs, Claudesk still moves the list until it ships our request).
+- **Backlog resolved:** SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP — the guard suite runs its self-tests in parallel: 568 s → 117 s.
+- **Backlog resolved:** SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS (partly) — the M5 layout and key set are chosen and built; what the dogfood day shows is still open.
+
 ## 2026-12-21
 
 - **Feature shipped:** M5 WP5 pairing: the phone pairs with Claudesk by scanning its Pair Phone QR, the same TLS connection becomes the link, and a Claudesk panel on the strip offers Pair, Pair again and a confirmed Unpair (verified for real against Claudesk's dev build).

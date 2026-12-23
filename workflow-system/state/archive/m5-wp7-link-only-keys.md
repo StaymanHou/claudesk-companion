@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP7 — Link-only keys: Clear, Restore, scroll both panels, project picker; the button set
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-23
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP7 (7.1–7.5)
 
@@ -136,8 +136,8 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
     Test scope: full — last phase (gate → 0; guard suite → 104 passed, 0 failed)
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize
+- **Path:** Feature > done
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none
 - **Open discoveries:** none
@@ -184,3 +184,11 @@ Mark a finding `[DISMISSED]` here before finalize archives this file.
 - [2026-12-23] Guard suite sped up from 568 s to 153 s (the session was told to make slow commands finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** scrolling from a phone has to feel like the phone's own (faster, with momentum, silent at the end), not like the trackpad's wheel. And 19 of our own device checks could never fail, so some WP4–WP6 evidence proved nothing until it was re-run.
+- **Assumptions that held:** the protocol covered every key with no change; one ordered queue for keys, picker and commands; Clear with a second tap; the layout chosen from a mockup survived real use.
+- **Assumptions that were wrong:** "same feel as the trackpad" was the right scroll speed; Claudesk's right-panel scroll would move the document on Docs (it moves the list); a bug I reported in Clear's guard, which a closer read showed never existed.
+- **Approach delta:** Phase 3 gained P3.5 (speed, momentum, silent end) after the operator tried it. Not planned: the lost-status scanner in the gate, the guard suite's speed-up (568 s to 117 s), and the strip's Wi-Fi question on its own line.
+
+**Feature complete:** M5 WP7 has shipped. Companion now clears and restores sessions, types short replies, picks projects and scrolls both Claudesk panels over the link. Try it in the debug app against Claudesk Dev. Requester = operator — closure notice for self-record.

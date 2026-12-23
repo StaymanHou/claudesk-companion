@@ -201,39 +201,12 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
-## SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO
-- **Source:** operator (M4 WP3 Phase 2 dogfooding, 2026-12-16)
-- **Target level:** product:wbs (M5, together with SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5; operator at Phase 2 verify-human: "right panel scroll will also be later")
-- **Type:** new-work
-- **Summary:** The scroll strip scrolls only the left (Claude Code) panel: it homes the Mac pointer into the left half. The operator also reads the right panel, especially the Docs tab (which Send now switches to, P2.5), and needs to scroll it too: "I will need to be able to scroll both sides, left side and right side, in different situations." The operator added "maybe that's for a later milestone."
-- **Context:** the phone side is small: `PointerHoming` takes a target, so the right panel is a nudge to the right half (~1320–1440 pt on 1920×1080). The cost is the control. A second strip on the right edge would squeeze the token keys to ~37 dp (too narrow). Cheaper shapes:
-  - (a) one strip with a left/right target switch (◧/◨) on it;
-  - (b) the strip follows context: after a send (Docs shown) it scrolls the right panel, after an agent tile the left;
-  - (c) a layout rework for two strips.
-- **Suggested action:** at Phase 2 verify-human, once the operator has felt the left strip, ask whether to build it in WP3 and which shape. Draw a mockup if the operator wants (a) vs (c).
-- **Priority:** medium
-- **Status:** planned — M5 WBS WP7 (7.3, the ◧/◨ toggle) (2026-12-18); resolved when that WP ships
-
-## SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5
-- **Source:** operator (M4 WP3 Phase 2 verify-human, 2026-12-16)
-- **Target level:** product:wbs (M5: the network link)
-- **Type:** new-work
-- **Summary:** WP3 built a scroll strip that scrolls Claude Code's output by sending mouse-wheel reports. Before each gesture it homes the Mac pointer top-left and nudges it into the left panel (`PointerHoming`). The operator turned it down: "the jump is terrible … I'd need to scroll it x times to get somewhere, then if every time it needs to reset the pointer, it's a very frustrating UX … for now can we just disable the scroll?" The strip is hidden behind `CompanionTuning.SCROLL_STRIP` (off). Its code, tests and the driver's `scroll` mode are kept.
-- **Context, for when it returns:**
-  - **M5's clean fix:** Claudesk scrolls a panel on command over the companion link, with no pointer, so either side can be scrolled (SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO).
-  - **Before M5:** the jump can be cut to once per session. With no physical mouse (travel), the pointer stays where homing left it, so home only on the first scroll, and again after the phone's own trackpad has moved the pointer.
-  - **Speed:** it must "feel similar to the two-finger scroll in trackpad mode". It already uses the same `ScrollMapper` (16 dp per notch), so tune by feel then.
-  - **Margin:** flush with the 16 dp padding (operator: "remove the margin"); the default inset is now 0. Exclusion from the back gesture is honoured for ≤ 200 dp of the strip, and a flush drag in the zone scrolled with no back navigation (WP3 verify-self).
-- **Suggested action:** at M5's planning, design both-panel scrolling through Claudesk's listener; if it's wanted sooner, the once-per-session homing variant above.
-- **Priority:** medium
-- **Status:** planned — M5 WBS WP7 (7.3) (2026-12-18); resolved when that WP ships
-
 ## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
-- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
-  - 3 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test; `CompanionTuning` living in `SendSwipe.kt`.
+- **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
+  - 2 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** the tuning-location item fits M5's touch of the strip and keys; the trap-order item fits the next guard-lib change; each is a few lines with its test.
+- **Pickup shape:** the trap-order item fits the next guard-lib change; each is a few lines with its test.
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
@@ -273,20 +246,14 @@
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS
-- **Source:** feature:build (M4 WP6 task 6.4, 2026-12-17)
-- **Target level:** product:wbs (M5: the network link)
+- **Source:** feature:build (M4 WP6 task 6.4, 2026-12-17); rewritten 2026-12-23 after M5 WP7 built the M5 layout
+- **Target level:** product:wbs
 - **Type:** new-work
-- **Summary:** The input for M5's planning of the Companion key set: which keys earn their place, which are never touched, and which candidates were missed. **Seeded before the dogfood day**; the usage counts and the missed list arrive with SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT.
-- **Known so far:**
-  - **The key set (WP3, 29 keys; 30 since WP8, with the + New workspace tile):** shortcut row Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z; agent tiles 1–9 (⌘⇧1–9); tokens 1–5, A, B, C; ⏎; arrows ← ↑ ↓ →; Dictate; Send (swipe up on Dictate = ⌘↵ then ⌘⇧K), `sendShort`. The operator kept the shortcut set and the tile style "for now" (WP3 verify-human, 2026-12-16).
-  - **Scrolling** was built and turned off (SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5, SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO): M5's listener can scroll a panel with no pointer.
-  - **Candidates to check against the day:** Stage (⇧⌘↵), hold-to-talk on Dictate, an Approve key. (New workspace ⌘⇧N moved into M4 as WBS WP8: the operator asked for it after the first release run, 2026-12-17.)
-  - **For M5 from the first release run (operator, 2026-12-17):** after New workspace opens Claudesk's project picker, **pick the project with the phone's ↑/↓ keys and ⏎**. That needs a Claudesk change, so it waits for M5's `feature-request` rather than changing Claudesk for this alone.
-  - **Built in M4 after the first run (WP7–WP9):** Gboard's mic in Keyboard & mouse, the New workspace + tile, the Dictate key's colour by state, swipe-while-dictating = stop + send, punctuation. Check on the day that each earns its place.
-  - **Pending from the day:** used / never touched (from the Usage Copy; `dictateSend` is new since WP9), the missed list.
-- **Suggested action:** at M5's WBS, keep the keys the day used, drop or demote the never-touched ones, and add the missed candidates. Most M5 additions (workspace list, live status, focus, scrolling) come through Claudesk's companion listener, not new hotkeys.
-- **Priority:** medium
-- **Status:** planned — M5 WBS WP7 (7.1) (2026-12-18); resolved when that WP ships
+- **Summary:** Revisit Companion's key set once real use has been counted: drop or demote the keys nobody touches, and add what was missed.
+- **Context:** The key set is M5 WP7's layout A (arch → "Phone side"). Every key has a usage count (⋯ → Usage → Copy), including the eight short replies. Candidates never tried: Stage (⇧⌘↵) and hold-to-talk on Dictate.
+- **Suggested action:** read the Usage Copy from SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT, or from M5's acceptance day (WBS WP10), and propose the changes.
+- **Priority:** low
+- **Status:** pending: waits for the Usage Copy
 
 ## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
 - **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
@@ -311,16 +278,6 @@
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
 
-## SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP
-- **Source:** feature:finalize (M5 WP3)
-- **Target level:** product:wbs
-- **Type:** tech-debt
-- **Summary:** `bash probes/test-check-probes.sh` now takes 401–429 s (96 cases, +~90 s from the stand-in's self-test since M5 WP1); the registry's 1.5× + 60 s rule gives ~700 s, past the Bash tool's 600 s cap, so the timeout is clamped and a slow run will auto-background.
-- **Context:** CLAUDE.md asks for a full run after any product-doc rewording, and every last-phase codify runs it; one more WP's self-test will push a typical run past 10 minutes.
-- **Suggested action:** run the guard self-tests in parallel groups (they use separate temp dirs and random ports), or split the suite into `fast` (pins) and `slow` (servers, stubs) with the slow half run only at codify; measure before and after in `runtimes.md`.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED
 - **Source:** feature:build (M5 WP4 Phase 3, device run)
 - **Target level:** product:arch
@@ -337,7 +294,7 @@
 - **Target level:** product:wbs
 - **Type:** tech-debt
 - **Summary:** `probes/m5wp3/test-fake-claudesk.sh` (110 cases) failed once inside the guard suite (`bash probes/test-check-probes.sh`, 475 s) and then passed 6 times: 2 alone, 4 as two concurrent copies. Which case failed is unknown: the suite sent its output to /dev/null.
-- **Context:** The suite is near the Bash 600 s cap already (SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP); a flaky case in it costs a full re-run. Likely suspects are the timing cases (ping-timeout drop, the 50-connect hello-first race, a random-port collision).
+- **Context:** A flaky case costs a full re-run of the suite (~2 min since M5 WP7). Likely suspects are the timing cases (ping-timeout drop, the 50-connect hello-first race, a random-port collision).
 - **Suggested action:** the suite now keeps this self-test's output and prints its FAIL lines (probes/test-check-probes.sh:237); on the next failure, fix the named case (widen its timing, or retry its port).
 - **Priority:** low
 - **Status:** pending
@@ -354,16 +311,6 @@
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
 - **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
 
-## SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING
-- **Source:** feature:verify-codify (M5 WP6 Phase 3)
-- **Target level:** product:wbs
-- **Type:** tech-debt
-- **Summary:** `probes/m5wp4/drive-link.sh` and `probes/m5wp5/drive-{pair,panel,allow}.sh` seed or pair stand-ins and leave them, so after any run the debug app has lost the operator's real pairing (Claudesk (dev)) and asks to pair again.
-- **Context:** WP6 added the debug extras `linkPinsSave` / `linkPinsRestore` and `probes/m5wp6/drive-companion-link.sh` uses them (save before the first seed, restore at exit; verified 2026-12-21). drive-pair/drive-panel also unpair, which deletes the link key: those need a key-preserving variant or must say so up front.
-- **Suggested action:** call `linkPinsSave` before the first seed and `linkPinsRestore` in each exit trap of drive-link.sh; for the pairing drivers, document (and warn at start) that a re-pair follows, or avoid `linkForget` when the operator's pairing is live.
-- **Priority:** medium
-- **Status:** pending
-
 ## SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY
 - **Source:** feature:build (M5 WP6 Phase 4)
 - **Target level:** product:wbs
@@ -373,6 +320,16 @@
 - **Suggested action:** wait for the old client's `got hello` (poll its output) instead of sleeping, as the --one-connection case could too.
 - **Priority:** low
 - **Status:** pending
+
+## SURFACE-2026-12-23-DOCS-SCROLL-AWAITS-CLAUDESK
+- **Source:** feature:verify-human (M5 WP7 Phase 3)
+- **Target level:** product:wbs (M5 WP9)
+- **Type:** gap
+- **Summary:** On the Docs tab the phone's scroll strip moves Claudesk's document list, not the document. The fix is Claudesk's.
+- **Context:** requested in `workflow-system/outbox/2026-12-23-claudesk-companion-docs-scroll-moves-the-document.md`; its `scrollSlot` takes the first scrollable element. Nothing to change on the phone.
+- **Suggested action:** when Claudesk reports the build that has it, scroll a long document at WP9.3 and close this.
+- **Priority:** medium
+- **Status:** pending: waits for Claudesk
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
@@ -393,14 +350,6 @@
 - **Suggested action:** wait for the log line with `eventually(…)` instead of asserting it immediately; check the file's other log assertions for the same shape.
 - **Priority:** low
 - **Status:** pending
-
-## Code-quality findings — m5-wp6-companion-over-the-link (2026-12-21)
-- **Pointer:** 12 open findings from the M5 WP6 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp6-companion-over-the-link — 2026-12-21`.
-  - 2 MAJOR: the one-leg engine still carries the race code, and its docs still describe racing both legs (the behaviour the operator rejected); the debug pairing backup is overwritten on every save and the restore is unchecked, so a failed restore can lose the operator's real pairing.
-  - 10 MINOR, the most useful two: a network change while the UI is away leaves a stale Wi-Fi question; Pair again after Use tailnet keeps skipping Wi-Fi. The other eight are a keys-queue safety net, stale names and docs, dead code, a hidden default, a leaking driver loop, a brittle source test, and a doc placement.
-- **Priority:** medium (the MAJORs), low (the rest)
-- **Status:** pending
-- **Pickup shape:** WP7's first phase, before it adds to `LinkEngine`. Do one engine pass: one-leg docs, `LegRace` reduced to a single-leg verdict, the two leg-choice resets (each with a `LinkHubTest` case). Then make `linkPinsSave` refuse to overwrite and the driver check the restore, then the MINOR tidy-ups.
 
 ## Code-quality findings — m5-wp7-link-only-keys (2026-12-23)
 - **Pointer:** 9 open findings from the M5 WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp7-link-only-keys — 2026-12-23`.
