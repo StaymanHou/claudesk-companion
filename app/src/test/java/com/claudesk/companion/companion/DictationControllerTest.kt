@@ -261,6 +261,6 @@ class DictationControllerTest {
 
             override fun phrase(phrase: Phrase) = Press.NotSent
 
-            override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
+            override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
         }
 }

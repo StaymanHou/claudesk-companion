@@ -56,28 +56,3 @@ class SendSwipe(
         Short,
     }
 }
-
-/**
- * Feel-tuned values (spec: the swipe threshold "tuned by feel at verify-human"; the strip's inset, a Phase 2
- * decision). Debug builds can change them for a sitting (`--ei sendSwipeDp N`, `--ei stripInsetDp N`, src/debug);
- * release builds use the defaults. The chosen values go into the defaults.
- */
-object CompanionTuning {
-    /** ~100 dp: the WhatsApp/Telegram slide-up-to-lock distance (spec). */
-    const val DEFAULT_SEND_SWIPE_DP = 100
-
-    /**
-     * The scroll strip is off until M5 (Phase 2 verify-human, 2026-12-16: the pointer jump before every scroll
-     * was "terrible"; backlog SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5). Its code and tests stay.
-     */
-    const val SCROLL_STRIP = false
-
-    /** Flush with the 16 dp padding (operator: "remove the margin"); the strip is excluded from the back gesture. */
-    const val DEFAULT_STRIP_INSET_DP = 0
-
-    @Volatile
-    var sendSwipeDp: Int = DEFAULT_SEND_SWIPE_DP
-
-    @Volatile
-    var stripInsetDp: Int = DEFAULT_STRIP_INSET_DP
-}

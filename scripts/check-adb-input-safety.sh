@@ -48,8 +48,9 @@ HID_LABELS+=('Workspace ' 'Type ' 'Arrow ' 'Esc key' 'Shortcut ')
 HID_LABELS+=('Focus Claudesk')
 # M5 WP7: Clear, Restore and the short replies act on the real session the same way.
 HID_LABELS+=('Command ' 'Phrase ')
-# The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip (homing + wheel reports; off until M5).
-HID_LABELS+=('Dictate' 'Scroll strip')
+# The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip with its
+# panel toggle (link requests since M5 WP7).
+HID_LABELS+=('Dictate' 'Scroll ')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 

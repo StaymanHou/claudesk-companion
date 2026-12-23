@@ -67,6 +67,7 @@ for n in root.iter("node"):
                 ctl = p
                 break
     text = n.get("text") or " ".join(t for t in (c.get("text") for c in n.iter("node") if c is not n) if t)
+    text = " ".join(text.split())  # one node, one line: the scroll strip's caption holds line breaks (M5 WP7)
     b = box(n) or (0, 0, 0, 0)
     state = "enabled" if ctl.get("enabled") == "true" else "disabled"
     print(f"{rid or '-'}\t{desc or '-'}\t{text or '-'}\t{state}\t{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")

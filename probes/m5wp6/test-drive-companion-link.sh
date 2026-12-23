@@ -86,6 +86,9 @@ cat >"$d/ui.xml" <<EOF
   <node package="$P" resource-id="companion-notice" bounds="[420,500][1000,540]">
     <node package="$P" text="That isn't available." bounds="[420,500][900,540]"/>
   </node>
+  <node package="$P" content-desc="Scroll strip" enabled="true" bounds="[42,1200][178,1700]">
+    <node package="$P" text="▲&#10;&#10;▼" bounds="[90,1400][130,1500]"/>
+  </node>
   <node package="com.other.app" resource-id="tile-9-idle" content-desc="Workspace 9" enabled="true" bounds="[0,0][1,1]"/>
 </node>
 </hierarchy>
@@ -99,6 +102,7 @@ grep -F $'companion-notice\t-\tThat isn\'t available.' <<<"$nodes" >/dev/null; o
 grep -F $'Shortcut ⌘Z\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a key's wrapper clipped by a neighbour (⌘Z beside ⋯) still gives the key's state" $?
 # M5 WP6 verify-self: a disabled key's wrapper loses `clickable` but keeps enabled="false"; its inner node says enabled.
 grep -F $'Workspace new\t-\tdisabled' <<<"$nodes" >/dev/null; ok "nodes.py: a disabled key's non-clickable wrapper (enabled=false) wins over its inner node" $?
+grep -Fx -e $'-\tScroll strip\t▲ ▼\tenabled\t110 1450' <<<"$nodes" >/dev/null; ok "nodes.py: a caption with line breaks stays on one line" $?
 if grep -F 'tile-9-idle' <<<"$nodes" >/dev/null; then false; else true; fi; ok "nodes.py: another app's nodes are ignored" $?
 python3 -I "$here/nodes.py" "$d/missing.xml" "$P" >/dev/null 2>&1; [[ $? == 2 ]]; ok "nodes.py: a missing dump → exit 2" $?
 printf '<hierarchy><node' >"$d/broken.xml"

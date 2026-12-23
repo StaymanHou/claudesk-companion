@@ -2,6 +2,7 @@ package com.claudesk.companion.companion
 
 import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.link.Command
+import com.claudesk.companion.link.ScrollPanel
 
 /**
  * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
@@ -62,8 +63,8 @@ interface ClaudeskActions {
     /** Type a short reply where the keys land (M5 WP7). Never followed by ⏎ or a send: that is its own press. */
     fun phrase(phrase: Phrase): Press
 
-    /** One scroll-strip gesture (spec AC 10c): call [ScrollSession.begin] first, then wheel, then close. */
-    fun scrollSession(): ScrollSession
+    /** One scroll-strip gesture on [panel] of the center-stage workspace (M5 WP7): [ScrollSession.begin] first. */
+    fun scrollSession(panel: ScrollPanel): ScrollSession
 }
 
 /**
@@ -74,18 +75,32 @@ fun interface ShortcutKeys {
     fun shortcut(s: Shortcut): Press
 }
 
-/**
- * One scroll-strip gesture. The Mac scrolls whatever is under its pointer, so [begin] first puts the pointer
- * over the Claude Code panel ([PointerHoming]); [wheel] then scrolls; [close] ends the gesture (always call it,
- * from a `finally`).
- */
+/** One scroll-strip gesture: nothing is sent unless [begin] says so; always [close] it, from a `finally`. */
 interface ScrollSession {
     fun begin(): Press
 
-    /** Wheel notches: positive scrolls as a finger moving up does on the trackpad (M2 `ScrollMapper`). */
-    fun wheel(notches: Int)
+    /**
+     * Positive when the finger moves up, so the content moves up with it, as on any touchscreen (`ScrollMapper`). False
+     * when nothing more moves that way (the end of the content, the link down), so a fling can end.
+     */
+    fun scroll(lines: Int): Boolean
 
+    /** The gesture is over; what it scrolled still goes out. */
     fun close()
+
+    /** Stop now: [close], and what hasn't gone out yet is dropped (a press on the strip during a fling). */
+    fun stop()
+
+    /** Where scrolling isn't available: [begin] is [Press.NotSent]. */
+    object None : ScrollSession {
+        override fun begin(): Press = Press.NotSent
+
+        override fun scroll(lines: Int) = false
+
+        override fun close() = Unit
+
+        override fun stop() = Unit
+    }
 }
 
 /** What became of one action. */

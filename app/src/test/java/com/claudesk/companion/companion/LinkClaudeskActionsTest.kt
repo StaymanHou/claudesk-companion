@@ -14,6 +14,7 @@ import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.link.Panel
 import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
+import com.claudesk.companion.link.ScrollPanel
 import com.claudesk.companion.link.WorkspaceItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
@@ -309,6 +310,128 @@ class LinkClaudeskActionsTest {
         assertEquals("The picker isn't open. (2 more keys not sent.)", actions.notice.value?.text)
     }
 
+    private fun scrolls() = link.sent.filterIsInstance<Request.Scroll>()
+
+    private fun answer(r: LinkHub.RequestResult) = link.pending.last()(r)
+
+    @Test
+    fun `a finger moving up scrolls by positive lines, one request at a time, the rest summed into the next`() {
+        show(Panel.Terminal)
+        val mapper =
+            com.claudesk.companion.pointer
+                .ScrollMapper()
+        val s = actions.scrollSession(ScrollPanel.Left)
+        assertEquals(Press.Sent, s.begin())
+        assertTrue(link.sent.isEmpty(), "a touch alone sends nothing")
+        mapper.drag(0L, 0f, 0f)
+        s.scroll(mapper.drag(20_000_000L, 0f, -32f)!!.wheel)
+        s.scroll(3)
+        s.scroll(-1)
+        s.close()
+        assertEquals(listOf(Request.Scroll("ws-7", ScrollPanel.Left, 2)), scrolls(), "one in flight")
+        answer(LinkHub.RequestResult.Ok)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(2, 2), scrolls().map { it.lines }, "the lifted finger's rest goes once")
+        assertEquals("companion scroll end panel=left steps=3 lines=4", logged.single { "end" in it })
+    }
+
+    @Test
+    fun `movement that cancels out sends nothing more, and a long one splits at the protocol's clamp`() {
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Right)
+        s.begin()
+        s.scroll(1)
+        s.scroll(4)
+        s.scroll(-4)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(1), scrolls().map { it.lines })
+        s.scroll(-700)
+        answer(LinkHub.RequestResult.Ok)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(1, -500, -200), scrolls().map { it.lines })
+        assertTrue(scrolls().all { it.panel == ScrollPanel.Right })
+    }
+
+    @Test
+    fun `at the end of the content the scroll stops without a word, until the finger turns or a new gesture starts`() {
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Right)
+        s.begin()
+        assertTrue(s.scroll(2) && s.scroll(5))
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, LinkClaudeskActions.NOTHING_TO_SCROLL)))
+        assertNull(actions.notice.value, "the end isn't an error")
+        assertTrue(!s.scroll(3), "a fling ends here")
+        assertEquals(1, scrolls().size, "the remainder is dropped and the same direction is ignored")
+        assertTrue(s.scroll(-1))
+        assertEquals(-1, scrolls().last().lines, "turning back scrolls again")
+        answer(LinkHub.RequestResult.Ok)
+        s.close()
+        val again = actions.scrollSession(ScrollPanel.Right)
+        again.begin()
+        again.scroll(1)
+        assertEquals(1, scrolls().last().lines)
+    }
+
+    @Test
+    fun `any other refusal shows Claudesk's words once for the gesture`() {
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Right)
+        s.begin()
+        s.scroll(2)
+        val words = "The program in that terminal handles its own scrolling; scroll it there."
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, words)))
+        val notice = actions.notice.value
+        assertEquals(words, notice?.text)
+        s.scroll(3)
+        assertEquals(notice, actions.notice.value, "no second buzz")
+        assertEquals(1, scrolls().size)
+    }
+
+    @Test
+    fun `a press during a fling drops what hasn't gone out, and a finished gesture's rest still goes`() {
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Left)
+        s.begin()
+        s.scroll(4)
+        s.scroll(30)
+        s.stop()
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(4), scrolls().map { it.lines }, "30 lines were waiting")
+        assertTrue(!s.scroll(5), "a stopped session scrolls no more")
+        s.close()
+        assertEquals("companion scroll end panel=left steps=2 lines=34 stopped dropped=30", logged.single { "end" in it })
+    }
+
+    @Test
+    fun `no scroll with the picker open, no workspace or the link down, and a drop forgets the sum`() {
+        show(Panel.Picker)
+        assertEquals(Press.NotSent, actions.scrollSession(ScrollPanel.Left).begin())
+        show(Panel.Other, center = null)
+        assertEquals(Press.NotSent, actions.scrollSession(ScrollPanel.Left).begin())
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Left)
+        s.begin()
+        s.scroll(1)
+        s.scroll(9)
+        val late = link.pending.last()
+        link.state.value = LinkState.Connecting
+        actions.onLinkState(LinkState.Connecting)
+        s.scroll(2)
+        late(LinkHub.RequestResult.Dropped)
+        assertEquals(listOf(1), scrolls().map { it.lines })
+        assertEquals(Press.NotSent, actions.scrollSession(ScrollPanel.Left).begin())
+    }
+
+    @Test
+    fun `a slow scroll never holds a key back`() {
+        show(Panel.Terminal)
+        val s = actions.scrollSession(ScrollPanel.Left)
+        s.begin()
+        s.scroll(1)
+        actions.enter()
+        assertEquals(Request.Keys("ws-7", listOf("enter")), link.sent.last())
+    }
+
     @Test
     fun `keys held after a timeout say so`() {
         actions.enter()
@@ -362,7 +485,7 @@ class LinkClaudeskActionsTest {
 
                 override fun phrase(phrase: Phrase) = r("phrase")
 
-                override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
+                override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
             }
         val c = CompanionActions(actions, hid)
         c.focusWorkspace(1)

@@ -5,10 +5,14 @@ import android.util.Log
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.ScrollPanel
 import com.claudesk.companion.settings.CompanionSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -250,12 +254,29 @@ class CompanionController(
         count(UsageNames.SEND_SHORT)
     }
 
+    private val _scrollPanel = MutableStateFlow(ScrollPanel.Left)
+
+    /** The panel the scroll strip moves (M5 WP7): left (Claude Code) until toggled; kept while the app's process lives. */
+    val scrollPanel: StateFlow<ScrollPanel> = _scrollPanel.asStateFlow()
+
+    fun toggleScrollPanel() {
+        val p = if (_scrollPanel.value == ScrollPanel.Left) ScrollPanel.Right else ScrollPanel.Left
+        _scrollPanel.value = p
+        log("companion scrollPanel=${p.wire}")
+    }
+
     /**
-     * A scroll-strip gesture starts: the pointer is put over the CC panel, and the session is returned for the
-     * wheel reports, or null when that was refused or not sent (nothing more is sent this gesture).
+     * Whether the strip works: the link is up, a workspace is at center stage and the project picker isn't over it.
+     * Dictation doesn't matter: scrolling never moves the caret.
      */
+    fun scrollEnabled(
+        linkUp: Boolean,
+        ctx: KeyContext,
+    ): Boolean = linkUp && ctx.center != null && !ctx.picker
+
+    /** A scroll-strip gesture starts on [scrollPanel]; null when it can't (nothing is sent this gesture). */
     fun beginScroll(): ScrollSession? {
-        val s = actions.scrollSession()
+        val s = actions.scrollSession(_scrollPanel.value)
         val r = s.begin()
         record(UsageNames.SCROLL, r)
         return if (r.sent) s else null

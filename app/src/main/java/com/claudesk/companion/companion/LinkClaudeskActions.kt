@@ -11,6 +11,7 @@ import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.link.Panel
 import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
+import com.claudesk.companion.link.ScrollPanel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +59,7 @@ data class CompanionNotice(
  *   the next request, batched per workspace up to [MAX_KEYS], so a slow link never piles up requests and nothing is
  *   reordered. A failed `keys` drops what was queued behind it and says how many (prior
  *   `visible-block-over-silent-buffer`): typing on after an unknown outcome could land keys in the wrong state.
+ * - **WP7 Phase 3:** the scroll strip → `scroll`, in a line of its own ([LinkScroll]).
  * - **WP7:** Clear and Restore → `run_command` on the center-stage workspace; a short reply → its text as `keys` tokens
  *   ([phraseTokens]); while Claudesk's project picker is open, ↑ ↓ ⏎ Esc → `picker`, and the keys with no meaning there
  *   are [Press.NotSent]. All of them share the `keys` queue, so a Clear or a pick never overtakes the keys before it.
@@ -217,6 +219,110 @@ class LinkClaudeskActions(
             inFlight = null
             queue.clear()
         }
+        synchronized(scrollLock) {
+            scrollInFlight = null
+            scrollPending.clear()
+        }
+    }
+
+    // ---------------------------------------------------------------- the scroll strip (WP7 Phase 3)
+
+    private data class ScrollTarget(
+        val workspaceId: String,
+        val panel: ScrollPanel,
+    )
+
+    private val scrollLock = Any()
+
+    /** The one `scroll` request in flight, if any. Its own line, apart from the keys': a slow scroll never holds a key. */
+    private var scrollInFlight: ScrollTarget? = null
+    private val scrollPending = LinkedHashMap<ScrollTarget, Int>()
+
+    /** The direction (sign) Claudesk refused in the current gesture, e.g. at the end of the content. */
+    private var scrollStuck = 0
+
+    fun scrollSession(panel: ScrollPanel): ScrollSession = LinkScroll(panel)
+
+    /**
+     * One drag on the strip → `scroll` on the workspace at center stage when it began. One request is in flight at a
+     * time; what the finger adds meanwhile is summed into the next one, so a slow link gets fewer, larger requests and
+     * loses nothing. A refusal drops the sum and ignores that direction until the finger turns or lifts, and ends a
+     * fling. The end of the content ([NOTHING_TO_SCROLL]) is silent (operator, 2026-12-23: not an error); any other
+     * refusal shows Claudesk's words, once.
+     */
+    private inner class LinkScroll(
+        private val panel: ScrollPanel,
+    ) : ScrollSession {
+        private var target: ScrollTarget? = null
+        private var steps = 0
+        private var lines = 0
+
+        override fun begin(): Press {
+            val v = link.view.value
+            val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId }
+            if (link.state.value !is LinkState.Up || ws == null || pickerOpen()) return Press.NotSent
+            target = ScrollTarget(ws.workspaceId, panel)
+            synchronized(scrollLock) { scrollStuck = 0 }
+            clearNotice()
+            return Press.Sent
+        }
+
+        override fun scroll(lines: Int): Boolean {
+            val t = target ?: return false
+            if (link.state.value !is LinkState.Up) return false
+            if (lines == 0) return true
+            synchronized(scrollLock) {
+                val dir = if (lines > 0) 1 else -1
+                if (dir == scrollStuck) return false
+                scrollStuck = 0
+                scrollPending[t] = (scrollPending[t] ?: 0) + lines
+            }
+            steps++
+            this.lines += lines
+            sendScroll()
+            return true
+        }
+
+        override fun close() = end("")
+
+        override fun stop() {
+            val t = target ?: return
+            val dropped = synchronized(scrollLock) { scrollPending.remove(t) ?: 0 }
+            end(" stopped dropped=$dropped")
+        }
+
+        private fun end(how: String) {
+            if (target != null) log("companion scroll end panel=${panel.wire} steps=$steps lines=$lines$how")
+            target = null
+        }
+    }
+
+    /** Sends the oldest pending sum if nothing is in flight; what exceeds the protocol's clamp waits for the next one. */
+    private fun sendScroll() {
+        val t: ScrollTarget
+        val n: Int
+        synchronized(scrollLock) {
+            if (scrollInFlight != null) return
+            scrollPending.values.removeAll { it == 0 }
+            val (k, sum) = scrollPending.entries.firstOrNull() ?: return
+            t = k
+            n = sum.coerceIn(-LinkProtocol.SCROLL_CLAMP, LinkProtocol.SCROLL_CLAMP)
+            if (sum == n) scrollPending.remove(k) else scrollPending[k] = sum - n
+            scrollInFlight = t
+        }
+        log("companion scroll panel=${t.panel.wire} lines=$n")
+        link.request(Request.Scroll(t.workspaceId, t.panel, n)) { r ->
+            synchronized(scrollLock) {
+                if (scrollInFlight !== t) return@request // [onLinkState] already gave up on it
+                scrollInFlight = null
+                if (r != LinkHub.RequestResult.Ok) {
+                    scrollPending.clear()
+                    scrollStuck = if (n > 0) 1 else -1
+                }
+            }
+            if (!isEndOfContent(r)) noticeFor(r)?.let { show(it) }
+            sendScroll()
+        }
     }
 
     /** Clears [notice], or only [n] when given (a timeout must not clear a newer notice). */
@@ -240,7 +346,16 @@ class LinkClaudeskActions(
         _notice.value = CompanionNotice(text, ++seq)
     }
 
+    private fun isEndOfContent(r: LinkHub.RequestResult): Boolean =
+        r is LinkHub.RequestResult.Error && r.error.code == ErrorCode.SurfaceAbsent && r.error.message == NOTHING_TO_SCROLL
+
     companion object {
+        /**
+         * Claudesk's words for a scroll that moved nothing (its `panelScroll.ts`). The code is `surface_absent`, shared
+         * with real refusals, so the words tell them apart; were they to change, the notice would just show again.
+         */
+        const val NOTHING_TO_SCROLL = "Nothing to scroll in that direction."
+
         /**
          * [text] as `keys` tokens of at most [LinkProtocol.MAX_TOKEN_CHARS] characters that join back to it. A piece that
          * happens to spell a named key ("up", "enter") goes letter by letter, or Claudesk would press that key.

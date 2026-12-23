@@ -2,15 +2,8 @@ package com.claudesk.companion.companion
 
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
-/**
- * The operator's M4 WP3 Phase 2 verify-human decisions (2026-12-16), so a change to them is deliberate:
- * - swipe-to-send at 100 dp ("send is good");
- * - the scroll strip off until M5 ("the jump is terrible … can we just disable the scroll?");
- * - when it returns, flush with the padding ("remove the margin").
- * Backlog SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5 carries the strip's return.
- */
+/** The operator's M4 WP3 verify-human decision (2026-12-16, "send is good"), so a change to it is deliberate. */
 class CompanionTuningTest {
     @Test
     fun `swipe-to-send threshold is the approved 100 dp`() {
@@ -18,8 +11,7 @@ class CompanionTuningTest {
     }
 
     @Test
-    fun `the scroll strip stays off until M5, and comes back flush`() {
-        assertFalse(CompanionTuning.SCROLL_STRIP)
-        assertEquals(0, CompanionTuning.DEFAULT_STRIP_INSET_DP)
+    fun `the scroll strip is 2 and a half times the trackpad's scroll speed (M5 WP7, operator)`() {
+        assertEquals(2.5f, com.claudesk.companion.pointer.ScrollMapper.DP_PER_NOTCH / CompanionTuning.SCROLL_DP_PER_LINE)
     }
 }

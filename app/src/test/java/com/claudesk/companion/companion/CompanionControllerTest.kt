@@ -52,17 +52,20 @@ class CompanionControllerTest {
 
             override fun phrase(phrase: Phrase) = r("phrase ${phrase.text}")
 
-            override fun scrollSession(): ScrollSession =
+            override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession =
                 object : ScrollSession {
-                    override fun begin() = r("scroll begin")
+                    override fun begin() = r("scroll begin ${panel.wire}")
 
-                    override fun wheel(notches: Int) {
-                        calls += "wheel $notches"
+                    override fun scroll(lines: Int): Boolean {
+                        calls += "lines $lines"
+                        return true
                     }
 
                     override fun close() {
                         calls += "scroll close"
                     }
+
+                    override fun stop() = close()
                 }
         }
 
@@ -160,7 +163,7 @@ class CompanionControllerTest {
         kotlin.test.assertTrue("Workspace " in prefixes && "Dictate" in prefixes, "HID_LABELS read from the script: $prefixes")
         for (k in keys) kotlin.test.assertTrue(prefixes.any { k.description.startsWith(it) }, k.description)
         // The two non-key controls that send: the Dictate/Send key and the scroll strip (CompanionMode.kt).
-        for (d in listOf("Dictate", "Scroll strip")) kotlin.test.assertTrue(prefixes.any { d.startsWith(it) }, d)
+        for (d in listOf("Dictate", "Scroll strip", "Scroll panel left")) kotlin.test.assertTrue(prefixes.any { d.startsWith(it) }, d)
     }
 
     @Test
@@ -311,14 +314,14 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `a scroll gesture homes first and logs once, and a refused one returns no session`() {
+    fun `a scroll gesture logs once, and a refused one returns no session`() {
         val s = controller.beginScroll()
         kotlin.test.assertNotNull(s)
-        s.wheel(2)
+        s.scroll(2)
         s.close()
         result = Press.Refused
         kotlin.test.assertNull(controller.beginScroll())
-        assertEquals(listOf("scroll begin", "wheel 2", "scroll close", "scroll begin"), calls)
+        assertEquals(listOf("scroll begin left", "lines 2", "scroll close", "scroll begin left"), calls)
         assertEquals(listOf("companion key=scroll", "companion key=scroll refused"), logged)
     }
 
@@ -354,10 +357,21 @@ class CompanionControllerTest {
     }
 
     @Test
+    fun `the toggle picks the panel the next gesture scrolls, and sends nothing itself`() {
+        controller.toggleScrollPanel()
+        assertTrue(calls.isEmpty())
+        controller.beginScroll()?.close()
+        controller.toggleScrollPanel()
+        controller.beginScroll()?.close()
+        assertEquals(listOf("scroll begin right", "scroll close", "scroll begin left", "scroll close"), calls)
+        assertEquals("companion scrollPanel=right", logged.first())
+    }
+
+    @Test
     fun `a scroll gesture counts once, a refused one not at all`() {
         controller.beginScroll()?.apply {
-            wheel(3)
-            wheel(1)
+            scroll(3)
+            scroll(1)
             close()
         }
         result = Press.Refused

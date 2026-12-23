@@ -2,7 +2,6 @@ package com.claudesk.companion.companion
 
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UsageCountsTest {
@@ -24,35 +23,28 @@ class UsageCountsTest {
     }
 
     @Test
-    fun `the screen order is the shortcut row, tiles, Claudesk line, typing keys, replies, arrows as laid out, Dictate, sends`() {
+    fun `the screen order is the shortcut row, tiles, Claudesk line, scroll, typing keys, replies, arrows as laid out, Dictate, sends`() {
         assertEquals(
             listOf("esc", "cmdTab", "cmdSpace", "missionControl", "cmdC", "cmdV", "cmdZ") + (1..9).map { "agent$it" } + "newWorkspace" +
-                listOf("focusClaudesk", "clear", "restore") +
+                listOf("focusClaudesk", "clear", "restore", "scroll") +
                 listOf("tok1", "tok2", "tok3", "tok4", "tok5", "tokA", "tokB", "tokC", "enter") + (1..8).map { "phrase$it" } +
                 listOf("left", "up", "down", "right", "dictate", "send", "dictateSend", "sendShort"),
-            UsageNames.all(scrollStrip = false),
+            UsageNames.all(),
         )
     }
 
     @Test
     fun `every Companion key has a row, and the names are unique`() {
-        val names = UsageNames.all(scrollStrip = true)
+        val names = UsageNames.all()
         assertEquals(names.size, names.toSet().size)
         assertTrue(names.containsAll(CompanionKey.entries.map { it.usageName }))
-    }
-
-    @Test
-    fun `scroll is listed only while the strip is on (off until M5)`() {
-        assertTrue(UsageNames.SCROLL in UsageNames.all(scrollStrip = true))
-        assertFalse(UsageNames.SCROLL in UsageNames.all(scrollStrip = false))
-        assertEquals(UsageNames.all(), UsageNames.all(CompanionTuning.SCROLL_STRIP))
     }
 
     @Test
     fun `the two sheet columns split the list without losing a name`() {
         assertEquals(UsageNames.all(), UsageNames.top() + UsageNames.bottom())
         assertEquals(20, UsageNames.top().size) // + clear, restore (M5 WP7)
-        assertEquals(25, UsageNames.bottom(scrollStrip = false).size)
+        assertEquals(26, UsageNames.bottom().size) // + scroll (M5 WP7)
     }
 
     @Test

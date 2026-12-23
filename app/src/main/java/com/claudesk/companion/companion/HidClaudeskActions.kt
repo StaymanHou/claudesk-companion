@@ -6,12 +6,12 @@ import com.claudesk.companion.hid.HidDescriptor.MOD_SHIFT
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.KeyMapper
-import com.claudesk.companion.hid.PointerSink
 import com.claudesk.companion.hid.SendOutcome
 import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.hid.TypeResult
 import com.claudesk.companion.hid.Usage
 import com.claudesk.companion.link.Command
+import com.claudesk.companion.link.ScrollPanel
 
 /**
  * [ClaudeskActions] as Claudesk's existing hotkeys over Bluetooth HID (arch → "`ClaudeskActions` /
@@ -20,7 +20,6 @@ import com.claudesk.companion.link.Command
  */
 class HidClaudeskActions(
     private val send: (List<HidItem>) -> SendOutcome = { HidHub.send(it) },
-    private val openSink: () -> PointerSink = { HidHub.openPointerSink() },
     private val textRun: (String, (TextResult) -> Unit) -> Unit = { t, r -> HidHub.sendTextRun(t, r) },
 ) : ClaudeskActions {
     override fun focusWorkspace(n: Int): Press = sendOrNot(workspace(n))
@@ -58,31 +57,8 @@ class HidClaudeskActions(
     /** The shortcut row's chords ([ShortcutKeys]): the same queue as every other HID item. */
     fun shortcut(s: Shortcut): Press = sendOrNot(shortcutItems(s))
 
-    override fun scrollSession(): ScrollSession = HidScroll()
-
-    /**
-     * Homing and nudge go to the queue as one batch (so a wheel report can't slip in between); the wheel
-     * reports then go through a pointer sink, which logs one dry-run summary per gesture and refuses reports
-     * while the link isn't ready.
-     */
-    private inner class HidScroll : ScrollSession {
-        private var sink: PointerSink? = null
-
-        override fun begin(): Press {
-            val p = sendOrNot(PointerHoming.items())
-            if (p.sent) sink = openSink()
-            return p
-        }
-
-        override fun wheel(notches: Int) {
-            if (notches != 0) sink?.send(HidItem.Pointer(wheel = notches))
-        }
-
-        override fun close() {
-            sink?.close()
-            sink = null
-        }
-    }
+    /** The strip scrolls over the link only (M5 WP7): over HID the Mac scrolls whatever is under its pointer. */
+    override fun scrollSession(panel: ScrollPanel): ScrollSession = ScrollSession.None
 
     private fun sendOrNot(items: List<HidItem>): Press {
         if (items.isEmpty()) return Press.NotSent

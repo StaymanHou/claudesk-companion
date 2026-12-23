@@ -374,11 +374,21 @@
 - **Priority:** low
 - **Status:** pending
 
+## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
+- **Source:** feature:verify-human (M5 WP7 Phase 3)
+- **Target level:** product:wbs
+- **Type:** new-work
+- **Summary:** From the phone, pick a document in the Docs tab's list (the panel's top half), and later work the other right-panel tabs (Prompt, Editor, Diff, Terminal).
+- **Context:** The scroll strip moves the document only. The operator, 2026-12-23: "how to interact with the top half can be something we tackle later. I don't need to use it that often. and how to interact with the other tabs can be even much much later." Both need new Claudesk link commands.
+- **Suggested action:** weigh the Docs list at the next milestone's planning; leave the other tabs until asked.
+- **Priority:** low
+- **Status:** pending
+
 ## SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE
 - **Source:** feature:build (M5 WP7 Phase 2)
 - **Target level:** product:wbs
 - **Type:** tech-debt
-- **Summary:** `LinkHubTest` "an ended pairing clears when the panel closes, and when the link is refused" failed once in about seven runs on 2026-12-23, so the gate can go red with nothing wrong.
+- **Summary:** `LinkHubTest` "an ended pairing clears when the panel closes, and when the link is refused" failed twice in about fifteen runs on 2026-12-23, so the gate can go red with nothing wrong.
 - **Context:** the test waits for `pairing == Idle` and then reads the log at once; `LinkPairing` publishes the state before it logs `pair: state=idle`, so the line can be a moment late.
 - **Suggested action:** wait for the log line with `eventually(…)` instead of asserting it immediately; check the file's other log assertions for the same shape.
 - **Priority:** low

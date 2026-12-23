@@ -175,6 +175,14 @@ class CompanionGateTest {
     }
 
     @Test
+    fun `the scroll strip needs the link, a workspace and no picker, never HID`() {
+        assertTrue(controller.scrollEnabled(linkUp = true, ctx = ctx()))
+        assertTrue(!controller.scrollEnabled(linkUp = false, ctx = ctx()))
+        assertTrue(!controller.scrollEnabled(linkUp = true, ctx = ctx(center = null, panel = Panel.Other)))
+        assertTrue(!controller.scrollEnabled(linkUp = true, ctx = ctx(panel = Panel.Picker)))
+    }
+
+    @Test
     fun `Clear needs a second tap within three seconds on the same workspace`() {
         val arm = ClearArm("a", atMs = 1_000)
         assertTrue(arm.confirms("a", 1_400) && arm.confirms("a", 4_000))
@@ -223,5 +231,5 @@ private object LinkActionsStub : ClaudeskActions {
 
     override fun phrase(phrase: Phrase) = Press.NotSent
 
-    override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
+    override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
 }

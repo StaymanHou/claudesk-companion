@@ -31,7 +31,9 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   (M5 WP5: a TCP RST right after the TLS handshake, before `hello`, as a Claudesk dying mid-hello), `crash=<type>`
   (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only),
   `slow=<s>` (M5 WP6: every request is answered <s> seconds late, one at a time, as Claudesk's serial queue with a slow
-  webview; lines behind it wait, as at Claudesk).
+  webview; lines behind it wait, as at Claudesk),
+  `scroll-room=N` (M5 WP7: each panel starts at its top with N lines below it; a scroll that moves nothing is answered
+  `surface_absent` "Nothing to scroll in that direction.", as Claudesk's `panelScroll.ts` does; default: no end).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
 - `--one-connection` (M5 WP6; not a fault): Claudesk's own rule, §B "One phone, one live connection. A new authenticated
   connection replaces the old one": a new authenticated connection closes every older one, `conn closed
@@ -413,9 +415,10 @@ class World:
 
 
 class Err(Exception):
-    def __init__(self, code):
+    def __init__(self, code, message=None):
         super().__init__(code)
         self.code = code
+        self.message = MESSAGES.get(code, "") if message is None else message
 
 
 class Server:
@@ -439,7 +442,8 @@ class Server:
         self.accept_any = None
         self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False,
                        "reset_before_hello": False,
-                       "crash": set(), "slow": 0.0}
+                       "crash": set(), "slow": 0.0, "scroll_room": None}
+        self.scroll_at = {}  # (workspace, panel) → lines from the top, with scroll-room
         for f in a.fault:
             if f.startswith("drop-after="):
                 self.faults["drop_after"] = int(f.split("=", 1)[1])
@@ -460,9 +464,11 @@ class Server:
                 self.faults["crash"].add(f.split("=", 1)[1])
             elif f.startswith("slow="):
                 self.faults["slow"] = float(f.split("=", 1)[1])
+            elif f.startswith("scroll-room="):
+                self.faults["scroll_room"] = int(f.split("=", 1)[1])
             else:
                 die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, reset-before-hello, "
-                    "crash=<type>, slow=<s>)")
+                    "crash=<type>, slow=<s>, scroll-room=N)")
 
     # --- logging ---
     def log_request(self, **rec):
@@ -543,7 +549,7 @@ class Server:
         except Err as e:
             rec.update(ok=False, code=e.code)
             conn.send({"type": "result", "req_id": req_id, "ok": False,
-                       "error": {"code": e.code, "message": MESSAGES.get(e.code, "")}})
+                       "error": {"code": e.code, "message": e.message}})
         except Exception as e:  # noqa: BLE001 — a handler bug answers `internal`; the reader thread must live on
             after = None
             rec.update(ok=False, code="internal", exc=e.__class__.__name__)  # the type only: no message, no path
@@ -609,6 +615,13 @@ class Server:
                     raise Err("bad_request")
                 rec.update(ws=w["workspace_id"], panel=panel, lines=max(-SCROLL_CLAMP, min(SCROLL_CLAMP, lines)),
                            clamped=abs(lines) > SCROLL_CLAMP)
+                room = self.faults["scroll_room"]
+                if room is not None:
+                    at = self.scroll_at.get((w["workspace_id"], panel), 0)
+                    to = max(0, min(room, at + rec["lines"]))
+                    if to == at:
+                        raise Err("surface_absent", "Nothing to scroll in that direction.")
+                    self.scroll_at[(w["workspace_id"], panel)] = to
             elif t == "keys":
                 w = self.ws_of(msg)
                 keys = msg.get("keys")

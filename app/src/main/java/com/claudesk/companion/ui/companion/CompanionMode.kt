@@ -1,6 +1,10 @@
 package com.claudesk.companion.ui.companion
 
 import android.os.SystemClock
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +49,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -75,17 +83,22 @@ import com.claudesk.companion.companion.KeyContext
 import com.claudesk.companion.companion.KeyTarget
 import com.claudesk.companion.companion.LinkClaudeskActions
 import com.claudesk.companion.companion.Press
+import com.claudesk.companion.companion.ScrollSession
 import com.claudesk.companion.companion.SendSwipe
 import com.claudesk.companion.companion.TileView
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.ScrollPanel
 import com.claudesk.companion.pointer.ScrollMapper
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * Companion mode (M4 WP3; layout decided at spec review, `docs/reference/m4-wp3-companion-layout/` v4,
@@ -94,8 +107,8 @@ import kotlinx.coroutines.delay
  *   right like Claudesk's filmstrip (⌘⇧1…9), the last one sent outlined, and in the 10th slot the New workspace
  *   tile "+" (⌘⇧N, M4 WP8);
  * - middle (layout A, operator 2026-12-23, M5 WP7): five equal rows: `1`–`5`, `A B C ⏎` (prior
- *   `group-keys-by-effect`), two rows of short replies, and the arrows. The scroll strip (left thumb) is built
- *   but off until M5 (`CompanionTuning.SCROLL_STRIP`);
+ *   `group-keys-by-effect`), two rows of short replies, and the arrows. The scroll strip and
+ *   its panel toggle stand to their left ([ScrollColumn], left thumb);
  * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
  *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
  * Every key is disabled until its carrier is ready (prior `visible-block-over-silent-buffer`), and calls only
@@ -158,11 +171,8 @@ fun CompanionMode(
         }
         ClaudeskLine(keyEnabled, ctx, controller, notice, if (linkUp) target else null, link, press)
         AgentTiles(keyEnabled, ctx.tiles, press)
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (CompanionTuning.SCROLL_STRIP) {
-                val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
-                ScrollStrip(enabled, controller, strip.fillMaxHeight())
-            }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ScrollColumn(controller.scrollEnabled(linkUp, ctx), controller, Modifier.width(STRIP_WIDTH).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Link keys since M5 WP6 Phase 3: each key's own rule (the link + a workspace in focus), never HID
                 // readiness (P3.verify-human.1: they stayed off without Bluetooth).
@@ -199,22 +209,19 @@ private fun ClaudeskLine(
         link.clearNotice(n)
     }
     var arm by remember { mutableStateOf<ClearArm?>(null) }
-    // Read at the tap: a key's gesture keeps the callback it started with ([keyInput] restarts only on `enabled`), so a
-    // plain ctx.center would still name the workspace before a switch, and Clear's guard would compare the wrong one.
-    val center by rememberUpdatedState(ctx.center)
     LaunchedEffect(arm) {
         if (arm == null) return@LaunchedEffect
         delay(ClearArm.WINDOW_MS)
         arm = null
     }
-    val armed = arm != null && arm?.workspaceId == center
+    val armed = arm != null && arm?.workspaceId == ctx.center
     val clear: (CompanionKey, Boolean) -> Press = { k, repeat ->
         val now = SystemClock.elapsedRealtime()
-        if (arm?.confirms(center, now) == true) {
+        if (arm?.confirms(ctx.center, now) == true) {
             arm = null
             press(k, repeat)
         } else {
-            arm = center?.let { ClearArm(it, now) }
+            arm = ctx.center?.let { ClearArm(it, now) }
             controller.clearArmed()
             Press.Sent
         }
@@ -302,7 +309,7 @@ private fun ColumnScope.PhraseKeys(
 ) {
     for (row in listOf(CompanionKey.PHRASE_ROW_1, CompanionKey.PHRASE_ROW_2)) {
         KeyRow {
-            for (k in row) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight(), fontSize = PHRASE_SP)
+            for (k in row) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight(), fontSize = PHRASE_SP, fit = true)
         }
     }
 }
@@ -324,21 +331,53 @@ private fun ColumnScope.KeyRow(content: @Composable RowScope.() -> Unit) {
 }
 
 /**
- * The scroll strip (spec AC 10c; left thumb). Each drag homes the Mac's pointer into the Claude Code panel
- * first ([ClaudeskActions.scrollSession] → `PointerHoming`), then sends wheel reports, M2's two-finger scroll
- * mapping (one notch per 16 dp, finger up = positive). The session is closed in a `finally`, so a drag cut
- * short (the link drops, the key is disabled) sends nothing more. Inset from the 16 dp padding by
- * [CompanionTuning.stripInsetDp] (30 dp in all: Android's back-gesture edge), and excluded from that gesture.
+ * The left column (layout A): the ◧/◨ toggle, which picks the panel, above the strip that scrolls it. The toggle sends
+ * nothing itself and stays where it was left.
+ */
+@Composable
+private fun ScrollColumn(
+    enabled: Boolean,
+    controller: CompanionController,
+    modifier: Modifier,
+) {
+    val panel by controller.scrollPanel.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    val pressed = remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("scroll-panel-${panel.wire}")
+                .background(if (pressed.value) colors.surfaceVariant else Color.Transparent, KEY_SHAPE)
+                .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
+                .keyInput("Scroll panel ${panel.wire}", enabled, false, pressed) { controller.toggleScrollPanel() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (panel == ScrollPanel.Left) "◧" else "◨",
+                color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+                fontSize = 22.sp,
+                maxLines = 1,
+            )
+        }
+        ScrollStrip(enabled, panel, controller, Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+/**
+ * The scroll strip (left thumb): a drag scrolls the chosen panel over the link, the content following the finger, and a
+ * flick keeps going ([scrollGestures]). It sits in Android's back-gesture edge, so it is excluded from that gesture.
  */
 @Composable
 private fun ScrollStrip(
     enabled: Boolean,
+    panel: ScrollPanel,
     controller: CompanionController,
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current.density
     val active = remember { mutableStateOf(false) }
     Box(
         modifier
@@ -359,43 +398,104 @@ private fun ScrollStrip(
             .semantics {
                 contentDescription = "Scroll strip"
                 if (!enabled) disabled()
-            }.pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    val session = controller.beginScroll()
-                    if (session == null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
-                        waitForUpOrCancellation()
-                        return@awaitEachGesture
-                    }
-                    val mapper = ScrollMapper()
-                    var last = down.position
-                    active.value = true
-                    try {
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            val d = change.position - last
-                            last = change.position
-                            mapper.drag(change.uptimeMillis * NANOS_PER_MS, 0f, d.y / density)?.let { session.wheel(it.wheel) }
-                            change.consume()
-                        }
-                    } finally {
-                        active.value = false
-                        session.close()
-                    }
-                }
+            }.pointerInput(enabled, panel) {
+                if (enabled) scrollGestures(controller, active) { haptic.performHapticFeedback(HapticFeedbackType.Reject) }
             },
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "▲\n\nscroll\n\n▼",
+            "▲\n\n▼",
             color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
             textAlign = TextAlign.Center,
             fontSize = 13.sp,
         )
+    }
+}
+
+/**
+ * The strip's touches: a drag scrolls, and letting go keeps the momentum with Android's own fling curve, so it feels
+ * like scrolling on the phone (operator, M5 WP7). A press stops a running fling at once, what is still unsent included.
+ * The scope ends with the strip (link down, panel toggled, mode left), which ends a fling too.
+ */
+private suspend fun PointerInputScope.scrollGestures(
+    controller: CompanionController,
+    active: MutableState<Boolean>,
+    onRefused: () -> Unit,
+) = coroutineScope {
+    val decay = splineBasedDecay<Float>(this@scrollGestures)
+    var fling: Job? = null
+    var flinging: ScrollSession? = null
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        down.consume()
+        flinging?.stop()
+        flinging = null
+        fling?.cancel()
+        // The session starts with the first line, so a press that only stops a fling isn't a scroll.
+        var session: ScrollSession? = null
+        var refused = false
+        val mapper = ScrollMapper(CompanionTuning.SCROLL_DP_PER_LINE)
+        val speed = VelocityTracker().apply { addPointerInputChange(down) }
+        var last = down.position.y
+        active.value = true
+        try {
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                speed.addPointerInputChange(change)
+                if (!change.pressed) {
+                    val s = session ?: break
+                    val v = releaseVelocity(speed.calculateVelocity().y, last - down.position.y)
+                    if (abs(v) < MIN_FLING_DP * density) break
+                    session = null // the fling closes it
+                    flinging = s
+                    fling = this@coroutineScope.launch { s.fling(v, decay, mapper, density) }
+                    break
+                }
+                val dy = change.position.y - last
+                last = change.position.y
+                change.consume()
+                val lines = mapper.drag(change.uptimeMillis * NANOS_PER_MS, 0f, dy / density)?.wheel ?: continue
+                if (session == null && !refused) {
+                    session = controller.beginScroll()
+                    refused = session == null
+                    if (refused) onRefused()
+                }
+                session?.scroll(lines)
+            }
+        } finally {
+            active.value = false
+            session?.close()
+        }
+    }
+}
+
+/** The finger's own speed (px/s), or the debug check's, in the direction of the drag ([moved], px). */
+private fun PointerInputScope.releaseVelocity(
+    own: Float,
+    moved: Float,
+): Float {
+    val forced = CompanionTuning.debugFlingDpPerSec
+    if (forced == 0) return own
+    CompanionTuning.debugFlingDpPerSec = 0
+    return if (moved < 0) -forced * density else forced * density
+}
+
+private suspend fun ScrollSession.fling(
+    velocity: Float,
+    decay: DecayAnimationSpec<Float>,
+    mapper: ScrollMapper,
+    density: Float,
+) {
+    var last = 0f
+    try {
+        AnimationState(initialValue = 0f, initialVelocity = velocity).animateDecay(decay) {
+            val dy = value - last
+            last = value
+            val lines = mapper.drag(SystemClock.uptimeMillis() * NANOS_PER_MS, 0f, dy / density)?.wheel
+            if (lines != null && !scroll(lines)) cancelAnimation()
+        }
+    } finally {
+        close()
     }
 }
 
@@ -549,6 +649,8 @@ private fun Key(
     cap: String = key.cap,
     /** Waiting for its second tap (Clear): a bright edge, never red (prior `red-means-error-only`). */
     armed: Boolean = false,
+    /** Shrink a long caption to the key's width instead of cutting it (the short replies at large text sizes). */
+    fit: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val onPress = rememberUpdatedState(press)
@@ -571,7 +673,14 @@ private fun Key(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(cap, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
+        Text(
+            cap,
+            if (fit) Modifier.padding(horizontal = 4.dp) else Modifier,
+            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+            fontSize = fontSize.sp,
+            autoSize = if (fit) TextAutoSize.StepBased(MIN_FIT_SP.sp, fontSize.sp, 0.5.sp) else null,
+            maxLines = 1,
+        )
     }
 }
 
@@ -770,7 +879,11 @@ private val TILE_HEIGHT = 64.dp
 private const val TILES_PER_ROW = 5
 private const val LINE_KEY_SP = 13
 private const val PHRASE_SP = 14
+private const val MIN_FIT_SP = 9
 
-private val STRIP_WIDTH = 60.dp
+private val STRIP_WIDTH = 52.dp
 private val STRIP_SHAPE = RoundedCornerShape(28.dp)
+
+/** Slower than this at release is a stop, not a flick (Android's own minimum fling velocity). */
+private const val MIN_FLING_DP = 50
 private const val NANOS_PER_MS = 1_000_000L

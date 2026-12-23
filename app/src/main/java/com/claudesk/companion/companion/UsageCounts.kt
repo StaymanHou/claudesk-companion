@@ -42,15 +42,15 @@ object UsageNames {
     private val PHRASES = CompanionKey.PHRASE_ROW_1 + CompanionKey.PHRASE_ROW_2
 
     /**
-     * The strip (while it's on), the typing keys, the short replies, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send
+     * The scroll strip, the typing keys, the short replies, the arrows (as laid out: ←, ↑, ↓, →) and the Dictate/Send
      * key: the sheet's second column. `dictate` stays 0 until WP5 builds dictation.
      */
-    fun bottom(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> =
-        (if (scrollStrip) listOf(SCROLL) else emptyList()) +
+    fun bottom(): List<String> =
+        listOf(SCROLL) +
             (CompanionKey.TOKEN_ROW_1 + CompanionKey.TOKEN_ROW_2 + CompanionKey.Enter + PHRASES + CompanionKey.ARROW_ROW).map {
                 it.usageName
             } +
             listOf(DICTATE, SEND, DICTATE_SEND, SEND_SHORT)
 
-    fun all(scrollStrip: Boolean = CompanionTuning.SCROLL_STRIP): List<String> = top() + bottom(scrollStrip)
+    fun all(): List<String> = top() + bottom()
 }

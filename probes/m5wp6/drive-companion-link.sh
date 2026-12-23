@@ -35,6 +35,12 @@
 #                 "Can't reach Claudesk on Wi-Fi" (Retry Wi-Fi / Use tailnet) and no tailnet connection is opened by
 #                 itself; dry_tap Use tailnet → up on the tailnet; the stand-in restarted (a drop, same network) → back
 #                 on the tailnet with no question. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
+#     scroll      (M5 WP7) a drag up the strip → scroll left with positive lines, down → negative; after the ◧/◨ toggle
+#                 → right; the stand-in's lines add up to the app's own count; a drag from the strip's outer edge scrolls
+#                 and the app stays in front (no back gesture). Then with 0.5 s answers: fewer requests than finger steps,
+#                 none lost; then with scroll refused: one request and one notice for a whole drag. Then the momentum: a forced
+#                 fling (--ei scrollFlingDp) goes on after the release, its lines all arrive, and it decays to a stop;
+#                 a press stops a long one at once; one that reaches the end of the content stops with no notice
 #     hold        (Phase 3) the stand-in answers 0.5 s late (--fault slow=0.5): ↑ held ~2 s (dry_hold) → fewer keys
 #                 requests than presses (batched), each ≤ 64, and the stand-in's `up` entries add up to the app's
 #                 batch counts (nothing lost, nothing doubled)
@@ -74,7 +80,7 @@ apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 UP_WAIT="${UP_WAIT:-25}"
 FIX="$root/probes/m5wp3/fixtures"
-MODES="tiles keys-tiles down surface nine keys target commands picker phrases hold legs"
+MODES="tiles keys-tiles down surface nine keys target commands picker phrases scroll hold legs"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -345,6 +351,8 @@ mode_down() {
   check "down: the shortcut row stays enabled (HID dry run), Esc (a link key since Phase 3) disabled" $?
   local up; up="$(not_in_state disabled "${PHRASES[@]}" 'Command Clear')"
   [[ -z "$up" ]]; check "down: Clear and the phrases disabled (not:${up:- none})" $?
+  up="$(not_in_state disabled 'Scroll strip' 'Scroll panel left')"
+  [[ -z "$up" ]]; check "down: the scroll strip and its toggle disabled (not:${up:- none})" $?
   # The stand-in is stopped, so it can't log a request: the app's own log is the evidence (no key line for New).
   local tm; tm="$(mark)"
   tap 'Workspace new' || true # disabled: dry_tap still touches; the app must send nothing
@@ -555,6 +563,125 @@ mode_phrases() {
   if grep -E 'companion ' "$out/phrases.logcat" | grep -vE 'companion (key=phrase[1-8]|keys batch n=1)$' >/dev/null; then false; else true; fi
   check "phrases: … and never the words" $?
   stop_standin; next_port
+}
+
+# strip_drag <dx px from the strip's centre> <up|down>: a 1.2 s drag along the middle of the strip, 300 px
+strip_drag() {
+  local xy x y
+  xy="$(centre 'Scroll strip')"
+  [[ -n "$xy" ]] || return 1
+  read -r x y <<<"$xy"
+  if [[ "$2" == up ]]; then
+    dry_drag "$pkg" $((x + $1)) $((y + 150)) $((x + $1)) $((y - 150)) 1200 12
+  else
+    dry_drag "$pkg" $((x + $1)) $((y - 150)) $((x + $1)) $((y + 150)) 1200 12
+  fi
+}
+# scroll_sum <stand-in> <panel>: "<requests> <sum of lines> <smallest> <largest>" of its ok scroll requests
+scroll_sum() {
+  python3 -I - "$out/$1/requests.jsonl" "$2" <<'PY' 2>/dev/null || echo "0 0 0 0"
+import json, sys
+n = [r["lines"] for r in map(json.loads, open(sys.argv[1])) if r.get("type") == "scroll" and r.get("ok") and r.get("panel") == sys.argv[2]]
+print(len(n), sum(n), min(n, default=0), max(n, default=0))
+PY
+}
+app_sum() { # <mark> <panel>: "<gestures> <steps> <lines>" the app counted
+  since "$1" | awk -v p="panel=$2" '/companion scroll end/ && index($0, p " ") { g++; for (i = 1; i <= NF; i++) { split($i, a, "="); if (a[1] == "steps") s += a[2]; if (a[1] == "lines") l += a[2] } } END { print g + 0, s + 0, l + 0 }'
+}
+
+mode_scroll() {
+  local mk n sum lo hi g steps lines
+  standin scroll companion-commands.json
+  link_up scroll
+  dump || { check "scroll: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  [[ "$(state 'Scroll strip')" == enabled && -n "$(row 'scroll-panel-left')" ]]; check "scroll: the strip is on, set to the left panel" $?
+  shot scroll-left
+  mk="$(mark)"
+  strip_drag 0 up || check "scroll: the strip was on screen" 1
+  wait_line "$mk" 'companion scroll end' 10 >/dev/null; sleep 1
+  read -r n sum lo hi <<<"$(scroll_sum scroll left)"
+  read -r g steps lines <<<"$(app_sum "$mk" left)"
+  [[ "$n" -ge 1 && "$lo" -gt 0 && "$sum" == "$lines" ]]; check "scroll: finger up → $n scroll left, all positive, $sum lines = the app's $lines" $?
+  mk="$(mark)"
+  tap 'scroll-panel-left' || check "scroll: the toggle was on screen" 1
+  wait_line "$mk" 'companion scrollPanel=right' 10 >/dev/null; sleep 1
+  dump; shot scroll-right
+  [[ -n "$(row 'scroll-panel-right')" ]]; check "scroll: the toggle shows the right panel" $?
+  mk="$(mark)"
+  strip_drag 0 down || check "scroll: the strip was on screen" 1
+  wait_line "$mk" 'companion scroll end' 10 >/dev/null; sleep 1
+  read -r n sum lo hi <<<"$(scroll_sum scroll right)"
+  read -r g steps lines <<<"$(app_sum "$mk" right)"
+  [[ "$n" -ge 1 && "$hi" -lt 0 && "$sum" == "$lines" ]]; check "scroll: finger down → $n scroll right, all negative, $sum lines = the app's $lines" $?
+  # The strip starts 16 dp from the screen's edge, inside Android's back-gesture zone: a drag from its outer 4 dp.
+  mk="$(mark)"
+  local dpi; dpi="$(ash wm density | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
+  strip_drag $((-22 * dpi / 160)) up || check "scroll: the strip was on screen" 1
+  wait_line "$mk" 'companion scroll end' 10 >/dev/null; sleep 1
+  read -r g steps lines <<<"$(app_sum "$mk" right)"
+  [[ "$g" == 1 && "$lines" -gt 0 && "$(front)" == "$pkg"/* ]]; check "scroll: a drag from the strip's outer edge scrolls ($lines lines) and the app stays in front" $?
+  if requests scroll | grep -v '^scroll ws-1 ok' >/dev/null; then false; else true; fi; check "scroll: nothing but scroll requests, all for the center-stage workspace" $?
+  since "$mk" >"$out/scroll.logcat"
+  tap 'scroll-panel-right' || check "scroll: the toggle was on screen" 1 # back to left: the panel outlives a relaunch
+  stop_standin; next_port
+
+  standin scroll-slow companion-commands.json --fault slow=0.5
+  link_up scroll-slow
+  dump
+  mk="$(mark)"
+  strip_drag 0 up || check "scroll: the strip was on screen (slow)" 1
+  wait_line "$mk" 'companion scroll end' 10 >/dev/null; sleep 3
+  read -r n sum lo hi <<<"$(scroll_sum scroll-slow left)"
+  read -r g steps lines <<<"$(app_sum "$mk" left)"
+  [[ "$n" -ge 1 && "$n" -lt "$steps" && "$sum" == "$lines" && "$lines" -gt 0 ]]
+  check "scroll: with 0.5 s answers, $n requests for $steps finger steps, $sum of $lines lines arrived" $?
+  stop_standin; next_port
+
+  standin scroll-end companion-commands.json --fault reject=scroll:surface_absent
+  link_up scroll-end
+  dump
+  mk="$(mark)"
+  strip_drag 0 up || check "scroll: the strip was on screen (refused)" 1
+  dump
+  [[ "$(row 'companion-notice' | cut -f3)" == "That isn't available"* ]]; check "scroll: a refused scroll shows Claudesk's words" $?
+  [[ "$(requests scroll-end | wc -l | tr -d ' ')" == 1 ]]; check "scroll: … after one request, however far the finger goes on" $?
+  stop_standin; next_port
+
+  # Momentum. The drag alone is 300 px (~18 lines); the forced fling adds far more.
+  standin scroll-fling companion-commands.json
+  link_up scroll-fling
+  fling_drag 3000 || check "scroll: the strip was on screen (fling)" 1
+  wait_line "$fling_mark" 'companion scroll end' 15 >/dev/null; sleep 1
+  read -r n sum lo hi <<<"$(scroll_sum scroll-fling left)"
+  read -r g steps lines <<<"$(app_sum "$fling_mark" left)"
+  [[ "$g" == 1 && "$lines" -gt 40 && "$sum" == "$lines" ]] && ! since "$fling_mark" | grep -F 'stopped' >/dev/null
+  check "scroll: a flick keeps going after the release: $lines lines in $n requests, all arrived, and it ends by itself" $?
+  # A press on the strip stops a long fling. dry_tap needs ~3 s before it touches, so this one is fast (~5 s long).
+  fling_drag 20000 || check "scroll: the strip was on screen (stop)" 1
+  tap 'Scroll strip' || check "scroll: the strip was on screen (press)" 1
+  wait_line "$fling_mark" 'companion scroll end.*stopped' 5 >/dev/null; check "scroll: a press on the strip stops the fling" $?
+  sleep 2
+  since "$fling_mark" | sed -n '/companion scroll end.*stopped/,$p' >"$out/after-stop.txt"
+  [[ -s "$out/after-stop.txt" ]] && ! grep -E 'companion scroll panel=' "$out/after-stop.txt" >/dev/null
+  check "scroll: … at once: no scroll goes out after the press" $?
+  stop_standin; next_port
+
+  standin scroll-room companion-commands.json --fault scroll-room=60
+  link_up scroll-room
+  fling_drag 6000 || check "scroll: the strip was on screen (end of the content)" 1
+  wait_line "$fling_mark" 'companion scroll end' 15 >/dev/null; sleep 1
+  dump
+  [[ "$(requests scroll-room | grep -c 'code=surface_absent' || true)" == 1 && "$(row 'companion-notice' | cut -f3)" == "terminal → "* ]]
+  st=$?; check "scroll: a fling that reaches the end stops after one refusal, with no notice (now: $(row 'companion-notice' | cut -f3))" $st
+  stop_standin; next_port
+}
+# fling_drag <dp/s>: a drag up whose release flings at that speed (adb's own touches are too slow to flick).
+fling_mark=""
+fling_drag() {
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion --ei scrollFlingDp "$1" >/dev/null 2>&1
+  sleep 2; dump
+  fling_mark="$(mark)"
+  strip_drag 0 up
 }
 
 mode_hold() {

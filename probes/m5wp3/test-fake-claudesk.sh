@@ -351,6 +351,15 @@ printf '%s\n' 'expect hello' \
 rc=$?; el=$((SECONDS - t0))
 [[ $rc == 0 && $el -ge 3 ]] && grep -F 'order activate,new_workspace,focus_workspace' "$d/f5.out" >/dev/null
 check "--fault slow=1 → 3 pipelined requests answered in order, one at a time (${el}s, exit $rc)" $? "$d/f5.out"
+# scroll-room (M5 WP7): down 5 of 8 lines, down past the end (moves 3), then nothing moves; back up it does.
+mkdir -p "$d/f6/pins"; cp "$d/phone.pem" "$d/f6/pins/"
+start f6 --fixture "$here/fixtures/static.json" --fault scroll-room=8
+sc() { printf ' {"type":"scroll","workspace_id":"ws-1","panel":"right","lines":%s}' "$1"; }
+printf '%s\n' 'expect hello' "pipeline 5$(sc -1)$(sc 5)$(sc 9)$(sc 1)$(sc -2)" \
+  'send {"type":"scroll","req_id":"end1","workspace_id":"ws-1","panel":"left","lines":-1}' 'expect result' | client f6 f6.out "${phone[@]}"; rc=$?
+got="$(python3 -I -c 'import json,sys; print(",".join("ok" if json.loads(l)["ok"] else "end" for l in open(sys.argv[1]) if json.loads(l)["type"] == "scroll"))' "$d/f6/requests.jsonl")"
+[[ $rc == 0 && "$got" == "end,ok,ok,end,ok,end" ]] && grep -F 'Nothing to scroll in that direction.' "$d/f6.out" >/dev/null
+check "--fault scroll-room=8 → a scroll that moves nothing is refused in Claudesk's words ($got, exit $rc)" $? "$d/f6.out"
 # rotate-key: a phone pinned to the key from before is refused by its own pin check.
 mkdir -p "$d/f3/pins"; cp "$d/phone.pem" "$d/f3/pins/"
 start f3 --fixture "$here/fixtures/static.json"

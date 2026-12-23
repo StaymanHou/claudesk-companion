@@ -25,7 +25,8 @@ import java.io.File
  *   am start … --es uiMode <Mode>    M5 WP4: save KeyboardMouse | Companion as the last mode, so a clear-task relaunch
  *                                    opens in it (a driver picks a mode without tapping the tab)
  *   am start … --ei sendSwipeDp N    the Dictate/Send key's swipe-to-send threshold in dp (0 or less: the default)
- *   am start … --ei stripInsetDp N   the scroll strip's inset from the 16 dp padding in dp (negative: the default)
+ *   am start … --ei scrollFlingDp N  M5 WP7: the next release on the scroll strip flings at N dp/s (used once; adb's
+ *                                    own touches are too slow to flick)
  *   am start … --ei textRunDemo N    M4 WP4: send N characters of generated ASCII text as one text run, **dry run
  *                                    only** (refused, and logged, while `hidDryRun` is off: it would type on the
  *                                    Mac). Pass `--ez hidDryRun true` in the same start. The extra is consumed, so
@@ -132,10 +133,9 @@ object CompanionDebugExtras {
             CompanionTuning.sendSwipeDp = if (dp > 0) dp else CompanionTuning.DEFAULT_SEND_SWIPE_DP
             Log.i(AppInfo.LOG_TAG, "companion sendSwipeDp=${CompanionTuning.sendSwipeDp}")
         }
-        if (intent.hasExtra(STRIP_INSET_DP)) {
-            val dp = intent.getIntExtra(STRIP_INSET_DP, -1)
-            CompanionTuning.stripInsetDp = if (dp >= 0) dp else CompanionTuning.DEFAULT_STRIP_INSET_DP
-            Log.i(AppInfo.LOG_TAG, "companion stripInsetDp=${CompanionTuning.stripInsetDp}")
+        if (intent.hasExtra(SCROLL_FLING_DP)) {
+            CompanionTuning.debugFlingDpPerSec = intent.getIntExtra(SCROLL_FLING_DP, 0).coerceAtLeast(0)
+            Log.i(AppInfo.LOG_TAG, "companion scrollFlingDp=${CompanionTuning.debugFlingDpPerSec}")
         }
         if (intent.hasExtra(IME_INPUT_TYPE)) {
             val v = intent.getIntExtra(IME_INPUT_TYPE, -1)
@@ -319,8 +319,8 @@ object CompanionDebugExtras {
     private const val DICTATION_AUDIO = "dictationAudio"
     private const val DICTATION_DROP_NEXT = "dictationDropNext"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
+    private const val SCROLL_FLING_DP = "scrollFlingDp"
     private const val DRY_RUN_TEXT_SCALE = "dryRunTextScale"
-    private const val STRIP_INSET_DP = "stripInsetDp"
     private const val IME_INPUT_TYPE = "imeInputType"
     private const val IME_OPTIONS = "imeOptions"
 }

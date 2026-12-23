@@ -21,13 +21,6 @@
 #       `companion key=send` and two chords (⌘↵, then ⌘⇧K for the Docs tab: P2.5); 75 dp at the default 100 dp threshold logs `sendShort` and
 #       sends nothing; after `--ei sendSwipeDp 60`, the same 75 dp sends. Ends with the default threshold.
 #       (A tap starts dictation since M4 WP5: probes/m4wp5/drive-dictation.sh checks it.)
-#   probes/m4wp3/drive-companion.sh scroll <package> <out-dir>
-#       (Phase 2) The scroll strip: a drag down it logs `companion key=scroll`, then the homing batch
-#       (185 items: 64 + 60 pointer moves, 61 waits) and one pointer gesture of wheel reports only. Then the
-#       margin decision's evidence: the same drag starting inside Android's back-gesture edge (strip flush with
-#       the padding, `--ei stripInsetDp 0`) and outside it (default inset): each must scroll, and the app must
-#       stay in front (no back navigation). Ends with the default inset. While the strip is off (until M5:
-#       CompanionTuning.SCROLL_STRIP) it reports "skipped" and passes.
 #   probes/m4wp3/drive-companion.sh usage <package> <out-dir>
 #       (Phase 3) The usage record: opens ⋯ (the Usage sheet, which repeats the dry-run banner) and reads every
 #       row ("Usage <name> <count>"), taps ⌘C twice and ⌘V once (`dry_tap`; the dry run sends nothing), reopens the sheet and
@@ -36,7 +29,7 @@
 #       (`run-as`, read-only), decoded, holds the same non-zero counts as the sheet. No force-stop (the guard
 #       rules), so the file stands in for a process restart.
 #   probes/m4wp3/drive-companion.sh all <package> <out-dir>
-#       dry, swipe, scroll, usage, then mode, then disabled.
+#       dry, swipe, usage, then mode, then disabled.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
 # Needs one adb device (ANDROID_SERIAL honoured), unlocked, the debug build installed. bash 3.2 compatible.
@@ -166,49 +159,6 @@ swipe() {
   relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 0 >/dev/null 2>&1
 }
 
-# ---------------------------------------------------------------- scroll: the scroll strip
-HOMING='HID dry-run: 185 items (keys=0 chords=0 waits=61 pointers=124)'  # PointerHoming.items(): 64 + 1 + 2 × 60
-scroll_drag() { # <name> <x-offset px from the strip's left edge>: a drag down the strip, 800 ms
-  local b x1 y1 x2 y2 x m g
-  b="$(control "Scroll strip")" || { no "$1: no scroll strip"; return 1; }
-  read -r x1 y1 x2 y2 <<<"$b"
-  x=$(( x1 + $2 ))
-  m="$(mark)"
-  dry_drag "$pkg" "$x" $(( y1 + (y2 - y1) / 5 )) "$x" $(( y2 - (y2 - y1) / 5 )) 800 16
-  settle_log "$m" "$1"
-  g="$(grep -o 'HID dry-run: pointer gesture [0-9]* reports (buttons=[0-9]* motion=[0-9]* scroll=[0-9]*' "$out/$1.log" | head -n 1)"
-  if grep -qF "companion key=scroll" "$out/$1.log" && grep -qF "$HOMING" "$out/$1.log" \
-     && [[ "$g" =~ buttons=0\ motion=0\ scroll=([1-9][0-9]*) ]]; then
-    ok "$1 (x=$x px): scroll logged, homing batch (185 items), wheel-only gesture (scroll=${BASH_REMATCH[1]})"
-  else
-    no "$1 (x=$x px): want companion key=scroll + '$HOMING' + a wheel-only gesture; got '${g:-no gesture line}'"
-  fi
-  if _main_focused "$pkg"; then ok "$1: the app stayed in front (no back gesture)"; else no "$1: the app left the front (back gesture?)"; relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true >/dev/null 2>&1; fi
-}
-
-scroll() {
-  start_dry || return
-  to_companion || return
-  # The strip is off until M5 (CompanionTuning.SCROLL_STRIP; backlog SURFACE-2026-12-16-SCROLL-STRIP-DEFERRED-TO-M5).
-  if ! control "Scroll strip" >/dev/null; then ok "scroll strip off (deferred to M5): skipped"; return; fi
-  local zone edge
-  zone="$(adb shell dumpsys window </dev/null | grep -m1 -E 'type=systemGestures .*sideHint=LEFT' | grep -oE 'frame=\[[0-9]+,[0-9]+\]\[[0-9]+,' | grep -oE '\]\[[0-9]+' | tr -d '][')"
-  edge="${zone:-78}"
-  echo "note: the left back-gesture zone ends at x=$edge px (dumpsys window systemGestures)"
-  scroll_drag scroll-default 30 || return
-  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei stripInsetDp 0 || { no "relaunch with stripInsetDp 0 failed"; return; }
-  wait_label "$BANNER" 16 || { no "no banner after the stripInsetDp relaunch"; return; }
-  local b x1
-  b="$(control "Scroll strip")" && read -r x1 _ <<<"$b"
-  if [[ -n "${x1:-}" && "$x1" -lt "$edge" ]]; then
-    ok "stripInsetDp 0: the strip starts at x=$x1 px, inside the back-gesture zone (< $edge)"
-    scroll_drag scroll-flush-in-zone $(( (edge - x1) / 2 ))
-  else
-    no "stripInsetDp 0: strip at x=${x1:-?} px, not inside the zone (< $edge)"
-  fi
-  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei stripInsetDp -1 >/dev/null 2>&1
-}
-
 # ---------------------------------------------------------------- usage: the usage record
 sheet_counts() { # <file>: open ⋯ (fresh dry-run relaunch closes any sheet first) and write the sheet's rows
   start_dry || return 1
@@ -228,7 +178,7 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 45 ]]; then ok "Usage sheet: 45 rows (every key incl. M5 WP7's clear, restore and phrases, zeros included; scroll off)"; else no "Usage sheet: $rows rows, want 45"; fi
+  if [[ "$rows" -eq 46 ]]; then ok "Usage sheet: 46 rows (every key incl. M5 WP7's clear, restore and phrases, the scroll strip, zeros included)"; else no "Usage sheet: $rows rows, want 46"; fi
   start_dry || return
   to_companion || return
   ui
@@ -301,9 +251,8 @@ case "$mode" in
   mode) modecheck ;;
   disabled) disabled ;;
   swipe) swipe ;;
-  scroll) scroll ;;
   usage) usage ;;
-  all) dry; swipe; scroll; usage; modecheck; disabled ;;  # scroll skips itself while the strip is off
+  all) dry; swipe; usage; modecheck; disabled ;;
   *) sed -n '2,42p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-companion $mode: $fails failure(s)"

@@ -2,14 +2,16 @@ package com.claudesk.companion.companion
 
 import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.link.Command
+import com.claudesk.companion.link.ScrollPanel
 
 /**
  * Companion's [ClaudeskActions] while M5 moves them onto the link (WP6–WP8): each call goes to exactly one carrier, and
  * a call on the link never falls back to HID (prior `companion-talks-to-claudesk-not-the-os`).
  * - **On the link:** the agent tiles, New workspace, Focus Claudesk (WP6 Phase 2); tokens, ⏎, arrows and Esc as `keys`
- *   to the focused workspace (WP6 Phase 3); Clear, Restore, the short replies and the project picker (WP7).
+ *   to the focused workspace (WP6 Phase 3); Clear, Restore, the short replies, the project picker and
+ *   the scroll strip (WP7).
  * - **Still HID until their WP:** Dictate's focus/text and the swipe's ⌘↵ + ⌘⇧K (WP8, as one gesture: the protocol
- *   has no "show Docs"); the scroll strip (off; WP7).
+ *   has no "show Docs").
  * Retires once nothing is left on HID (WP8): then [LinkClaudeskActions] is Companion's only `ClaudeskActions`.
  */
 class CompanionActions(
@@ -45,5 +47,5 @@ class CompanionActions(
 
     override fun escape(): Press = link.escape()
 
-    override fun scrollSession(): ScrollSession = hid.scrollSession()
+    override fun scrollSession(panel: ScrollPanel): ScrollSession = link.scrollSession(panel)
 }

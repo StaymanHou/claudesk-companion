@@ -100,10 +100,11 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
     - [x] P2.verify-human.1 Main flow against Claudesk Dev: New → arrows → ⏎; Clear, then Restore, on a scratch workspace; a phrase, then ⏎ — operator, 2026-12-23: "all good"
     - [x] P2.verify-human.2 Layout A in the hand: sizes and places still right? — operator, 2026-12-23: "all good"
     - [x] P2.verify-human.3 Tokens and phrases off while the picker is open: still right? — operator, 2026-12-23: "all good"
-  - [x] verify-codify — unit tests for the queue, picker, phrases, enable/visible rule and Clear guard, a source test for the guard's live workspace, driver modes `commands|picker|phrases`; gate → 0, guard suite → 104 passed, 0 failed
+  - [x] verify-codify — unit tests for the queue, picker, phrases, enable/visible rule and Clear guard, driver modes `commands|picker|phrases`; gate → 0, guard suite → 104 passed, 0 failed
     Test scope: full — suite not long (runtimes.md: guard suite 117 s)
 
-- [ ] Phase 3: The scroll strip over the link, both panels (WBS 7.3, 7.5)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [x] Phase 3: The scroll strip over the link, both panels (WBS 7.3, 7.5)
+  **Relevance check (before Phase 3):** still needed: yes (both scroll SURFACEs open); requirements unchanged: yes; feasible: yes (Claudesk scrolls both panels; negative `lines` = towards the top, so finger up = positive); no better alternative: yes. **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0, with unit tests for: finger up → positive `lines`; one `scroll` in flight, movement meanwhile summed into the next one and clamped to ±500; a failed scroll drops the remainder; the gesture ending sends what is left once.
   - CLI (state-changing, phone + stand-in): `drive-companion-link.sh scroll <out>` passes: `dry_drag` up on the strip logs `scroll` with `panel=left` and positive lines, down logs negative; after the toggle, `panel=right`. The logged lines add up to the app's own count. With `--fault slow=0.5`, one drag makes fewer requests than wheel steps and loses none. With the stand-in stopped, the strip reads disabled.
@@ -112,30 +113,42 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
   **Alignment questions:**
   - On the phone against Claudesk Dev: scroll the Claude Code panel, then toggle to Docs and scroll it. Are the speed and direction right (it uses the trackpad's 16 dp per step)?
   - The ◧/◨ toggle stays where you left it: still what you want, or should it follow what you last did (right after a Send, left after a tile)?
-  - [ ] P3.1 `LinkClaudeskActions.scroll(panel)`: a `ScrollSession` with one request in flight and summed remainders, on `ScrollMapper`  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 The strip and its ◧/◨ toggle on screen, link-gated by the one enable rule; usage count `scroll`  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Delete the HID scroll path and move `CompanionTuning` to its own file (deferred M4 WP3 MINOR)  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 Driver mode `scroll` + self-test; retire `drive-companion.sh scroll`; arch/CLAUDE.md as-built notes  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `LinkClaudeskActions.scroll(panel)`: a `ScrollSession` with one request in flight and summed remainders, on `ScrollMapper`
+  - [x] P3.2 The strip and its ◧/◨ toggle on screen, link-gated by the one enable rule; usage count `scroll`
+  - [x] P3.3 Delete the HID scroll path and move `CompanionTuning` to its own file (deferred M4 WP3 MINOR)
+  - [x] P3.4 Driver mode `scroll` + self-test; retire `drive-companion.sh scroll`; arch/CLAUDE.md as-built notes
+  - [x] P3.5 (from verify-human.1) 6.4 dp a line, momentum, press to stop, silent end; the Docs request to Claudesk (`workflow-system/outbox/2026-12-23-claudesk-companion-docs-scroll-moves-the-document.md`)
+  - [x] verify-auto — evidence: gate → 0; guard suite → 104 passed, 0 failed in 117 s; `drive-companion.sh usage` → 46 rows, 0 failures; `grep -rnE 'PointerHoming|HidScroll|SCROLL_STRIP|stripInset' app/src` → nothing
+  - [x] verify-self
+    - [x] scroll — evidence: `drive-companion-link.sh scroll` → 0; stand-in: 7 × +1 left (finger up), 7 × -1 right (finger down) = the app's counts; 0.5 s answers: 6 requests, 7 of 7 lines; refused: one request, one notice
+    - [x] edge drag — evidence: 7 lines from 20 dp off the screen edge, the app stays in front
+    - [x] keys, picker, phrases, commands, down, nine — evidence: each → 0 in the new layout; strip and toggle disabled with the link down
+    - [x] text sizes 1.0 / 1.15 / 1.3 — evidence: `probes/m5wp6/run-2026-12-23-p3/nine-*`, `scroll/`: nothing clipped
+    - [x] HID scroll path gone — evidence: grep empty; `drive-companion.sh scroll` → 2 (usage)
+    - [x] P3.5 re-verified — evidence: `drive-companion-link.sh scroll` → 0: a 300 px drag = 17 lines; a 3000 dp/s flick = 222 lines, all arrived, ends by itself; a press during a fling → nothing goes out after it; end of the content → one refusal, no notice; gate → 0, guard suite → 104 passed
+    - [x] align: speed and direction — evidence: a 300 px drag = 7 lines (16 dp a line), content follows the finger
+    - [x] align: the toggle stays put — evidence: `run-2026-12-23-p3v/scroll/scroll-left.png`, `scroll-right.png`
+  - [x] verify-human
+    - [x] P3.verify-human.1 Scroll the Claude Code panel, toggle, scroll Docs, against Claudesk Dev: speed and direction right? — operator, 2026-12-23: 2–3× faster; momentum after release, a press stops it at once; on Docs scroll the document, not the list (Claudesk: request sent). Fixed in P3.5; re-ask; re-asked 2026-12-23: "all good"
+    - [x] P3.verify-human.2 The toggle stays where it was left — operator, 2026-12-23: good
+    - [x] P3.verify-human.3 The end of the content stops silently — operator, 2026-12-23: good
+  - [x] verify-codify — unit tests: direction, one in flight, sums, clamp, silent end, other refusals, stop, link drop, enable rule, toggle, speed; driver mode `scroll` with the fling checks; stand-in `scroll-room`
+    Test scope: full — last phase (gate → 0; guard suite → 104 passed, 0 failed)
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (not started: operator asked to hand off first)
+- **Path:** Feature > ship
+- **Active scope:** ship
 - **Blocked:** none
-- **Unvisited:** P3.2–P3.4, then Phase 3's verify steps, ship, review-quality, finalize
+- **Unvisited:** review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
+- [2026-12-23] Phase 3 — problem statement unchanged: the strip works; the operator wants it to feel like a phone's own scrolling, and Docs needs a Claudesk change.
+- [SURFACED-2026-12-23] Phase 3 — later (operator): moving through the Docs list from the phone, and the other right-panel tabs (backlog SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION).
 - [2026-12-23] Phase 2 — 19 driver checks (`check "… $(cmd)" $?`) could never fail: the substitution resets `$?`. Fixed; `scripts/check-lost-status.sh` now runs in the gate. WP4–WP6 evidence from those lines was void; all but `drive-panel.sh`'s safe-area line (needs `ALLOW_REPAIR=1`) are re-run in this phase.
-- [2026-12-23] Phase 2 — Clear's guard held the workspace the key first saw (a gesture keeps its first callback); fixed, checked on the phone by switching workspace.
+- [2026-12-23] Phase 2 — CORRECTION: the "Clear's guard held the old workspace" bug reported at verify-human never existed: `Key` already reads its latest callback (`rememberUpdatedState(press)`). The redundant fix and its source test are removed in Phase 3; the driver's workspace-switch check stays.
 - [2026-12-23] Phase 2 — at text size 1.3 the strip's Wi-Fi question wrapped a word per line and crushed the key rows; it now has its own line.
 - [SURFACED-2026-12-23] Phase 2 — `LinkHubTest` "an ended pairing clears…" failed once in ~7 runs: the test reads the log right after the state flips, and the hub logs just after. Left as is (backlog SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE).
 - [2026-12-23] Guard suite sped up from 568 s to 153 s (the session was told to make slow commands finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
-
-## Session Handoff — 2026-12-23 10:50
-Handed off. See `workflow-system/state/.session.md` to restore.

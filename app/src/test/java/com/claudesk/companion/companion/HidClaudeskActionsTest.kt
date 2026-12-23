@@ -133,55 +133,6 @@ class HidClaudeskActionsTest {
     }
 
     @Test
-    fun `a scroll gesture sends the homing batch once, then wheel reports through a sink it closes`() {
-        val sink = FakeSink()
-        val a =
-            HidClaudeskActions(send = {
-                sent += it
-                outcome
-            }, openSink = { sink })
-        val s = a.scrollSession()
-        assertEquals(Press.Sent, s.begin())
-        s.wheel(2)
-        s.wheel(0)
-        s.wheel(-1)
-        s.close()
-        assertEquals(listOf(PointerHoming.items()), sent, "one batch: home + nudge")
-        assertEquals(listOf(HidItem.Pointer(wheel = 2), HidItem.Pointer(wheel = -1)), sink.reports, "no empty wheel report")
-        assertTrue(sink.closed)
-    }
-
-    @Test
-    fun `a refused scroll gesture opens no sink and sends no wheel`() {
-        val sink = FakeSink()
-        outcome = SendOutcome.Refused
-        val a =
-            HidClaudeskActions(send = {
-                sent += it
-                outcome
-            }, openSink = { sink })
-        val s = a.scrollSession()
-        assertEquals(Press.Refused, s.begin())
-        s.wheel(3)
-        s.close()
-        assertTrue(sink.reports.isEmpty() && !sink.closed)
-    }
-
-    private class FakeSink : com.claudesk.companion.hid.PointerSink {
-        val reports = mutableListOf<HidItem.Pointer>()
-        var closed = false
-        override val ready = true
-
-        override fun send(report: HidItem.Pointer) {
-            reports += report
-        }
-
-        override fun close() {
-            closed = true
-        }
-    }
-
-    @Test
     fun `the hub's outcome becomes the press result`() {
         outcome = SendOutcome.DryRun
         assertEquals(Press.Sent, actions.enter())
