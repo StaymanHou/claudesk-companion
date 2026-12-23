@@ -10,24 +10,37 @@ import androidx.core.content.ContextCompat
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.settings.CompanionSettings
+import com.claudesk.companion.speech.AndroidLanguageModels
 import com.claudesk.companion.speech.AndroidRecognizer
 import com.claudesk.companion.speech.AudioSource
+import com.claudesk.companion.speech.DictationLanguage
 import com.claudesk.companion.speech.DictationSession
 import com.claudesk.companion.speech.DictationView
+import com.claudesk.companion.speech.LanguageModels
 import com.claudesk.companion.speech.MicSource
+import com.claudesk.companion.speech.ModelState
 import com.claudesk.companion.speech.TextSink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** The Dictate key's half of Companion mode (M4 WP5), as [CompanionController] sees it. */
 interface Dictation {
     val view: StateFlow<DictationView>
+
+    /** The language a tap listens in, and whether its model is on the phone (M5 WP8). */
+    val voice: StateFlow<DictationVoice>
+
+    /** A long press on Dictate: the other language, from the next dictation on. Refused while one is active. */
+    fun switchLanguage(): Press
 
     /**
      * A tap on Dictate: start (for the workspace at center stage, pinned), stop while listening, or cancel an
@@ -59,9 +72,19 @@ interface Dictation {
     fun noteTyped()
 }
 
+/** What the Dictate key says about the language: which one, and its model's [ModelState]. */
+data class DictationVoice(
+    val language: DictationLanguage = DictationLanguage.English,
+    val model: ModelState = ModelState.Ready,
+)
+
 /** No dictation (tests, and anything built before the hub). */
 object NoDictation : Dictation {
     override val view: StateFlow<DictationView> = MutableStateFlow(DictationView())
+
+    override val voice: StateFlow<DictationVoice> = MutableStateFlow(DictationVoice())
+
+    override fun switchLanguage(): Press = Press.NotSent
 
     override fun tap(): Press = Press.NotSent
 
@@ -100,8 +123,39 @@ class DictationController(
     private val schedule: (Long, () -> Unit) -> Unit,
     private val log: (String) -> Unit = {},
     private val endTimeoutMs: Long = END_TIMEOUT_MS,
+    private val models: LanguageModels,
+    initialLanguage: DictationLanguage = DictationLanguage.English,
+    private val saveLanguage: (DictationLanguage) -> Unit = {},
 ) : Dictation {
     override val view: StateFlow<DictationView> = session.view
+
+    private var language = initialLanguage
+    private val _voice = MutableStateFlow(DictationVoice(language))
+    override val voice: StateFlow<DictationVoice> = _voice.asStateFlow()
+
+    // A tap whose language is still being looked up starts once it is found, unless the mode was left meanwhile.
+    private var startDue = false
+
+    init {
+        models.show(language)
+        modelChanged(models.state.value)
+    }
+
+    /** [LanguageModels.state] moved (the hub collects it). */
+    fun modelChanged(s: ModelState) {
+        _voice.value = DictationVoice(language, s)
+    }
+
+    override fun switchLanguage(): Press {
+        if (session.view.value.active) return Press.Refused
+        startDue = false
+        language = language.other
+        log("dictation: language=${language.tag}")
+        saveLanguage(language)
+        models.ensure(language)
+        modelChanged(models.state.value)
+        return Press.Sent
+    }
 
     override fun tap(): Press {
         val v = session.view.value
@@ -143,6 +197,7 @@ class DictationController(
     }
 
     override fun leave() {
+        startDue = false
         // Nothing sends while the operator isn't on Companion mode; what was said still types.
         session.cancelSend("left")
         if (session.view.value.listening) stop("left")
@@ -164,13 +219,25 @@ class DictationController(
     }
 
     private fun begin(): Press {
-        val ws = pin()
-        if (ws == null) {
+        if (pin() == null) {
             log("dictation: not started (no workspace)")
             return Press.NotSent
         }
-        session.start(ws)
-        return Press.Sent
+        if (session.view.value.error in MODEL_ERRORS) models.forget(language)
+        startDue = true
+        models.ensure(language) { if (startDue) startNow() }
+        modelChanged(models.state.value)
+        // Checking takes a moment and then starts by itself; a download doesn't.
+        val s = models.state.value
+        if (s == ModelState.Ready || s == ModelState.Checking) return Press.Sent
+        startDue = false
+        return Press.Refused
+    }
+
+    private fun startNow() {
+        startDue = false
+        val ws = pin() ?: return
+        session.start(ws, language)
     }
 
     private fun stop(reason: String) {
@@ -185,6 +252,9 @@ class DictationController(
     }
 
     companion object {
+        /** Recognizer errors that mean the model isn't there after all, so the next tap looks again. */
+        private val MODEL_ERRORS = setOf("LANGUAGE_UNAVAILABLE", "LANGUAGE_NOT_SUPPORTED")
+
         const val MIC_NEEDED = "Microphone permission needed for Dictate"
 
         /** How long a stopped session may take to deliver its last segment before the recognizer is released. */
@@ -235,6 +305,9 @@ object DictationHub {
             AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
         val sink = TextSink { ws, text, onResult -> actions.deliverText(ws, text) { r -> main.post { onResult(r) } } }
         val session = DictationSession(recognizer, sink, log = ::log)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val settings = CompanionSettings(ctx)
+        val models = LanguageModels(AndroidLanguageModels(ctx), ::log)
         val controller =
             DictationController(
                 session = session,
@@ -253,9 +326,13 @@ object DictationHub {
                 notice = actions::say,
                 schedule = { ms, f -> main.postDelayed(f, ms) },
                 log = ::log,
+                models = models,
+                initialLanguage = DictationLanguage.of(runBlocking { settings.dictationLanguage() }),
+                saveLanguage = { l -> scope.launch { settings.setDictationLanguage(l.tag) } },
             )
+        scope.launch { models.state.collect { controller.modelChanged(it) } }
         // A drop of the Claudesk link mid-dictation ends it at once.
-        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+        scope.launch {
             LinkHub.state
                 .map { it is LinkState.Up }
                 .distinctUntilChanged()

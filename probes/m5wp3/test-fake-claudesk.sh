@@ -341,6 +341,14 @@ wait "$o1pid"; rc1=$?
 [[ $rc == 0 && $rc1 == 0 ]] && grep -F 'closed after=' "$d/o1-first.out" >/dev/null &&
   grep -F 'conn closed reason=replaced_by_new_connection' "$d/o1.server.log" >/dev/null
 check "--one-connection → a second authenticated connection closes the first (exits $rc1/$rc)" $? "$d/o1-first.out"
+# --text-out (M5 WP8): the delivered text, UTF-8, in a mode-600 file; without it, only byte counts anywhere.
+mkdir -p "$d/t1/pins"; cp "$d/phone.pem" "$d/t1/pins/"
+start t1 --fixture "$here/fixtures/static.json" --text-out "$d/heard.txt"
+printf '%s\n' 'expect hello' 'pipeline 2 {"type":"deliver_text","workspace_id":"ws-1","text":"你好"} {"type":"deliver_text","workspace_id":"ws-1","text":" zebra"}' |
+  client t1 t1.out "${phone[@]}"; rc=$?
+[[ $rc == 0 && "$(cat "$d/heard.txt")" == "你好 zebra" && "$(stat -f %Lp "$d/heard.txt" 2>/dev/null || stat -c %a "$d/heard.txt")" == 600 ]] &&
+  ! grep -F zebra "$d/t1.server.log" "$d/t1/requests.jsonl" >/dev/null
+check "--text-out → the delivered text in a mode-600 file, never in the logs (exit $rc)" $? "$d/t1.out"
 # slow (M5 WP6): requests are answered <s> late, one at a time, in arrival order (Claudesk's serial queue).
 mkdir -p "$d/f5/pins"; cp "$d/phone.pem" "$d/f5/pins/"
 start f5 --fixture "$here/fixtures/static.json" --fault slow=1

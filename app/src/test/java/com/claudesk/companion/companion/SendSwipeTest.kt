@@ -72,4 +72,25 @@ class SendSwipeTest {
         assertEquals(1f, s.fill)
         assertTrue(s.armed)
     }
+
+    @Test
+    fun `a finger that rested becomes a hold once, and nothing after it is a tap or a swipe (M5 WP8)`() {
+        val s = swipe()
+        s.move(4f, -3f)
+        assertTrue(s.hold())
+        assertFalse(s.hold(), "once")
+        assertFalse(s.move(0f, -200f), "no tick")
+        assertEquals(0f, s.fill)
+        assertFalse(s.armed)
+        assertEquals(SendSwipe.End.Held, s.release())
+    }
+
+    @Test
+    fun `a finger already on its way is never a hold`() {
+        val s = swipe()
+        s.move(0f, -60f)
+        assertFalse(s.hold())
+        s.move(0f, -120f)
+        assertEquals(SendSwipe.End.Send, s.release(), "a slow swipe still sends")
+    }
 }

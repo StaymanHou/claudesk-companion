@@ -1,6 +1,9 @@
 package com.claudesk.companion.ui.companion
 
+import com.claudesk.companion.companion.DictationVoice
+import com.claudesk.companion.speech.DictationLanguage
 import com.claudesk.companion.speech.DictationView
+import com.claudesk.companion.speech.ModelState
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -10,21 +13,43 @@ class DictateFaceTest {
     private fun face(
         v: DictationView,
         armed: Boolean = false,
-    ) = dictateFace(v, armed)
+        voice: DictationVoice = DictationVoice(),
+    ) = dictateFace(v, armed, voice)
 
     @Test
     fun `idle shows the two gestures`() {
-        assertEquals(DictateFace("Dictate", detail = "tap: dictate · swipe up: send"), face(DictationView()))
+        assertEquals(DictateFace("Dictate · English", detail = "tap: dictate · hold: 中文 · swipe up: send"), face(DictationView()))
     }
 
     @Test
     fun `listening shows the recognizer, the partial and the stop gesture`() {
         val f = face(DictationView(listening = true, recognizer = "ondevice", partial = "open the panel"))
-        assertEquals("Listening · on-device", f.title)
+        assertEquals("Listening · English · on-device", f.title)
         assertEquals("open the panel", f.body)
         assertEquals("tap: stop · swipe up: stop + send", f.detail)
-        assertEquals("Listening · default recognizer", face(DictationView(listening = true, recognizer = "default")).title)
-        assertEquals("Listening", face(DictationView(listening = true)).title, "before the recognizer is ready")
+        assertEquals("Listening · English · default recognizer", face(DictationView(listening = true, recognizer = "default")).title)
+        assertEquals("Listening · English", face(DictationView(listening = true)).title, "before the recognizer is ready")
+    }
+
+    private val zh = DictationVoice(DictationLanguage.Chinese)
+
+    @Test
+    fun `the key names its language, idle and listening, and how to switch (M5 WP8)`() {
+        assertEquals("Dictate · 中文", face(DictationView(), voice = zh).title)
+        assertEquals("tap: dictate · hold: English · swipe up: send", face(DictationView(), voice = zh).detail)
+        assertEquals("Listening · 中文 · on-device", face(DictationView(listening = true, recognizer = "ondevice"), voice = zh).title)
+    }
+
+    @Test
+    fun `while its model isn't there the key says what is happening and how to go back`() {
+        fun detail(m: ModelState) = face(DictationView(), voice = zh.copy(model = m)).detail
+        assertEquals("tap: dictate · hold: English", detail(ModelState.Unknown))
+        assertEquals("Looking for the 中文 model…", detail(ModelState.Checking))
+        assertEquals("Downloading the 中文 model… · hold: English", detail(ModelState.Downloading(null)))
+        assertEquals("Downloading the 中文 model 42 % · hold: English", detail(ModelState.Downloading(42)))
+        assertEquals("Android will download 中文 soon · tap: check · hold: English", detail(ModelState.Scheduled))
+        assertEquals("中文 model: NETWORK · tap: try again · hold: English", detail(ModelState.Failed("NETWORK")))
+        assertEquals("This phone can't recognize 中文 · hold: English", detail(ModelState.Unsupported))
     }
 
     @Test
@@ -102,6 +127,10 @@ class DictateFaceTest {
         assertTrue(t.endsWith("word40"), "the words just said stay visible")
         assertNull(partialTail("   "))
         assertEquals("short", partialTail(" short "))
+        val zh = partialTail("一".repeat(60) + "刚说的话")!!
+        assertTrue(zh.startsWith("…一") && zh.endsWith("刚说的话"))
+        assertEquals(1 + 39, zh.length, "a Chinese character takes two places")
+        assertEquals("一".repeat(40), partialTail("一".repeat(40)), "just fits")
     }
 
     // ---------- M4 WP9: the key's colour by state ----------

@@ -1,7 +1,11 @@
 package com.claudesk.companion.companion
 
 import com.claudesk.companion.speech.Delivery
+import com.claudesk.companion.speech.DictationLanguage
 import com.claudesk.companion.speech.DictationSession
+import com.claudesk.companion.speech.LanguageModelPort
+import com.claudesk.companion.speech.LanguageModels
+import com.claudesk.companion.speech.ModelState
 import com.claudesk.companion.speech.RecognizerEvent
 import com.claudesk.companion.speech.RecognizerPort
 import com.claudesk.companion.speech.TextSink
@@ -25,8 +29,11 @@ class DictationControllerTest {
         object : RecognizerPort {
             var onEvent: ((RecognizerEvent) -> Unit)? = null
 
-            override fun start(onEvent: (RecognizerEvent) -> Unit) {
-                calls += "listen"
+            override fun start(
+                language: DictationLanguage,
+                onEvent: (RecognizerEvent) -> Unit,
+            ) {
+                calls += if (language == DictationLanguage.English) "listen" else "listen ${language.label}"
                 this.onEvent = onEvent
             }
 
@@ -48,6 +55,10 @@ class DictationControllerTest {
             },
         )
 
+    private val modelPort = FakeModels()
+    private val models = LanguageModels(modelPort)
+    private val saved = mutableListOf<DictationLanguage>()
+
     private val dictation =
         DictationController(
             session,
@@ -60,6 +71,8 @@ class DictationControllerTest {
             },
             notice = { notices += it },
             schedule = { ms, f -> scheduled += ms to f },
+            models = models,
+            saveLanguage = { saved += it },
         )
 
     @Test
@@ -230,5 +243,99 @@ class DictationControllerTest {
         assertEquals("left", dictation.view.value.sendCancelled)
         scheduled.single().second()
         assertEquals(emptyList(), sentTo)
+    }
+
+    // ---------- M5 WP8: the language ----------
+
+    @Test
+    fun `a switch while idle saves the language, looks for its model, and starts nothing`() {
+        assertEquals(Press.Sent, dictation.switchLanguage())
+        assertEquals(DictationLanguage.Chinese, dictation.voice.value.language)
+        assertEquals(ModelState.Checking, dictation.voice.value.model)
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        assertEquals(emptyList(), calls, "the model being there never starts a dictation")
+        dictation.tap()
+        assertEquals(listOf("listen 中文"), calls)
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.End)
+        dictation.switchLanguage()
+        assertEquals(listOf(DictationLanguage.Chinese, DictationLanguage.English), saved)
+    }
+
+    @Test
+    fun `a switch while dictating is refused`() {
+        dictation.tap()
+        assertEquals(Press.Refused, dictation.switchLanguage())
+        assertEquals(DictationLanguage.English, dictation.voice.value.language)
+        assertEquals(emptyList(), saved)
+    }
+
+    private fun restartedInChinese() =
+        DictationController(
+            session,
+            pin = { center },
+            promptTarget = { promptTarget },
+            micGranted = { granted },
+            askMic = { canAsk },
+            notice = { notices += it },
+            schedule = { ms, f -> scheduled += ms to f },
+            models = models,
+            initialLanguage = DictationLanguage.Chinese,
+        )
+
+    @Test
+    fun `after a restart the saved language is shown, and the first tap looks for its model and then listens`() {
+        val d = restartedInChinese()
+        assertEquals(DictationLanguage.Chinese, d.voice.value.language)
+        assertEquals(Press.Sent, d.tap())
+        assertEquals(emptyList(), calls)
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        assertEquals(listOf("listen 中文"), calls)
+    }
+
+    @Test
+    fun `leaving while the model is looked for cancels the start`() {
+        val d = restartedInChinese()
+        d.tap()
+        d.leave()
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun `while the model downloads a tap is refused, and its end starts nothing`() {
+        val d = restartedInChinese()
+        d.tap()
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Downloadable)
+        assertEquals(Press.Refused, d.tap())
+        modelPort.onDownload?.invoke(LanguageModelPort.Download.Done)
+        assertEquals(emptyList(), calls)
+        assertEquals(Press.Sent, d.tap())
+        assertEquals(listOf("listen 中文"), calls)
+    }
+
+    @Test
+    fun `a tap is refused where the language isn't supported, and looks again after a failed check`() {
+        val d = restartedInChinese()
+        d.tap()
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Failed("NO_ANSWER"))
+        assertEquals(Press.Sent, d.tap(), "looking again")
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Unsupported)
+        assertEquals(Press.Refused, d.tap())
+        assertEquals(emptyList(), calls)
+        d.switchLanguage()
+        assertEquals(Press.Sent, d.tap())
+        assertEquals(listOf("listen"), calls, "English still works")
+    }
+
+    @Test
+    fun `a recognizer that says the language is missing makes the next tap look again`() {
+        val d = restartedInChinese()
+        d.tap()
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        port.onEvent?.invoke(RecognizerEvent.Error("LANGUAGE_UNAVAILABLE"))
+        modelPort.onCheck = null
+        d.tap()
+        assertTrue(modelPort.onCheck != null)
     }
 }

@@ -6,10 +6,14 @@
 #     gates      with the HID link and the dry run off, Dictate is enabled (the link carries it) while ⌘Tab is disabled;
 #                the stand-in stopped → Dictate disabled. Taps nothing
 #     english    tap Dictate: before any words land `Type 1` is disabled (the target is the terminal); the face reads
-#                "Listening · on-device" over a partial; the tiles, New and Clear are off, ⌘Tab isn't; the safe-area guard passes; once a
+#                "Listening · English · on-device" over a partial; the tiles, New and Clear are off, ⌘Tab isn't; the safe-area guard passes; once a
 #                segment has landed `Type 1` is on (target-prompt). A second tap stops. Every segment arrived once, in
 #                order, for ws-1, the same size at both ends; no send_prompt; nothing over HID; "file vault" → FileVault
 #                and the recognizer's punctuation counted; idle again, with the keys back
+#     chinese    holding Dictate switches to 中文 and starts nothing; the app started again still shows it; three zh TTS
+#                prompts with pauses are heard as cmn-Hans-CN, arrive like the English ones, and score a character error
+#                rate <= 10 % (the text is kept only in the gitignored <out>); holding again goes back to English. The
+#                operator's own language is read before the run and put back at exit
 #     stopsend   (answers 7 s late) a swipe up mid-speech: "Sending after the last words…", then exactly one
 #                send_prompt after the last text
 #     pinned     fixture companion-dictation: center stage moves to beta while alpha is dictated to → the words and the
@@ -43,7 +47,7 @@ root="$(cd "$here/../.." && pwd)"
 . "$here/../lib-link-pins.sh"
 # shellcheck source=../lib-companion-link.sh
 . "$here/../lib-companion-link.sh"
-MODES="gates english stopsend pinned tapcancel left drop refused swipe"
+MODES="gates english chinese stopsend pinned tapcancel left drop refused swipe"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -61,10 +65,24 @@ UNCONFIRMED="May have arrived — check the Mac:"
 NOT_TYPED="Not typed — say it again:"
 SENDING="Sending after the last words…"
 LISTEN_HINT="tap: stop · swipe up: stop + send"
-CL_UP_ARGS=(--es dictationAudio p07.pcm --ei sendSwipeDp 0)
+CL_UP_ARGS=(--es dictationAudio p07.pcm --ei sendSwipeDp 0 --es dictationLang en-US)
 CL_EXIT_ARGS=(--es dictationAudio "''" --ei sendSwipeDp 0)
 
 cl_preflight
+dump || { echo "ABORT: the Companion screen never showed" >&2; exit 4; }
+lang0=en-US
+[[ "$(python3 -I "$here/face.py" "$out/ui.xml" "$pkg" 2>/dev/null | sed -n 1p)" == *中文* ]] && lang0=cmn-Hans-CN
+CL_EXIT_ARGS+=(--es dictationLang "$lang0") # the operator's own language, put back at exit
+# The zh audio: prompts 1, 3 and 5 (M5 WP1's TTS), 1.2 s of silence between them (16 kHz mono s16le).
+zh="$root/probes/m4wp2/audio"
+if [[ "$mode" == chinese || "$mode" == all ]]; then
+  [[ -s "$zh/z01.pcm" && -s "$zh/z03.pcm" && -s "$zh/z05.pcm" ]] || { echo "no zh audio; run: bash probes/m4wp2/make-audio.sh" >&2; exit 2; }
+  { cat "$zh/z01.pcm"; head -c 38400 /dev/zero; cat "$zh/z03.pcm"; head -c 38400 /dev/zero; cat "$zh/z05.pcm"; } >"$out/zh.pcm"
+  adb push "$out/zh.pcm" /data/local/tmp/wp8-zh.pcm </dev/null >/dev/null 2>&1 &&
+    ash "run-as $pkg sh -c 'mkdir -p files/speech && cp /data/local/tmp/wp8-zh.pcm files/speech/zh.pcm'" >/dev/null 2>&1 ||
+    { echo "ABORT: the zh audio didn't reach the debug app" >&2; exit 2; }
+  ash rm -f /data/local/tmp/wp8-zh.pcm >/dev/null 2>&1
+fi
 adb push "$audio" /data/local/tmp/wp8-p07.pcm </dev/null >/dev/null 2>&1 &&
   ash "run-as $pkg sh -c 'mkdir -p files/speech && cp /data/local/tmp/wp8-p07.pcm files/speech/p07.pcm'" >/dev/null 2>&1 ||
   { echo "ABORT: the audio file didn't reach the debug app" >&2; exit 2; }
@@ -102,6 +120,7 @@ no_leak() { # <mode>: neither end's log holds a word of the prompt
   for w in $prompt_words; do
     grep -iF "$w" "$out/$1.logcat" "$out/$1.log" "$out/$1/requests.jsonl" >/dev/null 2>&1 && leaked="$leaked $w"
   done
+  grep -E "检查|测试|文档" "$out/$1.logcat" "$out/$1.log" "$out/$1/requests.jsonl" >/dev/null 2>&1 && leaked="$leaked zh"
   [[ -s "$out/$1.logcat" && -z "$leaked" ]]; check "$1: no word of the prompt in either log (leaked:${leaked:- none})" $?
 }
 finish() { # <mode> <check-delivery args…>: wait for idle, then compare both ends
@@ -144,8 +163,8 @@ mode_english() {
     [[ "$n" -ge 3 ]] && break
     dump
   done
-  [[ "$(sed -n 1p <<<"$lines")" == "Listening · on-device" && "$n" -ge 3 ]] && grep -Fx "$LISTEN_HINT" <<<"$lines" >/dev/null
-  check "english: the face reads 'Listening · on-device', a partial, '$LISTEN_HINT'" $?
+  [[ "$(sed -n 1p <<<"$lines")" == "Listening · English · on-device" && "$n" -ge 3 ]] && grep -Fx "$LISTEN_HINT" <<<"$lines" >/dev/null
+  check "english: the face reads 'Listening · English · on-device', a partial, '$LISTEN_HINT'" $?
   [[ "$(tone)" == dictate:listening ]]; check "english: the key's tone is listening" $?
   [[ "$(state 'Workspace 1')$(state 'Workspace new')$(state 'Command Clear')$(state 'Shortcut ⌘Tab')" == disableddisableddisabledenabled ]]
   check "english: a tile, New and Clear are off while dictating, ⌘Tab stays on" $?
@@ -161,6 +180,58 @@ mode_english() {
   dump
   [[ "$(tone)" == dictate:idle && "$(state 'Workspace 1')" == enabled ]]; check "english: idle again, the keys are back" $?
   shot english-idle
+  stop_standin; next_port
+}
+
+hold_dictate() { # a 1 s press on the Dictate key
+  local xy x y
+  dump; xy="$(centre Dictate)"
+  [[ -n "$xy" ]] || return 1
+  read -r x y <<<"$xy"
+  dry_hold "$pkg" "$x" "$y" 1000
+}
+
+mode_chinese() {
+  local m cer st ref
+  CL_UP_ARGS=(--es dictationAudio zh.pcm --ei sendSwipeDp 0 --es dictationLang en-US)
+  standin chinese companion-commands.json --text-out "$out/zh-heard.txt"
+  link_up chinese
+  m="$(mark)"
+  hold_dictate || check "chinese: the Dictate key was on screen" 1
+  wait_line "$m" 'companion key=dictateLang$' 5 >/dev/null; check "chinese: a hold switches the language" $?
+  # The hint offers a tap only once the model is there (looked for once per process, so there may be no log line).
+  local _
+  for _ in 1 2 3 4; do dump && face | grep -F 'swipe up: send' >/dev/null && break; done
+  [[ "$(face | sed -n 1p)" == "Dictate · 中文" ]] && face | grep -Fx "tap: dictate · hold: English · swipe up: send" >/dev/null
+  st=$?; check "chinese: the key says '$(face | sed -n 1p)', its model on the phone" $st
+  ! since "$m" | grep -E 'dictation: listening|companion key=(dictate|send|sendShort)$' >/dev/null; check "chinese: … and the hold starts and sends nothing" $?
+  "$root/scripts/check-ui-safe-area.sh" "$pkg" "Dictate · 中文" >"$out/safe-area-zh.txt" 2>&1; check "chinese: the safe area with the 中文 face" $?
+  shot chinese-idle
+  # Started again (a new activity, no language extra): the choice was saved.
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion --es dictationAudio zh.pcm >/dev/null 2>&1
+  dump; [[ "$(face | sed -n 1p)" == "Dictate · 中文" ]]; check "chinese: still 中文 after the app is started again" $?
+  adb exec-out run-as "$pkg" cat files/datastore/settings.preferences_pb </dev/null 2>/dev/null | grep -a cmn-Hans-CN >/dev/null; check "chinese: … and on disk, for a restart of the process" $?
+  wait_line "$m" 'link: state=up' 15 >/dev/null; sleep 1
+  begin chinese || { stop_standin; next_port; return; }
+  wait_line "$dm" 'dictation: lang=cmn-Hans-CN' 5 >/dev/null; check "chinese: the recognizer listens in cmn-Hans-CN" $?
+  at_second 14; dump; [[ "$(face | sed -n 1p)" == "Listening · 中文 · on-device" ]]; check "chinese: the face while listening" $?
+  shot chinese-listening
+  at_second 31
+  hold_dictate || check "chinese: the Dictate key was on screen (stop)" 1
+  wait_line "$dm" 'dictation: stop$' 5 >/dev/null && ! since "$dm" | grep -F 'dictateLang' >/dev/null
+  check "chinese: a long hold while dictating is still a stop, not a switch" $?
+  finish chinese --min-segments 2
+  [[ "$(count_of fixups)" == 0 ]]; check "chinese: no English fix-up applied" $?
+  ref="$(sed -n '1p;3p;5p' "$root/probes/m5wp1/zh-prompts.txt" | tr -d '\n')"
+  printf '%s\n' "$ref" >"$out/zh-ref.txt"
+  printf 'PROBE dictate idx=1 text=%s\n' "$(tr '\n' ' ' <"$out/zh-heard.txt")" >"$out/zh-scored.txt"
+  cer="$(python3 -I "$root/probes/m5wp1/score-cer.py" "$out/zh-ref.txt" "$out/zh-scored.txt" | sed -n 's/^mean_cer=\([0-9.]*\).*/\1/p')"
+  awk -v c="${cer:-1}" 'BEGIN { exit !(c <= 0.10) }'; st=$?; check "chinese: character error rate ${cer:-?} <= 0.100" $st
+  ! grep -F ' ' "$out/zh-heard.txt" >/dev/null; check "chinese: the segments joined without spaces" $?
+  m="$(mark)"
+  hold_dictate || check "chinese: the Dictate key was on screen (back)" 1
+  wait_line "$m" 'dictation: language=en-US' 5 >/dev/null; check "chinese: holding again goes back to English" $?
+  CL_UP_ARGS=(--es dictationAudio p07.pcm --ei sendSwipeDp 0 --es dictationLang en-US)
   stop_standin; next_port
 }
 
@@ -272,7 +343,7 @@ mode_swipe() {
   sleep 1
   [[ "$(requests swipe)" == $'send_prompt ws-1 ok\nsend_prompt ws-1 ok' ]]; check "swipe: two send_prompt for center stage, none for the short one" $?
   since "$m" >"$out/swipe.logcat"
-  CL_UP_ARGS=(--es dictationAudio p07.pcm --ei sendSwipeDp 0)
+  CL_UP_ARGS=(--es dictationAudio p07.pcm --ei sendSwipeDp 0 --es dictationLang en-US)
   stop_standin; next_port
 }
 

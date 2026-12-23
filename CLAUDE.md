@@ -51,7 +51,7 @@ claudesk-companion/
 │       ├── settings/   CompanionSettings (DataStore: pairedMac, autoAdopt, connect timeout, idle stop, pointerSpeed)
 │       ├── pointer/    Trackpad UI, PointerController, PointerMotion / TrackpadGain / OneEuroFilter / TwoFingerScroll (pure)
 │       ├── companion/  ClaudeskActions (interface, `Press`), CompanionKeys (key table, controller, hub), SendSwipe, CompanionTuning, UsageCounts  (M4 WP3), Dictation (DictationController, DictationHub: built once)  (M4 WP5); (M5 WP6) LinkClaudeskActions (tiles → `focus_workspace`, New, Focus Claudesk → `activate`, tokens/⏎/arrows/Esc → `keys` to `focus.workspace_id`, one `keys` in flight + ordered batches ≤ 64, refusals → `notice`) behind LinkPort; (M5 WP8) also `deliver_text` and `send_prompt` in the same ordered queue, HidShortcuts (the shortcut row, Companion's only HID path), ScrollGesture (pure), CompanionTiles + KeyTarget (pure)
-│       ├── speech/     DictationSession (pure; one pinned workspace, `Delivery` per piece), TextPieces (16 KiB split), RecognizerPort, AndroidRecognizer (+ RecognizerErrors), AudioSource / MicSource, VocabularyFixups (pure)  (M4 WP5)
+│       ├── speech/     DictationSession (pure; one pinned workspace, `Delivery` per piece), TextPieces (16 KiB split), DictationLanguage (English / 中文 = `cmn-Hans-CN`), LanguageModels (pure) + AndroidLanguageModels (model check and download), Joining (pure: no space beside Chinese), RecognizerPort, AndroidRecognizer (+ RecognizerErrors), AudioSource / MicSource, VocabularyFixups (pure)  (M4 WP5)
 │       ├── link/       (M5 WP4) LinkHub (front) + LinkEngine (the one link: one leg at a time via LegChoice, backoff, heartbeat, idle stop, refusals, requests; every control task guarded) + LinkPairing (pairing + unpair, split out at WP6 Phase 1; `paired` from the pins) behind LinkDeps / LinkChannel (JVM-testable: `LinkHubTest`), LinkProtocol / LegChoice / LegFailure / Backoff / Requests / ClaudeskView / BackoffReset / LineReader / PairPayload / LocalNetworkAsk / PairingFlow (pure), LinkConnection (TLS 1.3, failure classes, `openPairing`), LinkKey (Keystore EC, StrongBox), PinnedTls, LinkStore (DataStore: pins + Wi-Fi address), LinkState, QrScanner + GmsQrScanner (WP5: Google's code scanner); Companion's link keys are `companion/LinkClaudeskActions` (WP6)
 │       ├── secrets/    PasswordVault (Empty/Stored/Invalidated, two key/file slots, sealed results), VaultHub (the one vault), VaultKey (Keystore), KeystoreFailures, FileBlobStore, VaultBlob / PasswordRule (pure), VaultSelfTest  (M3 WP2), BiometricGate / GatePort / PromptOutcome  (M3 WP3), PromptFlow (begin → prompt → use, pure) / SetSteps / VaultThreads  (M3 WP4)
 │       ├── unlock/     Unlocker, HidUnlocker (D1 = Bluetooth HID), UnlockKeys (pure), UnlockSteps  (M3 WP4); hid/ gained SecretRun + HidItem.Secret
@@ -225,10 +225,11 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - **Recognizer probe:** `bash probes/m4wp2/run-probe.sh caps|dictate …` (installs only a changed APK; aborts on a Play Protect dialog or a probe that never starts). Audio: `bash probes/m4wp2/make-audio.sh`.
   - **Drivers** (dry run only):
     - `probes/m4wp3/drive-companion.sh dry|usage|mode|disabled|all` (HID keys and the usage sheet);
-    - `bash probes/m5wp8/drive-dictation-link.sh gates|english|stopsend|pinned|tapcancel|left|drop|refused|swipe|all <out>` (M5 WP8; needs Tailscale on the phone; the stand-in only).
+    - `bash probes/m5wp8/drive-dictation-link.sh gates|english|chinese|stopsend|pinned|tapcancel|left|drop|refused|swipe|all <out>` (M5 WP8; needs Tailscale on the phone; the stand-in only).
   - **Greenlit Mac-side:** `probes/m4wp1/drive-focus.sh` (reads Claudesk's focus through its accessibility tree via `ax-focus.sh`). `probes/m4wp1/remote-scratch/` is a Docker ssh host for a throwaway remote workspace.
   - **Debug extras:**
     - `--es dictationAudio <file in files/speech/>`;
+    - `--es dictationLang en-US|cmn-Hans-CN` (M5 WP8; saved like the operator's own choice);
     - `--ei imeInputType/imeOptions N` (negative resets).
 - **WP history:** `workflow-system/product/archive/milestone-4-companion-mode-over-bluetooth/wbs.md`.
 

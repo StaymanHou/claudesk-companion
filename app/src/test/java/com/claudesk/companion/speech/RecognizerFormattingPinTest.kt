@@ -21,6 +21,12 @@ class RecognizerFormattingPinTest {
     }
 
     @Test
+    fun `it listens in the language it is given, by the recognizer's own tag (M5 WP8)`() {
+        assertTrue(".putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)" in source)
+        assertTrue(DictationLanguage.Chinese.tag == "cmn-Hans-CN", "both recognizers refuse zh-CN (M5 WP1)")
+    }
+
+    @Test
     fun `and still no biasing strings (WP2) or spoken-punctuation fixups (WP9 probe)`() {
         assertTrue("EXTRA_BIASING_STRINGS" !in source)
         assertTrue(VocabularyFixups.LIST.none { it.heard in setOf("comma", "period", "full stop", "question mark") })

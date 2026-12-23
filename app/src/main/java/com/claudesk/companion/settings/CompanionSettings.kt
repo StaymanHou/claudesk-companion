@@ -45,6 +45,13 @@ class CompanionSettings(
         store.edit { it[LAST_MODE] = name }
     }
 
+    /** The language Dictate listens in (M5 WP8), by its recognizer tag; null until one was chosen (English). */
+    suspend fun dictationLanguage(): String? = store.data.first()[DICTATION_LANGUAGE]
+
+    suspend fun setDictationLanguage(tag: String) {
+        store.edit { it[DICTATION_LANGUAGE] = tag }
+    }
+
     /**
      * The usage record (M4 WP3 Phase 3): one `usage.<name>` int per key that was ever pressed. Never reset in
      * WP3; the debug and release apps have separate stores, so dry-run presses never reach the release record.
@@ -107,6 +114,7 @@ class CompanionSettings(
         private val AUTO_ADOPT = booleanPreferencesKey("autoAdopt")
         private val POINTER_SPEED = floatPreferencesKey("pointerSpeed")
         private val LAST_MODE = stringPreferencesKey("lastMode")
+        private val DICTATION_LANGUAGE = stringPreferencesKey("dictationLanguage")
         private const val USAGE_PREFIX = "usage."
     }
 }

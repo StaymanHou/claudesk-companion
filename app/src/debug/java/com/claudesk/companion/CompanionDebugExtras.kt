@@ -3,6 +3,7 @@ package com.claudesk.companion
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionTuning
 import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.debugprobe.FileSource
@@ -30,6 +31,9 @@ import java.io.File
  *                                    `probes/m4wp2/make-audio.sh`) in real time instead of the microphone, then
  *                                    silence until the stop tap. `"''"` goes back to the microphone. A missing
  *                                    file is refused and logged. Nothing is played aloud.
+ *   am start … --es dictationLang <tag>  M5 WP8: save the Dictate language (`en-US` | `cmn-Hans-CN`), if it isn't the
+ *                                    current one (a driver sets it up and puts the operator's back without a tap).
+ *
  *   am start … --ei imeInputType N   M4 WP7: the next "Type here" session reports inputType N (negative: the
  *   am start … --ei imeOptions N     pinned `EditorFlags` value), so a probe can see what Gboard offers (its mic)
  *                                    under other flags. Logged on the session start line as usual.
@@ -101,6 +105,12 @@ object CompanionDebugExtras {
                     Log.i(AppInfo.LOG_TAG, "dictation: audio=file")
                 }
             }
+        }
+        intent.getStringExtra(DICTATION_LANG)?.let { tag ->
+            intent.removeExtra(DICTATION_LANG)
+            val d = CompanionHub.controller.dictation
+            if (d.voice.value.language.tag != tag) d.switchLanguage()
+            Log.i(AppInfo.LOG_TAG, "dictation: debug lang=${d.voice.value.language.tag}")
         }
         if (intent.hasExtra(SEND_SWIPE_DP)) {
             val dp = intent.getIntExtra(SEND_SWIPE_DP, 0)
@@ -278,6 +288,7 @@ object CompanionDebugExtras {
         }
 
     private const val DICTATION_AUDIO = "dictationAudio"
+    private const val DICTATION_LANG = "dictationLang"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
     private const val SCROLL_FLING_DP = "scrollFlingDp"
     private const val IME_INPUT_TYPE = "imeInputType"

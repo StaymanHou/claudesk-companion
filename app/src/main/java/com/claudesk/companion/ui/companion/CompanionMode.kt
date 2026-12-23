@@ -472,7 +472,7 @@ private suspend fun ScrollGesture.Fling.run(
  * swipe up is Send (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
  * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). While dictating, the same swipe
  * stops and sends once the last words have landed (M4 WP9), and a tap then cancels that send. Released short, it
- * springs back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
+ * springs back and logs `companion key=sendShort`. A long press while idle switches English / 中文 (M5 WP8). A resting thumb never moves, so it can't send.
  */
 @Composable
 private fun DictateSendKey(
@@ -481,17 +481,23 @@ private fun DictateSendKey(
     modifier: Modifier,
 ) {
     val dictation by controller.dictation.view.collectAsState()
+    val voice by controller.dictation.voice.collectAsState()
     val fill = remember { mutableFloatStateOf(0f) }
     val armed = remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
     val slop = LocalViewConfiguration.current.touchSlop
+    val holdMs = LocalViewConfiguration.current.longPressTimeoutMillis
     val colors = MaterialTheme.colorScheme
     val tone = dictateTone(dictation)
     val (toneFill, toneEdge) = toneColors(tone, colors.outline)
     val onTap = {
         val r = controller.dictate()
         haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.VirtualKey else HapticFeedbackType.Reject)
+    }
+    val onHold = {
+        val r = controller.switchLanguage()
+        haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.LongPress else HapticFeedbackType.Reject)
     }
     Box(
         modifier
@@ -511,7 +517,11 @@ private fun DictateSendKey(
                         onTap()
                         true
                     }
-                    customActions = listOf(CustomAccessibilityAction("Send") { controller.swipeSend().sent })
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction("Send") { controller.swipeSend().sent },
+                            CustomAccessibilityAction("Switch to ${voice.language.other.label}") { controller.switchLanguage().sent },
+                        )
                 } else {
                     disabled()
                 }
@@ -521,9 +531,18 @@ private fun DictateSendKey(
                     val down = awaitFirstDown()
                     val swipe = SendSwipe(CompanionTuning.sendSwipeDp * density, slop)
                     var end: SendSwipe.End? = null
+                    // A long press switches the language, only while idle: while dictating, a long hold is still a tap.
+                    var holdAt: Long? = down.uptimeMillis + holdMs
                     try {
                         while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            val left = holdAt?.let { (it - SystemClock.uptimeMillis()).coerceAtLeast(1) }
+                            val event = if (left == null) awaitPointerEvent() else withTimeoutOrNull(left) { awaitPointerEvent() }
+                            if (event == null) {
+                                holdAt = null
+                                if (!controller.dictation.view.value.active && swipe.hold()) onHold()
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 end = swipe.release()
                                 break
@@ -545,6 +564,7 @@ private fun DictateSendKey(
                             haptic.performHapticFeedback(if (r.sent) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
                         }
                         SendSwipe.End.Short -> controller.swipeShort()
+                        SendSwipe.End.Held -> Unit // [onHold] already ran
                         null -> Unit // cancelled: nothing sent
                     }
                 }
@@ -559,7 +579,7 @@ private fun DictateSendKey(
                 .fillMaxHeight(fill.floatValue)
                 .background(if (armed.value) colors.primary.copy(alpha = 0.35f) else colors.surfaceVariant, KEY_SHAPE),
         )
-        val face = dictateFace(dictation, armed.value)
+        val face = dictateFace(dictation, armed.value, voice)
         val alpha = if (enabled) 1f else 0.38f
         // Title, up to two body lines and the hint must fit the 88 dp key (verify-self: the hint was clipped once
         // the partial wrapped), so the body takes only the room left and the hint always shows.

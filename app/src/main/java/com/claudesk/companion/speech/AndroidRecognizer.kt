@@ -35,23 +35,29 @@ class AndroidRecognizer(
     private var readEnd: ParcelFileDescriptor? = null
     private var onEvent: ((RecognizerEvent) -> Unit)? = null
 
-    override fun start(onEvent: (RecognizerEvent) -> Unit) {
+    override fun start(
+        language: DictationLanguage,
+        onEvent: (RecognizerEvent) -> Unit,
+    ) {
         destroy()
         this.onEvent = onEvent
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             emit(RecognizerEvent.Error("ANDROID_TOO_OLD"))
             return
         }
-        open()
+        open(language)
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun open() {
+    private fun open(language: DictationLanguage) {
         val onDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         val rec =
             when {
                 onDevice -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-                SpeechRecognizer.isRecognitionAvailable(context) -> SpeechRecognizer.createSpeechRecognizer(context)
+                !language.onDeviceOnly &&
+                    SpeechRecognizer.isRecognitionAvailable(
+                        context,
+                    ) -> SpeechRecognizer.createSpeechRecognizer(context)
                 else -> {
                     emit(RecognizerEvent.Error("RECOGNIZER_UNAVAILABLE"))
                     return
@@ -71,7 +77,8 @@ class AndroidRecognizer(
         audio = source
         readEnd = pipe[0]
         rec.setRecognitionListener(listener(rec, name))
-        rec.startListening(intent(pipe[0]))
+        log("dictation: lang=${language.tag}")
+        rec.startListening(intent(pipe[0], language))
         // Audio starts at once (the pipe holds ~2 s), so the first word isn't lost waiting for onReadyForSpeech.
         source.start(ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]))
     }
@@ -150,10 +157,13 @@ class AndroidRecognizer(
             ?.takeIf { it.isNotBlank() }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun intent(audio: ParcelFileDescriptor): Intent =
+    private fun intent(
+        audio: ParcelFileDescriptor,
+        language: DictationLanguage,
+    ): Intent =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, EN_US)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.tag)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, audio)
@@ -162,10 +172,6 @@ class AndroidRecognizer(
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, AudioSource.SAMPLE_RATE)
             .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
             .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
-
-    private companion object {
-        const val EN_US = "en-US"
-    }
 }
 
 /** `SpeechRecognizer` error codes by name, for the screen and the log (M4 WP2's mapping). */

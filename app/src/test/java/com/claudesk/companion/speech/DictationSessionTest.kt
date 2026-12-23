@@ -10,11 +10,16 @@ class DictationSessionTest {
     private class FakePort : RecognizerPort {
         var onEvent: ((RecognizerEvent) -> Unit)? = null
         var starts = 0
+        val languages = mutableListOf<DictationLanguage>()
         var stops = 0
         var destroys = 0
 
-        override fun start(onEvent: (RecognizerEvent) -> Unit) {
+        override fun start(
+            language: DictationLanguage,
+            onEvent: (RecognizerEvent) -> Unit,
+        ) {
             starts++
+            languages += language
             this.onEvent = onEvent
         }
 
@@ -257,8 +262,8 @@ class DictationSessionTest {
         port.segment("after")
         assertEquals(1, sink.delivered.size)
         repeat(3) { sink.typeNext() }
-        assertEquals(" $long", sink.delivered.dropLast(1).joinToString(""))
-        assertEquals(" after", sink.delivered.last(), "the next segment waits for the last piece")
+        assertEquals(long, sink.delivered.dropLast(1).joinToString(""))
+        assertEquals("after", sink.delivered.last(), "the next segment waits for the last piece")
         assertEquals(1, logs.count { it.startsWith("dictation: segment 1 ") })
     }
 
@@ -414,6 +419,37 @@ class DictationSessionTest {
             assertTrue(logs.none { it.contains(word, ignoreCase = true) }, "$word leaked: $logs")
         }
         assertTrue("dictation: segment 1 bytes=27 fixups=1 marks=0" in logs, "the fixup is counted, its text never logged")
+    }
+
+    // ---------- M5 WP8: 中文 ----------
+
+    @Test
+    fun `Chinese is heard in Chinese, joined without spaces, and never fixed up as English`() {
+        sink.auto = true
+        session.start(WS, DictationLanguage.Chinese)
+        port.segment("请打开 log cut")
+        port.segment("然后运行测试。")
+        port.segment("谢谢")
+        assertEquals(listOf(DictationLanguage.Chinese), port.languages)
+        assertEquals(listOf("请打开 log cut", "然后运行测试。", "谢谢"), sink.delivered.map { it.trim() })
+        assertEquals("请打开 log cut然后运行测试。谢谢", sink.delivered.joinToString(""))
+        assertTrue(logs.any { it.endsWith("bytes=21 fixups=0 marks=0") }, "bytes, not characters: $logs")
+    }
+
+    @Test
+    fun `the end of the last dictation decides the first joint of the next, per workspace`() {
+        sink.auto = true
+        session.start(WS, DictationLanguage.Chinese)
+        port.segment("第一段")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        session.start(WS)
+        port.segment("then English")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        session.start("ws-2")
+        port.segment("elsewhere")
+        assertEquals(listOf("第一段", "then English", " elsewhere"), sink.delivered)
     }
 
     // ---------- M4 WP9: stop, then send ----------

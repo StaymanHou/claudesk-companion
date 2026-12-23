@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * unit-tested over fake events.
  *
  * [start] pins one workspace and listens through [port]; each committed segment, after [VocabularyFixups], goes to
- * [sink] for that workspace's Prompt, joined to the text before it by one space (none after a line break or right after
- * the companion's own Send). One delivery at a time: a segment that arrives while the previous one is on its way
+ * [sink] for that workspace's Prompt, joined to the text before it as [Joining] says. One delivery at a time: a segment that arrives while the previous one is on its way
  * **waits here, in order**, and goes on that one's `ok`; one longer than protocol v1 takes goes in [TextPieces]. That is
  * a pipeline of the operator's own speech, not input queued for a link that isn't up.
  *
@@ -73,8 +72,10 @@ class DictationSession(
     var workspaceId: String? = null
         private set
 
-    // The workspaces whose Prompt is known to end in a line break, or to be empty (no leading space then).
-    private val atBreak = mutableSetOf<String>()
+    private var language = DictationLanguage.English
+
+    // What each workspace's Prompt is known to end in; absent: ordinary text, or unknown.
+    private val edges = mutableMapOf<String, Joining.Edge>()
 
     /** One segment on its way: the [piece] sent now and those still to follow. */
     private class Outgoing(
@@ -84,10 +85,14 @@ class DictationSession(
 
     private enum class Phase { Listening, Finishing, Done, Failed, Dropped }
 
-    /** Start listening, for [workspaceId]'s Prompt. False (and nothing happens) while a dictation is still active. */
-    fun start(workspaceId: String): Boolean {
+    /** Start listening in [language], for [workspaceId]'s Prompt. False (and nothing happens) while a dictation is still active. */
+    fun start(
+        workspaceId: String,
+        language: DictationLanguage = DictationLanguage.English,
+    ): Boolean {
         if (_view.value.active) return false
         this.workspaceId = workspaceId
+        this.language = language
         generation++
         phase = Phase.Listening
         recognizer = null
@@ -101,7 +106,7 @@ class DictationSession(
         portLive = true
         log("dictation: listening")
         publish()
-        port.start(::onEvent)
+        port.start(language, ::onEvent)
         return true
     }
 
@@ -168,17 +173,17 @@ class DictationSession(
 
     /** ⏎ (a newline) went to [workspaceId]'s Prompt: no space before the next segment. */
     fun noteNewline(workspaceId: String) {
-        atBreak += workspaceId
+        edges[workspaceId] = Joining.Edge.Break
     }
 
     /** A key typed a character in [workspaceId]'s Prompt: the next segment is joined with a space. */
     fun noteTyped(workspaceId: String) {
-        atBreak -= workspaceId
+        edges -= workspaceId
     }
 
     /** The companion's own Send emptied [workspaceId]'s Prompt, so its next dictation starts with no space. */
     fun notePromptSent(workspaceId: String) {
-        atBreak += workspaceId
+        edges[workspaceId] = Joining.Edge.Break
     }
 
     private fun onEvent(e: RecognizerEvent) {
@@ -191,7 +196,9 @@ class DictationSession(
             is RecognizerEvent.Partial -> partial = e.text
             is RecognizerEvent.Segment -> {
                 partial = ""
-                val (text, fixups) = VocabularyFixups.applyCounting(e.text.trim())
+                // The fix-ups are English mishearings: Chinese speech goes as it was heard.
+                val heard = e.text.trim()
+                val (text, fixups) = if (language == DictationLanguage.English) VocabularyFixups.applyCounting(heard) else heard to 0
                 if (text.isNotEmpty()) {
                     waiting.addLast(text to fixups)
                     if (typing != null) log("dictation: waiting=${waiting.size}")
@@ -224,11 +231,14 @@ class DictationSession(
             val ws = workspaceId
             while (ws != null && typing == null && waiting.isNotEmpty() && phase != Phase.Dropped) {
                 val (segment, fixups) = waiting.removeFirst()
-                // No space after a line break, or before a segment that starts with punctuation (M4 WP9).
-                val text = (if (ws in atBreak || segment.first() in CLOSING_PUNCTUATION) "" else " ") + segment
+                val text = Joining.join(edges[ws] ?: Joining.Edge.Text, segment)
                 segments++
                 // marks: the punctuation the recognizer added (M4 WP9 formatting), a count only, never the text.
-                log("dictation: segment $segments bytes=${LinkProtocol.utf8Bytes(text)} fixups=$fixups marks=${text.count { it in MARKS }}")
+                log(
+                    "dictation: segment $segments bytes=${LinkProtocol.utf8Bytes(
+                        text,
+                    )} fixups=$fixups marks=${text.count { it in Joining.CLOSING_MARKS }}",
+                )
                 deliver(ws, TextPieces.split(text))
             }
         } finally {
@@ -262,7 +272,7 @@ class DictationSession(
         if (typing !== out) return
         typing = null
         if (d == Delivery.Delivered) {
-            if (out.piece.endsWith('\n')) atBreak += ws else atBreak -= ws
+            edges[ws] = Joining.edgeOf(out.piece)
             when {
                 phase == Phase.Dropped -> finishDrop(outgoing = out.rest)
                 out.rest.isNotEmpty() -> deliver(ws, out.rest)
@@ -291,7 +301,7 @@ class DictationSession(
     ) {
         val parts = listOf(outgoing.orEmpty().joinToString("")) + waiting.map { it.first }
         waiting.clear()
-        workspaceId?.let { atBreak -= it }
+        workspaceId?.let { edges -= it }
         unsent = parts.filter { it.isNotBlank() }.joinToString(" ") { it.trim() }.ifEmpty { null }
         this.unconfirmed = unconfirmed
         log("dictation: dropped unsent=${unsent?.let(LinkProtocol::utf8Bytes) ?: 0} bytes" + if (unconfirmed) " unconfirmed" else "")
@@ -326,12 +336,6 @@ class DictationSession(
         wasActive = v.active
     }
 }
-
-/** Marks that attach to the word before them: a segment starting with one is joined without a space. */
-private const val CLOSING_PUNCTUATION = ".,;:?!"
-
-/** The punctuation a segment's `marks=` count covers in the log. */
-private const val MARKS = ".,;:?!"
 
 /** What the Dictate key shows (spec AC 13) and whether dictation is active (spec AC 7–9). */
 data class DictationView(

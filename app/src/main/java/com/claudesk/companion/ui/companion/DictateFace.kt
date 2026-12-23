@@ -1,11 +1,14 @@
 package com.claudesk.companion.ui.companion
 
+import com.claudesk.companion.companion.DictationVoice
 import com.claudesk.companion.speech.DictationView
+import com.claudesk.companion.speech.Joining
+import com.claudesk.companion.speech.ModelState
 
 /**
  * What the Dictate/Send key's face says (M4 WP5 spec AC 10, 11, 13): the dictation view lives on the key
  * itself, so the rest of the Companion screen never moves. Pure; unit-tested.
- * - [title]: the state ("Dictate", "Listening · on-device", "Typing…", "Not typed — say it again:");
+ * - [title]: the state ("Dictate · English", "Listening · 中文 · on-device", "Typing…", "Not typed — say it again:");
  * - [body]: the live partial (its tail, bounded to two lines) or the words a drop left undelivered; never
  *   editable, never logged;
  * - [detail]: the gesture hint, the segments waiting, or the recognizer's error by name.
@@ -22,15 +25,18 @@ data class DictateFace(
 fun dictateFace(
     v: DictationView,
     armed: Boolean,
+    voice: DictationVoice = DictationVoice(),
 ): DictateFace {
+    val idle = "Dictate · ${voice.language.label}"
+    val hold = "hold: ${voice.language.other.label}"
     val waiting = if (v.waiting > 0) "${v.waiting} waiting" else null
     val notSent = if (v.sendCancelled != null) "not sent · " else ""
     return when {
-        armed && v.active && !v.sendArmed -> DictateFace("Dictate", detail = "release to stop + send")
-        armed && !v.active -> DictateFace("Dictate", detail = "release to send")
+        armed && v.active && !v.sendArmed -> DictateFace(idle, detail = "release to stop + send")
+        armed && !v.active -> DictateFace(idle, detail = "release to send")
         v.listening ->
             DictateFace(
-                title = listOfNotNull("Listening", v.recognizer?.let(::recognizerLabel)).joinToString(" · "),
+                title = listOfNotNull("Listening", voice.language.label, v.recognizer?.let(::recognizerLabel)).joinToString(" · "),
                 body = partialTail(v.partial),
                 detail = listOfNotNull(waiting, "tap: stop · swipe up: stop + send").joinToString(" · "),
             )
@@ -43,9 +49,26 @@ fun dictateFace(
                 detail = notSent + "tap: dictate",
                 unsent = true,
             )
-        v.error != null -> DictateFace("Dictate", detail = "Recognizer error: ${v.error} · ${notSent}tap: dictate")
-        v.sendCancelled != null -> DictateFace("Dictate", detail = "${cancelledWhy(v.sendCancelled)} · tap: dictate")
-        else -> DictateFace("Dictate", detail = "tap: dictate · swipe up: send")
+        v.error != null -> DictateFace(idle, detail = "Recognizer error: ${v.error} · ${notSent}tap: dictate")
+        v.sendCancelled != null -> DictateFace(idle, detail = "${cancelledWhy(v.sendCancelled)} · tap: dictate")
+        voice.model != ModelState.Ready -> DictateFace(idle, detail = modelDetail(voice, hold))
+        else -> DictateFace(idle, detail = "tap: dictate · $hold · swipe up: send")
+    }
+}
+
+/** What the idle key says while its language can't be listened to yet (M5 WP8). */
+private fun modelDetail(
+    voice: DictationVoice,
+    hold: String,
+): String {
+    val l = voice.language.label
+    return when (val m = voice.model) {
+        ModelState.Ready, ModelState.Unknown -> "tap: dictate · $hold"
+        ModelState.Checking -> "Looking for the $l model…"
+        is ModelState.Downloading -> "Downloading the $l model" + (m.percent?.let { " $it %" } ?: "…") + " · $hold"
+        ModelState.Scheduled -> "Android will download $l soon · tap: check · $hold"
+        is ModelState.Failed -> "$l model: ${m.name} · tap: try again · $hold"
+        ModelState.Unsupported -> "This phone can't recognize $l · $hold"
     }
 }
 
@@ -68,11 +91,25 @@ fun recognizerLabel(name: String): String =
         else -> name
     }
 
-/** The end of the partial (the words just said), bounded to about two lines; null when there is none. */
+/**
+ * The end of the partial (the words just said), bounded to about two lines; null when there is none. A Chinese character
+ * takes the room of two Latin ones (M5 WP8: the newest words fell off the key).
+ */
 fun partialTail(partial: String): String? {
     val p = partial.trim()
     if (p.isEmpty()) return null
-    return if (p.length <= PARTIAL_TAIL_CHARS) p else "…" + p.takeLast(PARTIAL_TAIL_CHARS - 1).trimStart()
+
+    fun width(cp: Int) = if (Joining.isWide(cp)) 2 else 1
+    if (p.codePoints().map(::width).sum() <= PARTIAL_TAIL_CHARS) return p
+    var room = PARTIAL_TAIL_CHARS - 1 // for the …
+    var start = p.length
+    while (start > 0) {
+        val cp = p.codePointBefore(start)
+        room -= width(cp)
+        if (room < 0) break
+        start -= Character.charCount(cp)
+    }
+    return "…" + p.substring(start).trimStart()
 }
 
 const val NOT_TYPED = "Not typed — say it again:"

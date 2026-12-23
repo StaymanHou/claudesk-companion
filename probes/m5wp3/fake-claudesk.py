@@ -35,6 +35,8 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   `scroll-room=N` (M5 WP7: each panel starts at its top with N lines below it; a scroll that moves nothing is answered
   `surface_absent` "Nothing to scroll in that direction.", as Claudesk's `panelScroll.ts` does; default: no end).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
+- `--text-out <file>` (M5 WP8; off by default): appends every delivered text to <file> (mode 600), to score a dictated
+  fixture. For our own TTS audio only; the logs still carry byte counts alone.
 - `--one-connection` (M5 WP6; not a fault): Claudesk's own rule, §B "One phone, one live connection. A new authenticated
   connection replaces the old one": a new authenticated connection closes every older one, `conn closed
   reason=replaced_by_new_connection`.
@@ -430,6 +432,9 @@ class Server:
             with open(a.fixture) as f:
                 fixture = json.load(f)
         self.timeline = fixture.get("timeline", [])
+        self.text_out = a.text_out
+        if self.text_out:
+            os.close(os.open(self.text_out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
         self.world = World(fixture)
         self.conns = set()
         self.conns_lock = threading.Lock()
@@ -594,6 +599,10 @@ class Server:
                 rec.update(ws=w["workspace_id"], text_bytes=n)
                 if n > MAX_TEXT:
                     raise Err("too_large")
+                if self.text_out:
+                    # M5 WP8: only on request, for scoring our own TTS fixture; never in the logs above.
+                    with open(self.text_out, "a", encoding="utf-8") as f:
+                        f.write(text)
                 if n:
                     world.key_target[w["workspace_id"]] = "prompt"
                     if world.center == w["workspace_id"]:
@@ -1065,6 +1074,7 @@ def main():
     ap.add_argument("--pair", action="store_true")
     ap.add_argument("--lan-only", action="store_true")
     ap.add_argument("--one-connection", action="store_true")
+    ap.add_argument("--text-out")
     ap.add_argument("--code-ttl", type=float, default=120.0)
     ap.add_argument("--pair-wait", type=float, default=10.0)
     ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")

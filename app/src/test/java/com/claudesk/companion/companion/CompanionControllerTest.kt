@@ -46,6 +46,10 @@ class CompanionControllerTest {
 
             override val view = MutableStateFlow(DictationView())
 
+            override val voice = MutableStateFlow(DictationVoice())
+
+            override fun switchLanguage() = tapResult
+
             override fun tap() = tapResult
 
             override fun stopAndSend(send: (String) -> Unit): Press {
@@ -147,6 +151,15 @@ class CompanionControllerTest {
         assertEquals(Press.Refused, controller.dictate())
         assertEquals(emptyList(), calls, "the controller itself sends nothing for a Dictate tap")
         assertEquals(listOf("companion key=dictate", "companion key=dictate refused"), logged)
+    }
+
+    @Test
+    fun `a language switch sends nothing, is logged, and isn't counted`() {
+        controller.switchLanguage()
+        dictation.tapResult = Press.Refused
+        controller.switchLanguage()
+        assertEquals(listOf("companion key=dictateLang", "companion key=dictateLang refused"), logged)
+        assertTrue(calls.isEmpty() && counted.isEmpty())
     }
 
     @Test

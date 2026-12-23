@@ -139,6 +139,10 @@ gates="$(sed -n '/^mode_gates() {/,/^}/p' "$drv")"
 [[ "$(grep -c -- '--ez hidDryRun false' <<<"$src")" == 1 ]] && grep -F -- '--ez hidDryRun false' <<<"$gates" >/dev/null &&
   ! grep -E '(^|[^_])(tap|dry_tap|swipe_up|begin) ' <<<"$gates" >/dev/null
 expect "the dry run is off only in gates, which touches nothing" 0 $?
+lang0_at="$(grep -n '^CL_EXIT_ARGS+=(--es dictationLang "$lang0")' "$drv" | cut -d: -f1)"
+set_at="$(grep -nE '^ *link_up |^mode_' "$drv" | head -1 | cut -d: -f1)"
+[[ -n "$lang0_at" && "$lang0_at" -lt "$set_at" ]]; expect "the operator's language is read before any mode sets one, and put back at exit" 0 $?
+[[ "$(grep -c -- '--text-out' <<<"$src")" == 1 ]]; expect "delivered text is kept only by chinese, for scoring our own fixture" 0 $?
 grep -F "CL_EXIT_ARGS=(--es dictationAudio \"''\"" <<<"$src" >/dev/null; expect "the exit trap gives the microphone back" 0 $?
 if grep -E '(^|[;&|(]|then|do)[[:space:]]*(say|afplay)[[:space:]]' <<<"$src" >/dev/null; then false; else true; fi; expect "nothing is played aloud" 0 $?
 modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"

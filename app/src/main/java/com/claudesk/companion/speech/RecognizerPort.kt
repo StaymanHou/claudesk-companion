@@ -7,7 +7,10 @@ package com.claudesk.companion.speech
  */
 interface RecognizerPort {
     /** Start listening; events go to [onEvent] until [RecognizerEvent.End], an error, or [destroy]. */
-    fun start(onEvent: (RecognizerEvent) -> Unit)
+    fun start(
+        language: DictationLanguage,
+        onEvent: (RecognizerEvent) -> Unit,
+    )
 
     /** The operator stopped: close the audio, so the session drains its last segment and ends ([RecognizerEvent.End]). */
     fun stop()

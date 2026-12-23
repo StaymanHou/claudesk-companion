@@ -251,6 +251,13 @@ class CompanionController(
         return r
     }
 
+    /** A long press on the Dictate/Send key (M5 WP8): English or 中文 from the next dictation on. Sends nothing, so not counted. */
+    fun switchLanguage(): Press {
+        val r = dictation.switchLanguage()
+        log(if (r.sent) "companion key=dictateLang" else "companion key=dictateLang ${r.word}")
+        return r
+    }
+
     /**
      * A swipe up past the threshold on the Dictate/Send key. Idle: Claudesk sends the center-stage workspace's draft now
      * ([sendNow]). While dictation is active (M4 WP9): stop, and send the pinned workspace's once every segment has been

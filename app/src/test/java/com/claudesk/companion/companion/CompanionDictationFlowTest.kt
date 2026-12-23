@@ -11,7 +11,9 @@ import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.link.Panel
 import com.claudesk.companion.link.Request
 import com.claudesk.companion.link.WorkspaceItem
+import com.claudesk.companion.speech.DictationLanguage
 import com.claudesk.companion.speech.DictationSession
+import com.claudesk.companion.speech.LanguageModels
 import com.claudesk.companion.speech.RecognizerEvent
 import com.claudesk.companion.speech.RecognizerPort
 import com.claudesk.companion.speech.TextSink
@@ -50,7 +52,10 @@ class CompanionDictationFlowTest {
             var onEvent: ((RecognizerEvent) -> Unit)? = null
             var destroyed = 0
 
-            override fun start(onEvent: (RecognizerEvent) -> Unit) {
+            override fun start(
+                language: DictationLanguage,
+                onEvent: (RecognizerEvent) -> Unit,
+            ) {
                 this.onEvent = onEvent
             }
 
@@ -76,6 +81,7 @@ class CompanionDictationFlowTest {
             askMic = { true },
             notice = {},
             schedule = { _, f -> timers += f },
+            models = LanguageModels(FakeModels()),
         )
     private val controller =
         CompanionController(

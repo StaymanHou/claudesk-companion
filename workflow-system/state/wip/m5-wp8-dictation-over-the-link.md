@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP8 — Dictation over the link + 中文
 
 **Workflow:** feature
-**State:** verify-codify (phase 2 complete)
+**State:** verify-codify (all phases complete)
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP8 (8.1–8.3)
 
@@ -122,7 +122,7 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
     - Test scope: full — suite not long (runtimes.md: gate 17s, guard suite 126s)
     - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed, 0 failed (112s)
 
-- [ ] Phase 3: 中文 on the Dictate key (WBS 8.2, 8.3 中文)  <!-- status: in-progress -->
+- [x] Phase 3: 中文 on the Dictate key (WBS 8.2, 8.3 中文)
   **Relevance check (before Phase 3):**
   - Requester still needs this: yes — WBS 8.2; Phase 2 approved today ("1 good")
   - Requirements unchanged: yes
@@ -138,19 +138,37 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
   - Dictate a real Chinese prompt into a scratch workspace on Claudesk Dev: is it accurate enough to use?
   - Long-press to switch, with the language shown on the key: easy to find, and never triggered by accident?
   - (decision) The first 中文 use on a phone without the model starts a download (about 4 minutes) at the switch, with progress on the key. Is starting it without asking right?
-  - [ ] P3.1 `DictationLanguage` (English `en-US`, 中文 `cmn-Hans-CN`), persisted in `CompanionSettings`; `AndroidRecognizer` takes it at each start and logs the tag  <!-- status: NOT-STARTED -->
-  - [ ] P3.2 The model check and download behind a port (`checkRecognitionSupport`, `triggerModelDownload`), run when switching to 中文 and again before a start if not known ready  <!-- status: NOT-STARTED -->
-  - [ ] P3.3 Long press in the key's gesture class, a haptic, and an accessibility action; the language and the model state on the face  <!-- status: NOT-STARTED -->
-  - [ ] P3.4 Joining rules for Chinese characters and punctuation; fixups by language  <!-- status: NOT-STARTED -->
-  - [ ] P3.5 Driver mode `chinese` + self-test; a stand-in option that writes delivered text to a mode-600 file in the run directory for scoring (off by default)  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P3.1 `DictationLanguage` (English `en-US`, 中文 `cmn-Hans-CN`), persisted in `CompanionSettings`; `AndroidRecognizer` takes it at each start and logs the tag
+  - [x] P3.2 The model check and download behind a port (`checkRecognitionSupport`, `triggerModelDownload`), run when switching to 中文 and again before a start if not known ready
+  - [x] P3.3 Long press in the key's gesture class, a haptic, and an accessibility action; the language and the model state on the face
+  - [x] P3.4 Joining rules for Chinese characters and punctuation; fixups by language
+  - Build notes:
+    - The saved language is shown at once after a restart; its model is looked for at the first tap, which then starts by itself. After a download nothing starts by itself.
+    - The live partial counts a Chinese character as two places, so the newest words stay on the key (found in the screenshots).
+    - Not tried on the phone: the download itself (the model is already installed). Its states are unit-tested through a fake port.
+  - [x] P3.5 Driver mode `chinese` + self-test; a stand-in option that writes delivered text to a mode-600 file in the run directory for scoring (off by default)
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0
+    — evidence: self-tests, 0 failed: drive-dictation-link 42, fake-claudesk 125
+  - [x] verify-self (runner subagent, 2026-12-23; boundary: Companion mode's Dictate/Send key, driven on the phone against the stand-in)
+    - [x] gate + the tests assert each listed behaviour — evidence: `verify-auto.sh` → exit 0; 1013 tests, 0 failures
+    - [x] `drive-dictation-link.sh chinese` — evidence: 0 failed; `lang=cmn-Hans-CN`; 162 + 144 bytes at both ends; CER 0.011; the operator's language (English) back after the run
+    - [x] safe area and screenshots with the 中文 face — evidence: "checked 136 node(s) … OK"; the partial shows its newest words
+    - [x] regression: the other nine modes — evidence: 0 failed each
+    - [x] regression: the stand-in and `drive-companion-link.sh hold` — evidence: 125 passed; hold 0 failed
+    - [x] align: easy to find? — evidence: `probes/m5wp8/run-2026-12-23-p3v/chinese-idle.png`, `english-idle.png`
+    - [x] real Chinese speech; accidental holds — by the operator at verify-human
+  - [x] verify-human (operator, 2026-12-23: "all good and keep")
+    - [x] P3.verify-human.1 a real Chinese prompt on Claudesk Dev — operator: good
+    - [x] P3.verify-human.2 the hold — operator: good
+    - [x] P3.verify-human.3 (decision) a missing model downloads as soon as 中文 is chosen, without asking — operator: keep
+  - [x] verify-codify — added: a tap where 中文 isn't supported, and after a failed check (`DictationControllerTest`). Consuming surface: `drive-dictation-link.sh chinese`.
+    - Test scope: full — last phase
+    - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 0 failed
 
 ## Current Node
-- **Path:** Feature > Phase 3 > P3.1
-- **Active scope:** P3.1 (`DictationLanguage`)
+- **Path:** Feature > all phases complete
+- **Active scope:** waiting for the operator: add the Docs jump (Claudesk `959ca2c`, inbox 2026-12-23) as Phase 4, or ship and leave it for WP9
 - **Blocked:** none
 - **Unvisited:** none
 - **Open discoveries:** SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK (waits for Claudesk)
