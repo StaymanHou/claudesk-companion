@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         }
 
     // M5 WP4 (D-c): the Wi-Fi leg's local-network grant is asked only from the strip's Allow, never on its own. A grant
-    // reconnects with both legs; a denial keeps the notice, and once Android stops showing the dialog the app's
+    // reconnects, Wi-Fi first; a denial keeps the notice, and once Android stops showing the dialog the app's
     // settings page opens, as the HID Allow does (WP5 Phase 1). No address in the log, only the answer.
     private val askLocalNetwork =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         HidHub.uiStarted()
-        // M5 WP4: the Claudesk link runs while the UI is in front (both legs, retries), plus the idle stop after it leaves.
+        // M5 WP4: the Claudesk link runs while the UI is in front (one leg at a time, retries), plus the idle stop after it leaves.
         LinkHub.uiStarted(this)
         if (!granted(Manifest.permission.BLUETOOTH_CONNECT)) {
             HidHub.setStateIfNoService(HidState.Error(HidState.Reason.PermissionMissing))

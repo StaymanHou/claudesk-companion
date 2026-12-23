@@ -57,8 +57,14 @@ interface ClaudeskActions {
     /** Bring Claudesk's window forward (M5 WP6, `activate`): link only; HID has no such key ([Press.NotSent]). */
     fun focusClaudesk(): Press
 
-    /** Run [command] in the center-stage workspace (M5 WP7): link only, and only while that workspace offers it. */
-    fun runCommand(command: Command): Press
+    /**
+     * Run [command] in the center-stage workspace (M5 WP7): link only, and only while that workspace offers it. With [on],
+     * only if that is still the workspace at center stage ([ClearArm] confirmed it, and Clear can't be undone).
+     */
+    fun runCommand(
+        command: Command,
+        on: String? = null,
+    ): Press
 
     /** Type a short reply where the keys land (M5 WP7). Never followed by ⏎ or a send: that is its own press. */
     fun phrase(phrase: Phrase): Press
@@ -133,7 +139,8 @@ enum class Token(
 
 /**
  * The short-reply keys: the operator's most used short messages, counted from their own transcripts and picked by them
- * (M5 WP7, 2026-12-23; uses in the 90 days before, `probes/m5wp7/count-short-replies.py`). One line each to swap.
+ * (M5 WP7, 2026-12-23; uses in the 90 days before, `probes/m5wp7/count-short-replies.py`). To swap one, change its line here
+ * and its row in `probes/m4wp3/keys.tsv` (`DriverKeyTableTest` holds the two together): the key and the drivers follow.
  */
 enum class Phrase(
     val text: String,

@@ -24,7 +24,10 @@ class CompanionActions(
 
     override fun focusClaudesk(): Press = link.focusClaudesk()
 
-    override fun runCommand(command: Command): Press = link.runCommand(command)
+    override fun runCommand(
+        command: Command,
+        on: String?,
+    ): Press = link.runCommand(command, on)
 
     override fun phrase(phrase: Phrase): Press = link.phrase(phrase)
 

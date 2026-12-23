@@ -106,10 +106,14 @@ class LinkClaudeskActions(
 
     fun escape(): Press = pickerOr(PickerAction.Cancel, "esc")
 
-    /** [command] on the center-stage workspace, if it offers it; not while the project picker covers it. */
-    fun runCommand(command: Command): Press {
+    /** [command] on the center-stage workspace (and only if that is [on], when given), if it offers it; not while the project picker covers it. */
+    fun runCommand(
+        command: Command,
+        on: String? = null,
+    ): Press {
         val v = link.view.value
         val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId } ?: return Press.NotSent
+        if (on != null && ws.workspaceId != on) return Press.NotSent
         if (pickerOpen() || command !in ws.commands) return Press.NotSent
         return offer(Single(Request.RunCommand(ws.workspaceId, command)))
     }
@@ -222,6 +226,7 @@ class LinkClaudeskActions(
         synchronized(scrollLock) {
             scrollInFlight = null
             scrollPending.clear()
+            scrollStuck.clear()
         }
     }
 
@@ -238,15 +243,15 @@ class LinkClaudeskActions(
     private var scrollInFlight: ScrollTarget? = null
     private val scrollPending = LinkedHashMap<ScrollTarget, Int>()
 
-    /** The direction (sign) Claudesk refused in the current gesture, e.g. at the end of the content. */
-    private var scrollStuck = 0
+    /** Per target, the direction (sign) Claudesk refused in the current gesture, e.g. at the end of the content. */
+    private val scrollStuck = mutableMapOf<ScrollTarget, Int>()
 
     fun scrollSession(panel: ScrollPanel): ScrollSession = LinkScroll(panel)
 
     /**
      * One drag on the strip → `scroll` on the workspace at center stage when it began. One request is in flight at a
      * time; what the finger adds meanwhile is summed into the next one, so a slow link gets fewer, larger requests and
-     * loses nothing. A refusal drops the sum and ignores that direction until the finger turns or lifts, and ends a
+     * loses nothing. A refusal drops that panel's sum and ignores that direction there until the finger turns or lifts, and ends a
      * fling. The end of the content ([NOTHING_TO_SCROLL]) is silent (operator, 2026-12-23: not an error); any other
      * refusal shows Claudesk's words, once.
      */
@@ -261,8 +266,9 @@ class LinkClaudeskActions(
             val v = link.view.value
             val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId }
             if (link.state.value !is LinkState.Up || ws == null || pickerOpen()) return Press.NotSent
-            target = ScrollTarget(ws.workspaceId, panel)
-            synchronized(scrollLock) { scrollStuck = 0 }
+            val t = ScrollTarget(ws.workspaceId, panel)
+            target = t
+            synchronized(scrollLock) { scrollStuck.remove(t) }
             clearNotice()
             return Press.Sent
         }
@@ -273,8 +279,8 @@ class LinkClaudeskActions(
             if (lines == 0) return true
             synchronized(scrollLock) {
                 val dir = if (lines > 0) 1 else -1
-                if (dir == scrollStuck) return false
-                scrollStuck = 0
+                if (dir == scrollStuck[t]) return false
+                scrollStuck.remove(t)
                 scrollPending[t] = (scrollPending[t] ?: 0) + lines
             }
             steps++
@@ -316,8 +322,8 @@ class LinkClaudeskActions(
                 if (scrollInFlight !== t) return@request // [onLinkState] already gave up on it
                 scrollInFlight = null
                 if (r != LinkHub.RequestResult.Ok) {
-                    scrollPending.clear()
-                    scrollStuck = if (n > 0) 1 else -1
+                    scrollPending.remove(t)
+                    scrollStuck[t] = if (n > 0) 1 else -1
                 }
             }
             if (!isEndOfContent(r)) noticeFor(r)?.let { show(it) }

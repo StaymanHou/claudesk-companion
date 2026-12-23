@@ -33,10 +33,25 @@ class PinsBackupTest {
     ) {
         val f = File(dir, "pins-backup")
         val real = LinkPins(HostPort("100.64.0.1", 47824), null, fp, "dev")
-        assertTrue(PinsBackup.saveTo(f, real))
-        assertFalse(PinsBackup.saveTo(f, LinkPins(HostPort("192.0.2.9", 1), null, "cd".repeat(32), null)), "the stand-in's pins")
-        assertFalse(PinsBackup.saveTo(f, null))
+        assertTrue(PinsBackup.saveTo(f, real, null))
+        assertFalse(
+            PinsBackup.saveTo(f, LinkPins(HostPort("192.0.2.9", 1), null, "cd".repeat(32), null), setOf("cd".repeat(32))),
+            "the stand-in's pins",
+        )
+        assertFalse(PinsBackup.saveTo(f, null, emptySet()))
         assertEquals(fp, PinsBackup.parse(f.readText())?.fingerprint)
+    }
+
+    @Test
+    fun `a real pairing since the failed restore replaces the leftover backup`(
+        @TempDir dir: File,
+    ) {
+        val f = File(dir, "pins-backup")
+        PinsBackup.saveTo(f, LinkPins(HostPort("100.64.0.1", 47824), null, fp, "dev"), null)
+        val rePaired = LinkPins(HostPort("100.64.0.1", 47824), null, "ef".repeat(32), "dev")
+        assertFalse(PinsBackup.saveTo(f, rePaired, null), "no record of the debug pins: can't tell, so kept")
+        assertTrue(PinsBackup.saveTo(f, rePaired, setOf("cd".repeat(32))))
+        assertEquals("ef".repeat(32), PinsBackup.parse(f.readText())?.fingerprint)
     }
 
     @Test

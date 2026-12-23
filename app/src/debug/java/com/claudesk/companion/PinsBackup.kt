@@ -21,14 +21,17 @@ object PinsBackup {
         }
 
     /**
-     * Writes the backup unless one exists (false): that one is from a run whose restore never happened, so it is the
-     * real pairing and the current pins are a stand-in's.
+     * Writes the backup. One that exists is from a run whose restore never happened: it is the real pairing, and it is
+     * kept (false), unless the operator has paired for real since (M5 WP7 review). That is certain only when the current
+     * pin isn't one a debug extra put there ([debugPins]); with no record of those (null), or not paired, it is kept.
      */
     fun saveTo(
         file: File,
         pins: LinkPins?,
+        debugPins: Set<String>?,
     ): Boolean {
-        if (file.exists()) return false
+        val pairedSince = pins != null && debugPins != null && pins.fingerprint !in debugPins
+        if (file.exists() && !pairedSince) return false
         file.writeText(format(pins))
         return true
     }

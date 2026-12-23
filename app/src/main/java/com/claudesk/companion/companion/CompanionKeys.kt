@@ -29,6 +29,8 @@ enum class CompanionKey(
     val workspace: Int = 0,
     /** The Claudesk command this key runs (M5 WP7), hidden while the center-stage workspace doesn't offer it. */
     val command: Command? = null,
+    /** The short reply this key types (M5 WP7). */
+    val phrase: Phrase? = null,
 ) {
     Agent1("agent1", "", "Workspace 1", 1),
     Agent2("agent2", "", "Workspace 2", 2),
@@ -59,15 +61,16 @@ enum class CompanionKey(
     TokC("tokC", "C", "Type C"),
     Enter("enter", "⏎", "Type Return"),
 
-    // The short replies (M5 WP7). Their usage names are numbers: the logs never carry text that was typed.
-    Phrase1("phrase1", Phrase.Continue.text, "Phrase continue"),
-    Phrase2("phrase2", Phrase.AllGood.text, "Phrase all good"),
-    Phrase3("phrase3", Phrase.Ok.text, "Phrase ok"),
-    Phrase4("phrase4", Phrase.Go.text, "Phrase go"),
-    Phrase5("phrase5", Phrase.Yes.text, "Phrase yes"),
-    Phrase6("phrase6", Phrase.Done.text, "Phrase done"),
-    Phrase7("phrase7", Phrase.Approve.text, "Phrase approve"),
-    Phrase8("phrase8", Phrase.HandOff.text, "Phrase hand off"),
+    // The short replies (M5 WP7). Everything but the usage name comes from [Phrase]; the usage
+    // names are numbers, since the logs never carry text that was typed.
+    Phrase1("phrase1", Phrase.entries[0]),
+    Phrase2("phrase2", Phrase.entries[1]),
+    Phrase3("phrase3", Phrase.entries[2]),
+    Phrase4("phrase4", Phrase.entries[3]),
+    Phrase5("phrase5", Phrase.entries[4]),
+    Phrase6("phrase6", Phrase.entries[5]),
+    Phrase7("phrase7", Phrase.entries[6]),
+    Phrase8("phrase8", Phrase.entries[7]),
     Up("up", "↑", "Arrow up"),
     Down("down", "↓", "Arrow down"),
     Left("left", "←", "Arrow left"),
@@ -80,6 +83,8 @@ enum class CompanionKey(
     CmdV("cmdV", Shortcut.Paste.cap, "Shortcut ⌘V"),
     CmdZ("cmdZ", Shortcut.Undo.cap, "Shortcut ⌘Z"),
     ;
+
+    constructor(usageName: String, phrase: Phrase) : this(usageName, phrase.text, "Phrase ${phrase.text}", phrase = phrase)
 
     /** Arrows repeat while held (M2 `KeyRepeat`); nothing else does. */
     val repeats: Boolean get() = this == Up || this == Down || this == Left || this == Right
@@ -141,13 +146,15 @@ class CompanionController(
 ) {
     /**
      * Press [key]. [repeat] marks a hold's repeats (arrows): they send, but don't log again, so one hold is
-     * one press in the log and in the usage counts.
+     * one press in the log and in the usage counts. [on] is the workspace a confirmed Clear was armed for: it runs there
+     * or not at all.
      */
     fun press(
         key: CompanionKey,
         repeat: Boolean = false,
+        on: String? = null,
     ): Press {
-        val result = if (blocked(key)) Press.Refused else act(key)
+        val result = if (blocked(key)) Press.Refused else act(key, on)
         if (!repeat) record(key.usageName, result)
         // Dictation joins its next segment with a space, unless the caret is known to follow a line break.
         if (result.sent && !repeat) {
@@ -282,15 +289,18 @@ class CompanionController(
         return if (r.sent) s else null
     }
 
-    private fun act(key: CompanionKey): Press =
+    private fun act(
+        key: CompanionKey,
+        on: String?,
+    ): Press =
         when (key) {
             CompanionKey.Agent1, CompanionKey.Agent2, CompanionKey.Agent3, CompanionKey.Agent4, CompanionKey.Agent5,
             CompanionKey.Agent6, CompanionKey.Agent7, CompanionKey.Agent8, CompanionKey.Agent9,
             -> actions.focusWorkspace(key.workspace)
             CompanionKey.NewWorkspace -> actions.newWorkspace()
             CompanionKey.FocusClaudesk -> actions.focusClaudesk()
-            CompanionKey.Clear -> actions.runCommand(Command.Clear)
-            CompanionKey.Restore -> actions.runCommand(Command.SessionRestore)
+            CompanionKey.Clear -> actions.runCommand(Command.Clear, on)
+            CompanionKey.Restore -> actions.runCommand(Command.SessionRestore, on)
             CompanionKey.Tok1 -> actions.typeToken(Token.One)
             CompanionKey.Tok2 -> actions.typeToken(Token.Two)
             CompanionKey.Tok3 -> actions.typeToken(Token.Three)
@@ -300,14 +310,9 @@ class CompanionController(
             CompanionKey.TokB -> actions.typeToken(Token.B)
             CompanionKey.TokC -> actions.typeToken(Token.C)
             CompanionKey.Enter -> actions.enter()
-            CompanionKey.Phrase1 -> actions.phrase(Phrase.Continue)
-            CompanionKey.Phrase2 -> actions.phrase(Phrase.AllGood)
-            CompanionKey.Phrase3 -> actions.phrase(Phrase.Ok)
-            CompanionKey.Phrase4 -> actions.phrase(Phrase.Go)
-            CompanionKey.Phrase5 -> actions.phrase(Phrase.Yes)
-            CompanionKey.Phrase6 -> actions.phrase(Phrase.Done)
-            CompanionKey.Phrase7 -> actions.phrase(Phrase.Approve)
-            CompanionKey.Phrase8 -> actions.phrase(Phrase.HandOff)
+            CompanionKey.Phrase1, CompanionKey.Phrase2, CompanionKey.Phrase3, CompanionKey.Phrase4,
+            CompanionKey.Phrase5, CompanionKey.Phrase6, CompanionKey.Phrase7, CompanionKey.Phrase8,
+            -> actions.phrase(checkNotNull(key.phrase))
             CompanionKey.Up -> actions.arrow(Arrow.Up)
             CompanionKey.Down -> actions.arrow(Arrow.Down)
             CompanionKey.Left -> actions.arrow(Arrow.Left)

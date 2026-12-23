@@ -59,7 +59,7 @@ import java.io.File
  *   am start … --ez linkOff true     stop the link (pins kept) and hold it off, also across the activity coming
  *                                    back; linkSeed, linkReconnect (or linkForget) let it connect again.
  *   am start … --ez linkReconnect true  drop the connection and connect again with the stored pins (clears linkOff's
- *                                    hold; e.g. to try both legs after a hello taught the phone a Wi-Fi address).
+ *                                    hold; e.g. to try Wi-Fi after a hello taught the phone its address).
  *   am start … --es linkRequest <kind>  send one request and log its result; **only to the WP3 stand-in** (refused
  *                                    unless hello.claudesk_version ends in "-stand-in", so it can never act on a real
  *                                    Claudesk). Kinds: activate | keys-over-limit (65 keys: refused locally, nothing
@@ -190,7 +190,10 @@ object CompanionDebugExtras {
         val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
         val save = intent.getBooleanExtra(LINK_PINS_SAVE, false).also { intent.removeExtra(LINK_PINS_SAVE) }
         val restore = intent.getBooleanExtra(LINK_PINS_RESTORE, false).also { intent.removeExtra(LINK_PINS_RESTORE) }
-        intent.getStringExtra(PAIR_PAYLOAD)?.also { intent.removeExtra(PAIR_PAYLOAD) }?.let { LinkHub.pairUri(app, it) }
+        intent.getStringExtra(PAIR_PAYLOAD)?.also { intent.removeExtra(PAIR_PAYLOAD) }?.let {
+            noteDebugPins(app, PairPayload.parse(it, requireCode = true))
+            LinkHub.pairUri(app, it)
+        }
         if (intent.getBooleanExtra(PAIR_CANCEL, false).also { intent.removeExtra(PAIR_CANCEL) }) LinkHub.cancelPairing()
         if (seed == null && !export && !forget && !off && !reconnect && req == null && !save && !restore) return
         // Keystore and DataStore calls stay off the main thread. A throw (a locked key, a failed write) is logged by
@@ -208,9 +211,21 @@ object CompanionDebugExtras {
 
     private fun backupFile(app: Context) = File(File(app.filesDir, "link").apply { mkdirs() }, "pins-backup")
 
+    private fun debugPinsFile(app: Context) = File(File(app.filesDir, "link").apply { mkdirs() }, "debug-pins")
+
+    /** The fingerprints a debug extra stored or paired with, so a real pairing can be told from a stand-in's. */
+    private fun debugPins(app: Context): Set<String>? = debugPinsFile(app).takeIf { it.isFile }?.readLines()?.toSet()
+
+    private fun noteDebugPins(
+        app: Context,
+        parsed: PairPayload.Parsed,
+    ) {
+        if (parsed is PairPayload.Parsed.Ok) debugPinsFile(app).appendText(parsed.payload.fingerprint + "\n")
+    }
+
     private fun savePins(app: Context) {
         val pins = runBlocking { LinkStore(app).pins() }
-        if (!PinsBackup.saveTo(backupFile(app), pins)) {
+        if (!PinsBackup.saveTo(backupFile(app), pins, debugPins(app))) {
             Log.i(AppInfo.LOG_TAG, "link: debug pins save skipped reason=backup_exists")
             return
         }
@@ -259,6 +274,7 @@ object CompanionDebugExtras {
             if (seed != null) {
                 when (val p = PairPayload.parse(seed, requireCode = false)) {
                     is PairPayload.Parsed.Ok -> {
+                        noteDebugPins(app, p)
                         runBlocking { LinkStore(app).setPins(p.payload) }
                         Log.i(AppInfo.LOG_TAG, "link: seeded lan=${if (p.payload.lan != null) "yes" else "no"}")
                         LinkHub.restart(app)

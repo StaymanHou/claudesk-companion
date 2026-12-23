@@ -25,6 +25,13 @@ class DriverKeyTableTest {
     }
 
     @Test
+    fun `a phrase key takes its cap, description and action from its Phrase`() {
+        val keys = CompanionKey.PHRASE_ROW_1 + CompanionKey.PHRASE_ROW_2
+        assertEquals(Phrase.entries.toList(), keys.map { it.phrase })
+        assertEquals(Phrase.entries.map { it.text to "Phrase ${it.text}" }, keys.map { it.cap to it.description })
+    }
+
+    @Test
     fun `each row's kind is what the key sends`() {
         var sent: List<HidItem> = emptyList()
         val hid =

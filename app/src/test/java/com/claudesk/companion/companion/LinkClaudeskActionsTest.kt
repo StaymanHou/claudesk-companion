@@ -373,6 +373,27 @@ class LinkClaudeskActionsTest {
     }
 
     @Test
+    fun `a late refusal for one panel leaves the other panel's lines and direction alone (review MINOR)`() {
+        actions.scrollSession(ScrollPanel.Left).apply { begin() }.scroll(2)
+        val right = actions.scrollSession(ScrollPanel.Right)
+        right.begin()
+        assertTrue(right.scroll(3), "waits behind the left panel's request")
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, LinkClaudeskActions.NOTHING_TO_SCROLL)))
+        assertEquals(Request.Scroll("ws-7", ScrollPanel.Right, 3), scrolls().last())
+        assertTrue(right.scroll(1), "the left panel's end isn't the right panel's")
+    }
+
+    @Test
+    fun `a confirmed Clear runs only on the workspace it was armed for (review MINOR)`() {
+        val v = link.view.value
+        link.view.value = v.copy(workspaces = v.workspaces.map { it.copy(commands = setOf(Command.Clear)) })
+        assertEquals(Press.NotSent, actions.runCommand(Command.Clear, on = "ws-1"))
+        assertTrue(link.sent.isEmpty())
+        assertEquals(Press.Sent, actions.runCommand(Command.Clear, on = "ws-7"))
+        assertEquals(listOf<Request>(Request.RunCommand("ws-7", Command.Clear)), link.sent)
+    }
+
+    @Test
     fun `any other refusal shows Claudesk's words once for the gesture`() {
         show(Panel.Terminal)
         val s = actions.scrollSession(ScrollPanel.Right)
@@ -481,7 +502,10 @@ class LinkClaudeskActionsTest {
 
                 override fun focusClaudesk() = r("focusClaudesk")
 
-                override fun runCommand(command: Command) = r("command")
+                override fun runCommand(
+                    command: Command,
+                    on: String?,
+                ) = r("command")
 
                 override fun phrase(phrase: Phrase) = r("phrase")
 

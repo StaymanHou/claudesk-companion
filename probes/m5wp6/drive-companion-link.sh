@@ -173,7 +173,14 @@ tap2() { # <desc>: two taps within Clear's window
   read -r x y <<<"$xy"
   dry_tap2 "$pkg" "$x" "$y"
 }
-PHRASES=('Phrase continue' 'Phrase all good' 'Phrase ok' 'Phrase go' 'Phrase yes' 'Phrase done' 'Phrase approve' 'Phrase hand off')
+PHRASES=() # the short replies' descriptions, from the key table a unit test holds to the app
+while IFS=$'\t' read -r _k _d _; do case "$_k" in phrase*) PHRASES+=("$_d") ;; esac; done <"$root/probes/m4wp3/keys.tsv"
+[[ ${#PHRASES[@]} -gt 0 ]] || { echo "no phrase rows in probes/m4wp3/keys.tsv" >&2; exit 2; }
+phrase_tokens() { # <description>: its reply as the stand-in logs it, "<8>,<2>" (LinkClaudeskActions.phraseTokens)
+  local t="${1#Phrase }" o=""
+  while [[ -n "$t" ]]; do o="$o,<$(printf %s "${t:0:8}" | wc -m | tr -d ' ')>"; t="${t:8}"; done
+  printf '%s' "${o#,}"
+}
 not_in_state() { # <state> <desc…>: the descriptions whose key isn't in <state>
   local want="$1" k; shift
   for k in "$@"; do [[ "$(state "$k")" == "$want" ]] || printf ' [%s]' "$k"; done
@@ -555,8 +562,8 @@ mode_phrases() {
   sleep 2
   requests phrases >"$out/phrases-requests.txt"
   # The stand-in logs a longer token by its length only (<8> = "continue"), so the words stay out of the run's logs.
-  [[ "$(cat "$out/phrases-requests.txt")" == "$(for n in 8 8 2 2 3 4 7 8; do echo "keys ws-1 ok <$n>"; done)" ]]
-  st=$?; check "phrases: eight keys requests, one token each of the phrase's length, nothing else ($(tr '\n' ';' <"$out/phrases-requests.txt"))" $st
+  [[ "$(cat "$out/phrases-requests.txt")" == "$(for k in "${PHRASES[@]}"; do echo "keys ws-1 ok $(phrase_tokens "$k")"; done)" ]]
+  st=$?; check "phrases: one keys request each, in tokens of the phrase's length, nothing else ($(tr '\n' ';' <"$out/phrases-requests.txt"))" $st
   since "$mk" >"$out/phrases.logcat"
   [[ "$(grep -oE 'companion key=[A-Za-z0-9]+' "$out/phrases.logcat" | tr '\n' ' ')" == "$(for n in 1 2 3 4 5 6 7 8; do printf 'companion key=phrase%s ' "$n"; done)" ]]
   check "phrases: logcat names phrase1…phrase8" $?

@@ -83,7 +83,7 @@ import com.claudesk.companion.companion.KeyContext
 import com.claudesk.companion.companion.KeyTarget
 import com.claudesk.companion.companion.LinkClaudeskActions
 import com.claudesk.companion.companion.Press
-import com.claudesk.companion.companion.ScrollSession
+import com.claudesk.companion.companion.ScrollGesture
 import com.claudesk.companion.companion.SendSwipe
 import com.claudesk.companion.companion.TileView
 import com.claudesk.companion.hid.HidHub
@@ -91,21 +91,18 @@ import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.link.ScrollPanel
-import com.claudesk.companion.pointer.ScrollMapper
 import com.claudesk.companion.ui.keyboard.KeyRepeat
 import com.claudesk.companion.ui.keyboard.controlsEnabled
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /**
  * Companion mode (M4 WP3; layout decided at spec review, `docs/reference/m4-wp3-companion-layout/` v4,
  * the WIP's "Layout decisions" govern):
  * - top: the shortcut row (Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯), then the agent tiles, 5 + 4, read left to
- *   right like Claudesk's filmstrip (⌘⇧1…9), the last one sent outlined, and in the 10th slot the New workspace
- *   tile "+" (⌘⇧N, M4 WP8);
+ *   right like Claudesk's filmstrip, its center stage outlined, and in the 10th slot the New workspace tile "+";
  * - middle (layout A, operator 2026-12-23, M5 WP7): five equal rows: `1`–`5`, `A B C ⏎` (prior
  *   `group-keys-by-effect`), two rows of short replies, and the arrows. The scroll strip and
  *   its panel toggle stand to their left ([ScrollColumn], left thumb);
@@ -113,12 +110,13 @@ import kotlin.math.abs
  *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
  * Every key is disabled until its carrier is ready (prior `visible-block-over-silent-buffer`), and calls only
  * [CompanionController] → `ClaudeskActions`:
- * - **M5 WP6:** the agent tiles, New workspace and Focus Claudesk are Claudesk link requests
- *   ([CompanionKey.LINK]), enabled only while the link is up (never sent as keystrokes). Each tile shows its
- *   workspace's name and status dot ([CompanionTiles]), and the outline is Claudesk's center stage.
+ * - **Claudesk link requests** ([CompanionKey.LINK]), enabled only while the link is up and never sent as keystrokes:
+ *   the tiles, New workspace, Focus Claudesk, Clear, Restore, the tokens, ⏎, the short replies, the arrows, Esc and the
+ *   scroll strip. Each tile shows its workspace's name and status dot ([CompanionTiles]).
  * - **The Claudesk line** above the tiles holds Focus Claudesk, Clear and Restore (M5 WP7), and the last refusal ([LinkClaudeskActions.notice]:
  *   Claudesk's own words, a Reject haptic, cleared by the next link press or after [NOTICE_MS]).
- * - **Everything else is HID:** ready when the HID link is, or in the debug dry run.
+ * - **HID:** the shortcut row's chords, and Dictate/Send until M5 WP8 Phase 2: ready when the HID link is, or in the
+ *   debug dry run.
  */
 @Composable
 fun CompanionMode(
@@ -217,9 +215,10 @@ private fun ClaudeskLine(
     val armed = arm != null && arm?.workspaceId == ctx.center
     val clear: (CompanionKey, Boolean) -> Press = { k, repeat ->
         val now = SystemClock.elapsedRealtime()
-        if (arm?.confirms(ctx.center, now) == true) {
+        val a = arm
+        if (a != null && a.confirms(ctx.center, now)) {
             arm = null
-            press(k, repeat)
+            controller.press(k, repeat, on = a.workspaceId)
         } else {
             arm = ctx.center?.let { ClearArm(it, now) }
             controller.clearArmed()
@@ -414,7 +413,7 @@ private fun ScrollStrip(
 
 /**
  * The strip's touches: a drag scrolls, and letting go keeps the momentum with Android's own fling curve, so it feels
- * like scrolling on the phone (operator, M5 WP7). A press stops a running fling at once, what is still unsent included.
+ * like scrolling on the phone (operator, M5 WP7). [ScrollGesture] decides; this only feeds it and animates the fling.
  * The scope ends with the strip (link down, panel toggled, mode left), which ends a fling too.
  */
 private suspend fun PointerInputScope.scrollGestures(
@@ -423,18 +422,13 @@ private suspend fun PointerInputScope.scrollGestures(
     onRefused: () -> Unit,
 ) = coroutineScope {
     val decay = splineBasedDecay<Float>(this@scrollGestures)
+    val gesture = ScrollGesture(controller::beginScroll, onRefused, CompanionTuning::takeDebugFling)
     var fling: Job? = null
-    var flinging: ScrollSession? = null
     awaitEachGesture {
         val down = awaitFirstDown()
         down.consume()
-        flinging?.stop()
-        flinging = null
+        gesture.press()
         fling?.cancel()
-        // The session starts with the first line, so a press that only stops a fling isn't a scroll.
-        var session: ScrollSession? = null
-        var refused = false
-        val mapper = ScrollMapper(CompanionTuning.SCROLL_DP_PER_LINE)
         val speed = VelocityTracker().apply { addPointerInputChange(down) }
         var last = down.position.y
         active.value = true
@@ -443,59 +437,35 @@ private suspend fun PointerInputScope.scrollGestures(
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                 speed.addPointerInputChange(change)
                 if (!change.pressed) {
-                    val s = session ?: break
-                    val v = releaseVelocity(speed.calculateVelocity().y, last - down.position.y)
-                    if (abs(v) < MIN_FLING_DP * density) break
-                    session = null // the fling closes it
-                    flinging = s
-                    fling = this@coroutineScope.launch { s.fling(v, decay, mapper, density) }
+                    val f = gesture.release(speed.calculateVelocity().y / density) ?: break
+                    fling = this@coroutineScope.launch { f.run(decay, density) }
                     break
                 }
                 val dy = change.position.y - last
                 last = change.position.y
                 change.consume()
-                val lines = mapper.drag(change.uptimeMillis * NANOS_PER_MS, 0f, dy / density)?.wheel ?: continue
-                if (session == null && !refused) {
-                    session = controller.beginScroll()
-                    refused = session == null
-                    if (refused) onRefused()
-                }
-                session?.scroll(lines)
+                gesture.drag(change.uptimeMillis * NANOS_PER_MS, dy / density)
             }
         } finally {
             active.value = false
-            session?.close()
+            gesture.end()
         }
     }
 }
 
-/** The finger's own speed (px/s), or the debug check's, in the direction of the drag ([moved], px). */
-private fun PointerInputScope.releaseVelocity(
-    own: Float,
-    moved: Float,
-): Float {
-    val forced = CompanionTuning.debugFlingDpPerSec
-    if (forced == 0) return own
-    CompanionTuning.debugFlingDpPerSec = 0
-    return if (moved < 0) -forced * density else forced * density
-}
-
-private suspend fun ScrollSession.fling(
-    velocity: Float,
+private suspend fun ScrollGesture.Fling.run(
     decay: DecayAnimationSpec<Float>,
-    mapper: ScrollMapper,
     density: Float,
 ) {
     var last = 0f
     try {
-        AnimationState(initialValue = 0f, initialVelocity = velocity).animateDecay(decay) {
+        AnimationState(initialValue = 0f, initialVelocity = velocityDp * density).animateDecay(decay) {
             val dy = value - last
             last = value
-            val lines = mapper.drag(SystemClock.uptimeMillis() * NANOS_PER_MS, 0f, dy / density)?.wheel
-            if (lines != null && !scroll(lines)) cancelAnimation()
+            if (!drag(SystemClock.uptimeMillis() * NANOS_PER_MS, dy / density)) cancelAnimation()
         }
     } finally {
-        close()
+        end()
     }
 }
 
@@ -884,6 +854,4 @@ private const val MIN_FIT_SP = 9
 private val STRIP_WIDTH = 52.dp
 private val STRIP_SHAPE = RoundedCornerShape(28.dp)
 
-/** Slower than this at release is a stop, not a flick (Android's own minimum fling velocity). */
-private const val MIN_FLING_DP = 50
 private const val NANOS_PER_MS = 1_000_000L

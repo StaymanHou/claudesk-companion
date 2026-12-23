@@ -227,7 +227,10 @@ private object LinkActionsStub : ClaudeskActions {
 
     override fun focusClaudesk() = Press.NotSent
 
-    override fun runCommand(command: com.claudesk.companion.link.Command) = Press.NotSent
+    override fun runCommand(
+        command: com.claudesk.companion.link.Command,
+        on: String?,
+    ) = Press.NotSent
 
     override fun phrase(phrase: Phrase) = Press.NotSent
 

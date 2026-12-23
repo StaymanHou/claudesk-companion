@@ -48,7 +48,10 @@ class CompanionControllerTest {
 
             override fun focusClaudesk() = r("focusClaudesk")
 
-            override fun runCommand(command: com.claudesk.companion.link.Command) = r("command ${command.wire}")
+            override fun runCommand(
+                command: com.claudesk.companion.link.Command,
+                on: String?,
+            ) = r("command ${command.wire}" + if (on != null) " on $on" else "")
 
             override fun phrase(phrase: Phrase) = r("phrase ${phrase.text}")
 
@@ -110,6 +113,13 @@ class CompanionControllerTest {
 
     private val controller =
         CompanionController(actions, shortcuts = shortcuts, log = { logged += it }, count = { counted += it }, dictation = dictation)
+
+    @Test
+    fun `a confirmed Clear carries the workspace it was armed for, and a plain press none`() {
+        controller.press(CompanionKey.Clear, on = "ws-7")
+        controller.press(CompanionKey.Clear)
+        assertEquals(listOf("command clear on ws-7", "command clear"), calls)
+    }
 
     @Test
     fun `each key calls its action`() {

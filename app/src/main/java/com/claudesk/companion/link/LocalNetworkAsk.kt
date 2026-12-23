@@ -8,7 +8,7 @@ package com.claudesk.companion.link
  */
 object LocalNetworkAsk {
     enum class Outcome {
-        /** Granted: reconnect with both legs. */
+        /** Granted: reconnect, Wi-Fi first. */
         Reconnect,
 
         /** Denied while the dialog can still be shown next time: keep the notice and Allow. */

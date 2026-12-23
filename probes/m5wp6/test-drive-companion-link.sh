@@ -133,7 +133,7 @@ pins restore; rc=$?
 echo 'I Companion: link: debug pins restored paired=yes' >"$d/plog"; pins restore; ok "pins: restored" $?
 pins gate strip; [[ $? == 2 ]]; ok "pins: a key-deleting mode without ALLOW_REPAIR → exit 2" $?
 ALLOW_REPAIR=1 pins gate strip && pins gate tailnet; ok "pins: … passes with ALLOW_REPAIR=1, and other modes always pass" $?
-grep -F 'if (file.exists()) return false' "$here/../../app/src/debug/java/com/claudesk/companion/PinsBackup.kt" >/dev/null; ok "static: the app never overwrites a pins backup" $?
+grep -F 'if (file.exists() && !pairedSince) return false' "$here/../../app/src/debug/java/com/claudesk/companion/PinsBackup.kt" >/dev/null; ok "static: the app overwrites a pins backup only after a real re-pair" $?
 
 # --- static ---
 src="$(grep -vE '^[[:space:]]*#' "$drv")"
@@ -167,9 +167,10 @@ modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
 missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done
 [[ -n "$modes" && -z "$missing" ]]; ok "static: every listed mode has its function (missing:${missing:- none})" $?
 
-ph="$(sed -n "s/^PHRASES=(\(.*\))$/\1/p" "$drv" | grep -oE "'[^']*'" | tr -d "'")"
-[[ -n "$ph" && "$ph" == "$(awk -F'\t' '$1 ~ /^phrase/ { print $2 }' "$here/../m4wp3/keys.tsv")" ]]
-ok "static: the driver's phrase keys are keys.tsv's (which a unit test pins to the app)" $?
+# shellcheck disable=SC2034 # root is read by the eval'd lines
+ph="$(root="$here/../.."; eval "$(sed -n '/^PHRASES=() /,/^}/p' "$drv")"; printf '%s\n' "${PHRASES[@]}"; phrase_tokens 'Phrase continued on')"
+[[ "$ph" == "$(awk -F'\t' '$1 ~ /^phrase/ { print $2 }' "$here/../m4wp3/keys.tsv")"$'\n<8>,<4>' ]]
+ok "static: the driver's phrase keys are keys.tsv's (which a unit test pins to the app), and a long one splits into tokens" $?
 
 echo "test-drive-companion-link: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

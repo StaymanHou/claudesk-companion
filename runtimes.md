@@ -30,9 +30,10 @@ updated: 2026-12-23
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 125s (2026-12-23), all guard self-tests (104). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
+- **Last:** 126s (2026-12-23), all guard self-tests (104). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
 - **Use timeout:** 248000
 - **History:**
+  - 126s — 2026-12-23
   - 125s — 2026-12-23
   - 117s — 2026-12-23
   - 116s — 2026-12-23

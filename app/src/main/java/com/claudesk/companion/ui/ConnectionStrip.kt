@@ -44,7 +44,7 @@ class StripActions(
     val turnOnBluetooth: () -> Unit,
     val connect: () -> Unit,
     val pair: () -> Unit,
-    /** The Claudesk link's Wi-Fi leg: ask for `ACCESS_LOCAL_NETWORK` (WP4 D-c); a grant reconnects with both legs. */
+    /** The Claudesk link's Wi-Fi leg: ask for `ACCESS_LOCAL_NETWORK` (WP4 D-c); a grant reconnects, Wi-Fi first. */
     val askLocalNetwork: () -> Unit,
     /** Open Google's code scanner for Claudesk's pairing QR (WP5); a scanned code starts the pairing. */
     val scanQr: () -> Unit,

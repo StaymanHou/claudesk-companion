@@ -153,8 +153,8 @@ class LinkHubTest {
         val e = engine(deps)
         e.uiStarted()
         eventually("up after the retry") { e.state.value == LinkState.Up(Leg.Tailnet) }
-        assertTrue(logs.contains("link: control error err=IllegalStateException"), logs.toString())
-        assertTrue(logged("link: retry backoff_ms=30"))
+        eventually("the log line") { logs.contains("link: control error err=IllegalStateException") }
+        eventually("the log line") { logged("link: retry backoff_ms=30") }
     }
 
     @Test
@@ -165,7 +165,7 @@ class LinkHubTest {
         val e = engine(deps)
         e.uiStarted()
         eventually("up after the retry") { e.state.value == LinkState.Up(Leg.Tailnet) }
-        assertTrue(logs.contains("link: control error err=ClassCastException"), logs.toString())
+        eventually("the log line") { logs.contains("link: control error err=ClassCastException") }
     }
 
     @Test
@@ -176,7 +176,7 @@ class LinkHubTest {
         val e = engine(deps)
         e.uiStarted()
         eventually("up after the retry") { e.state.value == LinkState.Up(Leg.Tailnet) }
-        assertTrue(logs.contains("link: leg failed leg=tailnet failure=Network why=leg_error:RuntimeException"), logs.toString())
+        eventually("the log line") { logs.contains("link: leg failed leg=tailnet failure=Network why=leg_error:RuntimeException") }
     }
 
     @Test
@@ -209,7 +209,7 @@ class LinkHubTest {
         eventually("a second connection") { deps.channels.size == 2 && e.state.value == LinkState.Up(Leg.Tailnet) }
         val next = deps.channels[1]
         eventually("the new connection is pinged by the heartbeat") { next.sent.any { it.contains("\"ping\"") } }
-        assertTrue(logged("link: closed leg=tailnet reason=control_error"), logs.toString())
+        eventually("the log line") { logged("link: closed leg=tailnet reason=control_error") }
     }
 
     @Test
@@ -226,7 +226,7 @@ class LinkHubTest {
         e.request(Request.Activate) { results += it }
         eventually("both settled") { results.size == 2 }
         assertEquals(listOf<LinkHub.RequestResult>(LinkHub.RequestResult.Dropped, LinkHub.RequestResult.Dropped), results.toList())
-        assertTrue(logs.contains("link: send failed type=activate"), logs.toString())
+        eventually("the log line") { logs.contains("link: send failed type=activate") }
         eventually("drop names the cause") { logged("link: drop leg=tailnet reason=send_failed") }
     }
 
@@ -311,7 +311,7 @@ class LinkHubTest {
         eventually("declined") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
         eventually("up again on the old pins") { e.state.value == LinkState.Up(Leg.Tailnet) && deps.channels.size == 2 }
         assertTrue(deps.stored.isEmpty())
-        assertTrue(logged("link: closed leg=tailnet reason=pairing"), logs.toString())
+        eventually("the log line") { logged("link: closed leg=tailnet reason=pairing") }
     }
 
     @Test
@@ -415,7 +415,7 @@ class LinkHubTest {
         eventually("not paired") { e.state.value == LinkState.NotPaired }
         assertEquals(1, deps.cleared)
         assertEquals(1, deps.keysDeleted)
-        assertTrue(logs.contains("link: unpaired pins=cleared key=deleted"), logs.toString())
+        eventually("the log line") { logs.contains("link: unpaired pins=cleared key=deleted") }
     }
 
     @Test
@@ -478,7 +478,7 @@ class LinkHubTest {
         e.pairUri(qr)
         eventually("failed") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Other) }
         eventually("up again") { e.state.value == LinkState.Up(Leg.Tailnet) && deps.channels.size == 2 }
-        assertTrue(logs.contains("link: control error err=IllegalStateException"), logs.toString())
+        eventually("the log line") { logs.contains("link: control error err=IllegalStateException") }
         e.cancelPairing() // nothing running: a no-op, never a stall
         e.sync()
         assertEquals(PairingState.Ended.Failed(PairFailure.Other), e.pairing.value)
@@ -569,7 +569,7 @@ class LinkHubTest {
         eventually("declined") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
         e.clearPairingEnd()
         eventually("idle") { e.pairing.value == PairingState.Idle }
-        assertTrue(logs.contains("pair: state=idle"), logs.toString())
+        eventually("the log line") { logs.contains("pair: state=idle") }
 
         e.pairUri(qr)
         eventually("declined again") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
@@ -631,7 +631,7 @@ class LinkHubTest {
         e.restart()
         eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(listOf(Leg.Wifi), tried.toList())
-        assertTrue(logs.contains("link: connecting leg=wifi"), logs.toString())
+        eventually("the log line") { logs.contains("link: connecting leg=wifi") }
     }
 
     // ---------------------------------------------------------------- WP6 Phase 4: one leg at a time, Wi-Fi first, then ask
@@ -653,7 +653,7 @@ class LinkHubTest {
         e.uiStarted()
         eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(listOf(Leg.Wifi), tried.toList())
-        assertTrue(logs.contains("link: connecting leg=wifi"), logs.toString())
+        eventually("the log line") { logs.contains("link: connecting leg=wifi") }
     }
 
     @Test
@@ -678,7 +678,7 @@ class LinkHubTest {
         e.useTailnet()
         eventually("up on the tailnet") { e.state.value == LinkState.Up(Leg.Tailnet) }
         assertEquals(listOf(Leg.Wifi, Leg.Tailnet), tried.toList())
-        assertTrue(logs.contains("link: leg choice=use_tailnet"), logs.toString())
+        eventually("the log line") { logs.contains("link: leg choice=use_tailnet") }
     }
 
     @Test

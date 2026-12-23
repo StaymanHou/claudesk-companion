@@ -50,7 +50,10 @@ class HidClaudeskActions(
     override fun focusClaudesk(): Press = Press.NotSent
 
     /** Commands and short replies are link calls only (M5 WP7). */
-    override fun runCommand(command: Command): Press = Press.NotSent
+    override fun runCommand(
+        command: Command,
+        on: String?,
+    ): Press = Press.NotSent
 
     override fun phrase(phrase: Phrase): Press = Press.NotSent
 

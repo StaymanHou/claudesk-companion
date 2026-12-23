@@ -18,6 +18,8 @@ object CompanionTuning {
     @Volatile
     var debugFlingDpPerSec: Int = 0
 
+    fun takeDebugFling(): Int = debugFlingDpPerSec.also { debugFlingDpPerSec = 0 }
+
     @Volatile
     var sendSwipeDp: Int = DEFAULT_SEND_SWIPE_DP
 }
