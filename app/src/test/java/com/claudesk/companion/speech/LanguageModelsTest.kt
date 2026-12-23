@@ -29,10 +29,11 @@ class LanguageModelsTest {
                 downloads += tag to onEvent
             }
         }
-    private val models = LanguageModels(port)
-    private var ready = 0
+    private val heard = mutableListOf<ModelState>()
+    private val models = LanguageModels(port).also { it.onChange = { s -> heard += s } }
+    private val ready get() = heard.count { it == ModelState.Ready }
 
-    private fun ensure(l: DictationLanguage = Chinese) = models.ensure(l) { ready++ }
+    private fun ensure(l: DictationLanguage = Chinese) = models.ensure(l)
 
     @Test
     fun `English is ready without looking`() {
@@ -56,7 +57,7 @@ class LanguageModelsTest {
     }
 
     @Test
-    fun `a missing model is downloaded once, with progress, and no dictation starts by itself after it`() {
+    fun `a missing model is downloaded once, with progress`() {
         ensure()
         port.checks.single().second(Support.Downloadable)
         assertEquals(ModelState.Downloading(null), models.state.value)
@@ -67,9 +68,8 @@ class LanguageModelsTest {
         assertEquals(1 to 1, port.checks.size to port.downloads.size)
         on(Download.Done)
         assertEquals(ModelState.Ready, models.state.value)
-        assertEquals(0, ready)
         ensure()
-        assertEquals(1, ready)
+        assertEquals(1, port.checks.size, "known now")
     }
 
     @Test

@@ -110,6 +110,13 @@ class DictationSession(
         return true
     }
 
+    /** The last dictation's recognizer error has been dealt with: stop showing it. */
+    fun clearError() {
+        if (phase != Phase.Failed || _view.value.active) return
+        phase = Phase.Done
+        publish()
+    }
+
     /** The operator's stop tap: close the audio; the last segments still type. */
     fun stop(reason: String = "tap") {
         if (phase != Phase.Listening) return

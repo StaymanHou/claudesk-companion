@@ -85,6 +85,9 @@ class LanguageModels(
     /** The state for the language last passed to [show] or [ensure]. */
     val state: StateFlow<ModelState> = _state.asStateFlow()
 
+    /** Hears [state] at every change and every [show], on the caller's thread: the one owner of a start that waits for it. */
+    var onChange: (ModelState) -> Unit = {}
+
     private var language = DictationLanguage.English
     private val states = mutableMapOf<DictationLanguage, ModelState>()
 
@@ -95,12 +98,17 @@ class LanguageModels(
         s: ModelState,
     ) {
         states[l] = s
-        if (l == language) _state.value = s
+        if (l == language) publish(s)
     }
 
     fun show(l: DictationLanguage) {
         language = l
-        _state.value = of(l)
+        publish(of(l))
+    }
+
+    private fun publish(s: ModelState) {
+        _state.value = s
+        onChange(s)
     }
 
     /** The recognizer said this language isn't there after all: look again at the next [ensure]. */
@@ -109,33 +117,24 @@ class LanguageModels(
     }
 
     /**
-     * Make sure [l] can be recognized; [onReady] runs once it can, only if that needs no download (a dictation that
-     * starts by itself minutes later would surprise). A check or download already running isn't started twice.
+     * Make sure [l] can be recognized: look for its model unless it is known, and download it if it is missing.
+     * [onChange] hears where that stands. A check or download already running isn't started twice.
      */
-    fun ensure(
-        l: DictationLanguage,
-        onReady: () -> Unit = {},
-    ) {
-        show(l)
-        when (of(l)) {
-            ModelState.Ready -> onReady()
-            ModelState.Checking, is ModelState.Downloading, ModelState.Unsupported -> Unit
-            ModelState.Unknown, ModelState.Scheduled, is ModelState.Failed -> check(l, onReady)
+    fun ensure(l: DictationLanguage) {
+        language = l
+        when (val s = of(l)) {
+            ModelState.Ready, ModelState.Checking, is ModelState.Downloading, ModelState.Unsupported -> publish(s)
+            // Not published: an old failure must not end the start that asks for this new look.
+            ModelState.Unknown, ModelState.Scheduled, is ModelState.Failed -> check(l)
         }
     }
 
-    private fun check(
-        l: DictationLanguage,
-        onReady: () -> Unit,
-    ) {
+    private fun check(l: DictationLanguage) {
         set(l, ModelState.Checking)
         port.check(l.tag) { s ->
             log("dictation: model lang=${l.tag} ${word(s)}")
             when (s) {
-                LanguageModelPort.Support.Installed -> {
-                    set(l, ModelState.Ready)
-                    onReady()
-                }
+                LanguageModelPort.Support.Installed -> set(l, ModelState.Ready)
                 LanguageModelPort.Support.Downloadable -> download(l)
                 LanguageModelPort.Support.Unsupported -> set(l, ModelState.Unsupported)
                 is LanguageModelPort.Support.Failed -> set(l, ModelState.Failed(s.name))

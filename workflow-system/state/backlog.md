@@ -358,3 +358,10 @@
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
 - **Pickup shape:** WP8's first phase, since WP8 edits `CompanionMode.kt` again: extract the gesture logic with tests first, then the two races, then the wording.
+
+## Code-quality findings — m5-wp8-dictation-over-the-link (2026-12-23)
+- **Pointer:** 1 open finding from the M5 WP8 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp8-dictation-over-the-link — 2026-12-23` (its 2 MAJOR and 4 other MINOR were fixed right after the review).
+  - 1 MINOR: the link's state change and its results arrive on different threads, a narrow race.
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** one small change in `LinkClaudeskActions` with its test, next time it is edited.

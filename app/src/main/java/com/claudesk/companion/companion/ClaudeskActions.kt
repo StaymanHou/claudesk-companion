@@ -110,7 +110,10 @@ sealed interface Press {
     /** Queued for the Mac (or logged, in the debug dry run). */
     data object Sent : Press
 
-    /** Refused while the stored password or a text run types: nothing queued (prior `visible-block-over-silent-buffer`). */
+    /**
+     * Refused, nothing queued (prior `visible-block-over-silent-buffer`): dictation is in the way, the link's queue is
+     * full, or the stored password is being typed.
+     */
     data object Refused : Press
 
     /** Not sent: no running link, or an argument outside the action's range (e.g. workspace 10). */

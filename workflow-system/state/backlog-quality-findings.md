@@ -797,3 +797,15 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Suggested action:** correct the line.
 - **Priority:** low
 - **Status:** pending
+
+# m5-wp8-dictation-over-the-link — 2026-12-23
+
+## SURFACE-2026-12-23-QUALITY-LINK-STATE-RACES-RESULTS
+- **Source:** feature:review-quality (M5 WP8)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** `LinkClaudeskActions.onLinkState` is collected on `Dispatchers.IO` while results arrive on the link's control thread, and it clears whatever is in flight when it runs.
+- **Context:** after a drop with a key in flight and text queued, the text can be reported `Unconfirmed` before the engine's own answer, so the key says "May have arrived" for words that never left. A late "not up" could also discard work from a new connection. The window is narrow. Found by reading, not reproduced; the race predates WP8.
+- **Suggested action:** hand the state change over on the thread that settles results, or tag queued work with its connection and clear only that connection's.
+- **Priority:** low
+- **Status:** pending

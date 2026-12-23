@@ -148,6 +148,14 @@ class KeyHoldTest {
     }
 
     @Test
+    fun `a Docs tab that times out holds no key, another command does (M5 WP8 review)`() {
+        h.onOutcome(timedOut(Request.RunCommand("ws-1", Command.ShowDocs)))
+        assertFalse(h.isHeld("ws-1"))
+        h.onOutcome(timedOut(Request.RunCommand("ws-1", Command.Clear)))
+        assertTrue(h.isHeld("ws-1"))
+    }
+
+    @Test
     fun `a failed deliver_text doesn't release`() {
         h.onOutcome(answered(Request.Keys("ws-1", listOf("up")), ok = false, code = ErrorCode.Timeout))
         h.onOutcome(answered(Request.DeliverText("ws-1", "x"), ok = false, code = ErrorCode.TooLarge))

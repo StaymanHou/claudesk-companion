@@ -113,7 +113,10 @@ class KeyHold {
     val heldCount: Int get() = held.size
 
     fun onOutcome(outcome: Requests.Outcome) {
-        val ws = outcome.pending.request.workspace ?: return
+        val request = outcome.pending.request
+        // Fronting the Docs tab doesn't touch where keys land, so a late one can't misplace them (M5 WP8).
+        if (request is Request.RunCommand && request.command == Command.ShowDocs) return
+        val ws = request.workspace ?: return
         when (outcome) {
             is Requests.Outcome.TimedOut -> held += ws
             is Requests.Outcome.Answered ->

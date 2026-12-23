@@ -193,9 +193,40 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
 
 - [x] ship — on `main` (no remote). Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 0 failed). The release build assembles, signed with the operator's key; it isn't installed on the phone.
 
+## Code-Quality Review — m5-wp8-dictation-over-the-link
+
+(code-quality-reviewer subagent, 2026-12-23, window b908561..447b787; it read the code only)
+
+### Strengths
+- One ordered queue carries keys, commands, text and Send, with the per-kind drop rules in one place.
+- `Delivery.Unconfirmed` separates "never went out" from "may have arrived" all the way to the key's face.
+- `DictationSession` handles its lifetimes well, and link results are posted to the main thread first.
+- The HID text path was removed, not left behind as a fallback.
+- `ScrollGesture`, `Joining`, `TextPieces` and `lib-companion-link.sh` make the logic testable apart from Compose.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR** (both fixed after the review)
+- [speech/LanguageModels.kt] A hold and then a tap before the model check answers lost the tap: the tap's callback was discarded while checking. FIXED: `DictationController` owns the pending start, and every path to it goes through `modelChanged`; tests for hold-then-tap.
+- [companion/Dictation.kt `begin`] After a missing-language error every further tap restarted the check and could start another download, and the error hid the progress. FIXED: the error is cleared once, when it is acted on; test with repeated taps.
+
+**MINOR**
+- [companion/Dictation.kt] The workspace was pinned after the model check, not at the tap. FIXED, with a test.
+- [speech/AndroidLanguageModels.kt] A download had no timeout. FIXED: 10 minutes of silence ends it as failed, and a tap looks again (adapter code, not unit-tested).
+- [companion/LinkClaudeskActions.kt `showDocs`] A timed-out Docs request held that workspace's keys. FIXED in `KeyHold`, with a test.
+- [companion/LinkClaudeskActions.kt `onLinkState`] It runs on another thread than the results, so a narrow race can call unsent text "may have arrived". BACKLOGGED: SURFACE-2026-12-23-QUALITY-LINK-STATE-RACES-RESULTS.
+- [companion/ClaudeskActions.kt] The `Press.Refused` doc named text runs. FIXED.
+
+### Assessment
+Well built: the move from HID to the link is complete, the thread handover is deliberate, and unclear outcomes are modelled. The weak spot was the language-model start path, whose pending tap had no single owner; that is what the fixes give it. `LinkClaudeskActions` is nearly 500 lines, and its scroll half is a natural split if it grows again.
+
+**After the fixes:** `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed; `drive-dictation-link.sh` `chinese` and `pinned` → 0 failed (`run-2026-12-23-rq`).
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality
+- **Path:** Feature > finalize
+- **Active scope:** finalize
 - **Blocked:** none
 - **Unvisited:** none
 - **Open discoveries:** none

@@ -133,27 +133,31 @@ class DictationController(
     private val _voice = MutableStateFlow(DictationVoice(language))
     override val voice: StateFlow<DictationVoice> = _voice.asStateFlow()
 
-    // A tap whose language is still being looked up starts once it is found, unless the mode was left meanwhile.
-    private var startDue = false
+    // A tap that waits for its language's model: the workspace pinned at that tap. Every path to a start goes through
+    // [modelChanged], so it doesn't matter who asked for the check.
+    private var startFor: String? = null
 
     init {
+        models.onChange = ::modelChanged
         models.show(language)
-        modelChanged(models.state.value)
     }
 
-    /** [LanguageModels.state] moved (the hub collects it). */
-    fun modelChanged(s: ModelState) {
+    private fun modelChanged(s: ModelState) {
         _voice.value = DictationVoice(language, s)
+        if (s == ModelState.Checking || s == ModelState.Unknown) return
+        val ws = startFor ?: return
+        // A model that has to be downloaded first starts nothing by itself: minutes later it would surprise.
+        startFor = null
+        if (s == ModelState.Ready) session.start(ws, language)
     }
 
     override fun switchLanguage(): Press {
         if (session.view.value.active) return Press.Refused
-        startDue = false
+        startFor = null
         language = language.other
         log("dictation: language=${language.tag}")
         saveLanguage(language)
         models.ensure(language)
-        modelChanged(models.state.value)
         return Press.Sent
     }
 
@@ -197,7 +201,7 @@ class DictationController(
     }
 
     override fun leave() {
-        startDue = false
+        startFor = null
         // Nothing sends while the operator isn't on Companion mode; what was said still types.
         session.cancelSend("left")
         if (session.view.value.listening) stop("left")
@@ -205,7 +209,9 @@ class DictationController(
 
     /** The link went down mid-dictation (spec AC 10): end now, nothing queued or retried, the untyped words shown. */
     override fun linkUsable(usable: Boolean) {
-        if (!usable) session.linkLost()
+        if (usable) return
+        startFor = null
+        session.linkLost()
     }
 
     override fun notePromptSent(workspaceId: String) = session.notePromptSent(workspaceId)
@@ -219,25 +225,19 @@ class DictationController(
     }
 
     private fun begin(): Press {
-        if (pin() == null) {
+        val ws = pin()
+        if (ws == null) {
             log("dictation: not started (no workspace)")
             return Press.NotSent
         }
-        if (session.view.value.error in MODEL_ERRORS) models.forget(language)
-        startDue = true
-        models.ensure(language) { if (startDue) startNow() }
-        modelChanged(models.state.value)
-        // Checking takes a moment and then starts by itself; a download doesn't.
-        val s = models.state.value
-        if (s == ModelState.Ready || s == ModelState.Checking) return Press.Sent
-        startDue = false
-        return Press.Refused
-    }
-
-    private fun startNow() {
-        startDue = false
-        val ws = pin() ?: return
-        session.start(ws, language)
+        if (session.view.value.error in MODEL_ERRORS) {
+            session.clearError() // so it makes the model be looked for once, and the key shows how that goes
+            models.forget(language)
+        }
+        startFor = ws
+        models.ensure(language)
+        // Listening already, or as soon as the check finds the model.
+        return if (session.view.value.active || startFor != null) Press.Sent else Press.Refused
     }
 
     private fun stop(reason: String) {
@@ -330,7 +330,6 @@ object DictationHub {
                 initialLanguage = DictationLanguage.of(runBlocking { settings.dictationLanguage() }),
                 saveLanguage = { l -> scope.launch { settings.setDictationLanguage(l.tag) } },
             )
-        scope.launch { models.state.collect { controller.modelChanged(it) } }
         // A drop of the Claudesk link mid-dictation ends it at once.
         scope.launch {
             LinkHub.state

@@ -92,16 +92,31 @@ class AndroidLanguageModels(
         onEvent: (LanguageModelPort.Download) -> Unit,
     ) {
         val rec = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        var done = false
 
         fun end(e: LanguageModelPort.Download) {
+            if (done) return
+            done = true
             main.post { rec.destroy() }
             onEvent(e)
         }
+        // A speech service that dies says nothing: without this the key would say "Downloading" until the app restarts.
+        val stalled = Runnable { end(LanguageModelPort.Download.Failed("NO_ANSWER")) }
+
+        fun heard() {
+            main.removeCallbacks(stalled)
+            if (!done) main.postDelayed(stalled, DOWNLOAD_STALL_MS)
+        }
+        heard()
         rec.triggerModelDownload(
             intent(tag),
             ContextCompat.getMainExecutor(context),
             object : ModelDownloadListener {
-                override fun onProgress(completedPercent: Int) = onEvent(LanguageModelPort.Download.Progress(completedPercent))
+                override fun onProgress(completedPercent: Int) {
+                    if (done) return
+                    heard()
+                    onEvent(LanguageModelPort.Download.Progress(completedPercent))
+                }
 
                 override fun onSuccess() = end(LanguageModelPort.Download.Done)
 
@@ -114,5 +129,8 @@ class AndroidLanguageModels(
 
     private companion object {
         const val CHECK_TIMEOUT_MS = 4_000L
+
+        /** Silence this long ends a download (the whole one took 4 min on Wi-Fi, M5 WP1); a tap then looks again. */
+        const val DOWNLOAD_STALL_MS = 10 * 60_000L
     }
 }

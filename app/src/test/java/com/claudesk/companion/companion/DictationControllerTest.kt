@@ -315,6 +315,49 @@ class DictationControllerTest {
     }
 
     @Test
+    fun `a hold and then a tap before the model is found still listens (review MAJOR)`() {
+        dictation.switchLanguage()
+        assertEquals(Press.Sent, dictation.tap())
+        assertEquals(emptyList(), calls)
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        assertEquals(listOf("listen 中文"), calls)
+    }
+
+    @Test
+    fun `the workspace is the one at center stage at the tap, not when the model is found`() {
+        val d = restartedInChinese()
+        d.tap()
+        center = "ws-2"
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        port.onEvent?.invoke(RecognizerEvent.Segment("你好"))
+        assertEquals("deliver ws-1 2", calls.last())
+    }
+
+    @Test
+    fun `the link going down while the model is looked for cancels the start`() {
+        val d = restartedInChinese()
+        d.tap()
+        d.linkUsable(false)
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test
+    fun `after a missing-language error, taps look for the model once and the key stops showing the error (review MAJOR)`() {
+        val d = restartedInChinese()
+        d.tap()
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Installed)
+        port.onEvent?.invoke(RecognizerEvent.Error("LANGUAGE_UNAVAILABLE"))
+        val before = modelPort.checks
+        repeat(3) { d.tap() }
+        assertEquals(before + 1, modelPort.checks)
+        assertEquals(null, d.view.value.error)
+        modelPort.onCheck?.invoke(LanguageModelPort.Support.Downloadable)
+        repeat(3) { assertEquals(Press.Refused, d.tap()) }
+        assertEquals(before + 1 to 1, modelPort.checks to modelPort.downloads)
+    }
+
+    @Test
     fun `a tap is refused where the language isn't supported, and looks again after a failed check`() {
         val d = restartedInChinese()
         d.tap()
