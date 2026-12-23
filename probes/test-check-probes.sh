@@ -201,6 +201,9 @@ run --complete wp5-p3 >/dev/null; expect "wp5-p3 missing scripts/ guard caught" 
 fresh; sed -i '' '/^- \*\*Tag:\*\* .m1-probe-harness./d' "$scratch/workflow-system/product/probes.md"
 run --complete wp5-p3 >/dev/null; expect "wp5-p3 dropped tag line caught" 1 $?
 
+}
+
+cases_d() {
 # M2 WP2 (m2wp2-p2): the bridge probe's section, verdict, rows, and table <-> raw-log cross-check.
 fresh; run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 on the real tree passes" 0 $?
 fresh; sed -i '' 's/^\*\*Verdict:\*\* design A works\./**Verdict:** maybe./' "$scratch/workflow-system/product/probes.md"
@@ -229,7 +232,7 @@ fresh; rm "$scratch/scripts/check-adb-input-safety.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing input-safety check caught" 1 $?
 }
 
-cases_d() {
+cases_e() {
 # 5. Unknown phase id is a usage error.
 fresh; run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
@@ -297,7 +300,7 @@ printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: certific
 "$rs" --from-output "$scratch/two.sig" >/dev/null; expect "sig: two signers caught" 1 $?
 }
 
-# The numbered cases run as four groups at once, each on its own scratch copy; their output is printed in order below.
+# The numbered cases run as five groups at once, each on its own scratch copy; their output is printed in order below.
 group() { # <function>
   (
     scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
@@ -308,9 +311,9 @@ group() { # <function>
   ) >"$pool/$1.txt" 2>&1
 }
 group_pids=()
-for g in cases_a cases_b cases_c cases_d; do group "$g" & group_pids+=("$!"); done
+for g in cases_a cases_b cases_c cases_d cases_e; do group "$g" & group_pids+=("$!"); done
 wait "${group_pids[@]}"
-for g in cases_a cases_b cases_c cases_d; do
+for g in cases_a cases_b cases_c cases_d cases_e; do
   cat "$pool/$g.txt"
   if [[ -s "$pool/$g.count" ]]; then
     read -r p f <"$pool/$g.count"; pass=$((pass + p)) failn=$((failn + f))
@@ -320,19 +323,25 @@ for g in cases_a cases_b cases_c cases_d; do
 done
 
 wait "$pool_pid"
+echo "pool and groups done at ${SECONDS}s"
 i=0
 while [[ $i -lt $count ]]; do report "$i"; i=$((i + 1)); done
-# These three time real processes and sockets, so they run one at a time on a quiet machine (test-fake-claudesk.sh failed
-# once under the old suite's load and passed alone, M5 WP4).
+# These three time real processes and sockets, so they start only once everything above is done (test-fake-claudesk.sh
+# failed once under the old suite's load and passed alone, M5 WP4). They mostly wait, so they run side by side.
+quiet_pids=() quiet_from=$count
 alone() { # <script> <name>
   local n=$count
   queue "$1" "$2"
-  "$1" >"$pool/$n.out" 2>&1 </dev/null; echo $? >"$pool/$n.rc"
-  report "$n"
+  { "$1" >"$pool/$n.out" 2>&1 </dev/null; echo $? >"$pool/$n.rc"; } &
+  quiet_pids+=("$!")
 }
 alone "$here/m2wp6/test-soak.sh" "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)"
 alone "$here/m5wp1/test-drive-link.sh" "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)"
 alone "$here/m5wp3/test-fake-claudesk.sh" "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)"
 
-echo "$pass passed, $failn failed"
+wait "${quiet_pids[@]}"
+i=$quiet_from
+while [[ $i -lt $count ]]; do report "$i"; i=$((i + 1)); done
+
+echo "$pass passed, $failn failed in ${SECONDS}s"
 [[ $failn -eq 0 ]]
