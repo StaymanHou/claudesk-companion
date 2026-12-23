@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP7 — Link-only keys: Clear, Restore, scroll both panels, project picker; the button set
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** ship (complete)
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP7 (7.1–7.5)
 
@@ -136,11 +136,14 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
     Test scope: full — last phase (gate → 0; guard suite → 104 passed, 0 failed)
 
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality
 - **Blocked:** none
-- **Unvisited:** review-quality, finalize
+- **Unvisited:** finalize
 - **Open discoveries:** none
+
+## Ship
+- 2026-12-23, on `main` (no remote). Full suite: reused the last-phase codify run (Test scope: full — last phase; gate → 0, guard suite → 104 passed); no source change since. Release build → signed by the pinned key, permissions OK. Not installed on the phone's release app.
 
 ## Discoveries
 - [2026-12-23] Phase 3 — problem statement unchanged: the strip works; the operator wants it to feel like a phone's own scrolling, and Docs needs a Claudesk change.
