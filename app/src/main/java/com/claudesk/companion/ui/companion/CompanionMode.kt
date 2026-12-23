@@ -1,5 +1,6 @@
 package com.claudesk.companion.ui.companion
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,12 +64,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.claudesk.companion.companion.ClearArm
 import com.claudesk.companion.companion.CompanionController
 import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionKey
 import com.claudesk.companion.companion.CompanionNotice
 import com.claudesk.companion.companion.CompanionTiles
 import com.claudesk.companion.companion.CompanionTuning
+import com.claudesk.companion.companion.KeyContext
 import com.claudesk.companion.companion.KeyTarget
 import com.claudesk.companion.companion.LinkClaudeskActions
 import com.claudesk.companion.companion.Press
@@ -89,8 +93,9 @@ import kotlinx.coroutines.delay
  * - top: the shortcut row (Esc, ⌘Tab, ⌘Space, ⌃↑, ⌘C, ⌘V, ⌘Z, ⋯), then the agent tiles, 5 + 4, read left to
  *   right like Claudesk's filmstrip (⌘⇧1…9), the last one sent outlined, and in the 10th slot the New workspace
  *   tile "+" (⌘⇧N, M4 WP8);
- * - middle: the typing keys `1`–`5` / `A B C ⏎` (prior `group-keys-by-effect`), and the arrows, ← and →
- *   two rows tall. The scroll strip (left thumb) is built but off until M5 (`CompanionTuning.SCROLL_STRIP`);
+ * - middle (layout A, operator 2026-12-23, M5 WP7): five equal rows: `1`–`5`, `A B C ⏎` (prior
+ *   `group-keys-by-effect`), two rows of short replies, and the arrows. The scroll strip (left thumb) is built
+ *   but off until M5 (`CompanionTuning.SCROLL_STRIP`);
  * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
  *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
  * Every key is disabled until its carrier is ready (prior `visible-block-over-silent-buffer`), and calls only
@@ -98,7 +103,7 @@ import kotlinx.coroutines.delay
  * - **M5 WP6:** the agent tiles, New workspace and Focus Claudesk are Claudesk link requests
  *   ([CompanionKey.LINK]), enabled only while the link is up (never sent as keystrokes). Each tile shows its
  *   workspace's name and status dot ([CompanionTiles]), and the outline is Claudesk's center stage.
- * - **The Claudesk line** above the tiles holds Focus Claudesk and the last refusal ([LinkClaudeskActions.notice]:
+ * - **The Claudesk line** above the tiles holds Focus Claudesk, Clear and Restore (M5 WP7), and the last refusal ([LinkClaudeskActions.notice]:
  *   Claudesk's own words, a Reject haptic, cleared by the next link press or after [NOTICE_MS]).
  * - **Everything else is HID:** ready when the HID link is, or in the debug dry run.
  */
@@ -113,7 +118,7 @@ fun CompanionMode(
     val enabled = controlsEnabled(ready, dryRun)
     val linkUp = LinkHub.state.collectAsState().value is LinkState.Up
     val claudesk by LinkHub.view.collectAsState()
-    val tiles = CompanionTiles.of(claudesk)
+    val ctx = KeyContext.of(claudesk)
     val notice by link.notice.collectAsState()
     // While dictation is active, the keys that would move the Mac's focus out of the Prompt editor are off (WP5 AC 8).
     val dictating =
@@ -124,9 +129,9 @@ fun CompanionMode(
     DisposableEffect(controller) { onDispose { controller.dictation.leave() } }
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
     // One rule for every key: its carrier is ready (the link for link keys, HID for the rest), dictation allows it, and
-    // an agent tile has a workspace in its slot.
+    // Claudesk has something for it to act on.
     val target = KeyTarget.of(claudesk)
-    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, tiles, target != null) }
+    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, ctx) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
@@ -151,17 +156,18 @@ fun CompanionMode(
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        ClaudeskLine(keyEnabled(CompanionKey.FocusClaudesk), notice, if (linkUp) target else null, link, press)
-        AgentTiles(keyEnabled, tiles, press)
+        ClaudeskLine(keyEnabled, ctx, controller, notice, if (linkUp) target else null, link, press)
+        AgentTiles(keyEnabled, ctx.tiles, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (CompanionTuning.SCROLL_STRIP) {
                 val strip = Modifier.padding(start = CompanionTuning.stripInsetDp.dp).width(STRIP_WIDTH)
                 ScrollStrip(enabled, controller, strip.fillMaxHeight())
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Link keys since M5 WP6 Phase 3: each key's own rule (the link + a workspace in focus), never HID
                 // readiness (P3.verify-human.1: they stayed off without Bluetooth).
                 TypingKeys(keyEnabled, press)
+                PhraseKeys(keyEnabled, press)
                 ArrowKeys(keyEnabled, press)
             }
         }
@@ -170,13 +176,16 @@ fun CompanionMode(
 }
 
 /**
- * The Claudesk line (M5 WP6): Focus Claudesk, and beside it the last thing Claudesk (or the link) refused, in its own
+ * The Claudesk line (M5 WP6): Focus Claudesk, Clear and Restore (M5 WP7; each only while the center-stage workspace
+ * offers it, and Clear only on its second tap, [ClearArm]), and beside them the last thing Claudesk (or the link) refused, in its own
  * words, or else where the keys land ([target], Phase 3). A new notice buzzes Reject once; it clears after [NOTICE_MS]
  * unless a newer one replaced it.
  */
 @Composable
 private fun ClaudeskLine(
-    focusEnabled: Boolean,
+    enabled: (CompanionKey) -> Boolean,
+    ctx: KeyContext,
+    controller: CompanionController,
     notice: CompanionNotice?,
     target: KeyTarget?,
     link: LinkClaudeskActions,
@@ -189,19 +198,51 @@ private fun ClaudeskLine(
         delay(NOTICE_MS)
         link.clearNotice(n)
     }
+    var arm by remember { mutableStateOf<ClearArm?>(null) }
+    // Read at the tap: a key's gesture keeps the callback it started with ([keyInput] restarts only on `enabled`), so a
+    // plain ctx.center would still name the workspace before a switch, and Clear's guard would compare the wrong one.
+    val center by rememberUpdatedState(ctx.center)
+    LaunchedEffect(arm) {
+        if (arm == null) return@LaunchedEffect
+        delay(ClearArm.WINDOW_MS)
+        arm = null
+    }
+    val armed = arm != null && arm?.workspaceId == center
+    val clear: (CompanionKey, Boolean) -> Press = { k, repeat ->
+        val now = SystemClock.elapsedRealtime()
+        if (arm?.confirms(center, now) == true) {
+            arm = null
+            press(k, repeat)
+        } else {
+            arm = center?.let { ClearArm(it, now) }
+            controller.clearArmed()
+            Press.Sent
+        }
+    }
     Row(
-        Modifier.fillMaxWidth().height(40.dp),
+        Modifier.fillMaxWidth().height(44.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Key(CompanionKey.FocusClaudesk, focusEnabled, press, Modifier.weight(0.42f).fillMaxHeight(), fontSize = 13)
-        Box(Modifier.weight(0.58f).fillMaxHeight().testTag("companion-notice"), contentAlignment = Alignment.CenterStart) {
+        val focus = CompanionKey.FocusClaudesk
+        Key(focus, enabled(focus), press, Modifier.width(72.dp).fillMaxHeight(), fontSize = LINE_KEY_SP)
+        if (controller.visible(CompanionKey.Clear, ctx)) {
+            val k = CompanionKey.Clear
+            Key(k, enabled(k), clear, Modifier.width(68.dp).fillMaxHeight(), LINE_KEY_SP, if (armed) "Clear?" else k.cap, armed)
+        }
+        if (controller.visible(CompanionKey.Restore, ctx)) {
+            val k = CompanionKey.Restore
+            Key(k, enabled(k), press, Modifier.width(80.dp).fillMaxHeight(), fontSize = LINE_KEY_SP)
+        }
+        Box(Modifier.weight(1f).fillMaxHeight().testTag("companion-notice"), contentAlignment = Alignment.CenterStart) {
             if (notice != null) {
                 Text(
                     notice.text,
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
+                    // Claudesk's words can be a full sentence, and Clear and Restore took half the row.
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else if (target != null) {
@@ -243,14 +284,25 @@ private fun ColumnScope.TypingKeys(
     enabled: (CompanionKey) -> Boolean,
     press: (CompanionKey, Boolean) -> Press,
 ) {
-    Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (k in CompanionKey.TOKEN_ROW_1) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
-        }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (k in CompanionKey.TOKEN_ROW_2) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
-            // ⏎ takes the last two columns: it adds to the prompt like the tokens (prior group-keys-by-effect).
-            Key(CompanionKey.Enter, enabled(CompanionKey.Enter), press, Modifier.weight(2f).fillMaxHeight())
+    KeyRow {
+        for (k in CompanionKey.TOKEN_ROW_1) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
+    }
+    KeyRow {
+        for (k in CompanionKey.TOKEN_ROW_2) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
+        // ⏎ takes the last two columns: it adds to the prompt like the tokens (prior group-keys-by-effect).
+        Key(CompanionKey.Enter, enabled(CompanionKey.Enter), press, Modifier.weight(2f).fillMaxHeight())
+    }
+}
+
+/** The short replies (M5 WP7): they type only, so ⏎ stays its own press. */
+@Composable
+private fun ColumnScope.PhraseKeys(
+    enabled: (CompanionKey) -> Boolean,
+    press: (CompanionKey, Boolean) -> Press,
+) {
+    for (row in listOf(CompanionKey.PHRASE_ROW_1, CompanionKey.PHRASE_ROW_2)) {
+        KeyRow {
+            for (k in row) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight(), fontSize = PHRASE_SP)
         }
     }
 }
@@ -260,14 +312,15 @@ private fun ColumnScope.ArrowKeys(
     enabled: (CompanionKey) -> Boolean,
     press: (CompanionKey, Boolean) -> Press,
 ) {
-    Row(Modifier.fillMaxWidth().weight(ARROWS_WEIGHT), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Key(CompanionKey.Left, enabled(CompanionKey.Left), press, Modifier.weight(1f).fillMaxHeight())
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Key(CompanionKey.Up, enabled(CompanionKey.Up), press, Modifier.fillMaxWidth().weight(1f))
-            Key(CompanionKey.Down, enabled(CompanionKey.Down), press, Modifier.fillMaxWidth().weight(1f))
-        }
-        Key(CompanionKey.Right, enabled(CompanionKey.Right), press, Modifier.weight(1f).fillMaxHeight())
+    KeyRow {
+        for (k in CompanionKey.ARROW_ROW) Key(k, enabled(k), press, Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+/** One of the key block's equal rows. */
+@Composable
+private fun ColumnScope.KeyRow(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
 }
 
 /**
@@ -493,6 +546,9 @@ private fun Key(
     press: (CompanionKey, Boolean) -> Press,
     modifier: Modifier,
     fontSize: Int = 22,
+    cap: String = key.cap,
+    /** Waiting for its second tap (Clear): a bright edge, never red (prior `red-means-error-only`). */
+    armed: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val onPress = rememberUpdatedState(press)
@@ -501,14 +557,21 @@ private fun Key(
     Box(
         modifier
             .background(if (pressed.value) colors.surfaceVariant else Color.Transparent, KEY_SHAPE)
-            .border(1.dp, if (enabled) colors.outline else colors.outline.copy(alpha = 0.38f), KEY_SHAPE)
-            .keyInput(key.description, enabled, key.repeats, pressed) { repeat ->
+            .border(
+                if (armed) 2.dp else 1.dp,
+                when {
+                    !enabled -> colors.outline.copy(alpha = 0.38f)
+                    armed -> colors.onSurface
+                    else -> colors.outline
+                },
+                KEY_SHAPE,
+            ).keyInput(key.description, enabled, key.repeats, pressed) { repeat ->
                 val r = onPress.value(key, repeat)
                 if (!repeat) feel(haptic, r)
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(key.cap, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
+        Text(cap, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f), fontSize = fontSize.sp, maxLines = 1)
     }
 }
 
@@ -705,7 +768,8 @@ private const val NOTICE_MS = 6_000L
 private val TILE_SHAPE = RoundedCornerShape(6.dp)
 private val TILE_HEIGHT = 64.dp
 private const val TILES_PER_ROW = 5
-private const val ARROWS_WEIGHT = 1.1f
+private const val LINE_KEY_SP = 13
+private const val PHRASE_SP = 14
 
 private val STRIP_WIDTH = 60.dp
 private val STRIP_SHAPE = RoundedCornerShape(28.dp)

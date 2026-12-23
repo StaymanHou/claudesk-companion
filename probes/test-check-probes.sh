@@ -51,6 +51,7 @@ queue "$here/m5wp1/test-tls-echo.sh" "m5wp1: test-tls-echo.sh passes (no wildcar
 queue "$here/../scripts/test-check-adb-input-safety.sh" "input safety: test-check-adb-input-safety.sh passes"
 queue "$here/../scripts/test-check-manifest-permissions.sh" "perm: test-check-manifest-permissions.sh passes"
 queue "$here/../scripts/test-verify-auto.sh" "gate: test-verify-auto.sh passes"
+queue "$here/../scripts/test-check-lost-status.sh" "checks: test-check-lost-status.sh passes (a check that loses its status is caught)"
 queue "$here/../scripts/test-check-ui-safe-area.sh" "ui: test-check-ui-safe-area.sh passes"
 queue "$here/../scripts/test-check-ime-bridge.sh" "ime: test-check-ime-bridge.sh passes"
 queue "$here/../scripts/test-check-hid-hello.sh" "hid: test-check-hid-hello.sh passes"

@@ -46,6 +46,8 @@ HID_LABELS+=('Workspace ' 'Type ' 'Arrow ' 'Esc key' 'Shortcut ')
 # whenever the phone is paired with it, so a driver must reach it through dry_tap (whose banner check also proves
 # the debug app is in front) exactly like the HID keys.
 HID_LABELS+=('Focus Claudesk')
+# M5 WP7: Clear, Restore and the short replies act on the real session the same way.
+HID_LABELS+=('Command ' 'Phrase ')
 # The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip (homing + wheel reports; off until M5).
 HID_LABELS+=('Dictate' 'Scroll strip')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
@@ -74,7 +76,7 @@ has() { grep -qE -- "$2" <<<"$1"; }      # <text> <ERE>
 hasF() { grep -qF -- "$2" <<<"$1"; }     # <text> <fixed string>
 
 # A call to the lib's tap helpers sends input too (WP4: dry_tap, hid_tap), so rules 1-4 apply to its caller.
-TAPS='(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(dry_tap|dry_hold|dry_drag|hid_tap|hid_move)([[:space:]]|$)'
+TAPS='(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(dry_tap2?|dry_hold|dry_drag|hid_tap|hid_move)([[:space:]]|$)'
 
 while IFS= read -r f; do
   c="$(code "$f")"
@@ -115,7 +117,7 @@ while IFS= read -r f; do
   c="$(code "$f")"
   # Only drivers count: a script that sends input or sources a guard lib (a doc checker that merely
   # mentions a label in a regex, like probes/check-probes.sh, is not one).
-  has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|hid_move|dry_tap|dry_hold|dry_drag|guard|relaunch)([[:space:]]|$)' || continue
+  has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|hid_move|dry_tap2?|dry_hold|dry_drag|guard|relaunch)([[:space:]]|$)' || continue
   named=0
   for l in "${HID_LABELS[@]}"; do hasF "$c" "$l" && named=1; done
   [[ $named -eq 1 ]] || continue

@@ -11,6 +11,7 @@ import com.claudesk.companion.hid.SendOutcome
 import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.hid.TypeResult
 import com.claudesk.companion.hid.Usage
+import com.claudesk.companion.link.Command
 
 /**
  * [ClaudeskActions] as Claudesk's existing hotkeys over Bluetooth HID (arch → "`ClaudeskActions` /
@@ -48,6 +49,11 @@ class HidClaudeskActions(
 
     /** No HID key brings Claudesk forward: Focus Claudesk is a link call only (M5 WP6). */
     override fun focusClaudesk(): Press = Press.NotSent
+
+    /** Commands and short replies are link calls only (M5 WP7). */
+    override fun runCommand(command: Command): Press = Press.NotSent
+
+    override fun phrase(phrase: Phrase): Press = Press.NotSent
 
     /** The shortcut row's chords ([ShortcutKeys]): the same queue as every other HID item. */
     fun shortcut(s: Shortcut): Press = sendOrNot(shortcutItems(s))

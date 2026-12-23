@@ -1,6 +1,7 @@
 package com.claudesk.companion.companion
 
 import com.claudesk.companion.hid.TextResult
+import com.claudesk.companion.link.Command
 
 /**
  * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
@@ -15,8 +16,8 @@ interface ClaudeskActions {
     fun focusWorkspace(n: Int): Press
 
     /**
-     * Open Claudesk's project picker for a new workspace (⌘⇧N, `newWorkspaceChord.ts`; Claudesk listens for it while
-     * a workspace is open). The project is chosen on the Mac (M4 WP8; arrow-key picking is an M5 request).
+     * Open Claudesk's project picker for a new workspace. While it is open (`focus.panel` = `picker`), [arrow] up and
+     * down, [enter] and [escape] move, pick and cancel in it (M5 WP7).
      */
     fun newWorkspace(): Press
 
@@ -54,6 +55,12 @@ interface ClaudeskActions {
 
     /** Bring Claudesk's window forward (M5 WP6, `activate`): link only; HID has no such key ([Press.NotSent]). */
     fun focusClaudesk(): Press
+
+    /** Run [command] in the center-stage workspace (M5 WP7): link only, and only while that workspace offers it. */
+    fun runCommand(command: Command): Press
+
+    /** Type a short reply where the keys land (M5 WP7). Never followed by ⏎ or a send: that is its own press. */
+    fun phrase(phrase: Phrase): Press
 
     /** One scroll-strip gesture (spec AC 10c): call [ScrollSession.begin] first, then wheel, then close. */
     fun scrollSession(): ScrollSession
@@ -107,6 +114,23 @@ enum class Token(
     A("A"),
     B("B"),
     C("C"),
+}
+
+/**
+ * The short-reply keys: the operator's most used short messages, counted from their own transcripts and picked by them
+ * (M5 WP7, 2026-12-23; uses in the 90 days before, `probes/m5wp7/count-short-replies.py`). One line each to swap.
+ */
+enum class Phrase(
+    val text: String,
+) {
+    Continue("continue"), // 118
+    AllGood("all good"), // 82
+    Ok("ok"), // 54
+    Go("go"), // 43
+    Yes("yes"), // 29
+    Done("done"), // 32
+    Approve("approve"), // 17
+    HandOff("hand off"), // 27
 }
 
 enum class Arrow {

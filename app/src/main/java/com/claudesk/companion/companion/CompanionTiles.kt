@@ -1,34 +1,74 @@
 package com.claudesk.companion.companion
 
 import com.claudesk.companion.link.ClaudeskView
+import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.DisplayState
+import com.claudesk.companion.link.Panel
 
 /**
  * Where Companion's keys land (M5 WP6 Phase 3, WBS 6.3; pure): the workspace Claudesk has in focus and its key target
  * (`focus.panel`), shown on the Claudesk line. [claudeskBehind] is information only: it never gates a key.
  */
 data class KeyTarget(
-    val name: String,
-    val panel: com.claudesk.companion.link.Panel,
+    /** The workspace's name; null only for the project picker with no workspace open. */
+    val name: String?,
+    val panel: Panel,
     val claudeskBehind: Boolean,
 ) {
     /**
      * The line's text, panel first so a long name is what gets cut, never where keys land (operator, 2026-12-21):
      * "terminal → <name>", "prompt → …", "picker → …" or "other → …", then " · Claudesk is behind".
      */
-    val text: String get() = "${panel.wire} → $name" + if (claudeskBehind) " · Claudesk is behind" else ""
+    val text: String get() = panel.wire + (if (name != null) " → $name" else "") + if (claudeskBehind) " · Claudesk is behind" else ""
 
     /** The device checks' test tag: `target-<panel>`. */
     val tag: String get() = "target-${panel.wire}"
 
     companion object {
-        /** From the link's view; null without a workspace in focus (the keys are then off). */
+        /** From the link's view; null with neither a workspace in focus nor the picker open (the keys are then off). */
         fun of(view: ClaudeskView): KeyTarget? {
             val f = view.focus ?: return null
-            val id = f.workspaceId ?: return null
-            val w = view.workspaces.firstOrNull { it.workspaceId == id } ?: return null
-            return KeyTarget(w.name, f.panel, !f.claudeskActive)
+            val w = view.workspaces.firstOrNull { it.workspaceId == f.workspaceId }
+            if (w == null && f.panel != Panel.Picker) return null
+            return KeyTarget(w?.name, f.panel, !f.claudeskActive)
         }
+    }
+}
+
+/**
+ * What decides which Companion keys are on (M5 WP7; pure, from the link's view): the tiles, whether a workspace is at
+ * center stage ([center]), whether the project picker is open, and the commands that workspace offers ([commands]; null
+ * with no workspace there, e.g. while the link is down).
+ */
+data class KeyContext(
+    val tiles: List<TileView>,
+    val center: String?,
+    val picker: Boolean,
+    val commands: Set<Command>?,
+) {
+    companion object {
+        fun of(view: ClaudeskView): KeyContext {
+            val w = view.workspaces.firstOrNull { it.workspaceId == view.focus?.workspaceId }
+            return KeyContext(CompanionTiles.of(view), w?.workspaceId, view.focus?.panel == Panel.Picker, w?.commands)
+        }
+    }
+}
+
+/**
+ * The Clear key's guard (operator, 2026-12-23; prior `confirm-destructive-actions`): the first tap arms it ("Clear?"),
+ * and only a second one within [WINDOW_MS], with the same workspace still at center stage, clears.
+ */
+data class ClearArm(
+    val workspaceId: String,
+    val atMs: Long,
+) {
+    fun confirms(
+        center: String?,
+        nowMs: Long,
+    ): Boolean = center == workspaceId && nowMs - atMs in 0..WINDOW_MS
+
+    companion object {
+        const val WINDOW_MS = 3_000L
     }
 }
 

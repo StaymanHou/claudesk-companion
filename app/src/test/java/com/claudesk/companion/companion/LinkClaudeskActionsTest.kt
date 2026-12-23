@@ -2,14 +2,17 @@ package com.claudesk.companion.companion
 
 import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.link.ClaudeskView
+import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.DisplayState
 import com.claudesk.companion.link.ErrorCode
 import com.claudesk.companion.link.Inbound
 import com.claudesk.companion.link.Leg
 import com.claudesk.companion.link.LinkError
 import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LinkProtocol
 import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.link.Panel
+import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
 import com.claudesk.companion.link.WorkspaceItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -221,6 +224,91 @@ class LinkClaudeskActionsTest {
         assertEquals(2, keysSent().size, "the late answer didn't clear the new request")
     }
 
+    private fun show(
+        panel: Panel,
+        center: String? = "ws-7",
+        commands: Set<Command> = Command.entries.toSet(),
+    ) {
+        val items = if (center == null) emptyList() else listOf(ws(1, "ws-1"), ws(2, center).copy(commands = commands))
+        link.view.value = ClaudeskView(items, Inbound.Focus(true, center, panel))
+    }
+
+    @Test
+    fun `Clear and Restore run on the center-stage workspace, and only a command it offers`() {
+        show(Panel.Terminal)
+        assertEquals(Press.Sent, actions.runCommand(Command.Clear))
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        assertEquals(Press.Sent, actions.runCommand(Command.SessionRestore))
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        val both = listOf<Request>(Request.RunCommand("ws-7", Command.Clear), Request.RunCommand("ws-7", Command.SessionRestore))
+        assertEquals(both, link.sent)
+        show(Panel.Terminal, commands = setOf(Command.Clear))
+        assertEquals(Press.NotSent, actions.runCommand(Command.SessionRestore))
+        show(Panel.Picker)
+        assertEquals(Press.NotSent, actions.runCommand(Command.Clear), "the picker covers the workspace")
+        show(Panel.Other, center = null)
+        assertEquals(Press.NotSent, actions.runCommand(Command.Clear))
+        assertEquals(both, link.sent)
+    }
+
+    @Test
+    fun `a phrase goes as tokens Claudesk takes, which join back to it and never press a named key`() {
+        for (p in Phrase.entries.map { it.text } + listOf("please continue with the plan", "12345678enter", "up")) {
+            val t = LinkClaudeskActions.phraseTokens(p)
+            assertEquals(p, t.joinToString(""))
+            assertTrue(t.all { it.length in 1..LinkProtocol.MAX_TOKEN_CHARS && it !in LinkProtocol.NAMED_KEYS }, "$t")
+        }
+        assertEquals(Press.Sent, actions.phrase(Phrase.HandOff))
+        assertEquals(listOf(Request.Keys("ws-7", listOf("hand off"))), keysSent(), "one request, no enter")
+        assertEquals(listOf("companion keys batch n=1"), logged)
+    }
+
+    @Test
+    fun `with the picker open the arrows, Return and Esc work it, and nothing goes as keys`() {
+        for (c in listOf("ws-7", null)) {
+            show(Panel.Picker, center = c)
+            link.sent.clear()
+            for (p in listOf({ actions.arrow(Arrow.Down) }, { actions.arrow(Arrow.Up) }, { actions.enter() }, { actions.escape() })) {
+                assertEquals(Press.Sent, p())
+                link.pending.last()(LinkHub.RequestResult.Ok)
+            }
+            val want = listOf(PickerAction.Down, PickerAction.Up, PickerAction.Enter, PickerAction.Cancel).map { Request.Picker(it) }
+            assertEquals<List<Request>>(want, link.sent, "center=$c")
+            for (p in listOf({ actions.arrow(Arrow.Left) }, { actions.typeToken(Token.One) }, { actions.phrase(Phrase.Ok) })) {
+                assertEquals(Press.NotSent, p())
+            }
+        }
+        assertTrue(keysSent().isEmpty())
+    }
+
+    @Test
+    fun `keys, picker moves and commands share one ordered queue, and a failure drops what is behind it`() {
+        show(Panel.Terminal)
+        actions.enter()
+        actions.typeToken(Token.One)
+        actions.runCommand(Command.Clear)
+        actions.typeToken(Token.Two)
+        show(Panel.Picker)
+        actions.arrow(Arrow.Down)
+        assertEquals(1, link.sent.size, "one request in flight")
+        repeat(4) { link.pending.last()(LinkHub.RequestResult.Ok) }
+        assertEquals(
+            listOf(
+                Request.Keys("ws-7", listOf("enter")),
+                Request.Keys("ws-7", listOf("1")),
+                Request.RunCommand("ws-7", Command.Clear),
+                Request.Keys("ws-7", listOf("2")),
+                Request.Picker(PickerAction.Down),
+            ),
+            link.sent,
+        )
+        actions.arrow(Arrow.Down)
+        actions.enter()
+        link.pending.last()(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, "The picker isn't open.")))
+        assertEquals(5, link.sent.size, "nothing after the failure")
+        assertEquals("The picker isn't open. (2 more keys not sent.)", actions.notice.value?.text)
+    }
+
     @Test
     fun `keys held after a timeout say so`() {
         actions.enter()
@@ -269,6 +357,10 @@ class LinkClaudeskActionsTest {
                 override fun escape() = r("escape")
 
                 override fun focusClaudesk() = r("focusClaudesk")
+
+                override fun runCommand(command: Command) = r("command")
+
+                override fun phrase(phrase: Phrase) = r("phrase")
 
                 override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
             }

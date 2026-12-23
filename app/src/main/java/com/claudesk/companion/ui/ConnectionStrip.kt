@@ -82,42 +82,16 @@ fun ConnectionStrip(actions: StripActions) {
                 .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         ) {
             HidRow(view, actions, onPanel = { panel = true })
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        link.text,
-                        Modifier.testTag("strip-link"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    link.notice?.let {
-                        Text(
-                            it,
-                            Modifier.testTag("strip-link-notice"),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+            // The Wi-Fi question has three buttons: beside them its text wrapped a word per line at large text sizes and
+            // squeezed the keys above (M5 WP7), so it gets a line of its own.
+            if (link.action2 != null) {
+                LinkText(link)
+                Row(Modifier.align(Alignment.End)) { LinkButtons(link, actions, onPanel = { claudeskPanel = true }) }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LinkText(link, Modifier.weight(1f))
+                    LinkButtons(link, actions, onPanel = { claudeskPanel = true })
                 }
-                link.action?.let { a ->
-                    when (a) {
-                        StripAction.PairClaudesk ->
-                            TextButton(onClick = {
-                                claudeskPanel = true
-                                actions.scanQr()
-                            }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
-                        StripAction.RetryWifi ->
-                            TextButton(onClick = { LinkHub.retryWifi() }, Modifier.testTag("strip-link-retry-wifi")) { Text(a.label) }
-                        else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
-                    }
-                }
-                if (link.action2 == StripAction.UseTailnet) {
-                    TextButton(onClick = { LinkHub.useTailnet() }, Modifier.testTag("strip-link-use-tailnet")) {
-                        Text(StripAction.UseTailnet.label)
-                    }
-                }
-                // WP5 (D-a): the Claudesk panel, beside the Mac panel.
-                TextButton(onClick = { claudeskPanel = true }, Modifier.testTag("strip-link-claudesk")) { Text(PANEL_TITLE) }
             }
         }
     }
@@ -129,6 +103,56 @@ fun ConnectionStrip(actions: StripActions) {
     }
     if (passwordSheet) MacPasswordSheet(dryRun) { passwordSheet = false }
     if (claudeskPanel) ClaudeskPanel(actions.scanQr, actions.askLocalNetwork) { claudeskPanel = false }
+}
+
+@Composable
+private fun LinkText(
+    link: LinkView,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text(
+            link.text,
+            Modifier.testTag("strip-link"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        link.notice?.let {
+            Text(
+                it,
+                Modifier.testTag("strip-link-notice"),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinkButtons(
+    link: LinkView,
+    actions: StripActions,
+    onPanel: () -> Unit,
+) {
+    link.action?.let { a ->
+        when (a) {
+            StripAction.PairClaudesk ->
+                TextButton(onClick = {
+                    onPanel()
+                    actions.scanQr()
+                }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
+            StripAction.RetryWifi ->
+                TextButton(onClick = { LinkHub.retryWifi() }, Modifier.testTag("strip-link-retry-wifi")) { Text(a.label) }
+            else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
+        }
+    }
+    if (link.action2 == StripAction.UseTailnet) {
+        TextButton(onClick = { LinkHub.useTailnet() }, Modifier.testTag("strip-link-use-tailnet")) {
+            Text(StripAction.UseTailnet.label)
+        }
+    }
+    // WP5 (D-a): the Claudesk panel, beside the Mac panel.
+    TextButton(onClick = onPanel, Modifier.testTag("strip-link-claudesk")) { Text(PANEL_TITLE) }
 }
 
 /** The HID line: state, notice, the contextual button and "Mac". */

@@ -20,8 +20,16 @@
 #                 (ws-2, terminal): dry_tap 1, A, ⏎, ↑, Esc → the stand-in logs keys to ws-2 ["1"], ["A"], ["enter"],
 #                 ["up"], ["esc"] in order; logcat names keys and counts only
 #     target      (Phase 3) fixture companion-target: the key-target line reads target-terminal, then (15 s)
-#                 target-prompt, then (30 s) target-picker with "Claudesk is behind"; a token over the picker still goes
-#                 as keys
+#                 target-prompt, then (30 s) target-picker with "Claudesk is behind"; over the picker a token is disabled
+#                 and ↓ goes as a picker action (M5 WP7)
+#     commands    (M5 WP7) fixture companion-commands: with the dry run OFF, Clear, Restore and the eight phrases are
+#                 enabled (link keys). On alpha one tap on Clear sends nothing ("Clear?"), two send run_command clear;
+#                 Restore sends session_restore; on beta (clear only) Restore isn't on screen; on gamma neither is
+#     picker      (M5 WP7) New → target-picker; ↓ ↓ ↑ ⏎ → picker down, down, up, enter and no keys; the pick is at
+#                 center stage; New, Esc → cancel. Over the picker: tokens, phrases, ← → and Clear disabled. Then the
+#                 same with no workspace open (fixture companion-empty)
+#     phrases     (M5 WP7) each of the eight phrase keys → one keys request of its length, never enter, send_prompt or
+#                 deliver_text; logcat names phrase1…phrase8 only
 #     legs        (Phase 4) one stand-in on the tailnet and Wi-Fi addresses, one connection per phone like Claudesk
 #                 (--one-connection); the phone is seeded with a Wi-Fi address nothing answers on → the strip asks
 #                 "Can't reach Claudesk on Wi-Fi" (Retry Wi-Fi / Use tailnet) and no tailnet connection is opened by
@@ -66,7 +74,7 @@ apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
 INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-45}"
 UP_WAIT="${UP_WAIT:-25}"
 FIX="$root/probes/m5wp3/fixtures"
-MODES="tiles keys-tiles down surface nine keys target hold legs"
+MODES="tiles keys-tiles down surface nine keys target commands picker phrases hold legs"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -75,6 +83,9 @@ PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
+# The stand-ins append to their logs, so an earlier run's lines in a reused <out> would count as this run's (they would
+# also satisfy link_up's "the phone is on the stand-in" check). Only this driver's own files are dropped.
+for f in "$out"/*.log "$out"/*/requests.jsonl; do [[ -f "$f" ]] && rm -f "$f"; done
 
 ash() { adb shell "$@" </dev/null; }
 front() {
@@ -148,6 +159,18 @@ tap() { # <tag-regex|desc>: dry_tap its centre
   [[ -n "$xy" ]] || return 1
   read -r x y <<<"$xy"
   dry_tap "$pkg" "$x" "$y"
+}
+tap2() { # <desc>: two taps within Clear's window
+  local xy x y
+  xy="$(centre "$1")"
+  [[ -n "$xy" ]] || return 1
+  read -r x y <<<"$xy"
+  dry_tap2 "$pkg" "$x" "$y"
+}
+PHRASES=('Phrase continue' 'Phrase all good' 'Phrase ok' 'Phrase go' 'Phrase yes' 'Phrase done' 'Phrase approve' 'Phrase hand off')
+not_in_state() { # <state> <desc…>: the descriptions whose key isn't in <state>
+  local want="$1" k; shift
+  for k in "$@"; do [[ "$(state "$k")" == "$want" ]] || printf ' [%s]' "$k"; done
 }
 
 # --- preflight ---
@@ -240,6 +263,7 @@ for l in open(sys.argv[1]):
     if r.get("type") in ("ping", "pong"):
         continue
     keys = (" " + ",".join(r["keys"])) if "keys" in r else ""
+    keys += "".join(" " + str(r[k]) for k in ("command", "action") if r.get(k))
     print(r.get("type"), r.get("ws", "-"), "ok" if r.get("ok") else "code=" + str(r.get("code")), end=keys + "\n")
 PY
 }
@@ -253,7 +277,7 @@ mode_tiles() {
   [[ -n "$(row 'tile-1-idle')" && -n "$(row 'tile-2-running-center')" && -n "$(row 'tile-3-awaiting_input')" ]]
   check "tiles: slot 1 alpha idle, slot 2 beta running at center stage, slot 3 gamma awaiting input" $?
   [[ "$(row 'tile-1-idle' | cut -f3)" == *alpha* && "$(row 'tile-2-running-center' | cut -f3)" == *beta* && "$(row 'tile-3-awaiting_input' | cut -f3)" == *gamma* ]]
-  check "tiles: each tile shows its workspace's name ($(row 'tile-1-idle' | cut -f3) / $(row 'tile-2-running-center' | cut -f3) / $(row 'tile-3-awaiting_input' | cut -f3))" $?
+  st=$?; check "tiles: each tile shows its workspace's name ($(row 'tile-1-idle' | cut -f3) / $(row 'tile-2-running-center' | cut -f3) / $(row 'tile-3-awaiting_input' | cut -f3))" $st
   local n bad=0
   for n in 4 5 6 7 8 9; do [[ "$(state "tile-$n-empty")" == disabled ]] || bad=1; done
   for n in 1 2 3; do [[ "$(state "tile-$n-[a-z_]+(-center)?")" == enabled ]] || bad=1; done
@@ -287,7 +311,7 @@ mode_keys_tiles() {
   sleep 1
   requests keystiles >"$out/keystiles-requests.txt"
   [[ "$(cat "$out/keystiles-requests.txt")" == "$(printf 'focus_workspace ws-3 ok\nnew_workspace - ok\nactivate - ok')" ]]
-  check "keys-tiles: the stand-in got focus_workspace ws-3, new_workspace, activate, in order ($(tr '\n' ';' <"$out/keystiles-requests.txt"))" $?
+  st=$?; check "keys-tiles: the stand-in got focus_workspace ws-3, new_workspace, activate, in order ($(tr '\n' ';' <"$out/keystiles-requests.txt"))" $st
   since "$mk" >"$out/keystiles.logcat"
   grep -F 'companion key=agent3' "$out/keystiles.logcat" >/dev/null && grep -F 'companion key=newWorkspace' "$out/keystiles.logcat" >/dev/null &&
     grep -F 'companion key=focusClaudesk' "$out/keystiles.logcat" >/dev/null
@@ -319,6 +343,8 @@ mode_down() {
   # exception is ⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z.
   [[ "$(state 'Shortcut ⌘Tab')" == enabled && "$(state 'Esc key')" == disabled ]]
   check "down: the shortcut row stays enabled (HID dry run), Esc (a link key since Phase 3) disabled" $?
+  local up; up="$(not_in_state disabled "${PHRASES[@]}" 'Command Clear')"
+  [[ -z "$up" ]]; check "down: Clear and the phrases disabled (not:${up:- none})" $?
   # The stand-in is stopped, so it can't log a request: the app's own log is the evidence (no key line for New).
   local tm; tm="$(mark)"
   tap 'Workspace new' || true # disabled: dry_tap still touches; the app must send nothing
@@ -364,7 +390,7 @@ mode_nine() {
   for n in 1 2 3 4 5 6 7 8 9; do [[ -n "$(row "tile-$n-[a-z_]+(-center)?")" && -z "$(row "tile-$n-empty")" ]] || bad=1; done
   [[ $bad == 0 ]]; check "nine: nine full tiles (the 10th workspace, slot null, has none)" $?
   "$root/scripts/check-ui-safe-area.sh" "$pkg" "Focus Claudesk" >"$out/safe-area.txt" 2>&1
-  check "nine: every node inside the safe area ($(tail -1 "$out/safe-area.txt"))" $?
+  st=$?; check "nine: every node inside the safe area ($(tail -1 "$out/safe-area.txt"))" $st
   shot tiles-nine
   stop_standin; next_port
 }
@@ -382,11 +408,11 @@ mode_keys() {
     [[ "$(state "$k")" == enabled ]] || off="$off [$k]"
   done
   [[ -z "$off" && "$(state 'Shortcut ⌘Tab')" == disabled ]]
-  check "keys: with the HID link off and no dry run, the link keys are enabled (off:${off:- none}) and ⌘Tab is not ($(state 'Shortcut ⌘Tab'))" $?
+  st=$?; check "keys: with the HID link off and no dry run, the link keys are enabled (off:${off:- none}) and ⌘Tab is not ($(state 'Shortcut ⌘Tab'))" $st
   relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion >/dev/null 2>&1
   sleep 2
   dump || { check "keys: the Companion screen was dumped" 1; stop_standin; next_port; return; }
-  [[ -n "$(row 'target-terminal')" ]]; check "keys: the key target reads beta · terminal ($(row 'target-terminal' | cut -f3))" $?
+  [[ -n "$(row 'target-terminal')" ]]; st=$?; check "keys: the key target reads beta · terminal ($(row 'target-terminal' | cut -f3))" $st
   local mk n; mk="$(mark)"
   for n in 'Type 1' 'Type A' 'Type Return' 'Arrow up' 'Esc key'; do
     tap "$n" || check "keys: '$n' was on screen" 1
@@ -396,7 +422,7 @@ mode_keys() {
   sleep 2
   requests keys | grep '^keys' >"$out/keys-requests.txt"
   [[ "$(cat "$out/keys-requests.txt")" == "$(printf 'keys ws-2 ok 1\nkeys ws-2 ok A\nkeys ws-2 ok enter\nkeys ws-2 ok up\nkeys ws-2 ok esc')" ]]
-  check "keys: the stand-in got keys to ws-2: 1, A, enter, up, esc, in order ($(tr '\n' ';' <"$out/keys-requests.txt"))" $?
+  st=$?; check "keys: the stand-in got keys to ws-2: 1, A, enter, up, esc, in order ($(tr '\n' ';' <"$out/keys-requests.txt"))" $st
   since "$mk" >"$out/keys.logcat"
   [[ "$(grep -c 'companion keys batch n=1' "$out/keys.logcat" || true)" == 5 ]]; check "keys: five one-key batches logged by count" $?
   if grep -E 'alpha|beta|gamma|ws-[0-9]' "$out/keys.logcat" >/dev/null; then false; else true; fi
@@ -409,20 +435,125 @@ mode_target() {
   link_up target
   local m="$up_mark"
   dump
-  [[ -n "$(row 'target-terminal')" ]]; check "target: terminal first ($(row 'target-terminal' | cut -f3))" $?
+  [[ -n "$(row 'target-terminal')" ]]; st=$?; check "target: terminal first ($(row 'target-terminal' | cut -f3))" $st
   wait_line "$m" 'link: focus panel=prompt' 30 >/dev/null
   sleep 1; dump
-  [[ -n "$(row 'target-prompt')" ]]; check "target: then the Prompt ($(row 'target-prompt' | cut -f3))" $?
+  [[ -n "$(row 'target-prompt')" ]]; st=$?; check "target: then the Prompt ($(row 'target-prompt' | cut -f3))" $st
   wait_line "$m" 'link: focus panel=picker active=false' 30 >/dev/null
   sleep 1; dump
   [[ -n "$(row 'target-picker')" && "$(row 'target-picker' | cut -f3)" == "picker → "*"Claudesk is behind"* ]]
-  check "target: then the picker, with Claudesk behind ($(row 'target-picker' | cut -f3))" $?
+  st=$?; check "target: then the picker, with Claudesk behind ($(row 'target-picker' | cut -f3))" $st
   shot target-picker
-  [[ "$(state 'Type 1')" == enabled ]]; check "target: Claudesk behind never gates a key" $?
+  [[ "$(state 'Type 1')" == disabled && "$(state 'Arrow down')" == enabled ]]
+  check "target: over the picker a token is off and ↓ is on (Claudesk behind never gates a key)" $?
   local mk; mk="$(mark)"
-  tap 'Type 1' || check "target: '1' was on screen" 1
-  wait_line "$mk" 'link: result type=keys' 10 >/dev/null
-  requests target | grep -E '^keys ws-2 ok 1$' >/dev/null; check "target: a token over the picker still goes as keys (WP7.4 adds picker actions)" $?
+  tap 'Arrow down' || check "target: ↓ was on screen" 1
+  wait_line "$mk" 'link: result type=picker' 10 >/dev/null
+  [[ "$(requests target)" == 'picker - ok down' ]]; st=$?; check "target: ↓ over the picker is a picker action, not keys ($(requests target | tr '\n' ';'))" $st
+  stop_standin; next_port
+}
+
+mode_commands() {
+  standin commands companion-commands.json
+  link_up commands
+  # The carrier check, dry run OFF (HID link off): read only, no tap.
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --es uiMode Companion >/dev/null 2>&1
+  sleep 2
+  dump || { check "commands: the Companion screen was dumped (dry run off)" 1; stop_standin; next_port; return; }
+  local off; off="$(not_in_state enabled "${PHRASES[@]}" 'Command Clear' 'Command Restore')"
+  [[ -z "$off" && "$(state 'Shortcut ⌘Tab')" == disabled ]]
+  check "commands: with the HID link off and no dry run, Clear, Restore and the phrases are enabled (off:${off:- none})" $?
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion >/dev/null 2>&1
+  sleep 2
+  dump || { check "commands: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  shot commands
+  local mk; mk="$(mark)"
+  tap 'Command Clear' || check "commands: Clear was on screen" 1
+  shot commands-armed
+  wait_line "$mk" 'companion key=clear armed' 10 >/dev/null
+  sleep 4 # past the 3 s window
+  [[ -z "$(requests commands)" ]] && since "$mk" | grep -F 'companion key=clear armed' >/dev/null
+  check "commands: one tap on Clear arms it and sends nothing" $?
+  tap2 'Command Clear' || check "commands: Clear was on screen" 1
+  wait_line "$mk" 'link: result type=run_command' 10 >/dev/null
+  tap 'Command Restore' || check "commands: Restore was on screen" 1
+  sleep 2
+  requests commands >"$out/commands-requests.txt"
+  [[ "$(cat "$out/commands-requests.txt")" == "$(printf 'run_command ws-1 ok clear\nrun_command ws-1 ok session_restore')" ]]
+  st=$?; check "commands: two taps clear once, Restore restores, both on alpha ($(tr '\n' ';' <"$out/commands-requests.txt"))" $st
+  tap 'tile-2-idle' || check "commands: tile 2 was on screen" 1
+  sleep 2; dump
+  [[ -n "$(row 'tile-2-idle-center')" && "$(state 'Command Clear')" == enabled && -z "$(row 'Command Restore')" ]]
+  check "commands: beta offers Clear only → no Restore key" $?
+  # Clear stayed enabled across the switch, so its gesture is the one it had on alpha: the guard must still arm on beta
+  # (a key that kept the old workspace shows no "Clear?" and would let a second tap through).
+  tap 'Command Clear' || check "commands: Clear was on screen on beta" 1
+  shot commands-armed-beta
+  dump # a key's row has no text: the cap is read from the dump itself
+  grep -F 'text="Clear?"' "$out/ui.xml" >/dev/null; check "commands: on beta one tap asks too (Clear? is on screen)" $?
+  [[ "$(requests commands | wc -l | tr -d ' ')" == 3 ]]; check "commands: … and sends nothing" $?
+  tap 'tile-3-idle' || check "commands: tile 3 was on screen" 1
+  sleep 2; dump
+  [[ -n "$(row 'tile-3-idle-center')" && -z "$(row 'Command Clear')" && -z "$(row 'Command Restore')" ]]
+  check "commands: gamma offers neither → neither key" $?
+  since "$mk" >"$out/commands.logcat"
+  stop_standin; next_port
+}
+
+picker_round() { # <name> <its center tile after the pick> <workspace in focus: yes|no>
+  local name="$1" mk k off; mk="$(mark)"
+  tap 'Workspace new' || check "$name: New was on screen" 1
+  wait_line "$mk" 'link: focus panel=picker' 10 >/dev/null
+  sleep 1; dump
+  [[ -n "$(row 'target-picker')" ]]; st=$?; check "$name: New opens the picker, and the key target says so ($(row 'target-picker' | cut -f3))" $st
+  off="$(not_in_state disabled 'Type 1' 'Type A' "${PHRASES[@]}" 'Arrow left' 'Arrow right' 'Command Clear')"
+  [[ -z "$off" && -z "$(not_in_state enabled 'Arrow up' 'Arrow down' 'Type Return' 'Esc key')" ]]
+  check "$name: over the picker only ↑ ↓ ⏎ Esc are on (wrongly on:${off:- none})" $?
+  shot "$name"
+  for k in 'Arrow down' 'Arrow down' 'Arrow up' 'Type Return'; do tap "$k" || check "$name: '$k' was on screen" 1; done
+  sleep 2; dump
+  [[ -n "$(row "$2")" && -z "$(row 'target-picker')" ]]; check "$name: the pick is at center stage ($2)" $?
+  tap 'Workspace new' || check "$name: New was on screen" 1
+  sleep 2
+  tap 'Esc key' || check "$name: Esc was on screen" 1
+  sleep 2
+  requests "$name" >"$out/$name-requests.txt"
+  [[ "$(cat "$out/$name-requests.txt")" == "$(printf '%s\n' 'new_workspace - ok' 'picker - ok down' 'picker - ok down' 'picker - ok up' 'picker - ok enter' 'new_workspace - ok' 'picker - ok cancel')" ]]
+  st=$?; check "$name: New, down, down, up, enter, New, cancel in order, and no keys ($(tr '\n' ';' <"$out/$name-requests.txt"))" $st
+  since "$mk" >"$out/$name.logcat"
+}
+
+mode_picker() {
+  standin picker companion-commands.json
+  link_up picker
+  dump || { check "picker: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  picker_round picker 'tile-4-idle-center'
+  stop_standin; next_port
+  standin picker-empty companion-empty.json
+  link_up picker-empty
+  dump || { check "picker-empty: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  [[ "$(state 'Arrow down')" == disabled && "$(state 'Workspace new')" == enabled ]]
+  check "picker-empty: with no workspace open the arrows are off and New is on" $?
+  picker_round picker-empty 'tile-1-idle-center'
+  stop_standin; next_port
+}
+
+mode_phrases() {
+  standin phrases companion-commands.json
+  link_up phrases
+  dump || { check "phrases: the Companion screen was dumped" 1; stop_standin; next_port; return; }
+  local mk k n; mk="$(mark)"
+  for k in "${PHRASES[@]}"; do tap "$k" || check "phrases: '$k' was on screen" 1; done
+  sleep 2
+  requests phrases >"$out/phrases-requests.txt"
+  # The stand-in logs a longer token by its length only (<8> = "continue"), so the words stay out of the run's logs.
+  [[ "$(cat "$out/phrases-requests.txt")" == "$(for n in 8 8 2 2 3 4 7 8; do echo "keys ws-1 ok <$n>"; done)" ]]
+  st=$?; check "phrases: eight keys requests, one token each of the phrase's length, nothing else ($(tr '\n' ';' <"$out/phrases-requests.txt"))" $st
+  since "$mk" >"$out/phrases.logcat"
+  [[ "$(grep -oE 'companion key=[A-Za-z0-9]+' "$out/phrases.logcat" | tr '\n' ' ')" == "$(for n in 1 2 3 4 5 6 7 8; do printf 'companion key=phrase%s ' "$n"; done)" ]]
+  check "phrases: logcat names phrase1…phrase8" $?
+  if grep -E 'companion ' "$out/phrases.logcat" | grep -vE 'companion (key=phrase[1-8]|keys batch n=1)$' >/dev/null; then false; else true; fi
+  check "phrases: … and never the words" $?
   stop_standin; next_port
 }
 
@@ -474,7 +605,7 @@ mode_legs() {
   check "legs: nothing falls back to the tailnet by itself (no tailnet attempt, no stand-in connection)" $?
   dump
   [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk on Wi-Fi" && -n "$(row 'strip-link-retry-wifi')" && -n "$(row 'strip-link-use-tailnet')" ]]
-  check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Retry Wi-Fi and Use tailnet" $?
+  st=$?; check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Retry Wi-Fi and Use tailnet" $st
   shot legs-ask
   mk="$(mark)"
   tap 'strip-link-use-tailnet' || check "legs: Use tailnet was on screen" 1

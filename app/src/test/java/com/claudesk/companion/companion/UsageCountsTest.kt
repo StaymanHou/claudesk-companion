@@ -24,11 +24,11 @@ class UsageCountsTest {
     }
 
     @Test
-    fun `the screen order is the shortcut row, the tiles, New workspace, the typing keys, the arrows as laid out, Dictate, the sends`() {
+    fun `the screen order is the shortcut row, tiles, Claudesk line, typing keys, replies, arrows as laid out, Dictate, sends`() {
         assertEquals(
             listOf("esc", "cmdTab", "cmdSpace", "missionControl", "cmdC", "cmdV", "cmdZ") + (1..9).map { "agent$it" } + "newWorkspace" +
-                "focusClaudesk" +
-                listOf("tok1", "tok2", "tok3", "tok4", "tok5", "tokA", "tokB", "tokC", "enter") +
+                listOf("focusClaudesk", "clear", "restore") +
+                listOf("tok1", "tok2", "tok3", "tok4", "tok5", "tokA", "tokB", "tokC", "enter") + (1..8).map { "phrase$it" } +
                 listOf("left", "up", "down", "right", "dictate", "send", "dictateSend", "sendShort"),
             UsageNames.all(scrollStrip = false),
         )
@@ -51,8 +51,14 @@ class UsageCountsTest {
     @Test
     fun `the two sheet columns split the list without losing a name`() {
         assertEquals(UsageNames.all(), UsageNames.top() + UsageNames.bottom())
-        assertEquals(18, UsageNames.top().size) // + focusClaudesk (M5 WP6)
-        assertEquals(17, UsageNames.bottom(scrollStrip = false).size)
+        assertEquals(20, UsageNames.top().size) // + clear, restore (M5 WP7)
+        assertEquals(25, UsageNames.bottom(scrollStrip = false).size)
+    }
+
+    @Test
+    fun `the sheet shows a short reply by its words, every other key by its name`() {
+        assertEquals("all good", UsageNames.label("phrase2"))
+        assertEquals("clear", UsageNames.label("clear"))
     }
 
     @Test

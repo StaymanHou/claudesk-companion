@@ -224,7 +224,7 @@ fi
 [[ -n "$(node claudesk-panel-pairagain)" && -n "$(node claudesk-panel-unpair)" ]]; check "panel: Pair again and Unpair are offered" $?
 shot panel-paired
 "$root/scripts/check-ui-safe-area.sh" "$pkg" "Paired with Claudesk (dev build)" >"$out/safe-area.txt" 2>&1
-check "panel: every node inside the safe area ($(tail -1 "$out/safe-area.txt"))" $?
+st=$?; check "panel: every node inside the safe area ($(tail -1 "$out/safe-area.txt"))" $st
 
 # 4. Pair again asks first, and sends nothing
 opens0="$(grep -cE '^conn open' "$out/standin.log" || true)"

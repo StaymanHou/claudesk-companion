@@ -3,6 +3,7 @@ package com.claudesk.companion.companion
 import android.content.Context
 import android.util.Log
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.settings.CompanionSettings
 import kotlinx.coroutines.CoroutineScope
@@ -14,7 +15,7 @@ import kotlinx.coroutines.launch
  * Every key on the Companion screen, with the name the usage record and the logs use (`companion key=<name>`:
  * key names only, never text; M4 rule) and the description device checks find it by. Descriptions start
  * with a word `scripts/check-adb-input-safety.sh` knows as HID-sending ("Workspace ", "Type ", "Arrow ",
- * "Shortcut ", "Esc key"), so a driver that names one must tap it through `dry_tap` or `hid_tap`.
+ * "Shortcut ", "Esc key", "Command ", "Phrase "), so a driver that names one must tap it through `dry_tap` or `hid_tap`.
  */
 enum class CompanionKey(
     val usageName: String,
@@ -22,6 +23,8 @@ enum class CompanionKey(
     val description: String,
     /** 1–9 for an agent key (its ⌘⇧N), else 0. Explicit, so the enum's order can't renumber a workspace. */
     val workspace: Int = 0,
+    /** The Claudesk command this key runs (M5 WP7), hidden while the center-stage workspace doesn't offer it. */
+    val command: Command? = null,
 ) {
     Agent1("agent1", "", "Workspace 1", 1),
     Agent2("agent2", "", "Workspace 2", 2),
@@ -37,7 +40,11 @@ enum class CompanionKey(
     NewWorkspace("newWorkspace", "+", "Workspace new"),
 
     /** Bring Claudesk's window forward (M5 WP6, `activate`): a link key with no HID meaning, on the Claudesk line. */
-    FocusClaudesk("focusClaudesk", "Focus Claudesk", "Focus Claudesk"),
+    FocusClaudesk("focusClaudesk", "Focus", "Focus Claudesk"),
+
+    /** `run_command` on the center-stage workspace (M5 WP7). The screen asks for a second tap on Clear ([ClearArm]). */
+    Clear("clear", "Clear", "Command Clear", command = Command.Clear),
+    Restore("restore", "Restore", "Command Restore", command = Command.SessionRestore),
     Tok1("tok1", "1", "Type 1"),
     Tok2("tok2", "2", "Type 2"),
     Tok3("tok3", "3", "Type 3"),
@@ -47,6 +54,16 @@ enum class CompanionKey(
     TokB("tokB", "B", "Type B"),
     TokC("tokC", "C", "Type C"),
     Enter("enter", "⏎", "Type Return"),
+
+    // The short replies (M5 WP7). Their usage names are numbers: the logs never carry text that was typed.
+    Phrase1("phrase1", Phrase.Continue.text, "Phrase continue"),
+    Phrase2("phrase2", Phrase.AllGood.text, "Phrase all good"),
+    Phrase3("phrase3", Phrase.Ok.text, "Phrase ok"),
+    Phrase4("phrase4", Phrase.Go.text, "Phrase go"),
+    Phrase5("phrase5", Phrase.Yes.text, "Phrase yes"),
+    Phrase6("phrase6", Phrase.Done.text, "Phrase done"),
+    Phrase7("phrase7", Phrase.Approve.text, "Phrase approve"),
+    Phrase8("phrase8", Phrase.HandOff.text, "Phrase hand off"),
     Up("up", "↑", "Arrow up"),
     Down("down", "↓", "Arrow down"),
     Left("left", "←", "Arrow left"),
@@ -71,27 +88,35 @@ enum class CompanionKey(
         val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
         val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
 
+        val PHRASE_ROW_1: List<CompanionKey> = listOf(Phrase1, Phrase2, Phrase3, Phrase4)
+        val PHRASE_ROW_2: List<CompanionKey> = listOf(Phrase5, Phrase6, Phrase7, Phrase8)
+        val ARROW_ROW: List<CompanionKey> = listOf(Left, Up, Down, Right)
+
         /** The top row as laid out, not its carrier: Esc is a link key ([KEYS]), the rest are HID chords. */
         val SHORTCUT_ROW_LAYOUT: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
 
         /**
          * Keys that would move the Mac's focus out of the Prompt editor: off while dictation is active (M4 WP5
          * spec AC 8), so a segment can never land in a CC terminal or another app, and no segment needs another
-         * ⌘⇧O.
+         * ⌘⇧O. Clear and Restore too (M5 WP7): they act on the session the words are meant for.
          */
-        val FOCUS_MOVING: Set<CompanionKey> = AGENTS.toSet() + setOf(NewWorkspace, CmdTab, CmdSpace, MissionControl, Esc)
+        val FOCUS_MOVING: Set<CompanionKey> =
+            AGENTS.toSet() + setOf(NewWorkspace, Clear, Restore, CmdTab, CmdSpace, MissionControl, Esc)
 
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
-        val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter).toSet()
+        val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter + PHRASE_ROW_1 + PHRASE_ROW_2).toSet()
 
         /** The keys sent as `keys` to the workspace Claudesk has in focus (M5 WP6 Phase 3): they need one in focus. */
-        val KEYS: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + listOf(Enter, Up, Down, Left, Right, Esc)).toSet()
+        val KEYS: Set<CompanionKey> = TYPING + ARROW_ROW + Esc
+
+        /** Of [KEYS], the ones that work the project picker while it is open (M5 WP7); the others are off then. */
+        val PICKER: Set<CompanionKey> = setOf(Up, Down, Enter, Esc)
 
         /**
          * Keys carried by the Claudesk link (M5 WP6): enabled only while it is up, and never sent as keystrokes (prior
          * `companion-talks-to-claudesk-not-the-os`). Only the shortcut row (⌘Tab … ⌘Z) stays HID.
          */
-        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk + KEYS).toSet()
+        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk + Clear + Restore + KEYS).toSet()
     }
 }
 
@@ -149,23 +174,40 @@ class CompanionController(
 
     /**
      * The screen's one enable rule (M5 WP6): [key]'s carrier is ready ([linkUp] for [CompanionKey.LINK], [hidReady] for
-     * the rest: the HID link or the debug dry run), dictation allows it, an agent key has a workspace in its slot
-     * ([tiles]), and a `keys` key has a workspace in focus ([hasTarget]). A link key with the link down is therefore
-     * never enabled, so it can't be sent as a keystroke.
+     * the rest: the HID link or the debug dry run), dictation allows it, and what Claudesk shows ([ctx]) gives it
+     * something to act on: an agent key a workspace in its slot, a command key a workspace that offers it, a `keys` key
+     * a workspace at center stage. While the project picker is open only [CompanionKey.PICKER] work it, with or without
+     * a workspace. A link key with the link down is never enabled, so it can't be sent as a keystroke.
      */
     fun enabled(
         key: CompanionKey,
         dictating: Boolean,
         linkUp: Boolean,
         hidReady: Boolean,
-        tiles: List<TileView>,
-        hasTarget: Boolean = true,
+        ctx: KeyContext,
     ): Boolean {
         val carrier = if (key in CompanionKey.LINK) linkUp else hidReady
-        val slotFilled = key.workspace == 0 || tiles.getOrNull(key.workspace - 1)?.present == true
-        val targeted = key !in CompanionKey.KEYS || hasTarget
-        return carrier && enabled(key, dictating) && slotFilled && targeted
+        val actsOn =
+            when {
+                key.workspace > 0 -> ctx.tiles.getOrNull(key.workspace - 1)?.present == true
+                key.command != null -> !ctx.picker && ctx.commands?.contains(key.command) == true
+                key in CompanionKey.KEYS -> if (ctx.picker) key in CompanionKey.PICKER else ctx.center != null
+                else -> true
+            }
+        return carrier && enabled(key, dictating) && actsOn
     }
+
+    /**
+     * Whether [key] is on the screen at all: a command key is hidden while the center-stage workspace doesn't offer its
+     * command (WBS 7.2). With no workspace there (the link down) it stays, disabled, so the row doesn't jump.
+     */
+    fun visible(
+        key: CompanionKey,
+        ctx: KeyContext,
+    ): Boolean = key.command == null || ctx.commands == null || key.command in ctx.commands
+
+    /** The first tap on Clear ([ClearArm]): nothing sent, so logged but not counted. */
+    fun clearArmed() = log("companion key=${CompanionKey.Clear.usageName} armed")
 
     /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */
     fun dictate(): Press {
@@ -226,6 +268,8 @@ class CompanionController(
             -> actions.focusWorkspace(key.workspace)
             CompanionKey.NewWorkspace -> actions.newWorkspace()
             CompanionKey.FocusClaudesk -> actions.focusClaudesk()
+            CompanionKey.Clear -> actions.runCommand(Command.Clear)
+            CompanionKey.Restore -> actions.runCommand(Command.SessionRestore)
             CompanionKey.Tok1 -> actions.typeToken(Token.One)
             CompanionKey.Tok2 -> actions.typeToken(Token.Two)
             CompanionKey.Tok3 -> actions.typeToken(Token.Three)
@@ -235,6 +279,14 @@ class CompanionController(
             CompanionKey.TokB -> actions.typeToken(Token.B)
             CompanionKey.TokC -> actions.typeToken(Token.C)
             CompanionKey.Enter -> actions.enter()
+            CompanionKey.Phrase1 -> actions.phrase(Phrase.Continue)
+            CompanionKey.Phrase2 -> actions.phrase(Phrase.AllGood)
+            CompanionKey.Phrase3 -> actions.phrase(Phrase.Ok)
+            CompanionKey.Phrase4 -> actions.phrase(Phrase.Go)
+            CompanionKey.Phrase5 -> actions.phrase(Phrase.Yes)
+            CompanionKey.Phrase6 -> actions.phrase(Phrase.Done)
+            CompanionKey.Phrase7 -> actions.phrase(Phrase.Approve)
+            CompanionKey.Phrase8 -> actions.phrase(Phrase.HandOff)
             CompanionKey.Up -> actions.arrow(Arrow.Up)
             CompanionKey.Down -> actions.arrow(Arrow.Down)
             CompanionKey.Left -> actions.arrow(Arrow.Left)

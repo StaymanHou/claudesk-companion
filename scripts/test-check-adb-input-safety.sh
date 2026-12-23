@@ -229,6 +229,12 @@ expect "dry_drag: a covered start point -> exit 3, nothing sent" 3 $rc $((r == 0
 win $P false; cover com.example.chat; lib "dry_hold $P 7 8 100"; rc=$?; grep -q 'input' "$STUB_LOG"; r=$?
 expect "dry_hold: a covered point -> exit 3, nothing sent" 3 $rc $((r == 0))
 
+# M5 WP7: dry_tap2, two guarded taps behind one banner check
+win $P false; dump "$banner" $P; lib "dry_tap2 $P 7 8"; rc=$?; n=$(grep -c 'input tap 7 8' "$STUB_LOG"); [[ $n -eq 2 ]]
+expect "dry_tap2: with the banner -> two taps" 0 $rc $?
+win $P false; dump "Type here" $P; lib "dry_tap2 $P 7 8"; rc=$?; grep -q 'input tap' "$STUB_LOG"; r=$?
+expect "dry_tap2: no banner -> exit 3, no tap" 3 $rc $((r == 0))
+
 # ---------- the Mac-side focus library, against stub osascript + adb ----------
 cat >"$bin/osascript" <<'S'
 #!/usr/bin/env bash

@@ -71,7 +71,7 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
     Test scope: full — suite not long (gate ~35 s + `test-check-probes.sh` 153 s in `runtimes.md`)
     No new tests beyond the build's: LinkHubTest, LinkClaudeskActionsTest, BackoffTest, LegFailureTest and PinsBackupTest cover the app; the five driver self-tests (consuming surface: the drivers' own commands) and `test-count-short-replies.sh` cover the scripts.
 
-- [ ] Phase 2: The chosen layout with Clear, Restore, the phrase keys and the project picker (WBS 7.1, 7.2, 7.4)  <!-- status: in-progress -->
+- [x] Phase 2: The chosen layout with Clear, Restore, the phrase keys and the project picker (WBS 7.1, 7.2, 7.4)
   **Relevance check (before Phase 2):** still needed: yes (operator chose layout A today); requirements unchanged: yes; feasible: yes (protocol released in Claudesk v0.12.0); no better alternative: yes. **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0, with unit tests for: the key → request table (`run_command` clear / session_restore, `picker` actions, phrase tokenizing: every chunk ≤ 8 characters and the chunks join back to the phrase); the enable/visible rule per `commands`, picker, dictation and link state; `picker` and `keys` sharing one ordered queue.
@@ -83,14 +83,25 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
   - On the phone against Claudesk Dev: New → arrows → ⏎ picks a project; Clear, then Restore, on a scratch workspace; a phrase, then ⏎. Does the flow feel right?
   - The chosen layout on the real phone: are the sizes and places still what you want, now that you hold it?
   - Tokens and phrases off while the picker is open: still what you want?
-  - [ ] P2.1 `ClaudeskActions` + `LinkClaudeskActions`: `runCommand`, `picker`, `phrase`; `keys` and `picker` go through one ordered queue (a failure drops what is behind it and says how many)  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `CompanionKey` entries (Clear, Restore, phrases) with usage names and log names; the one enable/visible rule extended with `commands` and the picker; the Clear guard as decided  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `CompanionMode` rebuilt to the chosen layout; the key-target line covers the picker with no workspace; the usage sheet lists the new keys  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 Driver modes `commands`, `picker`, `phrases` + stand-in fixtures; `target`'s token-over-picker check reversed; input-safety pins cover the new descriptions; self-tests  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `ClaudeskActions` + `LinkClaudeskActions`: `runCommand`, `picker`, `phrase`; `keys` and `picker` go through one ordered queue (a failure drops what is behind it and says how many)
+  - [x] P2.2 `CompanionKey` entries (Clear, Restore, phrases) with usage names and log names; the one enable/visible rule extended with `commands` and the picker; the Clear guard as decided
+  - [x] P2.3 `CompanionMode` rebuilt to the chosen layout; the key-target line covers the picker with no workspace; the usage sheet lists the new keys
+  - [x] P2.4 Driver modes `commands`, `picker`, `phrases` + stand-in fixtures; `target`'s token-over-picker check reversed; input-safety pins cover the new descriptions; self-tests
+  - [x] verify-auto — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0 (ktlint, lint, unit tests, permissions, input safety, 0 lost statuses); `bash probes/test-check-probes.sh` → 104 passed, 0 failed in 117 s; `drive-companion.sh usage` → 45 rows, 0 failures
+  - [x] verify-self
+    - [x] commands — evidence: `drive-companion-link.sh commands` → 0; stand-in log: one `clear`, one `session_restore`, both ws-1; single taps on Clear (alpha, beta) sent nothing; Restore absent on beta, both absent on gamma
+    - [x] picker — evidence: mode `picker` → 0; New, down, down, up, enter, New, cancel in order, no `keys`, with and without a workspace open
+    - [x] phrases — evidence: mode `phrases` → 0; eight one-token `keys` requests (8,8,2,2,3,4,7,8 characters), logcat `phrase1`…`phrase8` only (exact words: unit test)
+    - [x] every other mode of the driver, `drive-link.sh both|many` — evidence: 14 runs, 0 failures after the lost-status fix; pairing restored each time
+    - [x] Companion screen at text sizes 1.0 / 1.15 / 1.3 — evidence: `probes/m5wp6/run-2026-12-23-p2b/nine-1.0`, `nine-1.3`, `legs-1.3`: nothing clipped; safe area OK
+    - [x] align: layout on the real phone — evidence: `probes/m5wp6/run-2026-12-23-p2/commands/commands.png`, `probes/m5wp6/run-2026-12-23-p2b/nine-1.0/tiles-nine.png`
+    - [x] align: tokens and phrases off over the picker — evidence: `probes/m5wp6/run-2026-12-23-p2/picker/picker.png`
+  - [x] verify-human
+    - [x] P2.verify-human.1 Main flow against Claudesk Dev: New → arrows → ⏎; Clear, then Restore, on a scratch workspace; a phrase, then ⏎ — operator, 2026-12-23: "all good"
+    - [x] P2.verify-human.2 Layout A in the hand: sizes and places still right? — operator, 2026-12-23: "all good"
+    - [x] P2.verify-human.3 Tokens and phrases off while the picker is open: still right? — operator, 2026-12-23: "all good"
+  - [x] verify-codify — unit tests for the queue, picker, phrases, enable/visible rule and Clear guard, a source test for the guard's live workspace, driver modes `commands|picker|phrases`; gate → 0, guard suite → 104 passed, 0 failed
+    Test scope: full — suite not long (runtimes.md: guard suite 117 s)
 
 - [ ] Phase 3: The scroll strip over the link, both panels (WBS 7.3, 7.5)  <!-- status: NOT-STARTED; depends on Phase 2 -->
   **Observable outcomes:**
@@ -111,13 +122,17 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (not started: operator asked to hand off first)
 - **Blocked:** none
-- **Unvisited:** Phase 3 (scroll strip)
+- **Unvisited:** P3.2–P3.4, then Phase 3's verify steps, ship, review-quality, finalize
 - **Open discoveries:** none
 
 ## Discoveries
-- [2026-12-23] Guard suite sped up from 568 s to 153 s (operator asked for slow commands to finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
+- [2026-12-23] Phase 2 — 19 driver checks (`check "… $(cmd)" $?`) could never fail: the substitution resets `$?`. Fixed; `scripts/check-lost-status.sh` now runs in the gate. WP4–WP6 evidence from those lines was void; all but `drive-panel.sh`'s safe-area line (needs `ALLOW_REPAIR=1`) are re-run in this phase.
+- [2026-12-23] Phase 2 — Clear's guard held the workspace the key first saw (a gesture keeps its first callback); fixed, checked on the phone by switching workspace.
+- [2026-12-23] Phase 2 — at text size 1.3 the strip's Wi-Fi question wrapped a word per line and crushed the key rows; it now has its own line.
+- [SURFACED-2026-12-23] Phase 2 — `LinkHubTest` "an ended pairing clears…" failed once in ~7 runs: the test reads the log right after the state flips, and the hub logs just after. Left as is (backlog SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE).
+- [2026-12-23] Guard suite sped up from 568 s to 153 s (the session was told to make slow commands finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

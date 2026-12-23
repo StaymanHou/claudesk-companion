@@ -374,6 +374,16 @@
 - **Priority:** low
 - **Status:** pending
 
+## SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE
+- **Source:** feature:build (M5 WP7 Phase 2)
+- **Target level:** product:wbs
+- **Type:** tech-debt
+- **Summary:** `LinkHubTest` "an ended pairing clears when the panel closes, and when the link is refused" failed once in about seven runs on 2026-12-23, so the gate can go red with nothing wrong.
+- **Context:** the test waits for `pairing == Idle` and then reads the log at once; `LinkPairing` publishes the state before it logs `pair: state=idle`, so the line can be a moment late.
+- **Suggested action:** wait for the log line with `eventually(…)` instead of asserting it immediately; check the file's other log assertions for the same shape.
+- **Priority:** low
+- **Status:** pending
+
 ## Code-quality findings — m5-wp6-companion-over-the-link (2026-12-21)
 - **Pointer:** 12 open findings from the M5 WP6 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp6-companion-over-the-link — 2026-12-21`.
   - 2 MAJOR: the one-leg engine still carries the race code, and its docs still describe racing both legs (the behaviour the operator rejected); the debug pairing backup is overwritten on every save and the restore is unchecked, so a failed restore can lose the operator's real pairing.

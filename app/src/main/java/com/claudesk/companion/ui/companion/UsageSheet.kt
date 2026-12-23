@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -57,10 +59,15 @@ fun UsageSheet(
         }
     }
     val colors = MaterialTheme.colorScheme
-    // Fully expanded: the 16- and 17-row columns are taller than half the screen, and a half-open sheet would hide rows.
+    // Fully expanded: the columns are taller than half the screen, and a half-open sheet would hide rows. It scrolls at
+    // the largest text sizes.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (dryRun) {
@@ -119,7 +126,7 @@ private fun UsageColumn(
             val color = if (n == 0) colors.onSurfaceVariant.copy(alpha = 0.5f) else colors.onSurface
             // One node per row, "Usage <name> <count>", so the device driver reads a count without parsing layout.
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = usageRow(name, n) }) {
-                Text(name, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
+                Text(UsageNames.label(name), Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyMedium)
                 Text("$n", color = color, style = MaterialTheme.typography.bodyMedium)
             }
         }

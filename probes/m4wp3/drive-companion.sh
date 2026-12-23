@@ -55,7 +55,7 @@ ok() { echo "ok   - $1"; }
 no() { echo "FAIL - $1"; fails=$((fails + 1)); }
 BANNER="Dry run — nothing reaches the Mac"
 # keys.tsv has one row per CompanionKey (DriverKeyTableTest pins it). Since M5 WP6 every Claudesk key (kind `link`: the
-# tiles, New, Focus Claudesk, the tokens, ⏎, arrows and Esc) is a link request, enabled only while the Claudesk link is
+# tiles, New, Focus Claudesk, Clear, Restore, the phrases, the tokens, ⏎, arrows and Esc) is a link request, enabled only while the Claudesk link is
 # up: this M4 dry-run driver checks the HID keys only (the shortcut row), and probes/m5wp6/drive-companion-link.sh
 # covers the link ones.
 KEYS="$(mktemp "${TMPDIR:-/tmp}/m4wp3-keys-hid.XXXXXX")"
@@ -228,7 +228,7 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 35 ]]; then ok "Usage sheet: 35 rows (every key incl. M5 WP6's focusClaudesk, zeros included; scroll off)"; else no "Usage sheet: $rows rows, want 35"; fi
+  if [[ "$rows" -eq 45 ]]; then ok "Usage sheet: 45 rows (every key incl. M5 WP7's clear, restore and phrases, zeros included; scroll off)"; else no "Usage sheet: $rows rows, want 45"; fi
   start_dry || return
   to_companion || return
   ui

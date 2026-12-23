@@ -24,6 +24,9 @@
 #       and sends nothing. (M4 WP3) The same dump must show no other app's node over (x,y) (Gboard's
 #       keys excepted: drivers tap them on purpose); otherwise exit 3 as well. Since WP4 a Gboard key, a modifier-row key or Launch Claudesk types on the
 #       Mac when the link is up, so phone-side checks tap those with dry_tap.
+#   dry_tap2 <pkg> <x> <y>
+#       (M5 WP7) Two taps on one point, about a second apart, each right after its own guard, behind one banner
+#       check: for a key that asks for a second tap within a few seconds (Clear), which two dry_taps are too slow for.
 #   dry_hold <pkg> <x> <y> <ms>
 #       (M2 WP4) Like dry_tap, but presses for <ms> before lifting: a long press (a sticky modifier's
 #       lock) or a held key (hold-to-repeat). Same banner check and guard; a touch stream, not a swipe.
@@ -171,6 +174,15 @@ _dry_gate() { # <what> <pkg> <x> <y>
 dry_tap() { # <pkg> <x> <y>
   [[ $# -eq 3 ]] || { echo "dry_tap: usage: dry_tap <pkg> <x> <y>" >&2; exit 2; }
   _dry_gate tap "$1" "$2" "$3"
+  guard "$1"
+  adb shell input tap "$2" "$3" </dev/null
+}
+
+dry_tap2() { # <pkg> <x> <y>
+  [[ $# -eq 3 ]] || { echo "dry_tap2: usage: dry_tap2 <pkg> <x> <y>" >&2; exit 2; }
+  _dry_gate tap "$1" "$2" "$3"
+  guard "$1"
+  adb shell input tap "$2" "$3" </dev/null
   guard "$1"
   adb shell input tap "$2" "$3" </dev/null
 }

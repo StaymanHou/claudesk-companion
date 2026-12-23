@@ -3,9 +3,13 @@ package com.claudesk.companion.companion
 import android.util.Log
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.ClaudeskView
+import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.ErrorCode
 import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LinkProtocol
 import com.claudesk.companion.link.LinkState
+import com.claudesk.companion.link.Panel
+import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +58,9 @@ data class CompanionNotice(
  *   the next request, batched per workspace up to [MAX_KEYS], so a slow link never piles up requests and nothing is
  *   reordered. A failed `keys` drops what was queued behind it and says how many (prior
  *   `visible-block-over-silent-buffer`): typing on after an unknown outcome could land keys in the wrong state.
+ * - **WP7:** Clear and Restore → `run_command` on the center-stage workspace; a short reply → its text as `keys` tokens
+ *   ([phraseTokens]); while Claudesk's project picker is open, ↑ ↓ ⏎ Esc → `picker`, and the keys with no meaning there
+ *   are [Press.NotSent]. All of them share the `keys` queue, so a Clear or a pick never overtakes the keys before it.
  *
  * [Press.Sent] means the request was handed to a live link (or queued behind one); its answer comes later, on the
  * link's thread: an `ok` is silent, anything else becomes the [notice]. Pure apart from [link] and [log]
@@ -79,86 +86,125 @@ class LinkClaudeskActions(
 
     fun focusClaudesk(): Press = send(Request.Activate)
 
-    fun typeToken(token: Token): Press = keys(token.text)
+    fun typeToken(token: Token): Press = keys(listOf(token.text))
+
+    /** The reply's text only, all of it in one request; never a ⏎ or a send. */
+    fun phrase(phrase: Phrase): Press = keys(phraseTokens(phrase.text))
 
     fun arrow(dir: Arrow): Press =
-        keys(
-            when (dir) {
-                Arrow.Up -> "up"
-                Arrow.Down -> "down"
-                Arrow.Left -> "left"
-                Arrow.Right -> "right"
-            },
-        )
+        when (dir) {
+            Arrow.Up -> pickerOr(PickerAction.Up, "up")
+            Arrow.Down -> pickerOr(PickerAction.Down, "down")
+            Arrow.Left -> keys(listOf("left"))
+            Arrow.Right -> keys(listOf("right"))
+        }
 
-    /** Return: a newline in the Prompt (Claudesk: never a send), Enter in the terminal. */
-    fun enter(): Press = keys("enter")
+    /** Return: a newline in the Prompt (Claudesk: never a send), Enter in the terminal, the pick in the project picker. */
+    fun enter(): Press = pickerOr(PickerAction.Enter, "enter")
 
-    fun escape(): Press = keys("esc")
+    fun escape(): Press = pickerOr(PickerAction.Cancel, "esc")
+
+    /** [command] on the center-stage workspace, if it offers it; not while the project picker covers it. */
+    fun runCommand(command: Command): Press {
+        val v = link.view.value
+        val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId } ?: return Press.NotSent
+        if (pickerOpen() || command !in ws.commands) return Press.NotSent
+        return offer(Single(Request.RunCommand(ws.workspaceId, command)))
+    }
+
+    private fun pickerOpen(): Boolean =
+        link.view.value.focus
+            ?.panel == Panel.Picker
+
+    private fun pickerOr(
+        action: PickerAction,
+        key: String,
+    ): Press = if (pickerOpen()) offer(Single(Request.Picker(action))) else keys(listOf(key))
+
+    /** One request's worth of work in the ordered queue; [size] counts presses, for the queue's limit and the notice. */
+    private sealed interface Work {
+        val size: Int
+    }
 
     private class Batch(
         val workspaceId: String,
         val keys: MutableList<String>,
-    )
+    ) : Work {
+        override val size get() = keys.size
+    }
 
-    private val keysLock = Any()
-    private var inFlight: Batch? = null
-    private val keysQueue = ArrayDeque<Batch>()
+    private class Single(
+        val request: Request,
+    ) : Work {
+        override val size get() = 1
+    }
 
-    /** One `keys` entry (a protocol v1 named key or a token) for the focused workspace; see the class doc. */
-    private fun keys(k: String): Press {
-        if (link.state.value !is LinkState.Up) return Press.NotSent
+    private val queueLock = Any()
+    private var inFlight: Work? = null
+    private val queue = ArrayDeque<Work>()
+
+    /** `keys` entries (protocol v1 named keys or tokens) for the focused workspace, kept together in one request. */
+    private fun keys(k: List<String>): Press {
+        if (pickerOpen()) return Press.NotSent
         val ws =
             link.view.value.focus
                 ?.workspaceId ?: return Press.NotSent
-        val now: Batch?
-        synchronized(keysLock) {
-            if (inFlight == null) {
-                now = Batch(ws, mutableListOf(k))
-                inFlight = now
-            } else {
-                if (keysQueue.sumOf { it.keys.size } >= MAX_QUEUED) return Press.Refused
-                val last = keysQueue.lastOrNull()
-                if (last != null && last.workspaceId == ws && last.keys.size < MAX_KEYS) {
-                    last.keys += k
+        return offer(Batch(ws, k.toMutableList()))
+    }
+
+    /** Sends [w] now, or queues it behind the request in flight (joining the last batch if it can); see the class doc. */
+    private fun offer(w: Work): Press {
+        if (link.state.value !is LinkState.Up) return Press.NotSent
+        synchronized(queueLock) {
+            if (inFlight != null) {
+                if (queue.sumOf { it.size } + w.size > MAX_QUEUED) return Press.Refused
+                val last = queue.lastOrNull()
+                if (w is Batch && last is Batch && last.workspaceId == w.workspaceId && last.size + w.size <= MAX_KEYS) {
+                    last.keys += w.keys
                 } else {
-                    keysQueue.addLast(Batch(ws, mutableListOf(k)))
+                    queue.addLast(w)
                 }
-                now = null
+                return Press.Sent
             }
+            inFlight = w
         }
-        if (now != null) {
-            clearNotice()
-            sendKeys(now)
-        }
+        clearNotice()
+        sendWork(w)
         return Press.Sent
     }
 
-    private fun sendKeys(b: Batch) {
-        log("companion keys batch n=${b.keys.size}")
-        link.request(Request.Keys(b.workspaceId, b.keys.toList())) { onKeysResult(b, it) }
+    private fun sendWork(w: Work) {
+        val r =
+            when (w) {
+                is Batch -> {
+                    log("companion keys batch n=${w.size}")
+                    Request.Keys(w.workspaceId, w.keys.toList())
+                }
+                is Single -> w.request
+            }
+        link.request(r) { onWorkResult(w, it) }
     }
 
-    private fun onKeysResult(
-        b: Batch,
+    private fun onWorkResult(
+        w: Work,
         r: LinkHub.RequestResult,
     ) {
-        val next: Batch?
+        val next: Work?
         var dropped = 0
-        synchronized(keysLock) {
-            if (inFlight !== b) return // [onLinkState] already gave up on it
+        synchronized(queueLock) {
+            if (inFlight !== w) return // [onLinkState] already gave up on it
             if (r == LinkHub.RequestResult.Ok) {
-                next = keysQueue.removeFirstOrNull()
+                next = queue.removeFirstOrNull()
             } else {
-                dropped = keysQueue.sumOf { it.keys.size }
-                keysQueue.clear()
+                dropped = queue.sumOf { it.size }
+                queue.clear()
                 next = null
             }
             inFlight = next
         }
         if (dropped > 0) log("companion keys dropped n=$dropped")
         noticeFor(r)?.let { show(if (dropped > 0) "$it ($dropped more ${if (dropped == 1) "key" else "keys"} not sent.)" else it) }
-        next?.let { sendKeys(it) }
+        next?.let { sendWork(it) }
     }
 
     /**
@@ -167,9 +213,9 @@ class LinkClaudeskActions(
      */
     fun onLinkState(s: LinkState) {
         if (s is LinkState.Up) return
-        synchronized(keysLock) {
+        synchronized(queueLock) {
             inFlight = null
-            keysQueue.clear()
+            queue.clear()
         }
     }
 
@@ -195,6 +241,15 @@ class LinkClaudeskActions(
     }
 
     companion object {
+        /**
+         * [text] as `keys` tokens of at most [LinkProtocol.MAX_TOKEN_CHARS] characters that join back to it. A piece that
+         * happens to spell a named key ("up", "enter") goes letter by letter, or Claudesk would press that key.
+         */
+        fun phraseTokens(text: String): List<String> =
+            text.chunked(LinkProtocol.MAX_TOKEN_CHARS).flatMap { c ->
+                if (c in LinkProtocol.NAMED_KEYS) c.map { it.toString() } else listOf(c)
+            }
+
         /** What the screen says for a request's end; null for `ok`. Claudesk's own words win when it sent some. */
         fun noticeFor(r: LinkHub.RequestResult): String? =
             when (r) {

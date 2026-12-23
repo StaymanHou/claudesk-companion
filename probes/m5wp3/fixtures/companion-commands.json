@@ -1,0 +1,33 @@
+{
+  "_doc": "M5 WP7 (drive-companion-link.sh commands|picker|phrases): three idle workspaces that offer both commands, Clear only, and none; alpha at center stage; no timeline.",
+  "workspaces": [
+    {
+      "name": "alpha",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear",
+        "session_restore"
+      ]
+    },
+    {
+      "name": "beta",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": [
+        "clear"
+      ]
+    },
+    {
+      "name": "gamma",
+      "display_state": "idle",
+      "agent": "claude",
+      "commands": []
+    }
+  ],
+  "focus": {
+    "center": "alpha",
+    "claudesk_active": true
+  },
+  "timeline": []
+}

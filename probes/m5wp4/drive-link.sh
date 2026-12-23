@@ -287,7 +287,7 @@ mode_both() {
   ups="$(grep -cE 'link: state=up leg=' "$out/both.logcat" || true)"
   opens="$(grep -cE 'conn open authenticated listener=[12]' "$out/both.log" || true)"
   [[ "$ups" == 1 ]] && grep -F 'link: state=up leg=wifi' "$out/both.logcat" >/dev/null
-  check "both: up once, on the Wi-Fi leg ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
+  st=$?; check "both: up once, on the Wi-Fi leg ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $st
   grep -F 'link: connecting leg=wifi' "$out/both.logcat" >/dev/null && ! grep -F 'link: connecting leg=tailnet' "$out/both.logcat" >/dev/null
   check "both: only the Wi-Fi leg was tried, never two at once" $?
   [[ "$opens" == 1 ]] && ! grep -F 'replaced_by_new_connection' "$out/both.log" >/dev/null
@@ -631,7 +631,7 @@ mode_many() {
   sleep 1
   since "$m" >"$out/many.logcat"
   grep -F 'link: workspaces n=11' "$out/many.logcat" >/dev/null
-  check "many: all 11 workspaces kept (slot null from the 10th) ($(grep -m1 -oE 'workspaces n=[0-9]+' "$out/many.logcat"))" $?
+  st=$?; check "many: all 11 workspaces kept (slot null from the 10th) ($(grep -m1 -oE 'workspaces n=[0-9]+' "$out/many.logcat"))" $st
   if grep -F 'link: malformed line ignored' "$out/many.logcat" >/dev/null; then false; else true; fi
   check "many: no line dropped as malformed" $?
   stop_standin; next_port

@@ -163,5 +163,9 @@ modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
 missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done
 [[ -n "$modes" && -z "$missing" ]]; ok "static: every listed mode has its function (missing:${missing:- none})" $?
 
+ph="$(sed -n "s/^PHRASES=(\(.*\))$/\1/p" "$drv" | grep -oE "'[^']*'" | tr -d "'")"
+[[ -n "$ph" && "$ph" == "$(awk -F'\t' '$1 ~ /^phrase/ { print $2 }' "$here/../m4wp3/keys.tsv")" ]]
+ok "static: the driver's phrase keys are keys.tsv's (which a unit test pins to the app)" $?
+
 echo "test-drive-companion-link: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

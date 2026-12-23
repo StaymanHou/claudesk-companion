@@ -48,6 +48,10 @@ class CompanionControllerTest {
 
             override fun focusClaudesk() = r("focusClaudesk")
 
+            override fun runCommand(command: com.claudesk.companion.link.Command) = r("command ${command.wire}")
+
+            override fun phrase(phrase: Phrase) = r("phrase ${phrase.text}")
+
             override fun scrollSession(): ScrollSession =
                 object : ScrollSession {
                     override fun begin() = r("scroll begin")
@@ -109,9 +113,10 @@ class CompanionControllerTest {
         for (k in CompanionKey.entries) controller.press(k)
         assertEquals(
             (1..9).map { "workspace $it" } +
-                listOf("newWorkspace", "focusClaudesk") +
+                listOf("newWorkspace", "focusClaudesk", "command clear", "command session_restore") +
                 listOf("1", "2", "3", "4", "5", "A", "B", "C").map { "token $it" } +
-                listOf("enter", "arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
+                "enter" + Phrase.entries.map { "phrase ${it.text}" } +
+                listOf("arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
                 Shortcut.entries.map { "shortcut $it" },
             calls,
         )
@@ -198,10 +203,11 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `the focus-moving set is the agent keys, New workspace, cmd-Tab, cmd-Space, Mission Control and Esc`() {
+    fun `the focus-moving set is the agent keys, New workspace, Clear, Restore, cmd-Tab, cmd-Space, Mission Control and Esc`() {
         assertEquals(
             CompanionKey.AGENTS.toSet() +
-                setOf(CompanionKey.NewWorkspace, CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
+                setOf(CompanionKey.NewWorkspace, CompanionKey.Clear, CompanionKey.Restore) +
+                setOf(CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
             CompanionKey.FOCUS_MOVING,
         )
     }

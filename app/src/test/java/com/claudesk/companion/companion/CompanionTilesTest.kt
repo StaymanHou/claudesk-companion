@@ -1,6 +1,7 @@
 package com.claudesk.companion.companion
 
 import com.claudesk.companion.link.ClaudeskView
+import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.DisplayState
 import com.claudesk.companion.link.Inbound
 import com.claudesk.companion.link.Panel
@@ -88,23 +89,34 @@ class CompanionTilesTest {
             KeyTarget.of(ClaudeskView(ws, Inbound.Focus(false, "a", Panel.Terminal)))?.text,
         )
         assertEquals("target-picker", KeyTarget.of(ClaudeskView(ws, Inbound.Focus(true, "a", Panel.Picker)))?.tag)
+        val alone = KeyTarget.of(ClaudeskView(emptyList(), Inbound.Focus(true, null, Panel.Picker)))
+        assertEquals("picker", alone?.text, "the picker with no workspace open")
+        assertEquals("target-picker", alone?.tag)
     }
 }
 
 /** M5 WP6 Phase 2 codify: the Companion screen's one enable rule (`CompanionController.enabled`, pure). */
 class CompanionGateTest {
     private val controller = CompanionController(LinkActionsStub, shortcuts = { Press.NotSent }, log = {})
-    private val tiles =
-        CompanionTiles.of(
-            ClaudeskView(listOf(WorkspaceItem(1, "a", "a", DisplayState.Idle, false, "claude", emptySet()))),
-        )
+
+    private fun ctx(
+        commands: Set<Command> = Command.entries.toSet(),
+        center: String? = "a",
+        panel: Panel = Panel.Terminal,
+    ) = KeyContext.of(
+        ClaudeskView(
+            listOf(WorkspaceItem(1, "a", "a", DisplayState.Idle, false, "claude", commands)),
+            Inbound.Focus(true, center, panel),
+        ),
+    )
 
     private fun on(
         k: CompanionKey,
         linkUp: Boolean = true,
         hidReady: Boolean = true,
         dictating: Boolean = false,
-    ) = controller.enabled(k, dictating, linkUp, hidReady, tiles)
+        ctx: KeyContext = ctx(),
+    ) = controller.enabled(k, dictating, linkUp, hidReady, ctx)
 
     @Test
     fun `link keys follow the link only, never HID readiness`() {
@@ -131,15 +143,51 @@ class CompanionGateTest {
 
     @Test
     fun `the keys need a workspace in focus, the tiles don't`() {
-        for (k in CompanionKey.KEYS) assertTrue(!controller.enabled(k, false, true, true, tiles, hasTarget = false), "$k")
-        assertTrue(controller.enabled(CompanionKey.Agent1, false, true, true, tiles, hasTarget = false))
-        assertTrue(controller.enabled(CompanionKey.FocusClaudesk, false, true, true, tiles, hasTarget = false))
+        val none = ctx(center = null, panel = Panel.Other)
+        for (k in CompanionKey.KEYS) assertTrue(!on(k, ctx = none), "$k")
+        assertTrue(on(CompanionKey.Agent1, ctx = none))
+        assertTrue(on(CompanionKey.FocusClaudesk, ctx = none))
+    }
+
+    @Test
+    fun `with the picker open only up, down, Return and Esc work it, with or without a workspace`() {
+        for (c in listOf("a", null)) {
+            val picker = ctx(center = c, panel = Panel.Picker)
+            assertEquals(CompanionKey.PICKER, CompanionKey.KEYS.filter { on(it, ctx = picker) }.toSet(), "center=$c")
+            assertTrue(!on(CompanionKey.Clear, ctx = picker) && !on(CompanionKey.Restore, ctx = picker), "center=$c")
+            assertTrue(on(CompanionKey.Agent1, ctx = picker) && on(CompanionKey.FocusClaudesk, ctx = picker))
+        }
+    }
+
+    @Test
+    fun `Clear and Restore are shown and enabled only while the center-stage workspace offers them`() {
+        val only = ctx(commands = setOf(Command.Clear))
+        assertTrue(controller.visible(CompanionKey.Clear, only) && on(CompanionKey.Clear, ctx = only))
+        assertTrue(!controller.visible(CompanionKey.Restore, only) && !on(CompanionKey.Restore, ctx = only))
+        val neither = ctx(commands = emptySet())
+        assertTrue(!controller.visible(CompanionKey.Clear, neither) && !controller.visible(CompanionKey.Restore, neither))
+        // No workspace (the link down clears the view): they stay in place, disabled.
+        val down = KeyContext.of(ClaudeskView())
+        for (k in listOf(CompanionKey.Clear, CompanionKey.Restore)) {
+            assertTrue(controller.visible(k, down) && !on(k, linkUp = false, ctx = down) && !on(k, ctx = down), "$k")
+        }
+        assertTrue(CompanionKey.entries.filter { it.command == null }.all { controller.visible(it, neither) })
+    }
+
+    @Test
+    fun `Clear needs a second tap within three seconds on the same workspace`() {
+        val arm = ClearArm("a", atMs = 1_000)
+        assertTrue(arm.confirms("a", 1_400) && arm.confirms("a", 4_000))
+        assertTrue(!arm.confirms("a", 4_001), "too late")
+        assertTrue(!arm.confirms("b", 1_400), "another workspace is at center stage now")
+        assertTrue(!arm.confirms(null, 1_400))
     }
 
     @Test
     fun `dictation still turns the focus-moving keys off`() {
         assertTrue(!on(CompanionKey.Agent1, dictating = true))
         assertTrue(!on(CompanionKey.NewWorkspace, dictating = true))
+        assertTrue(!on(CompanionKey.Clear, dictating = true) && !on(CompanionKey.Restore, dictating = true))
         assertTrue(on(CompanionKey.FocusClaudesk, dictating = true), "activate doesn't move focus inside Claudesk")
     }
 }
@@ -170,6 +218,10 @@ private object LinkActionsStub : ClaudeskActions {
     override fun escape() = Press.NotSent
 
     override fun focusClaudesk() = Press.NotSent
+
+    override fun runCommand(command: com.claudesk.companion.link.Command) = Press.NotSent
+
+    override fun phrase(phrase: Phrase) = Press.NotSent
 
     override fun scrollSession(): ScrollSession = throw UnsupportedOperationException()
 }
