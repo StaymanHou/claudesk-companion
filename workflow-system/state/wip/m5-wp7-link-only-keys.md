@@ -136,3 +136,6 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
 - [2026-12-23] Guard suite sped up from 568 s to 153 s (the session was told to make slow commands finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Session Handoff — 2026-12-23 10:50
+Handed off. See `workflow-system/state/.session.md` to restore.
