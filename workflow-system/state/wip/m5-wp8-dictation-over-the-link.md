@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP8 — Dictation over the link + 中文
 
 **Workflow:** feature
-**State:** verify-codify (all phases complete)
+**State:** ship (complete)
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP8 (8.1–8.3)
 
@@ -191,9 +191,11 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
     - Test scope: full — last phase
     - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed, 0 failed (112s)
 
+- [x] ship — on `main` (no remote). Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 0 failed). The release build assembles, signed with the operator's key; it isn't installed on the phone.
+
 ## Current Node
-- **Path:** Feature > ship
-- **Active scope:** ship
+- **Path:** Feature > review-quality
+- **Active scope:** review-quality
 - **Blocked:** none
 - **Unvisited:** none
 - **Open discoveries:** none
