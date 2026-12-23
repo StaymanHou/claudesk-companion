@@ -321,16 +321,6 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-23-DOCS-SCROLL-AWAITS-CLAUDESK
-- **Source:** feature:verify-human (M5 WP7 Phase 3)
-- **Target level:** product:wbs (M5 WP9)
-- **Type:** gap
-- **Summary:** On the Docs tab the phone's scroll strip moves Claudesk's document list, not the document. The fix is Claudesk's.
-- **Context:** requested in `workflow-system/outbox/2026-12-23-claudesk-companion-docs-scroll-moves-the-document.md`; its `scrollSlot` takes the first scrollable element. Nothing to change on the phone.
-- **Suggested action:** when Claudesk reports the build that has it, scroll a long document at WP9.3 and close this.
-- **Priority:** medium
-- **Status:** pending: waits for Claudesk
-
 ## SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK
 - **Source:** feature:verify-human (M5 WP8 Phase 2)
 - **Target level:** product:wbs (M5 WP9)

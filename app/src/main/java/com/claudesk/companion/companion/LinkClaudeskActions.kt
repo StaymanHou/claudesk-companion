@@ -132,6 +132,17 @@ class LinkClaudeskActions(
         return offer(Send(id) { onSent(id) })
     }
 
+    /**
+     * After a sent prompt, that workspace's Docs tab (operator, 2026-12-16 and 2026-12-23: it is where they read next), if
+     * it has one. Apart from the keys' queue and silent when refused: it must never cost a key pressed meanwhile.
+     */
+    private fun showDocs(workspaceId: String) {
+        val ws =
+            link.view.value.workspaces
+                .firstOrNull { it.workspaceId == workspaceId } ?: return
+        if (Command.ShowDocs in ws.commands) link.request(Request.RunCommand(workspaceId, Command.ShowDocs)) {}
+    }
+
     override fun deliverText(
         workspaceId: String,
         text: String,
@@ -259,7 +270,11 @@ class LinkClaudeskActions(
         next?.let { sendWork(it) }
         when (w) {
             is Text -> w.onResult(deliveryOf(r))
-            is Send -> if (r == LinkHub.RequestResult.Ok) w.onSent()
+            is Send ->
+                if (r == LinkHub.RequestResult.Ok) {
+                    showDocs(w.workspaceId)
+                    w.onSent()
+                }
             else -> Unit
         }
         dropped.forEach { (it as? Text)?.onResult?.invoke(Delivery.NotSent) }

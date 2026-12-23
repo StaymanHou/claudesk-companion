@@ -17,7 +17,7 @@
 #     stopsend   (answers 7 s late) a swipe up mid-speech: "Sending after the last words…", then exactly one
 #                send_prompt after the last text
 #     pinned     fixture companion-dictation: center stage moves to beta while alpha is dictated to → the words and the
-#                Send still go to alpha (ws-1)
+#                Send still go to alpha (ws-1), and so does the Docs tab after it
 #     tapcancel  (answers 8 s late: a guarded tap takes ~4 s to land) a swipe, then a tap: the words land, nothing is sent, "Not sent · tap: dictate"
 #     left       the Keyboard & mouse tab while listening stops the dictation; nothing is sent
 #     drop       (answers 6 s late) the stand-in dies with a segment on its way → the red key says the words may have
@@ -257,7 +257,7 @@ mode_pinned() {
   dump; [[ "$(row 'tile-2-idle-center')" != "" ]]; check "pinned: center stage moved to the second workspace meanwhile" $?
   swipe_up 150 || check "pinned: the Dictate key was on screen" 1
   wait_line "$dm" 'companion key=send$' 30 >/dev/null; check "pinned: the send went out" $?
-  finish pinned --sends 1 --ws ws-1 --min-segments 2
+  finish pinned --sends 1 --ws ws-1 --min-segments 2 --docs 1
   stop_standin; next_port
 }
 

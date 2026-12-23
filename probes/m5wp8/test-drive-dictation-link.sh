@@ -30,6 +30,14 @@ cd_ --ws ws-2; expect "check-delivery: the wrong workspace fails" 1 $?
 { req deliver_text ws-1 20 true; req deliver_text ws-1 7 true; req send_prompt ws-1 0 true; } >"$scratch/req"
 cd_ --sends 1; expect "check-delivery: a send after the last text passes" 0 $?
 cd_; expect "check-delivery: an unwanted send fails" 1 $?
+docs() { printf '{"type": "run_command", "command": "show_docs", "ws": "%s", "ok": true}\n' "$1"; }
+{ req deliver_text ws-1 20 true; req deliver_text ws-1 7 true; req send_prompt ws-1 0 true; docs ws-1; } >"$scratch/req"
+cd_ --sends 1 --docs 1; expect "check-delivery: Docs after the send passes" 0 $?
+cd_ --sends 1; expect "check-delivery: an unexpected Docs fails" 1 $?
+{ req deliver_text ws-1 20 true; req deliver_text ws-1 7 true; req send_prompt ws-1 0 true; docs ws-2; } >"$scratch/req"
+cd_ --sends 1 --docs 1; expect "check-delivery: Docs for another workspace fails" 1 $?
+{ req deliver_text ws-1 20 true; req deliver_text ws-1 7 true; docs ws-1; req send_prompt ws-1 0 true; } >"$scratch/req"
+cd_ --sends 1 --docs 1; expect "check-delivery: Docs before the send fails" 1 $?
 { req deliver_text ws-1 20 true; req send_prompt ws-1 0 true; req deliver_text ws-1 7 true; } >"$scratch/req"
 cd_ --sends 1; expect "check-delivery: a send before the last text fails" 1 $?
 { req deliver_text ws-1 7 true; req deliver_text ws-1 20 true; } >"$scratch/req"

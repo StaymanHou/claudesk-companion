@@ -22,6 +22,7 @@
 - **Backlog resolved:** SURFACE-2026-12-16-SCROLL-THE-RIGHT-PANEL-TOO — a ◧/◨ toggle picks the panel the strip scrolls (on Docs, Claudesk still moves the list until it ships our request).
 - **Backlog resolved:** SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP — the guard suite runs its self-tests in parallel: 568 s → 117 s.
 - **Backlog resolved:** SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS (partly) — the M5 layout and key set are chosen and built; what the dogfood day shows is still open.
+- **Backlog resolved:** SURFACE-2026-12-23-DOCS-SCROLL-AWAITS-CLAUDESK — Claudesk's dev build scrolls the open document on the Docs tab instead of the document list, confirmed with a flick on the phone.
 
 ## 2026-12-21
 

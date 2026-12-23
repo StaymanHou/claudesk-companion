@@ -492,6 +492,46 @@ class LinkClaudeskActionsTest {
         assertEquals(listOf("ws-3", "ws-7"), promptsSent)
     }
 
+    private fun withDocs(vararg ids: String) {
+        val v = link.view.value
+        link.view.value =
+            v.copy(workspaces = v.workspaces.map { if (it.workspaceId in ids) it.copy(commands = setOf(Command.ShowDocs)) else it })
+    }
+
+    @Test
+    fun `a sent prompt is followed by that workspace's Docs tab, once Claudesk confirms it (operator, 2026-12-23)`() {
+        withDocs("ws-3")
+        actions.sendPrompt("ws-3")
+        assertEquals(1, link.sent.size, "not before the ok")
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf<Request>(Request.SendPrompt("ws-3"), Request.RunCommand("ws-3", Command.ShowDocs)), link.sent)
+        actions.sendPrompt(null) // ws-7, at center stage, has no Docs tab
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(Request.SendPrompt("ws-7"), link.sent.last())
+    }
+
+    @Test
+    fun `a refused Send isn't followed by Docs`() {
+        withDocs("ws-7")
+        actions.sendPrompt(null)
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, "The Prompt is empty, so nothing was sent.")))
+        assertEquals(1, link.sent.size)
+    }
+
+    @Test
+    fun `a refused Docs tab says nothing and costs no key pressed meanwhile`() {
+        withDocs("ws-7")
+        actions.sendPrompt(null)
+        answer(LinkHub.RequestResult.Ok)
+        val docs = link.pending.last()
+        actions.typeToken(Token.One)
+        actions.typeToken(Token.Two)
+        docs(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, "This workspace has no Docs tab right now.")))
+        assertNull(actions.notice.value)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(listOf("1"), listOf("2")), keysSent().map { it.keys })
+    }
+
     @Test
     fun `a token, the text after it and Send leave in that order, one at a time`() {
         actions.typeToken(Token.One)

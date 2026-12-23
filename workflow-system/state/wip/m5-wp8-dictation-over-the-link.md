@@ -166,12 +166,37 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
     - Test scope: full — last phase
     - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 0 failed
 
+- [x] Phase 4: The Docs tab after Send (added 2026-12-23; operator: "now")
+  **Relevance check (before Phase 4):**
+  - Requester still needs this: yes — asked for today, routed here by the operator
+  - Requirements unchanged: yes — Claudesk built `run_command show_docs` as proposed (`959ca2c`; `inbox/archive/2026-12-23-claudesk-show-docs-command-built.md`)
+  - Solution still feasible: yes
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. JVM tests cover: `show_docs` goes out only after `send_prompt`'s `ok`, for the workspace that was sent, only if that workspace lists it; a refused Send isn't followed by it; its own failure shows nothing and drops no key.
+  - CLI (state-changing, phone + stand-in): `drive-dictation-link.sh pinned` → `deliver_text`…, `send_prompt`, `run_command show_docs`, all for ws-1 while ws-2 is at center stage; `stopsend` (a workspace without a Docs tab) → no `run_command`.
+  **Alignment questions:**
+  - none (the operator asked for exactly this jump; Claudesk's running dev build doesn't have the command yet, so the real one is seen at WP9)
+  - [x] P4.1 `Command.ShowDocs`; `LinkClaudeskActions` sends it after a Send's `ok`
+  - [x] P4.2 The stand-in and `check-delivery.py` know the command; `pinned` and `stopsend` check it
+  - [x] verify-auto
+    — evidence: `verify-auto.sh` → exit 0; self-tests, 0 failed: drive-dictation-link 46, fake-claudesk 125
+  - [x] verify-self (runner subagent, 2026-12-23; boundary: the Dictate/Send key on the phone)
+    - [x] the three Docs tests assert each case — evidence: LinkClaudeskActionsTest 39, 0 failures
+    - [x] `pinned` — evidence: 3 `deliver_text`, `send_prompt`, `run_command show_docs`, all ws-1, ws-2 at center stage
+    - [x] `stopsend`, `swipe` — evidence: 0 failed, no `run_command`
+  - [x] verify-human — zero admissible leaves (F11)
+  - [x] verify-codify — the phase's tests came with the code; on the consuming surface, `drive-dictation-link.sh pinned` and `stopsend`
+    - Test scope: full — last phase
+    - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed, 0 failed (112s)
+
 ## Current Node
-- **Path:** Feature > all phases complete
-- **Active scope:** waiting for the operator: add the Docs jump (Claudesk `959ca2c`, inbox 2026-12-23) as Phase 4, or ship and leave it for WP9
+- **Path:** Feature > ship
+- **Active scope:** ship
 - **Blocked:** none
 - **Unvisited:** none
-- **Open discoveries:** SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK (waits for Claudesk)
+- **Open discoveries:** none
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

@@ -290,6 +290,9 @@ enum class Command(
 ) {
     Clear("clear"),
     SessionRestore("session_restore"),
+
+    /** Front the workspace's Docs tab; listed only while it has one (Claudesk `959ca2c`, M5 WP8). */
+    ShowDocs("show_docs"),
     ;
 
     companion object {

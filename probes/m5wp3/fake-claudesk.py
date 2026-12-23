@@ -93,7 +93,7 @@ MAX_TOKEN = 8
 MAX_TEXT = 16 * 1024
 SCROLL_CLAMP = 500
 NAMED_KEYS = {"up", "down", "left", "right", "enter", "esc", "tab", "backspace"}
-COMMANDS = ("clear", "session_restore")
+COMMANDS = ("clear", "session_restore", "show_docs")  # show_docs: Claudesk 959ca2c; a fixture lists it to have a Docs tab
 STATES = {"idle", "running", "awaiting_input", "background_work", "unknown"}
 PICKER_ACTIONS = {"up", "down", "enter", "cancel"}
 ERROR_CODES = {"unknown_workspace", "surface_absent", "too_large", "bad_request", "timeout",
@@ -320,7 +320,7 @@ class World:
         self.ws.append({
             "name": w["name"], "workspace_id": wid, "display_state": w.get("display_state", "idle"),
             "remote": bool(w.get("remote", False)), "agent": w.get("agent", "claude"),
-            "commands": [c for c in COMMANDS if c in w.get("commands", list(COMMANDS))],
+            "commands": [c for c in COMMANDS if c in w.get("commands", COMMANDS[:2])],
         })
         self.key_target[wid] = "terminal"
         return wid

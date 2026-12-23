@@ -1,11 +1,12 @@
 """M5 WP8: did the dictated segments arrive, in order, where they were meant to? No text is read or printed.
 
-    python3 -I check-delivery.py <logcat> <requests.jsonl> [--sends N] [--ws ws-1] [--min-segments N] [--lost N]
+    python3 -I check-delivery.py <logcat> <requests.jsonl> [--sends N] [--ws ws-1] [--min-segments N] [--lost N] [--docs N]
 
 Compares the app's own log (`dictation: segment K bytes=B fixups=F marks=M`) with what the stand-in was asked
 (`deliver_text` records: ws, text_bytes, ok). Every segment must have arrived as one ok deliver_text of the same size, in
 order, all for <ws>; exactly N `send_prompt` (default 0), after the last text and for <ws>; no other request type, and no
 `HID` input line in the app's log. `--lost N`: the last N segments may have no ok record (a drop or a refusal mid-run).
+`--docs N` (default 0): exactly N `run_command show_docs`, for <ws>, after the send.
 Prints `segments=… after_stop=… fixups=… marks=… delivered=… sends=…`, then one `FAIL: …` line per problem.
 Exit 0 ok, 1 a problem, 2 usage. Segments over 16 KiB (which go in pieces) are out of its scope.
 """
@@ -25,6 +26,7 @@ def main():
     ap.add_argument("--ws", default="ws-1")
     ap.add_argument("--min-segments", type=int, default=1)
     ap.add_argument("--lost", type=int, default=0)
+    ap.add_argument("--docs", type=int, default=0)
     a = ap.parse_args()
     try:
         lines = open(a.log, encoding="utf-8", errors="replace").read().splitlines()
@@ -58,7 +60,12 @@ def main():
         bad.append(f"{len(sends)} send_prompt, want {a.sends}")
     if sends and texts and reqs.index(sends[0]) < reqs.index(texts[-1]):
         bad.append("send_prompt before the last text")
-    other = sorted({str(r.get("type")) for r in reqs} - {"deliver_text", "send_prompt"})
+    docs = [r for r in reqs if r.get("type") == "run_command" and r.get("command") == "show_docs"]
+    if len(docs) != a.docs or any(r.get("ws") != a.ws for r in docs):
+        bad.append(f"{len(docs)} show_docs for {[r.get('ws') for r in docs]}, want {a.docs} for {a.ws}")
+    if docs and (not sends or reqs.index(docs[0]) < reqs.index(sends[-1])):
+        bad.append("show_docs before the send")
+    other = sorted({str(r.get("type")) for r in reqs if r not in docs} - {"deliver_text", "send_prompt"})
     if other:
         bad.append(f"other requests: {other}")
     print(f"segments={len(segs)} after_stop={after_stop} fixups={sum(s[2] for s in segs)} marks={sum(s[3] for s in segs)} "

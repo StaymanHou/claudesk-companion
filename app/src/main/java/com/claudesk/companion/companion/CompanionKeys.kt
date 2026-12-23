@@ -272,8 +272,7 @@ class CompanionController(
     }
 
     /**
-     * `send_prompt` (M5 WP8). The spacing is reset only once Claudesk says it went: a refused send leaves the draft. M4's
-     * jump to the Docs tab after it (⌘⇧K) went with HID: the protocol has no such request.
+     * `send_prompt` (M5 WP8). The spacing is reset only once Claudesk says it went: a refused send leaves the draft.
      */
     private fun sendNow(workspaceId: String?): Press {
         val r = actions.sendPrompt(workspaceId) { sent -> onMain { dictation.notePromptSent(sent) } }
