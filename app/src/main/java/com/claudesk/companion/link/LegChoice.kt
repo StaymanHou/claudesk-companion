@@ -1,9 +1,9 @@
 package com.claudesk.companion.link
 
 /**
- * Which ONE leg to try (pure; `LegChoiceTest`; operator decision 2026-12-21, WP6 Phase 4, replaces arch D-e's race).
- * Claudesk keeps one live connection per phone and a new authenticated connection replaces the older one, so racing
- * both legs left the phone with none. Now:
+ * Which ONE leg to try (pure; `LegChoiceTest`; operator decision 2026-12-21, WP6 Phase 4).
+ * Claudesk keeps one live connection per phone and a new authenticated connection replaces the older one, so two
+ * legs at once left the phone with none:
  * - **Wi-Fi first** when a Wi-Fi address is known and `ACCESS_LOCAL_NETWORK` is granted;
  * - when that Wi-Fi attempt fails on the network and a tailnet address exists, **ask** (the strip's Retry Wi-Fi /
  *   Use tailnet): no silent fallback;

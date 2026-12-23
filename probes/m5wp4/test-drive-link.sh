@@ -127,7 +127,15 @@ for m in both lan_learn; do
   body="$(sed -n "/^mode_${m}() {/,/^}/p" "$drv")"
   grep -F -- '--one-connection' <<<"$body" >/dev/null; ok "static: $m runs the stand-in with --one-connection" $?
 done
-grep -F "legs=.*," <<<"$(sed -n '/^mode_both() {/,/^}/p' "$drv")" >/dev/null; ok "static: both fails on any attempt with two legs" $?
+grep -F "! grep -F 'link: connecting leg=tailnet'" <<<"$(sed -n '/^mode_both() {/,/^}/p' "$drv")" >/dev/null; ok "static: both fails on any tailnet attempt beside the Wi-Fi one" $?
+# M5 WP7: strip deletes the link key, so it (and all) needs the operator's OK; the real pairing is set aside and put back.
+for m in strip all; do
+  run 2 "$m without ALLOW_REPAIR → exit 2" "$m" "$d/o"
+  [[ ! -s "$d/calls" ]]; ok "… before any adb call" $?
+done
+save_at="$(grep -nE '^link_pins_save ' "$drv" | cut -d: -f1)"; seed_at="$(grep -nE '^  seed "' "$drv" | sed -n 1p | cut -d: -f1)"
+[[ -n "$save_at" && -n "$seed_at" && "$save_at" -lt "$seed_at" ]] && grep -F 'link_pins_restore app_am --ez hidDisconnect true' "$drv" >/dev/null
+ok "static: the real pairing is saved before the first seed and restored at exit" $?
 # slow (M5 WP6) asks the debug app for kind focus-ws1x3: the app must still offer it, three requests back to back.
 dbg="$here/../../app/src/debug/java/com/claudesk/companion/CompanionDebugExtras.kt"
 grep -F -- '--es linkRequest focus-ws1x3' "$drv" >/dev/null && grep -E '"focus-ws1x3" -> repeat\(3\)' "$dbg" >/dev/null

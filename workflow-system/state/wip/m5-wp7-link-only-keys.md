@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP7 — Link-only keys: Clear, Restore, scroll both panels, project picker; the button set
 
 **Workflow:** feature
-**State:** plan (complete)
+**State:** verify-codify (phase 1 complete)
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP7 (7.1–7.5)
 
@@ -27,7 +27,7 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
 
 ## Work Tree
 
-- [ ] Phase 1: WP6 review fixes, drivers that keep the real pairing, the phrase count and the layout proposal (WBS 7.1, 7.1a)  <!-- status: in-progress -->
+- [x] Phase 1: WP6 review fixes, drivers that keep the real pairing, the phrase count and the layout proposal (WBS 7.1, 7.1a)
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. `LinkHubTest` gains cases for: a network change while the UI is away in `AskLeg` → the UI's return tries Wi-Fi first; Use tailnet then new pins adopted → the next attempt is Wi-Fi. `LinkClaudeskActionsTest` gains: the link drops with a `keys` in flight whose callback never comes → after the link is up again a key press is sent.
   - CLI: `grep -rnE 'LegRace|both start|start together|losers' app/src` prints nothing, and `LinkEngine.kt` is shorter than its current 764 lines.
@@ -40,19 +40,39 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
   - Which layout: A, B or C (the mockup, with a recommendation), and which phrases from the measured list get a key?
   - (decision) Clear with one tap, or guarded? Claudesk's own Clear button doesn't confirm (the old conversation stays reachable through `/resume`), but the prior `confirm-destructive-actions` leans to a dialog. Proposal: a second tap on the same key ("Clear?" for 3 s).
   - (decision) May the reviewed top phrases and their counts be written into the repo?
-  - [ ] P1.1 MAJOR LEGRACE-DEAD-RACE-AND-STALE-DOCS: replace `LegRace` with `LegFailure` (the enum and the failure → verdict mapping, `Backoff` in its own file); the engine keeps one attempt (leg + generation), no map or thread loop; rewrite the docs, and the "legs together" wording in arch and CLAUDE.md  <!-- status: NOT-STARTED -->
-  - [ ] P1.2 MAJOR PINS-BACKUP-NOT-IDEMPOTENT: `savePins` refuses when a backup exists (a driver treats that as saved); the exit trap waits for `pins restored` and warns if it never comes; a static pin in the self-test  <!-- status: NOT-STARTED -->
-  - [ ] P1.3 SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING: P1.2's save/restore becomes `probes/lib-link-pins.sh`, used by `drive-companion-link.sh`, `drive-link.sh`, `drive-pair.sh`, `drive-panel.sh` and `drive-allow.sh`; the `ALLOW_REPAIR=1` gate on modes that delete the key; self-tests  <!-- status: NOT-STARTED -->
-  - [ ] P1.4 Engine MINORs with tests: a network change leaves `AskLeg` while the UI is away; `adopt` resets the leg choice; the `keys` queue clears when the link leaves `Up`  <!-- status: NOT-STARTED -->
-  - [ ] P1.5 Remaining MINORs: rename `SHORTCUTS` to `SHORTCUT_ROW_LAYOUT`; remove `lastAgent`/`outlinedAsLastSent`; make `CompanionController.shortcuts` required; the `focusWorkspace` doc; `drive-panel.sh`'s confirm loop; the gate source test's comment; the `--one-connection` doc bullet  <!-- status: NOT-STARTED -->
-  - [ ] P1.6 `probes/m5wp7/count-short-replies.py` + synthetic fixture + self-test; run it on the real transcripts, local output only  <!-- status: NOT-STARTED -->
-  - [ ] P1.7 The layout proposal: 2–3 options as a local HTML mockup (`/util-option-mockup`; not published, since it shows the operator's phrases), rendered and checked before showing it, with a recommendation  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P1.1 MAJOR LEGRACE-DEAD-RACE-AND-STALE-DOCS: replace `LegRace` with `LegFailure` (the enum and the failure → verdict mapping, `Backoff` in its own file); the engine keeps one attempt (leg + generation), no map or thread loop; rewrite the docs, and the "legs together" wording in arch and CLAUDE.md
+  - [x] P1.2 MAJOR PINS-BACKUP-NOT-IDEMPOTENT: `savePins` refuses when a backup exists (a driver treats that as saved); the exit trap waits for `pins restored` and warns if it never comes; a static pin in the self-test
+  - [x] P1.3 SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING: P1.2's save/restore becomes `probes/lib-link-pins.sh`, used by `drive-companion-link.sh`, `drive-link.sh`, `drive-pair.sh`, `drive-panel.sh` and `drive-allow.sh`; the `ALLOW_REPAIR=1` gate on modes that delete the key; self-tests
+  - [x] P1.4 Engine MINORs with tests: a network change leaves `AskLeg` while the UI is away; `adopt` resets the leg choice; the `keys` queue clears when the link leaves `Up`
+  - [x] P1.5 Remaining MINORs: rename `SHORTCUTS` to `SHORTCUT_ROW_LAYOUT`; remove `lastAgent`/`outlinedAsLastSent`; make `CompanionController.shortcuts` required; the `focusWorkspace` doc; `drive-panel.sh`'s confirm loop; the gate source test's comment; the `--one-connection` doc bullet
+  - [x] P1.6 `probes/m5wp7/count-short-replies.py` + synthetic fixture + self-test; run it on the real transcripts, local output only
+  - [x] P1.7 The layout proposal: 2–3 options as a local HTML mockup (`/util-option-mockup`; not published, since it shows the operator's phrases), rendered and checked before showing it, with a recommendation
+  - [x] verify-auto
+    — evidence: `./scripts/verify-auto.sh` → exit 0 (ktlint, lint, unit tests, assembleDebug, permission guard, input-safety pins: 13 scripts)
+    — evidence: self-tests, 0 failed: drive-link 42, drive-pair 23, drive-panel 21, drive-allow 15, drive-companion-link 42, count-short-replies 4
+  - [x] verify-self (runner subagent, 2026-12-23; the two phone drivers re-run by the orchestrator with Tailscale on)
+    - [x] gate + the three named tests really assert their cases — evidence: `verify-auto.sh` → exit 0; LinkHubTest 28, LinkClaudeskActionsTest 15, 0 failures
+    - [x] no LegRace leftovers — evidence: grep prints nothing; `LinkEngine.kt` 748 lines
+    - [x] a second `linkPinsSave` keeps the first backup — evidence: logcat `save skipped reason=backup_exists`, backup file unchanged, then `restored paired=yes`
+    - [x] drivers keep the real pairing — evidence: `drive-link.sh request` → 0 failed, `drive-pair.sh ok` → 0 failed, each followed by `debug pins restored paired=yes` (a first run failed only because Tailscale was off on the phone; it was turned on for the re-run and off again)
+    - [x] key-deleting modes refused without `ALLOW_REPAIR=1` — evidence: 5 modes → exit 2, 0 adb calls
+    - [x] a restore that never answers warns loudly — evidence: `test-drive-companion-link.sh` → 42 passed
+    - [x] phrase count — evidence: self-test 4 passed; real run exit 0, 40 rows of aggregates, nothing in `git status`
+    - [x] mockup — evidence: Playwright: 0 console errors, 0 overlaps, 0 clipped, 0 outside 411 dp (C's second page isn't drawn)
+    - [x] align: layout and phrases — evidence: `probes/m5wp7/run-2026-12-23/layouts.html`, `short-replies.tsv`
+    - [x] align: Clear one tap or guarded — evidence: none before Phase 2 (placement only)
+    - [x] align: phrases in the repo — evidence: `short-replies.tsv` (gitignored)
+  - [x] verify-human (operator, 2026-12-23: "A and all good")
+    - [x] P1.verify-human.1 layout **A**: one screen; Focus / Clear / Restore + the key-target line in one row; a scroll strip with the ◧/◨ key above it, left of the key block; 1–5; A–C + ⏎; two rows of four phrase keys; ← ↑ ↓ → in one row; Dictate unchanged
+    - [x] P1.verify-human.2 phrases, in this order: continue, all good, ok, go / yes, done, approve, hand off. A phrase key types only; ⏎ is its own press
+    - [x] P1.verify-human.3 Clear needs a second tap: the key reads "Clear?" for 3 s
+    - [x] P1.verify-human.4 the eight phrases and their counts may go in the repo; the full list stays local
+  - [x] verify-codify
+    Test scope: full — suite not long (gate ~35 s + `test-check-probes.sh` 153 s in `runtimes.md`)
+    No new tests beyond the build's: LinkHubTest, LinkClaudeskActionsTest, BackoffTest, LegFailureTest and PinsBackupTest cover the app; the five driver self-tests (consuming surface: the drivers' own commands) and `test-count-short-replies.sh` cover the scripts.
 
-- [ ] Phase 2: The chosen layout with Clear, Restore, the phrase keys and the project picker (WBS 7.1, 7.2, 7.4)  <!-- status: NOT-STARTED; depends on Phase 1's layout choice -->
+- [ ] Phase 2: The chosen layout with Clear, Restore, the phrase keys and the project picker (WBS 7.1, 7.2, 7.4)  <!-- status: in-progress -->
+  **Relevance check (before Phase 2):** still needed: yes (operator chose layout A today); requirements unchanged: yes; feasible: yes (protocol released in Claudesk v0.12.0); no better alternative: yes. **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0, with unit tests for: the key → request table (`run_command` clear / session_restore, `picker` actions, phrase tokenizing: every chunk ≤ 8 characters and the chunks join back to the phrase); the enable/visible rule per `commands`, picker, dictation and link state; `picker` and `keys` sharing one ordered queue.
   - CLI (state-changing, phone + stand-in): `bash probes/m5wp6/drive-companion-link.sh commands <out>` passes: with center stage on a workspace offering both commands, Clear and Restore are on screen and each press logs one `run_command` for that workspace in the stand-in; on a workspace with `commands: ["clear"]` Restore isn't in the dump; with `[]` neither is.
@@ -91,12 +111,13 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 1 > P1.1
-- **Active scope:** P1.1
+- **Path:** Feature > Phase 2 > P2.1
+- **Active scope:** P2.1
 - **Blocked:** none
-- **Unvisited:** Phase 2 (layout, Clear/Restore, phrases, picker), Phase 3 (scroll strip)
+- **Unvisited:** Phase 3 (scroll strip)
 - **Open discoveries:** none
 
 ## Discoveries
+- [2026-12-23] Guard suite sped up from 568 s to 153 s (operator asked for slow commands to finish sooner): `test-check-probes.sh` runs its self-tests in a pool and its cases in four groups; `check-probes.sh` scans for all names in one pass. Same 103 cases; planted failures still reported.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->

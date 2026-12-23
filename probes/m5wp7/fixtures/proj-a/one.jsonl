@@ -1,0 +1,16 @@
+{"type": "user", "uuid": "1", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "Yes"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "2", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes."}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "3", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "Yes, continue!"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "4", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "only here"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "5", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "only here"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "6", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "[Dictated via speech recognition \u2014 may contain transcription errors.] OK"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "7", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": [{"type": "tool_result", "content": "yes"}]}, "isSidechain": false, "toolUseResult": {}}
+{"type": "user", "uuid": "8", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": false, "isMeta": true}
+{"type": "user", "uuid": "9", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": true}
+{"type": "user", "uuid": "10", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "<command-name>/clear</command-name>"}, "isSidechain": false}
+{"type": "user", "uuid": "11", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": false, "origin": {"kind": "task-notification"}, "promptSource": "system"}
+{"type": "user", "uuid": "12", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "[Request interrupted by user]"}, "isSidechain": false}
+{"type": "user", "uuid": "13", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": false, "promptSource": "sdk"}
+{"type": "user", "uuid": "14", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes <pasted_content id=\"1\">x</pasted_content>"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "15", "sessionId": "s1", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "this one is a much longer message than six words"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+not json "user"

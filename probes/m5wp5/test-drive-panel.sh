@@ -50,6 +50,7 @@ run 2 "usage: no mode → exit 2"
 [[ ! -s "$d/calls" ]]; ok "usage: no adb call" $?
 run 2 "usage: unknown mode → exit 2" bogus "$d/o"
 PORT=47824 run 2 "PORT 47824 (Claudesk dev) → exit 2" panel "$d/o"
+export ALLOW_REPAIR=1
 STUB_DEVICES=2 run 2 "two phones without ANDROID_SERIAL → exit 2" panel "$d/o"
 untouched; ok "… before any install or intent" $?
 STUB_LOCKED=1 run 5 "a locked phone → exit 5" panel "$d/o"
@@ -57,6 +58,12 @@ untouched; ok "… before any install or intent" $?
 STUB_FRONT=com.claudesk.companion/com.claudesk.companion.MainActivity run 5 "the release app in front → exit 5" panel "$d/o"
 untouched; ok "… before any install or intent" $?
 
+# M5 WP7: the real pairing is set aside before the first pairing and put back at exit; modes that delete the link key ask.
+unset ALLOW_REPAIR
+run 2 "panel without ALLOW_REPAIR → exit 2" panel "$d/o"
+[[ ! -s "$d/calls" ]]; ok "… before any adb call" $?
+[[ -n "$(grep -E '^link_pins_save ' "$drv")" && -n "$(grep -E '^ +link_pins_restore ' "$drv")" ]]; ok "static: the real pairing is saved and restored at exit" $?
+grep -F 'confirm.go" # ends' "$drv" >/dev/null; ok "static: the exit trap ends the background Confirm loop" $?
 src="$(grep -vE '^[[:space:]]*#' "$drv")"
 if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
 ok "static: no bare adb input (taps are dry_tap's)" $?

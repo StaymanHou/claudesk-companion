@@ -30,12 +30,12 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   `rotate-key` (a new server key at start: a phone pinned to the old one fails the handshake), `reset-before-hello`
   (M5 WP5: a TCP RST right after the TLS handshake, before `hello`, as a Claudesk dying mid-hello), `crash=<type>`
   (that request's handler raises, as a bug would: answered `internal`, the connection lives on; self-test only),
-  `--one-connection` (M5 WP6, not a fault: Claudesk's own rule, §B "One phone, one live connection. A new
-  authenticated connection replaces the old one": a new authenticated connection closes every older one,
-  `conn closed reason=replaced_by_new_connection`),
   `slow=<s>` (M5 WP6: every request is answered <s> seconds late, one at a time, as Claudesk's serial queue with a slow
   webview; lines behind it wait, as at Claudesk).
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
+- `--one-connection` (M5 WP6; not a fault): Claudesk's own rule, §B "One phone, one live connection. A new authenticated
+  connection replaces the old one": a new authenticated connection closes every older one, `conn closed
+  reason=replaced_by_new_connection`.
 - Pairing (`--pair`, Claudesk §D): one 128-bit code (Crockford base32), live for --code-ttl seconds. The QR
   `claudesk-companion://pair?v=1&ts=<bind host:port>[&lan=<--lan>]&fp=<server sha256>&code=<code>` goes to
   <run dir>/qr.png and <run dir>/payload.uri (both mode 600), never to stdout (`--qr-terminal` draws it on the terminal,

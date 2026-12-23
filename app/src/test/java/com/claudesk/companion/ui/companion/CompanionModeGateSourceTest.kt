@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
  * M5 WP6 Phase 3 codify (P3.verify-human.1, operator: "the down arrow button is not enabled. must connect bluetooth
  * first?"): the typing and arrow rows passed the HID-ready flag to every key, so link keys stayed off without
  * Bluetooth, and the HID dry run hid it from every driver. Every Companion key and tile must take its own
- * `enabled(key)` rule; the bare HID flag (`enabled`) may only reach the HID-only controls (Dictate, the scroll strip).
+ * `enabled(key)` rule. This pins the code's shape, not its behaviour (CompanionGateTest and the driver's carrier check
+ * in drive-companion-link.sh `keys` do that), so a harmless rename can trip it; the bare HID flag (`enabled`) may only reach the HID-only controls (Dictate, the scroll strip).
  */
 class CompanionModeGateSourceTest {
     private val src = File("src/main/java/com/claudesk/companion/ui/companion/CompanionMode.kt").readText()

@@ -1,0 +1,5 @@
+{"type": "user", "uuid": "1", "sessionId": "s2", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "Yes"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "20", "sessionId": "s2", "timestamp": "2025-01-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": false}
+{"type": "user", "uuid": "21", "sessionId": "s2", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes continue"}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "22", "sessionId": "s2", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "Ok!"}, {"type": "image"}]}, "isSidechain": false, "origin": {"kind": "human"}, "promptSource": "typed"}
+{"type": "user", "uuid": "23", "sessionId": "s2", "timestamp": "2026-12-01T10:00:00Z", "message": {"role": "user", "content": "yes"}, "isSidechain": false, "entrypoint": "sdk-cli"}

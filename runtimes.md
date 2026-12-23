@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 # Runtime Registry
@@ -30,9 +30,10 @@ updated: 2026-12-21
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 568s (2026-12-21), all guard self-tests (102), M5 WP6 Phase 4 codify (+ the companion-link driver's self-test); run it in the background. ⚠️ 1.5× + 60 s is past the Bash tool's 600 s cap, so the timeout is clamped: a run past 600 s auto-backgrounds (wait for its notification, never start a second copy). At ~570 s it is close to the cap: split it or run it as `run_in_background`.
-- **Use timeout:** 600000
+- **Last:** 153s (2026-12-23), all guard self-tests (103). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside four groups of numbered cases, then the three timing-sensitive ones alone; before that it was 568s in series. Never start a second copy.
+- **Use timeout:** 290000
 - **History:**
+  - 153s — 2026-12-23
   - 568s — 2026-12-21
   - 509s — 2026-12-21
   - 501s — 2026-12-21

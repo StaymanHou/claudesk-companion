@@ -11,15 +11,15 @@ check="$here/check-probes.sh"
 acct="$(id -un)"
 pass=0 failn=0
 
-scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
-trap 'rm -rf "$scratch"' EXIT
+pool="" pool_pid=""
+trap 'kill "$pool_pid" 2>/dev/null; rm -rf "$pool"' EXIT
 
 fresh() {
   rm -rf "${scratch:?}"/*
   mkdir -p "$scratch/workflow-system/product"
   # Without the gitignored bulk data (TTS audio, soak captures): regenerable, and copying it per case
   # more than doubled this test's runtime (M4 WP2).
-  rsync -a --exclude 'm4wp2/audio/' --exclude 'm2wp6/run-*/' --exclude 'm5wp1/run-*/' "$repo/probes/" "$scratch/probes/"
+  rsync -a --exclude 'm4wp2/audio/' --exclude 'run-*/' "$repo/probes/" "$scratch/probes/"
   cp "$repo/workflow-system/product/probes.md" "$scratch/workflow-system/product/probes.md"
   cp "$repo/workflow-system/product/arch.md" "$repo/workflow-system/product/roadmap.md" "$scratch/workflow-system/product/"
   cp "$repo/CLAUDE.md" "$scratch/CLAUDE.md"
@@ -31,6 +31,57 @@ expect() { # <name> <want-exit> <got-exit> [extra-condition-result]
     echo "FAIL - $1 (want exit $2, got $3)"; failn=$((failn + 1)); fi
 }
 
+# 0. The guards' and drivers' own self-tests. Each has its own temp folder and a stub adb, so they share nothing and run
+# POOL at a time in the background while the numbered cases below run (2026-12-23: the suite had reached 568 s, close to
+# the Bash tool's 600 s cap). Every one still runs, and one that leaves no exit code fails.
+POOL="${POOL:-4}"
+pool="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-pool.XXXXXX")"
+names=() count=0
+queue() { # <script> <name>
+  printf '%s\n' "$1" >"$pool/$count.script"; names+=("$2"); count=$((count + 1))
+}
+report() { # <index>: its verdict, with its FAIL lines when it failed
+  local rc="no exit code"
+  [[ -s "$pool/$1.rc" ]] && rc="$(cat "$pool/$1.rc")"
+  [[ "$rc" == 0 ]] || grep -E -A3 '^FAIL' "$pool/$1.out" 2>/dev/null | sed -n 's/^/       /;1,40p'
+  expect "${names[$1]}" 0 "$rc"
+}
+# The two longest first (tls-echo mostly waits out 10 s client timeouts).
+queue "$here/m5wp1/test-tls-echo.sh" "m5wp1: test-tls-echo.sh passes (no wildcard bind, mutual TLS with a pinned client certificate, no address printed)"
+queue "$here/../scripts/test-check-adb-input-safety.sh" "input safety: test-check-adb-input-safety.sh passes"
+queue "$here/../scripts/test-check-manifest-permissions.sh" "perm: test-check-manifest-permissions.sh passes"
+queue "$here/../scripts/test-verify-auto.sh" "gate: test-verify-auto.sh passes"
+queue "$here/../scripts/test-check-ui-safe-area.sh" "ui: test-check-ui-safe-area.sh passes"
+queue "$here/../scripts/test-check-ime-bridge.sh" "ime: test-check-ime-bridge.sh passes"
+queue "$here/../scripts/test-check-hid-hello.sh" "hid: test-check-hid-hello.sh passes"
+queue "$here/../scripts/test-check-vault-selftest.sh" "vault: test-check-vault-selftest.sh passes"
+queue "$here/m3wp3/test-drive-sheet.sh" "m3wp3: test-drive-sheet.sh passes"
+queue "$here/m3wp4/test-drive-unlock.sh" "m3wp4: test-drive-unlock.sh passes (release app refused before any adb call)"
+queue "$here/wp4/test-score-dictation.sh" "dictation: test-score-dictation.sh passes"
+queue "$here/m2wp4/test-drive-keyboard.sh" "m2wp4: test-drive-keyboard.sh passes"
+queue "$here/m2wp5/test-drive-pointer.sh" "m2wp5: test-drive-pointer.sh passes (mac refuses before any call)"
+queue "$here/m4wp2/test-score-all.sh" "m4wp2: test-score-all.sh passes (matrix table + product-term misses)"
+queue "$here/m4wp2/test-run-probe.sh" "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once, LANG_TAG + download)"
+queue "$here/m4wp1/test-drive-focus.sh" "m4wp1: test-drive-focus.sh passes (greenlight first, Claudesk scratch guard, AX parser, burst diff)"
+queue "$here/m4wp3/test-drive-companion.sh" "m4wp3: test-drive-companion.sh passes (Compose control nodes, log checks, usage sheet + DataStore decoder, driver shape)"
+queue "$here/m4wp4/test-drive-textrun.sh" "m4wp4: test-drive-textrun.sh passes (release app refused before any adb call, seed only with the dry run or a stopped service)"
+queue "$here/m4wp5/test-drive-dictation.sh" "m4wp5: test-drive-dictation.sh passes (logcheck pairs segments with runs, release app refused before any adb call, dry-run-only relaunches, nothing played aloud)"
+queue "$here/m4wp2/test-score-punct.sh" "m4wp2: test-score-punct.sh passes (M4 WP9 punctuation scorer: marks after aligned words, WER without punctuation)"
+queue "$here/m5wp1/test-score-cer.sh" "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)"
+queue "$here/test-lib-link-hygiene.sh" "lib-link-hygiene: test-lib-link-hygiene.sh passes (missing/empty files fail, IPv4/IPv6/.local/64-hex leaks fail, clock times pass)"
+queue "$here/m5wp4/test-drive-link.sh" "m5wp4: test-drive-link.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; export's StrongBox/unlocked/P-256 checks; hygiene; hidDisconnect on every start, no adb input)"
+queue "$here/m5wp5/test-drive-pair.sh" "m5wp5: test-drive-pair.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; no adb input, hidDisconnect on every start, the URI never echoed)"
+queue "$here/m5wp5/test-drive-panel.sh" "m5wp5: test-drive-panel.sh passes (usage, ports, two phones, locked phone and release app refused before any intent; dry_tap only, relaunch only with hidDisconnect, dry run off at exit, no screenshot of the scanner)"
+queue "$here/m5wp6/test-drive-companion-link.sh" "m5wp6: test-drive-companion-link.sh passes (usage, ports, two phones, locked phone and release app refused before any intent; nodes.py reads merged tiles, keys' states and the notice, refuses a missing dump; dry_tap only, relaunch only with hidDisconnect + hidDryRun, one tailnet bind, link_up proves the stand-in got the phone)"
+queue "$here/m5wp5/test-drive-allow.sh" "m5wp5: test-drive-allow.sh passes (usage, two phones, locked phone and release app in front refused before any change; one dry_tap, TEST-NET seed, the grant and user-fixed flag restored at exit)"
+queue "$here/m5wp7/test-count-short-replies.sh" "m5wp7: test-count-short-replies.sh passes (only the operator's own turns, folded, once per uuid; single-session phrases never printed; output gitignored)"
+queue "$here/m5wp1/test-manifest-sources.sh" "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)"
+i=0
+while [[ $i -lt $count ]]; do echo "$i"; i=$((i + 1)); done |
+  POOL_DIR="$pool" xargs -P "$POOL" -n 1 bash -c '"$(cat "$POOL_DIR/$0.script")" >"$POOL_DIR/$0.out" 2>&1 </dev/null; echo $? >"$POOL_DIR/$0.rc"' &
+pool_pid=$!
+
+cases_a() {
 # 1. The real notes pass, with every approved phase enforced.
 "$check" >/dev/null; expect "real notes pass" 0 $?
 
@@ -88,8 +139,9 @@ sed -i '' 's/no `HidDeviceService`/a HidDeviceService/' "$scratch/workflow-syste
 run --complete wp4-p3 >/dev/null; expect "softened wp4-p3 HID finding caught" 1 $?
 fresh; sed -i '' 's/lenient WER 16\.7 %/lenient WER 6.7 %/' "$scratch/workflow-system/product/probes.md"
 run --complete wp4-p3 >/dev/null; expect "edited wp4-p3 streaming WER caught" 1 $?
+}
 
-
+cases_b() {
 # 4f. WP4b Phase 1: the Pixel 8a record can't drift from the saved raw lines or lose a verdict.
 fresh; sed -i '' '/^### Pixel 8a catch-up/,/^### /s/security=STRONGBOX insideSecureHw/security=TRUSTED_ENVIRONMENT insideSecureHw/' "$scratch/workflow-system/product/probes.md"
 run --complete wp4b-p1 >/dev/null; expect "edited wp4b-p1 keystore value (≠ raw log) caught" 1 $?
@@ -117,6 +169,9 @@ fresh; sed -i '' 's/(#text-fidelity)/(#text-fidelty)/' "$scratch/workflow-system
 run --complete wp5-p1 >/dev/null; expect "wp5-p1 broken evidence link caught" 1 $?
 fresh; sed -i '' '/^\*\*Milestone 1 verdict: go\.\*\*/d' "$scratch/workflow-system/product/probes.md"
 run --complete wp5-p1 >/dev/null; expect "dropped wp5-p1 overall verdict caught" 1 $?
+}
+
+cases_c() {
 # 4i. WP5 Phase 2: D1 + minSdk stay decided and consistent across arch, roadmap and CLAUDE.md.
 fresh; run --complete wp5-p2 >/dev/null; expect "wp5-p2 on the real docs passes" 0 $?
 # Insert right under the heading, so the case holds whatever section follows Open decisions.
@@ -172,8 +227,11 @@ fresh; printf '%s\n' 'guard "$pkg"; sh input tap 1 2' 'sh am start -a android.se
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 another app launched by the driver caught" 1 $?
 fresh; rm "$scratch/scripts/check-adb-input-safety.sh"
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing input-safety check caught" 1 $?
+}
+
+cases_d() {
 # 5. Unknown phase id is a usage error.
-run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
+fresh; run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
 
 # 6–10. diff-corpus.sh (WP1.4) on synthetic typed files.
 dc="$here/wp1/diff-corpus.sh"; corpus="$here/wp1/corpus.txt"
@@ -204,45 +262,6 @@ grep -F 'CAMERA is forbidden' >/dev/null <<<"$out"; expect "perm: CAMERA caught,
 printf "package: x.probe\nuses-permission: name='android.permission.ACCESS_FINE_LOCATION'\n" >"$scratch/loc.dump"
 "$cp" --from-dump "$scratch/loc.dump" >/dev/null; expect "perm: off-allowlist caught" 1 $?
 "$cp" --from-dump /nonexistent >/dev/null 2>&1; expect "perm: usage error → exit 2" 2 $?
-
-# 14b. The permission guard's own self-test (WP4.1 sdk-23 lines; WP5.4: legacy Bluetooth now rejected).
-"$here/../scripts/test-check-manifest-permissions.sh" >/dev/null; expect "perm: test-check-manifest-permissions.sh passes" 0 $?
-"$here/../scripts/test-verify-auto.sh" >/dev/null; expect "gate: test-verify-auto.sh passes" 0 $?
-"$here/../scripts/test-check-ui-safe-area.sh" >/dev/null; expect "ui: test-check-ui-safe-area.sh passes" 0 $?
-"$here/../scripts/test-check-ime-bridge.sh" >/dev/null; expect "ime: test-check-ime-bridge.sh passes" 0 $?
-"$here/../scripts/test-check-adb-input-safety.sh" >/dev/null; expect "input safety: test-check-adb-input-safety.sh passes" 0 $?
-"$here/../scripts/test-check-hid-hello.sh" >/dev/null; expect "hid: test-check-hid-hello.sh passes" 0 $?
-"$here/../scripts/test-check-vault-selftest.sh" >/dev/null; expect "vault: test-check-vault-selftest.sh passes" 0 $?
-"$here/m3wp3/test-drive-sheet.sh" >/dev/null; expect "m3wp3: test-drive-sheet.sh passes" 0 $?
-"$here/m3wp4/test-drive-unlock.sh" >/dev/null; expect "m3wp4: test-drive-unlock.sh passes (release app refused before any adb call)" 0 $?
-
-# 14c. The dictation scorer's own self-test (WP4.3).
-"$here/wp4/test-score-dictation.sh" >/dev/null; expect "dictation: test-score-dictation.sh passes" 0 $?
-"$here/m2wp4/test-drive-keyboard.sh" >/dev/null; expect "m2wp4: test-drive-keyboard.sh passes" 0 $?
-"$here/m2wp5/test-drive-pointer.sh" >/dev/null; expect "m2wp5: test-drive-pointer.sh passes (mac refuses before any call)" 0 $?
-"$here/m2wp6/test-soak.sh" >/dev/null; expect "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)" 0 $?
-"$here/m4wp2/test-score-all.sh" >/dev/null; expect "m4wp2: test-score-all.sh passes (matrix table + product-term misses)" 0 $?
-"$here/m4wp2/test-run-probe.sh" >/dev/null; expect "m4wp2: test-run-probe.sh passes (Play Protect abort, no-start abort, install once, LANG_TAG + download)" 0 $?
-"$here/m4wp1/test-drive-focus.sh" >/dev/null; expect "m4wp1: test-drive-focus.sh passes (greenlight first, Claudesk scratch guard, AX parser, burst diff)" 0 $?
-"$here/m4wp3/test-drive-companion.sh" >/dev/null; expect "m4wp3: test-drive-companion.sh passes (Compose control nodes, log checks, usage sheet + DataStore decoder, driver shape)" 0 $?
-"$here/m4wp4/test-drive-textrun.sh" >/dev/null; expect "m4wp4: test-drive-textrun.sh passes (release app refused before any adb call, seed only with the dry run or a stopped service)" 0 $?
-"$here/m4wp5/test-drive-dictation.sh" >/dev/null; expect "m4wp5: test-drive-dictation.sh passes (logcheck pairs segments with runs, release app refused before any adb call, dry-run-only relaunches, nothing played aloud)" 0 $?
-"$here/m4wp2/test-score-punct.sh" >/dev/null; expect "m4wp2: test-score-punct.sh passes (M4 WP9 punctuation scorer: marks after aligned words, WER without punctuation)" 0 $?
-"$here/m5wp1/test-tls-echo.sh" >/dev/null; expect "m5wp1: test-tls-echo.sh passes (no wildcard bind, mutual TLS with a pinned client certificate, no address printed)" 0 $?
-"$here/m5wp1/test-score-cer.sh" >/dev/null; expect "m5wp1: test-score-cer.sh passes (zh CER: punctuation-blind, missing = 1.0, heard counts transcripts)" 0 $?
-"$here/m5wp1/test-drive-link.sh" >/dev/null; expect "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)" 0 $?
-"$here/test-lib-link-hygiene.sh" >/dev/null; expect "lib-link-hygiene: test-lib-link-hygiene.sh passes (missing/empty files fail, IPv4/IPv6/.local/64-hex leaks fail, clock times pass)" 0 $?
-# Its output is kept and its FAIL lines printed on a failure (M5 WP4: it failed once under the suite's load and passed
-# alone, and /dev/null had swallowed which case).
-"$here/m5wp3/test-fake-claudesk.sh" >"$scratch/fake-claudesk.out" 2>&1; rc=$?
-[[ $rc == 0 ]] || grep -E -A3 '^FAIL' "$scratch/fake-claudesk.out" | sed -n 's/^/       /;1,40p'
-expect "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)" 0 $rc
-"$here/m5wp4/test-drive-link.sh" >/dev/null; expect "m5wp4: test-drive-link.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; export's StrongBox/unlocked/P-256 checks; hygiene; hidDisconnect on every start, no adb input)" 0 $?
-"$here/m5wp5/test-drive-pair.sh" >/dev/null; expect "m5wp5: test-drive-pair.sh passes (usage, Claudesk's ports, two phones, locked phone and release app in front refused before any intent; no adb input, hidDisconnect on every start, the URI never echoed)" 0 $?
-"$here/m5wp5/test-drive-panel.sh" >/dev/null; expect "m5wp5: test-drive-panel.sh passes (usage, ports, two phones, locked phone and release app refused before any intent; dry_tap only, relaunch only with hidDisconnect, dry run off at exit, no screenshot of the scanner)" 0 $?
-"$here/m5wp6/test-drive-companion-link.sh" >/dev/null; expect "m5wp6: test-drive-companion-link.sh passes (usage, ports, two phones, locked phone and release app refused before any intent; nodes.py reads merged tiles, keys' states and the notice, refuses a missing dump; dry_tap only, relaunch only with hidDisconnect + hidDryRun, one tailnet bind, link_up proves the stand-in got the phone)" 0 $?
-"$here/m5wp5/test-drive-allow.sh" >/dev/null; expect "m5wp5: test-drive-allow.sh passes (usage, two phones, locked phone and release app in front refused before any change; one dry_tap, TEST-NET seed, the grant and user-fixed flag restored at exit)" 0 $?
-"$here/m5wp1/test-manifest-sources.sh" >/dev/null; expect "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)" 0 $?
 
 # M4 WP2 (m4wp2-p2): the recognizer section, the three WP5 choices, and matrix rows <-> raw logs.
 fresh; run --complete m4wp2-p2 >/dev/null; expect "m4wp2-p2 on the real tree passes" 0 $?
@@ -276,6 +295,44 @@ printf 'DOES NOT VERIFY\n' >"$scratch/bad.sig"
 "$rs" --from-output "$scratch/bad.sig" >/dev/null; expect "sig: unverifiable APK caught" 1 $?
 printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: certificate SHA-256 digest: %064d\n' "$pin" 1 >"$scratch/two.sig"
 "$rs" --from-output "$scratch/two.sig" >/dev/null; expect "sig: two signers caught" 1 $?
+}
+
+# The numbered cases run as four groups at once, each on its own scratch copy; their output is printed in order below.
+group() { # <function>
+  (
+    scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
+    trap 'rm -rf "$scratch"' EXIT
+    pass=0 failn=0
+    "$1"
+    echo "$pass $failn" >"$pool/$1.count"
+  ) >"$pool/$1.txt" 2>&1
+}
+group_pids=()
+for g in cases_a cases_b cases_c cases_d; do group "$g" & group_pids+=("$!"); done
+wait "${group_pids[@]}"
+for g in cases_a cases_b cases_c cases_d; do
+  cat "$pool/$g.txt"
+  if [[ -s "$pool/$g.count" ]]; then
+    read -r p f <"$pool/$g.count"; pass=$((pass + p)) failn=$((failn + f))
+  else
+    expect "$g ran to its end" 0 "no count"
+  fi
+done
+
+wait "$pool_pid"
+i=0
+while [[ $i -lt $count ]]; do report "$i"; i=$((i + 1)); done
+# These three time real processes and sockets, so they run one at a time on a quiet machine (test-fake-claudesk.sh failed
+# once under the old suite's load and passed alone, M5 WP4).
+alone() { # <script> <name>
+  local n=$count
+  queue "$1" "$2"
+  "$1" >"$pool/$n.out" 2>&1 </dev/null; echo $? >"$pool/$n.rc"
+  report "$n"
+}
+alone "$here/m2wp6/test-soak.sh" "m2wp6: test-soak.sh passes (counts + every counted log line has a producer)"
+alone "$here/m5wp1/test-drive-link.sh" "m5wp1: test-drive-link.sh passes (positive control before any denied cell, grant restored, locked phone refused, hygiene, scanner mode)"
+alone "$here/m5wp3/test-fake-claudesk.sh" "m5wp3: test-fake-claudesk.sh passes (stand-in Claudesk: one-address bind, pinned P-256 mutual TLS 1.3, protocol v1 as adopted: limits, error codes, key target, order, timeline, faults, unpair, log hygiene)"
 
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

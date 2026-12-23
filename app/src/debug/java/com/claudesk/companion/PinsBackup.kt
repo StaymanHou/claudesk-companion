@@ -3,6 +3,7 @@ package com.claudesk.companion
 import com.claudesk.companion.link.HostPort
 import com.claudesk.companion.link.LinkPins
 import com.claudesk.companion.link.PairPayload
+import java.io.File
 
 /**
  * The debug `linkPinsSave` / `linkPinsRestore` backup (M5 WP6; pure, `PinsBackupTest`): the operator's real pairing,
@@ -18,6 +19,19 @@ object PinsBackup {
         } else {
             "tailnet=${pins.tailnet ?: ""}\nlan=${pins.lan ?: ""}\nfp=${pins.fingerprint}\n"
         }
+
+    /**
+     * Writes the backup unless one exists (false): that one is from a run whose restore never happened, so it is the
+     * real pairing and the current pins are a stand-in's.
+     */
+    fun saveTo(
+        file: File,
+        pins: LinkPins?,
+    ): Boolean {
+        if (file.exists()) return false
+        file.writeText(format(pins))
+        return true
+    }
 
     /** The pins as a seed payload (no code), or null for "not paired" or an unreadable backup. */
     fun parse(text: String): PairPayload? {

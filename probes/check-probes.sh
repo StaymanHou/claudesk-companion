@@ -368,20 +368,21 @@ corpus="$(grep -rnHI --exclude=.hygiene-allow --exclude=local.properties \
   '' "${targets[@]}" 2>/dev/null | sed -E 's/<[^<>[:space:]]+>//g')"
 
 hits=0
-for n in "${names[@]+"${names[@]}"}"; do
+# One pass for every name (a pass per name made each run ~5 s, and the self-test runs this ~45 times).
+if [[ ${#names[@]} -gt 0 ]]; then
   while IFS= read -r loc; do
     [[ -z "$loc" ]] && continue
     echo "FAIL: a real machine/account/device name appears at ${loc#"$root"/}"
     hits=1
   # Match the line TEXT only (not the file path, which contains the account name).
-  done < <(printf '%s\n' "$corpus" | NAME="$n" awk '
-    BEGIN { needle = tolower(ENVIRON["NAME"]) }
+  done < <(printf '%s\n' "$corpus" | NAMES="$(printf '%s\n' "${names[@]}")" awk '
+    BEGIN { n = split(tolower(ENVIRON["NAMES"]), needle, "\n") }
     {
       i = index($0, ":"); f = substr($0, 1, i - 1); rest = substr($0, i + 1)
-      j = index(rest, ":"); l = substr(rest, 1, j - 1); text = substr(rest, j + 1)
-      if (index(tolower(text), needle)) print f ":" l
+      j = index(rest, ":"); l = substr(rest, 1, j - 1); text = tolower(substr(rest, j + 1))
+      for (k = 1; k <= n; k++) if (needle[k] != "" && index(text, needle[k])) { print f ":" l; break }
     }')
-done
+fi
 [[ $hits -eq 1 ]] && fail=1
 
 echo "checked ${#names[@]} runtime names against probes.md + probes/"

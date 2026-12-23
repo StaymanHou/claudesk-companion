@@ -421,7 +421,7 @@ class LinkHubTest {
     @Test
     fun `unpair with the link down deletes at once`() {
         val deps = FakeDeps()
-        deps.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegRace.Failure.Network, "timeout") } }
+        deps.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegFailure.Network, "timeout") } }
         val e = engine(deps)
         e.uiStarted()
         eventually("connecting") { logged("link: retry backoff_ms=") }
@@ -573,7 +573,7 @@ class LinkHubTest {
 
         e.pairUri(qr)
         eventually("declined again") { e.pairing.value == PairingState.Ended.Failed(PairFailure.Declined) }
-        deps.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegRace.Failure.PinMismatch, "client_rejected") } }
+        deps.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegFailure.PinMismatch, "client_rejected") } }
         e.restart()
         eventually("refused, and the old end is gone") {
             e.state.value is LinkState.Refused && e.pairing.value == PairingState.Idle
@@ -631,7 +631,7 @@ class LinkHubTest {
         e.restart()
         eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(listOf(Leg.Wifi), tried.toList())
-        assertTrue(logs.contains("link: connecting legs=wifi"), logs.toString())
+        assertTrue(logs.contains("link: connecting leg=wifi"), logs.toString())
     }
 
     // ---------------------------------------------------------------- WP6 Phase 4: one leg at a time, Wi-Fi first, then ask
@@ -653,7 +653,7 @@ class LinkHubTest {
         e.uiStarted()
         eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(listOf(Leg.Wifi), tried.toList())
-        assertTrue(logs.contains("link: connecting legs=wifi"), logs.toString())
+        assertTrue(logs.contains("link: connecting leg=wifi"), logs.toString())
     }
 
     @Test
@@ -664,7 +664,7 @@ class LinkHubTest {
         deps.openerFn = {
             { leg, _ ->
                 tried += leg
-                if (leg == Leg.Wifi) LinkConnection.Opened.Failed(LegRace.Failure.Network, "timeout") else deps.ok(leg)
+                if (leg == Leg.Wifi) LinkConnection.Opened.Failed(LegFailure.Network, "timeout") else deps.ok(leg)
             }
         }
         val e = engine(deps)
@@ -693,7 +693,7 @@ class LinkHubTest {
         deps.openerFn = {
             { leg, _ ->
                 tried += leg
-                if (leg == Leg.Wifi && !wifiWorks.get()) LinkConnection.Opened.Failed(LegRace.Failure.Network, "timeout") else deps.ok(leg)
+                if (leg == Leg.Wifi && !wifiWorks.get()) LinkConnection.Opened.Failed(LegFailure.Network, "timeout") else deps.ok(leg)
             }
         }
         val e = engine(deps)
@@ -733,11 +733,61 @@ class LinkHubTest {
 
         val deps2 = FakeDeps()
         deps2.pinsFn = { LinkPins(null, HostPort.parse("192.0.2.2:40000"), "ab".repeat(32), null) }
-        deps2.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegRace.Failure.Network, "timeout") } }
+        deps2.openerFn = { { _, _ -> LinkConnection.Opened.Failed(LegFailure.Network, "timeout") } }
         val e2 = engine(deps2)
         e2.uiStarted()
         eventually("retries with backoff") { logs.count { it.startsWith("link: retry backoff_ms=") } >= 2 }
         assertTrue(e2.state.value != LinkState.AskLeg, "nothing to switch to: no question")
+    }
+
+    /** Both addresses, a Wi-Fi leg that always fails: the engine asks. */
+    private fun asking(): Triple<LinkEngine, FakeDeps, CopyOnWriteArrayList<Leg>> {
+        val deps = FakeDeps()
+        deps.pinsFn = { bothPins }
+        val tried = CopyOnWriteArrayList<Leg>()
+        deps.openerFn = {
+            { leg, _ ->
+                tried += leg
+                if (leg == Leg.Wifi) LinkConnection.Opened.Failed(LegFailure.Network, "timeout") else deps.ok(leg)
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("asks") { e.state.value == LinkState.AskLeg }
+        return Triple(e, deps, tried)
+    }
+
+    @Test
+    fun `a network change while the UI is away drops the question, and the UI's return tries Wi-Fi first (review MINOR)`() {
+        val (e, deps, tried) = asking()
+        e.uiStopped()
+        deps.netAvailable?.invoke() // the registration's first call (not a change)
+        deps.netAvailable?.invoke() // a new network
+        eventually("the old network's question is gone") { e.state.value == LinkState.Off }
+        assertEquals(listOf(Leg.Wifi), tried.toList(), "nothing is tried while away")
+        e.uiStarted()
+        eventually("Wi-Fi first on the new network") { tried.size == 2 }
+        assertEquals(Leg.Wifi, tried.last())
+    }
+
+    @Test
+    fun `new pins from a pairing go back to Wi-Fi first after a Use tailnet (review MINOR)`() {
+        val (e, deps, tried) = asking()
+        e.useTailnet()
+        eventually("up on the tailnet") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        val fresh = FakeChannel(Leg.Tailnet)
+        deps.pairOpenerFn = {
+            PairOpener { _, _, _, onSent ->
+                onSent()
+                LinkConnection.PairOutcome(answered(true), fresh, "ok")
+            }
+        }
+        e.pairUri(qr)
+        eventually("the pairing's connection is the link") { deps.stored.size == 1 && e.state.value == LinkState.Up(Leg.Tailnet) }
+        val before = tried.size
+        fresh.deliver(EOF)
+        eventually("the next attempt") { tried.size > before }
+        assertEquals(Leg.Wifi, tried[before], "Use tailnet was for the old pins")
     }
 
     private companion object {

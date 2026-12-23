@@ -14,9 +14,9 @@ import java.util.concurrent.TimeUnit
  * The link's state machine. It runs while the UI is in front, plus the same idle stop as HID after the UI leaves,
  * inside the app's process (no new foreground-service type).
  *
- * - **Legs (plan D-a, D-e):** the tailnet address always, plus the last Wi-Fi address Claudesk reported when
- *   `ACCESS_LOCAL_NETWORK` is granted (else that leg is skipped and [wifiPermissionNeeded] says so). Both start
- *   together; the first leg whose `hello` arrives wins ([LegRace]) and the others are closed.
+ * - **Legs:** one leg per attempt ([LegChoice]; operator, 2026-12-21): the last Wi-Fi address Claudesk reported when
+ *   `ACCESS_LOCAL_NETWORK` is granted (else that leg is skipped and [wifiPermissionNeeded] says so), and when it fails
+ *   the strip asks before the tailnet is tried. Never two at once: Claudesk keeps one connection per phone, the newest.
  * - **Retry (plan D-d):** while the UI is in front, a network failure retries with [Backoff] (1, 2, 4, 8, 16, 30 s;
  *   reset by a UI return, a network change, new pins, or a connection that stayed up 30 s). A refusal (protocol,
  *   pair again, key locked) waits for one of those triggers instead.
@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
  *   a `timeout` are checked first, and nothing is sent when they refuse. A failed send closes the connection, so
  *   every request in flight settles as dropped.
  * - **Errors (WP5 Phase 1):** every control task runs guarded. An exception logs `link: control error err=<Class>`,
- *   drops the race and the connection, and schedules a retry, so the state machine never stalls silently. A leg or
+ *   drops the attempt and the connection, and schedules a retry, so the state machine never stalls silently. A leg or
  *   reader thread that throws reports a network failure; a request callback that throws is logged and skipped.
  *
  * Threads: one scheduled control thread owns every field below; each leg attempt and each connection's reader run on
@@ -67,13 +67,9 @@ internal class LinkEngine(
     private val presence = UiPresence()
     private val choice = LegChoice()
 
-    /** The current attempt's one leg, and whether the pins have a tailnet address (for [LegChoice.askAfterFailure]). */
-    private var raceLeg: Leg? = null
-    private var raceHasTailnet = false
     private var held = false
     private var live: Live? = null
-    private var race: LegRace? = null
-    private var raceGen = 0
+    private var attempt: Attempt? = null
     private var retry: ScheduledFuture<*>? = null
     private var idleStop: ScheduledFuture<*>? = null
     private var heartbeat: ScheduledFuture<*>? = null
@@ -98,13 +94,14 @@ internal class LinkEngine(
 
                 override fun stopForPairing() {
                     cancelRetry()
-                    abandonRace()
+                    abandonAttempt()
                     closeLive("pairing")
                     setState(LinkState.Connecting)
                 }
 
                 override fun adopt(conn: LinkChannel?) {
                     backoff.reset()
+                    choice.reset() // new pins: Wi-Fi first again
                     held = false
                     _paired.value = true
                     if (conn != null) onUp(conn) else connect()
@@ -121,7 +118,7 @@ internal class LinkEngine(
 
                 override fun dropForUnpair() {
                     cancelRetry()
-                    abandonRace()
+                    abandonAttempt()
                     closeLive("unpaired")
                     held = false
                 }
@@ -139,6 +136,12 @@ internal class LinkEngine(
      * never from the link state (a first pairing reads `Connecting` with no pins).
      */
     val paired: StateFlow<Boolean> = _paired.asStateFlow()
+
+    /** One connect attempt: its leg, and whether the pins have a tailnet address (for [LegChoice.askAfterFailure]). */
+    private class Attempt(
+        val leg: Leg,
+        val hasTailnet: Boolean,
+    )
 
     /** One live connection and what belongs to it. */
     private class Live(
@@ -180,7 +183,7 @@ internal class LinkEngine(
         try {
             pairingDriver.recover()
             cancelRetry()
-            abandonRace()
+            abandonAttempt()
             closeLive("control_error")
             setState(LinkState.Off)
             scheduleRetry()
@@ -212,7 +215,7 @@ internal class LinkEngine(
             backoff.reset()
             // Waiting for Retry Wi-Fi / Use tailnet: the UI's return doesn't silently try again (WP6 Phase 4).
             if (_state.value == LinkState.AskLeg) return@post
-            if (live == null && race == null) {
+            if (live == null && attempt == null) {
                 cancelRetry()
                 connect()
             }
@@ -230,7 +233,7 @@ internal class LinkEngine(
                     if (presence.visible) return@later
                     log("link: idle stop")
                     cancelRetry()
-                    abandonRace()
+                    abandonAttempt()
                     closeLive("idle_stop")
                     setOffUnlessPaused()
                 }
@@ -243,7 +246,7 @@ internal class LinkEngine(
             backoff.reset()
             choice.reset() // new pins or a debug reconnect: Wi-Fi first again
             cancelRetry()
-            abandonRace()
+            abandonAttempt()
             closeLive("restart")
             connect()
         }
@@ -254,7 +257,7 @@ internal class LinkEngine(
             log("link: leg choice=retry_wifi")
             choice.retryWifi()
             backoff.reset()
-            if (live == null && race == null) connect()
+            if (live == null && attempt == null) connect()
         }
 
     /** The strip's Use tailnet (WP6 Phase 4): the tailnet leg until the network changes. */
@@ -263,7 +266,7 @@ internal class LinkEngine(
             log("link: leg choice=use_tailnet")
             choice.useTailnet()
             backoff.reset()
-            if (live == null && race == null) connect()
+            if (live == null && attempt == null) connect()
         }
 
     /**
@@ -276,7 +279,7 @@ internal class LinkEngine(
     ) = post {
         if (hold) held = true
         cancelRetry()
-        abandonRace()
+        abandonAttempt()
         closeLive(reason)
         setOffUnlessPaused()
     }
@@ -308,7 +311,11 @@ internal class LinkEngine(
         log("link: network change what=$what")
         backoff.reset()
         choice.reset() // a new network: Wi-Fi first again (a "Use tailnet" holds only on the network it was picked on)
-        if (held || !presence.visible) return
+        if (held || !presence.visible) {
+            // The question was about the network that's gone: the UI's return starts over, Wi-Fi first.
+            if (_state.value == LinkState.AskLeg) setState(LinkState.Off)
+            return
+        }
         val l = live
         if (l != null) {
             // Still the same path? One immediate ping; no line within 5 s means it's gone.
@@ -331,7 +338,7 @@ internal class LinkEngine(
      * here). Held or away, the state still settles: not paired, or off.
      */
     private fun reconnectIfAllowed() {
-        if (live != null || race != null) return
+        if (live != null || attempt != null) return
         cancelRetry()
         if (!held && presence.visible) {
             connect()
@@ -364,100 +371,79 @@ internal class LinkEngine(
         key.generatedMs?.let { log("link: key level=${key.level.wire} gen_ms=$it unlocked_required=${key.unlockedDeviceRequired}") }
         val open = deps.opener(pins)
 
-        // ONE leg per attempt (WP6 Phase 4, LegChoice): Claudesk keeps one live connection per phone, so two legs that
+        // ONE leg per attempt ([LegChoice]): Claudesk keeps one live connection per phone, so two legs that
         // both authenticate leave the phone with none.
         val granted = deps.wifiGranted()
         if (pins.lan != null && !granted) log("link: wifi leg skipped reason=permission")
         _wifiPermissionNeeded.value = pins.lan != null && !granted
-        val legs = linkedMapOf<Leg, HostPort>()
-        when (choice.legFor(wifiUsable = pins.lan != null && granted, hasTailnet = pins.tailnet != null)) {
-            Leg.Wifi -> pins.lan?.let { legs[Leg.Wifi] = it }
-            Leg.Tailnet -> pins.tailnet?.let { legs[Leg.Tailnet] = it }
-            null -> Unit
-        }
-        raceLeg = legs.keys.firstOrNull()
-        raceHasTailnet = pins.tailnet != null
-        if (legs.isEmpty()) {
+        val leg = choice.legFor(wifiUsable = pins.lan != null && granted, hasTailnet = pins.tailnet != null)
+        val to =
+            when (leg) {
+                Leg.Wifi -> pins.lan
+                Leg.Tailnet -> pins.tailnet
+                null -> null
+            }
+        if (leg == null || to == null) {
             // Paired from a Wi-Fi-only code (no `ts=`) without the local-network grant: nothing to try until Allow.
             log("link: no leg reason=permission")
             setState(LinkState.Off)
             return
         }
         setState(LinkState.Connecting)
-        log("link: connecting legs=${legs.keys.joinToString(",") { it.wire }}")
-        log("link: legs tried=${legs.size}")
-        val gen = ++raceGen
-        race = LegRace(legs.keys)
-        for ((leg, to) in legs) {
-            Thread({
-                // A leg that throws (a bug, not the network's answer) still settles the race.
-                val r =
-                    try {
-                        open(leg, to)
-                    } catch (e: Exception) {
-                        LinkConnection.Opened.Failed(LegRace.Failure.Network, "leg_error:${e.javaClass.simpleName}")
-                    }
-                post { onLegResult(gen, leg, r) }
-            }, "link-leg-${leg.wire}").apply { isDaemon = true }.start()
-        }
+        log("link: connecting leg=${leg.wire}")
+        val a = Attempt(leg, hasTailnet = pins.tailnet != null)
+        attempt = a
+        Thread({
+            // A leg that throws (a bug, not the network's answer) still ends the attempt.
+            val r =
+                try {
+                    open(leg, to)
+                } catch (e: Exception) {
+                    LinkConnection.Opened.Failed(LegFailure.Network, "leg_error:${e.javaClass.simpleName}")
+                }
+            post { onAttemptResult(a, r) }
+        }, "link-leg-${leg.wire}").apply { isDaemon = true }.start()
     }
 
-    private fun onLegResult(
-        gen: Int,
-        leg: Leg,
+    private fun onAttemptResult(
+        a: Attempt,
         r: LinkConnection.Opened,
     ) {
-        val rc = race
-        if (gen != raceGen || rc == null) {
-            // An abandoned or finished attempt: close whatever it opened.
+        if (attempt !== a) {
+            // An abandoned attempt: close whatever it opened.
             if (r is LinkConnection.Opened.Ok) {
-                log("link: leg lost leg=${leg.wire}")
+                log("link: leg lost leg=${a.leg.wire}")
                 r.connection.close()
             }
             return
         }
+        attempt = null
         when (r) {
-            is LinkConnection.Opened.Ok ->
-                when (rc.onHello(leg)) {
-                    is LegRace.Event.Won -> {
-                        if (rc.settled) race = null
-                        onUp(r.connection)
-                    }
-                    else -> {
-                        log("link: leg lost leg=${leg.wire}")
-                        r.connection.close()
-                        if (rc.settled) race = null
-                    }
-                }
+            is LinkConnection.Opened.Ok -> onUp(r.connection)
             is LinkConnection.Opened.Failed -> {
-                val failure =
-                    if (leg == Leg.Wifi && r.failure == LegRace.Failure.Network && !deps.wifiGranted()) {
-                        LegRace.Failure.LocalNetworkPermission
-                    } else {
-                        r.failure
-                    }
-                if (rc.winner == null) log("link: leg failed leg=${leg.wire} failure=${failure.name} why=${r.why}")
-                val e = rc.onFailed(leg, failure)
-                if (rc.settled) race = null
-                if (e is LegRace.Event.AllFailed) onAllFailed(e.verdict)
+                val noGrant = a.leg == Leg.Wifi && r.failure == LegFailure.Network && !deps.wifiGranted()
+                val failure = if (noGrant) LegFailure.LocalNetworkPermission else r.failure
+                log("link: leg failed leg=${a.leg.wire} failure=${failure.name} why=${r.why}")
+                onAttemptFailed(a, failure)
             }
         }
     }
 
-    private fun onAllFailed(v: LegRace.Verdict) {
-        when (v) {
-            is LegRace.Verdict.Refused -> setState(LinkState.Refused(v.reason))
-            is LegRace.Verdict.Retry -> {
-                if (v.permissionNeeded) _wifiPermissionNeeded.value = true
-                val leg = raceLeg
-                if (leg != null && !v.permissionNeeded && presence.visible && choice.askAfterFailure(leg, raceHasTailnet)) {
-                    // No silent fallback to the tailnet (operator, 2026-12-21): ask, and try nothing until answered.
-                    cancelRetry()
-                    setState(LinkState.AskLeg)
-                } else {
-                    scheduleRetry()
-                }
+    private fun onAttemptFailed(
+        a: Attempt,
+        failure: LegFailure,
+    ) {
+        val refusal = failure.refusal
+        val needsGrant = failure == LegFailure.LocalNetworkPermission
+        if (needsGrant) _wifiPermissionNeeded.value = true
+        when {
+            refusal != null -> setState(LinkState.Refused(refusal))
+            !needsGrant && presence.visible && choice.askAfterFailure(a.leg, a.hasTailnet) -> {
+                // No silent fallback to the tailnet (operator, 2026-12-21): ask, and try nothing until answered.
+                cancelRetry()
+                setState(LinkState.AskLeg)
             }
+            else -> scheduleRetry()
         }
     }
 
@@ -473,7 +459,7 @@ internal class LinkEngine(
         retry =
             later(ms) {
                 retry = null
-                if (live == null && race == null && !held && presence.visible) connect()
+                if (live == null && attempt == null && !held && presence.visible) connect()
             }
     }
 
@@ -482,11 +468,9 @@ internal class LinkEngine(
         retry = null
     }
 
-    private fun abandonRace() {
-        if (race != null) {
-            raceGen++ // late results from the old attempt close themselves
-            race = null
-        }
+    /** A late result from the abandoned attempt closes itself ([onAttemptResult]). */
+    private fun abandonAttempt() {
+        attempt = null
     }
 
     // ---------------------------------------------------------------- a live connection

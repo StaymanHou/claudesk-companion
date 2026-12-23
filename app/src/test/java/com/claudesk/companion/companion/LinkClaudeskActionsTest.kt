@@ -206,6 +206,22 @@ class LinkClaudeskActionsTest {
     }
 
     @Test
+    fun `a keys callback that never comes can't stick the keys past a drop, and a late one is ignored (review MINOR)`() {
+        actions.arrow(Arrow.Down)
+        actions.arrow(Arrow.Down) // queued behind it
+        val lost = link.pending.last()
+        actions.onLinkState(LinkState.Up(Leg.Tailnet))
+        assertEquals(1, keysSent().size, "still in flight while the link is up")
+        actions.onLinkState(LinkState.Off)
+        actions.onLinkState(LinkState.Up(Leg.Tailnet))
+        actions.arrow(Arrow.Up)
+        assertEquals(Request.Keys("ws-7", listOf("up")), keysSent().last(), "a fresh press goes at once, the old queue is gone")
+        lost(LinkHub.RequestResult.Ok)
+        actions.arrow(Arrow.Up)
+        assertEquals(2, keysSent().size, "the late answer didn't clear the new request")
+    }
+
+    @Test
     fun `keys held after a timeout say so`() {
         actions.enter()
         link.pending.last()(LinkHub.RequestResult.RefusedLocally("held_after_timeout"))

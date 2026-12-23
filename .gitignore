@@ -52,3 +52,5 @@ probes/m5wp5/run-*/
 probes/m5wp5/.installed-debug-apk.sha256
 probes/m5wp6/run-*/
 probes/m5wp6/.installed-debug-apk.sha256
+# M5 WP7: the phrase count's output and the layout mockup built from it (the operator's own words) and driver runs
+probes/m5wp7/run-*/

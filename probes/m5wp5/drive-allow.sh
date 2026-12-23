@@ -12,7 +12,7 @@
 # the dry-run banner shows; lib-adb-guard.sh), and check: the log says `link: local network grant=no` then
 # `link: local network settings opened`, and the system's app-info page for the debug app has focus. Then the app is
 # relaunched (clear-task: it comes back without touching the settings page), the permission flag and grant are put
-# back as they were, and the link is held off (`linkOff`).
+# back as they were, and so is the real pairing (probes/lib-link-pins.sh).
 #
 # Safety: one tap, on the app's own node, through dry_tap (banner + guard); no text, no keys, no other app touched (the
 # settings page is only read from `dumpsys window`, then left by relaunching the app); no Mac focus, nothing reaches
@@ -30,6 +30,9 @@ root="$(cd "$here/../.." && pwd)"
 . "$root/scripts/lib-adb-guard.sh"
 # shellcheck source=../lib-link-hygiene.sh
 . "$here/../lib-link-hygiene.sh"
+# shellcheck source=../lib-link-pins.sh
+. "$here/../lib-link-pins.sh"
+: "${pins_saved:=0}" # set by link_pins_save
 pkg=com.claudesk.companion.debug
 release=com.claudesk.companion
 perm=android.permission.ACCESS_LOCAL_NETWORK
@@ -123,10 +126,15 @@ grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | 
 restore() {
   ash pm clear-permission-flags "$pkg" "$perm" user-fixed >/dev/null 2>&1
   if [[ "$grant0" == *granted=true* ]]; then ash pm grant "$pkg" "$perm" >/dev/null 2>&1; fi
-  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  if [[ $pins_saved == 1 ]]; then
+    link_pins_restore relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false
+  else
+    relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  fi
   return 0
 }
 trap restore EXIT
+link_pins_save relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || exit 4
 
 # Revoking a runtime permission ends the app's process; the relaunch below brings it back without the grant.
 ash pm revoke "$pkg" "$perm" >/dev/null 2>&1

@@ -102,7 +102,7 @@ class LinkClaudeskActions(
     )
 
     private val keysLock = Any()
-    private var keysInFlight = false
+    private var inFlight: Batch? = null
     private val keysQueue = ArrayDeque<Batch>()
 
     /** One `keys` entry (a protocol v1 named key or a token) for the focused workspace; see the class doc. */
@@ -113,9 +113,9 @@ class LinkClaudeskActions(
                 ?.workspaceId ?: return Press.NotSent
         val now: Batch?
         synchronized(keysLock) {
-            if (!keysInFlight) {
-                keysInFlight = true
+            if (inFlight == null) {
                 now = Batch(ws, mutableListOf(k))
+                inFlight = now
             } else {
                 if (keysQueue.sumOf { it.keys.size } >= MAX_QUEUED) return Press.Refused
                 val last = keysQueue.lastOrNull()
@@ -136,13 +136,17 @@ class LinkClaudeskActions(
 
     private fun sendKeys(b: Batch) {
         log("companion keys batch n=${b.keys.size}")
-        link.request(Request.Keys(b.workspaceId, b.keys.toList())) { onKeysResult(it) }
+        link.request(Request.Keys(b.workspaceId, b.keys.toList())) { onKeysResult(b, it) }
     }
 
-    private fun onKeysResult(r: LinkHub.RequestResult) {
+    private fun onKeysResult(
+        b: Batch,
+        r: LinkHub.RequestResult,
+    ) {
         val next: Batch?
         var dropped = 0
         synchronized(keysLock) {
+            if (inFlight !== b) return // [onLinkState] already gave up on it
             if (r == LinkHub.RequestResult.Ok) {
                 next = keysQueue.removeFirstOrNull()
             } else {
@@ -150,11 +154,23 @@ class LinkClaudeskActions(
                 keysQueue.clear()
                 next = null
             }
-            keysInFlight = next != null
+            inFlight = next
         }
         if (dropped > 0) log("companion keys dropped n=$dropped")
         noticeFor(r)?.let { show(if (dropped > 0) "$it ($dropped more ${if (dropped == 1) "key" else "keys"} not sent.)" else it) }
         next?.let { sendKeys(it) }
+    }
+
+    /**
+     * The link's state changed: once it isn't up, no answer is coming, so nothing stays in flight. The engine settles
+     * every request before it leaves `Up`, so this only matters if a callback was ever lost (the keys would stick).
+     */
+    fun onLinkState(s: LinkState) {
+        if (s is LinkState.Up) return
+        synchronized(keysLock) {
+            inFlight = null
+            keysQueue.clear()
+        }
     }
 
     /** Clears [notice], or only [n] when given (a timeout must not clear a newer notice). */

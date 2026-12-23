@@ -104,6 +104,33 @@ python3 -I "$here/nodes.py" "$d/missing.xml" "$P" >/dev/null 2>&1; [[ $? == 2 ]]
 printf '<hierarchy><node' >"$d/broken.xml"
 python3 -I "$here/nodes.py" "$d/broken.xml" "$P" >/dev/null 2>&1; [[ $? == 2 ]]; ok "nodes.py: a broken dump → exit 2" $?
 
+# --- lib-link-pins.sh (M5 WP7): the backup is saved once, restored at exit, and a failed restore is loud ---
+cat >"$d/pins.sh" <<'EOF2'
+. "$LIB"
+mark() { echo "01-01 00:00:00.000"; }
+adb() { cat "$STUB_LOG"; }
+app() { echo "$*" >>"$STUB_CALLS"; }
+case "$1" in
+  save) link_pins_save app start; rc=$?; echo "saved=$pins_saved"; exit $rc ;;
+  restore) link_pins_restore app start ;;
+  gate) link_pins_repair_gate "$2" strip all; echo passed ;;
+esac
+EOF2
+pins() { : >"$d/pcalls"; LIB="$here/../lib-link-pins.sh" STUB_LOG="$d/plog" STUB_CALLS="$d/pcalls" PINS_WAIT=1 bash "$d/pins.sh" "$@" >"$d/pout" 2>&1; }
+echo 'I Companion: link: debug pins saved paired=yes' >"$d/plog"; pins save; rc=$?
+[[ $rc == 0 ]] && grep -F 'saved=1' "$d/pout" >/dev/null && grep -Fx 'start --ez linkPinsSave true' "$d/pcalls" >/dev/null; ok "pins: saved" $?
+echo 'I Companion: link: debug pins save skipped reason=backup_exists' >"$d/plog"; pins save; rc=$?
+[[ $rc == 0 ]] && grep -F 'saved=1' "$d/pout" >/dev/null && grep -F 'earlier run never put' "$d/pout" >/dev/null; ok "pins: an existing backup counts as saved, and says so" $?
+: >"$d/plog"; pins save; rc=$?
+[[ $rc == 1 ]] && grep -F 'saved=0' "$d/pout" >/dev/null; ok "pins: no answer to the save → fails" $?
+pins restore; rc=$?
+[[ $rc == 1 ]] && grep -F "real pairing was NOT put back" "$d/pout" >/dev/null && grep -F -- '--ez linkPinsRestore true' "$d/pout" >/dev/null; ok "pins: no answer to the restore → a loud warning with the recovery" $?
+[[ "$(wc -l <"$d/pcalls" | tr -d ' ')" == 2 ]]; ok "pins: … after one retry" $?
+echo 'I Companion: link: debug pins restored paired=yes' >"$d/plog"; pins restore; ok "pins: restored" $?
+pins gate strip; [[ $? == 2 ]]; ok "pins: a key-deleting mode without ALLOW_REPAIR → exit 2" $?
+ALLOW_REPAIR=1 pins gate strip && pins gate tailnet; ok "pins: … passes with ALLOW_REPAIR=1, and other modes always pass" $?
+grep -F 'if (file.exists()) return false' "$here/../../app/src/debug/java/com/claudesk/companion/PinsBackup.kt" >/dev/null; ok "static: the app never overwrites a pins backup" $?
+
 # --- static ---
 src="$(grep -vE '^[[:space:]]*#' "$drv")"
 if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
@@ -113,11 +140,11 @@ ok "static: no direct am start (relaunch only)" $?
 rel="$(grep -E '^[[:space:]]*relaunch "\$pkg"' <<<"$src" | grep -v -- '--ez hidDryRun false')"
 [[ -n "$rel" ]] && ! grep -vF -- '--ez hidDisconnect true' <<<"$rel" >/dev/null && ! grep -vF -- '--ez hidDryRun true' <<<"$rel" >/dev/null
 ok "static: every relaunch carries --ez hidDisconnect true and --ez hidDryRun true" $?
-grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkPinsRestore true' <<<"$src" >/dev/null &&
+grep -E 'link_pins_restore relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false' <<<"$src" >/dev/null &&
   grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true' <<<"$src" >/dev/null &&
   grep -E '^trap cleanup EXIT' <<<"$src" >/dev/null
 ok "static: the exit trap turns the dry run off and gives back the saved pairing (or holds the link off)" $?
-save_at="$(grep -n -- '--ez linkPinsSave true' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
+save_at="$(grep -nE '^link_pins_save ' "$drv" | cut -d: -f1)"
 seed_at="$(grep -n -- '--es linkSeed' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
 [[ -n "$save_at" && -n "$seed_at" && "$save_at" -lt "$seed_at" ]]
 ok "static: the pairing is saved before the first stand-in seed (lines $save_at < $seed_at)" $?

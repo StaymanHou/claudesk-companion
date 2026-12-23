@@ -3,8 +3,12 @@ package com.claudesk.companion
 import com.claudesk.companion.link.HostPort
 import com.claudesk.companion.link.LinkPins
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The drivers' save/restore of the operator's real pairing (M5 WP6 Phase 3 codify). */
 class PinsBackupTest {
@@ -21,6 +25,18 @@ class PinsBackupTest {
         val wifiOnly = PinsBackup.parse(PinsBackup.format(LinkPins(null, HostPort("192.0.2.5", 1), fp, null)))
         assertNull(wifiOnly?.tailnet)
         assertEquals(HostPort("192.0.2.5", 1), wifiOnly?.lan)
+    }
+
+    @Test
+    fun `a backup that exists is never overwritten (review MAJOR)`(
+        @TempDir dir: File,
+    ) {
+        val f = File(dir, "pins-backup")
+        val real = LinkPins(HostPort("100.64.0.1", 47824), null, fp, "dev")
+        assertTrue(PinsBackup.saveTo(f, real))
+        assertFalse(PinsBackup.saveTo(f, LinkPins(HostPort("192.0.2.9", 1), null, "cd".repeat(32), null)), "the stand-in's pins")
+        assertFalse(PinsBackup.saveTo(f, null))
+        assertEquals(fp, PinsBackup.parse(f.readText())?.fingerprint)
     }
 
     @Test

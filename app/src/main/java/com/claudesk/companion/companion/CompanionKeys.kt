@@ -3,13 +3,11 @@ package com.claudesk.companion.companion
 import android.content.Context
 import android.util.Log
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.settings.CompanionSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -62,9 +60,6 @@ enum class CompanionKey(
     CmdZ("cmdZ", Shortcut.Undo.cap, "Shortcut ⌘Z"),
     ;
 
-    /** Whether this tile shows the "last sent" outline: only an agent key, and only the one sent last (0 = none yet). */
-    fun outlinedAsLastSent(lastAgent: Int): Boolean = workspace > 0 && workspace == lastAgent
-
     /** Arrows repeat while held (M2 `KeyRepeat`); nothing else does. */
     val repeats: Boolean get() = this == Up || this == Down || this == Left || this == Right
 
@@ -75,7 +70,9 @@ enum class CompanionKey(
         val TILES: List<CompanionKey> = AGENTS + NewWorkspace
         val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
         val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
-        val SHORTCUTS: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
+
+        /** The top row as laid out, not its carrier: Esc is a link key ([KEYS]), the rest are HID chords. */
+        val SHORTCUT_ROW_LAYOUT: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
 
         /**
          * Keys that would move the Mac's focus out of the Prompt editor: off while dictation is active (M4 WP5
@@ -101,23 +98,18 @@ enum class CompanionKey(
 /**
  * What a Companion key press does: the [ClaudeskActions] call, one `companion key=<name>` log line (names
  * only), one [count] for the usage record (Phase 3; only presses that went out, never a refused one, and a
- * hold once), and the last agent key sent, which the screen outlines (the phone's own memory, not Claudesk's).
+ * hold once).
  * Pure apart from [log] and [count]; unit-tested.
  */
 class CompanionController(
     private val actions: ClaudeskActions,
     /** The shortcut row: always HID chords, a separate path from Claudesk's keys (M5 WP6). */
-    private val shortcuts: ShortcutKeys = ShortcutKeys(HidClaudeskActions()::shortcut),
+    private val shortcuts: ShortcutKeys,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
     private val count: (String) -> Unit = {},
     /** The Dictate key's half (M4 WP5); none in tests that don't need it. */
     val dictation: Dictation = NoDictation,
 ) {
-    private val _lastAgent = MutableStateFlow(0)
-
-    /** The workspace (1–9) of the last agent key sent, 0 before any. */
-    val lastAgent: StateFlow<Int> = _lastAgent.asStateFlow()
-
     /**
      * Press [key]. [repeat] marks a hold's repeats (arrows): they send, but don't log again, so one hold is
      * one press in the log and in the usage counts.
@@ -128,7 +120,6 @@ class CompanionController(
     ): Press {
         val result = if (blocked(key)) Press.Refused else act(key)
         if (!repeat) record(key.usageName, result)
-        if (result.sent && key.workspace > 0) _lastAgent.value = key.workspace
         // Dictation joins its next segment with a space, unless the caret is known to follow a line break.
         if (result.sent && !repeat) {
             if (key == CompanionKey.Enter) {
@@ -276,7 +267,7 @@ class CompanionController(
 }
 
 /**
- * The one controller for the app's process, so the "last sent" outline survives a mode switch. Its presses are
+ * The one controller for the app's process, so dictation's state survives a mode switch. Its presses are
  * counted into DataStore once [attach] has given it the app's settings (`MainActivity.onCreate`, before any
  * screen exists). Each count is its own write on a background scope; DataStore serializes them.
  */
@@ -291,7 +282,9 @@ object CompanionHub {
     }
 
     /** The Claudesk link's half of Companion's keys (M5 WP6): its [LinkClaudeskActions.notice] is shown on the screen. */
-    val link: LinkClaudeskActions by lazy { LinkClaudeskActions() }
+    val link: LinkClaudeskActions by lazy {
+        LinkClaudeskActions().also { a -> scope.launch { LinkHub.state.collect { a.onLinkState(it) } } }
+    }
 
     val controller: CompanionController by lazy {
         val hid = HidClaudeskActions()

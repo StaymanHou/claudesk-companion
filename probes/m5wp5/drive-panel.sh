@@ -22,6 +22,8 @@
 # Safety: taps only through dry_tap (the dry-run banner on the app's own window or its sheet/dialog, then guard);
 # starts only the app's MainActivity, with `relaunch` (clear-task); no text, no keys, no Mac focus, nothing reaches the
 # Mac (HID link off, dry run). The pairing URI reaches the phone only in the extra. Logs are hygiene-checked.
+# It unpairs, which deletes the link key: only a re-pair by the operator repairs that, so it needs ALLOW_REPAIR=1. The
+# pins themselves are put back at exit (probes/lib-link-pins.sh).
 # Exit: 0 pass, 1 a check failed, 2 usage/setup, 3 install blocked or a guard refused, 4 the app never answered,
 # 5 phone locked or busy, 6 hygiene failed.
 # SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose.
@@ -34,6 +36,9 @@ root="$(cd "$here/../.." && pwd)"
 . "$root/scripts/lib-adb-guard.sh"
 # shellcheck source=../lib-link-hygiene.sh
 . "$here/../lib-link-hygiene.sh"
+# shellcheck source=../lib-link-pins.sh
+. "$here/../lib-link-pins.sh"
+: "${pins_saved:=0}" # set by link_pins_save
 pkg=com.claudesk.companion.debug
 release=com.claudesk.companion
 apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
@@ -44,6 +49,7 @@ mode="${1:-}"; out="${2:-}"
 [[ "$mode" == panel && -n "$out" ]] || { echo "usage: $0 panel <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
+link_pins_repair_gate "$mode" panel
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
@@ -152,10 +158,16 @@ addr="$(sed -n 1p <<<"$addrs")"
 spid=""
 cleanup() {
   [[ -n "$spid" ]] && kill "$spid" 2>/dev/null
-  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  : >"$out/confirm.go" # ends the background Confirm loop if the run stopped before it
+  if [[ $pins_saved == 1 ]]; then
+    link_pins_restore relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false
+  else
+    relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
+  fi
   return 0
 }
 trap cleanup EXIT
+link_pins_save relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || exit 4
 
 # 1. not paired
 m0="$(mark)"

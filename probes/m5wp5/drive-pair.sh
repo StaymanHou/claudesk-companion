@@ -17,7 +17,7 @@
 #                  logs `link: unpaired pins=cleared key=deleted` and `link: state=not_paired`
 #     lan-only     (M5 WP6, Claudesk M21 WP5) a stand-in on the Mac's Wi-Fi address with a Wi-Fi-only code (`lan=`, no
 #                  `ts=`) → connecting(wifi) with no tailnet attempt → paired → up on the Wi-Fi leg; then a reconnect
-#                  with the stored Wi-Fi-only pins races the Wi-Fi leg alone. Grants ACCESS_LOCAL_NETWORK for the run
+#                  with the stored Wi-Fi-only pins tries the Wi-Fi leg alone. Grants ACCESS_LOCAL_NETWORK for the run
 #                  (restored at exit); needs the phone and the Mac on one network
 #     all          every mode above in order (under 2 min on the Pixel, 2026-12-21)
 #   env: PORT (default random 20000-39999; never 47823/47824), UP_WAIT=25 (s), APK, STAMP
@@ -31,7 +31,8 @@
 #
 # Safety: no `adb shell input` (intents only), no Mac focus, no typing on the Mac. The URI reaches the phone only in
 # the extra; nothing here prints it. Raw results: <out>/ (keep it under the gitignored probes/m5wp5/run-*/). At exit
-# the stand-ins are killed and the link is held off (`linkOff`) unless KEEP_LINK=1.
+# the stand-ins are killed and the real pairing is put back (probes/lib-link-pins.sh) unless KEEP_LINK=1. `unpair` (and
+# so `all`) deletes the link key, which only a re-pair by the operator repairs: both need ALLOW_REPAIR=1.
 # Exit: 0 pass, 1 a check failed, 2 usage/setup, 3 install blocked, 4 the app never answered, 5 phone locked or busy,
 # 6 hygiene failed.
 # SC2319: `[[ … ]]; check "…" $?` passes the test's own result on purpose.
@@ -41,6 +42,9 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib-link-hygiene.sh
 . "$here/../lib-link-hygiene.sh"
+# shellcheck source=../lib-link-pins.sh
+. "$here/../lib-link-pins.sh"
+: "${pins_saved:=0}" # set by link_pins_save
 root="$(cd "$here/../.." && pwd)"
 pkg=com.claudesk.companion.debug
 act="$pkg/com.claudesk.companion.MainActivity"
@@ -56,6 +60,7 @@ case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
 [[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 ${MODES// /|}|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
+link_pins_repair_gate "$mode" unpair all
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
@@ -151,10 +156,17 @@ cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
   # lan-only grants the local-network permission: back to what it was before the run.
   if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
-  [[ -z "${KEEP_LINK:-}" ]] && app_am --ez linkOff true
+  if [[ -n "${KEEP_LINK:-}" ]]; then
+    echo "KEEP_LINK: the stand-in's pins stay; the next run puts the real pairing back"
+  elif [[ $pins_saved == 1 ]]; then
+    link_pins_restore app_am
+  else
+    app_am --ez linkOff true
+  fi
   return 0
 }
 trap cleanup EXIT
+link_pins_save app_am || exit 4
 
 port="$PORT"
 next_port() { port=$((port + 2)); }
@@ -308,15 +320,15 @@ mode_lan_only() {
     ! grep -E 'pair: state=connecting leg=tailnet' "$out/lanonly.logcat" >/dev/null
   check "lan-only: straight to the Wi-Fi leg, no tailnet attempt" $?
   grep -E 'link: state=up leg=wifi' "$out/lanonly.logcat" >/dev/null; check "lan-only: the link is up on the Wi-Fi leg" $?
-  # The stored pins have no tailnet address: a reconnect races the Wi-Fi leg alone.
+  # The stored pins have no tailnet address: a reconnect tries the Wi-Fi leg alone.
   stop_standin
   BIND="$lan" standin lanonly
   m="$(mark)"
   app_am --ez linkReconnect true
   wait_line "$m" 'link: state=up leg=wifi' "$UP_WAIT" >/dev/null; local r=$?
   since "$m" >"$out/lanonly-reconnect.logcat"
-  [[ $r == 0 ]] && grep -F 'link: connecting legs=wifi' "$out/lanonly-reconnect.logcat" >/dev/null &&
-    ! grep -E 'link: connecting legs=.*tailnet' "$out/lanonly-reconnect.logcat" >/dev/null
+  [[ $r == 0 ]] && grep -F 'link: connecting leg=wifi' "$out/lanonly-reconnect.logcat" >/dev/null &&
+    ! grep -F 'link: connecting leg=tailnet' "$out/lanonly-reconnect.logcat" >/dev/null
   check "lan-only: a reconnect on the stored Wi-Fi-only pins tries the Wi-Fi leg alone and comes up" $?
   stop_standin; next_port
 }

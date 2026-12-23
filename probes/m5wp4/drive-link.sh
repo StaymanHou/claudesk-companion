@@ -24,7 +24,7 @@
 #   Phase 5 modes (read-only uiautomator dumps of the app's own window, no taps; the mode is picked with the debug
 #   `--es uiMode` extra):
 #     local-network  ACCESS_LOCAL_NETWORK revoked with a Wi-Fi address known → the Wi-Fi leg is skipped, the tailnet
-#                 leg comes up, the strip shows the notice and Allow; granted + reconnect → both legs, notice gone
+#                 leg comes up, the strip shows the notice and Allow; granted + reconnect → Wi-Fi first, notice gone
 #     strip       the strip's link line beside the HID line in Keyboard & mouse and Companion, for: up (stand-in),
 #                 down (stand-in stopped: "connecting…", a retry is always due), off (linkOff), refused (rotated key),
 #                 not paired (linkForget: clears the pins and the key)
@@ -46,8 +46,9 @@
 # (`--ez hidDisconnect true`: nothing reaches the Mac), export the phone's link certificate into the stand-in's pins
 # dir, start the stand-in bound to the ONE tailnet address, seed the phone's pins with `--es linkSeed`, wait for the
 # app's `link: state=up leg=tailnet`, and check the session lines. Assertions read the phone's log buffer
-# (`adb logcat -d`, from a mark taken on the phone's clock), never a streamed file (CLAUDE.md). At exit the link is
-# stopped (`linkOff`) unless KEEP_LINK=1, and the stand-in is killed.
+# (`adb logcat -d`, from a mark taken on the phone's clock), never a streamed file (CLAUDE.md). At exit the
+# stand-in is killed and the real pairing is put back (probes/lib-link-pins.sh) unless KEEP_LINK=1. `strip` (and so
+# `all`) deletes the link key, which only a re-pair by the operator repairs: both need ALLOW_REPAIR=1.
 #
 # Safety: no `adb shell input` (intents only), no Mac focus, no typing on the Mac (the HID link stays off; the one
 # exception, `idle`'s fgs pass, starts HidService only against the debug fake Mac 00:00:00:00:00:01 in HID dry run, so
@@ -62,6 +63,9 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib-link-hygiene.sh
 . "$here/../lib-link-hygiene.sh"
+# shellcheck source=../lib-link-pins.sh
+. "$here/../lib-link-pins.sh"
+: "${pins_saved:=0}" # set by link_pins_save
 root="$(cd "$here/../.." && pwd)"
 pkg=com.claudesk.companion.debug
 act="$pkg/com.claudesk.companion.MainActivity"
@@ -76,6 +80,7 @@ case "$mode" in export | tailnet | wifi | both | lan-learn | drop | silent | pon
 [[ -n "$mode" && -n "$out" ]] || { echo "usage: $0 export|tailnet|wifi|both|lan-learn|drop|silent|pong|version|pair-again|request|slow|idle|restart|local-network|strip|many|reset|all <out>" >&2; exit 2; }
 PORT="${PORT:-$((20000 + RANDOM % 20000))}"
 case "$PORT" in 47823 | 47824) echo "refusing Claudesk's own port $PORT" >&2; exit 2 ;; esac
+link_pins_repair_gate "$mode" strip all
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
@@ -194,10 +199,17 @@ cleanup() {
   if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
   if [[ "$grant0" == *granted=true* ]]; then ash pm grant "$pkg" "$perm" >/dev/null 2>&1; fi
   ash "am start -f 0x10008000 -n $act --ei idleStopSec 0" >/dev/null 2>&1
-  [[ -z "${KEEP_LINK:-}" ]] && app_am --ez hidDisconnect true --ez linkOff true
+  if [[ -n "${KEEP_LINK:-}" ]]; then
+    echo "KEEP_LINK: the stand-in's pins stay; the next run puts the real pairing back"
+  elif [[ $pins_saved == 1 ]]; then
+    link_pins_restore app_am --ez hidDisconnect true
+  else
+    app_am --ez hidDisconnect true --ez linkOff true
+  fi
   return 0
 }
 trap cleanup EXIT
+link_pins_save app_am --ez hidDisconnect true || exit 4
 grant() { ash pm grant "$pkg" "$perm" >/dev/null 2>&1; }
 
 # standin <name> <args…>: one stand-in with run dir $out/<name> and the phone's pin; sets fp and spid. Every mode
@@ -253,12 +265,12 @@ mode_wifi() {
   need_lan; grant
   standin wifi --bind "$lan"
   local m up; m="$(mark)"
-  # The tailnet address with a port nobody listens on: only the Wi-Fi leg can win.
+  # The tailnet address with a port nobody listens on: only the Wi-Fi leg can come up.
   seed "$(uri "$addr:$((port + 1))" "$lan:$port")"
   up="$(wait_link "$m" 'link: state=up leg=' "$UP_WAIT")" || up=""
   since "$m" >"$out/wifi.logcat"
   grep -E 'link: state=up leg=wifi' >/dev/null <<<"$up"; check "wifi: the link comes up on the Wi-Fi leg (${up#*link: })" $?
-  grep -F 'link: legs tried=2' "$out/wifi.logcat" >/dev/null; check "wifi: both legs were tried" $?
+  if grep -F 'link: connecting leg=tailnet' "$out/wifi.logcat" >/dev/null; then false; else true; fi; check "wifi: the tailnet leg was never tried" $?
   stop_standin; next_port
 }
 
@@ -276,7 +288,7 @@ mode_both() {
   opens="$(grep -cE 'conn open authenticated listener=[12]' "$out/both.log" || true)"
   [[ "$ups" == 1 ]] && grep -F 'link: state=up leg=wifi' "$out/both.logcat" >/dev/null
   check "both: up once, on the Wi-Fi leg ($(grep -oE 'state=up leg=[a-z]+' "$out/both.logcat" | tr '\n' ' '))" $?
-  grep -F 'link: connecting legs=wifi' "$out/both.logcat" >/dev/null && ! grep -E 'link: connecting legs=.*,' "$out/both.logcat" >/dev/null
+  grep -F 'link: connecting leg=wifi' "$out/both.logcat" >/dev/null && ! grep -F 'link: connecting leg=tailnet' "$out/both.logcat" >/dev/null
   check "both: only the Wi-Fi leg was tried, never two at once" $?
   [[ "$opens" == 1 ]] && ! grep -F 'replaced_by_new_connection' "$out/both.log" >/dev/null
   check "both: the stand-in saw one authenticated connection, none replaced ($opens)" $?
@@ -298,9 +310,9 @@ mode_lan_learn() {
   since "$m" >"$out/lanlearn.logcat"
   since "$m2" >"$out/lanlearn-after.logcat"
   grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
-  grep -F 'link: connecting legs=wifi' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: state=up leg=wifi' "$out/lanlearn-after.logcat" >/dev/null &&
-    ! grep -F 'link: legs tried=2' "$out/lanlearn.logcat" >/dev/null
-  check "lan-learn: after the reconnect, Wi-Fi first and alone (never 2 legs)" $?
+  grep -F 'link: connecting leg=wifi' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: state=up leg=wifi' "$out/lanlearn-after.logcat" >/dev/null &&
+    ! grep -F 'link: connecting leg=tailnet' "$out/lanlearn-after.logcat" >/dev/null
+  check "lan-learn: after the reconnect, Wi-Fi first and alone" $?
   stop_standin; next_port
 }
 
@@ -591,7 +603,7 @@ mode_local_network() {
   grant
   m="$(mark)"
   app_am --ez hidDisconnect true --ez linkReconnect true
-  wait_link "$m" 'link: legs tried=2' "$UP_WAIT" >/dev/null; check "local-network: granted, a reconnect tries both legs" $?
+  wait_link "$m" 'link: connecting leg=wifi' "$UP_WAIT" >/dev/null; check "local-network: granted, a reconnect tries Wi-Fi first" $?
   wait_link "$m" 'link: state=up leg=' "$UP_WAIT" >/dev/null
   if wait_strip strip-link-notice '.' 4 >/dev/null; then false; else true; fi; check "local-network: granted, the notice is gone" $?
   stop_standin; next_port

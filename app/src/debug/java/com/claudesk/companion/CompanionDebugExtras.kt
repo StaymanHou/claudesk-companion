@@ -210,7 +210,10 @@ object CompanionDebugExtras {
 
     private fun savePins(app: Context) {
         val pins = runBlocking { LinkStore(app).pins() }
-        backupFile(app).writeText(PinsBackup.format(pins))
+        if (!PinsBackup.saveTo(backupFile(app), pins)) {
+            Log.i(AppInfo.LOG_TAG, "link: debug pins save skipped reason=backup_exists")
+            return
+        }
         Log.i(AppInfo.LOG_TAG, "link: debug pins saved paired=${if (pins != null) "yes" else "no"}")
     }
 

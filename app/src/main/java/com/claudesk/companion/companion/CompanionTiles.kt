@@ -49,7 +49,7 @@ data class TileView(
  * The agent tiles from the link's [ClaudeskView] (M5 WP6, WBS 6.2; pure, `CompanionTilesTest`): slot n is the workspace
  * Claudesk reports with `slot: n`, so the tiles read like its filmstrip; a workspace from the 10th tile on (`slot:
  * null`, no ⌘⇧digit reaches it) has no tile. The outline follows Claudesk's center stage, not the phone's last press
- * (the link knows the truth; M4's `lastAgent` was a guess).
+ * (the link knows the truth).
  */
 object CompanionTiles {
     const val SLOTS = 9

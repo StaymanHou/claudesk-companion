@@ -43,8 +43,7 @@
 #
 # Safety: taps only through dry_tap (lib-adb-guard: the dry-run banner on the app's own window, then guard); starts
 # only the app's MainActivity, with relaunch; no text, no keys, no Mac focus. At exit the stand-ins are killed, the dry
-# run is turned off, and the operator's real pairing is put back (`linkPinsSave` at the start, `linkPinsRestore` at
-# exit: no re-pair after a run; M5 WP6 Phase 3 codify), or the link is held off (`linkOff`) if nothing was saved. Raw results: <out>/ (keep it under the gitignored
+# run is turned off, and the operator's real pairing is put back (probes/lib-link-pins.sh: no re-pair after a run), or the link is held off (`linkOff`) if nothing was saved. Raw results: <out>/ (keep it under the gitignored
 # probes/m5wp6/run-*/). Logs are hygiene-checked (no address, .local name or fingerprint; no workspace name).
 # Exit: 0 pass, 1 a check failed, 2 usage/setup, 3 install blocked or a guard refused, 4 the app never answered,
 # 5 phone locked or busy, 6 hygiene failed.
@@ -58,6 +57,9 @@ root="$(cd "$here/../.." && pwd)"
 . "$root/scripts/lib-adb-guard.sh"
 # shellcheck source=../lib-link-hygiene.sh
 . "$here/../lib-link-hygiene.sh"
+# shellcheck source=../lib-link-pins.sh
+. "$here/../lib-link-pins.sh"
+: "${pins_saved:=0}" # set by link_pins_save
 pkg=com.claudesk.companion.debug
 release=com.claudesk.companion
 apk="${APK:-$root/app/build/outputs/apk/debug/app-debug.apk}"
@@ -169,15 +171,14 @@ addr="$(sed -n 1p <<<"$addrs")"
 
 pids=()
 spid=""
-saved=0
 perm=android.permission.ACCESS_LOCAL_NETWORK
 grant0="$(ash dumpsys package "$pkg" | grep -oE "$perm: granted=(true|false)" | sed -n 1p)"
 cleanup() {
   for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; done
   # legs grants the local-network permission: back to what it was before the run.
   if [[ "$grant0" == *granted=false* ]]; then ash pm revoke "$pkg" "$perm" >/dev/null 2>&1; fi
-  if [[ $saved == 1 ]]; then
-    relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkPinsRestore true >/dev/null 2>&1
+  if [[ $pins_saved == 1 ]]; then
+    link_pins_restore relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false
   else
     relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true >/dev/null 2>&1
   fi
@@ -197,11 +198,7 @@ mkdir -p "$out/pins"
 adb exec-out run-as "$pkg" cat files/link/client.pem >"$out/pins/phone.pem" </dev/null 2>/dev/null
 [[ -s "$out/pins/phone.pem" ]] || { echo "ABORT: the phone's link certificate didn't export" >&2; exit 4; }
 # The operator's real pairing (e.g. Claudesk (dev)), set aside before the first seed; the exit trap puts it back.
-ms="$(mark)"
-relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion --ez linkPinsSave true >/dev/null 2>&1
-if wait_line "$ms" 'link: debug pins saved paired=' 15 >/dev/null; then saved=1; else
-  echo "ABORT: the app never saved its pairing (no 'link: debug pins saved')" >&2; exit 4
-fi
+link_pins_save relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion || exit 4
 
 port="$PORT"
 # standin <name> <fixture> <args…>: a stand-in on the tailnet address and $port, pinning the phone; sets spid, fp.
@@ -472,7 +469,7 @@ mode_legs() {
   wait_line "$m" 'link: state=ask_leg' 20 >/dev/null; check "legs: a failed Wi-Fi leg asks (link: state=ask_leg)" $?
   sleep 3
   since "$m" >"$out/legs-ask.logcat"
-  ! grep -F 'link: connecting legs=tailnet' "$out/legs-ask.logcat" >/dev/null &&
+  ! grep -F 'link: connecting leg=tailnet' "$out/legs-ask.logcat" >/dev/null &&
     ! grep -E '^conn open authenticated' "$out/legs.log" >/dev/null
   check "legs: nothing falls back to the tailnet by itself (no tailnet attempt, no stand-in connection)" $?
   dump

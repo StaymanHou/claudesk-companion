@@ -30,7 +30,7 @@ internal class LinkPairing(
             task: () -> Unit,
         )
 
-        /** Pairing starts: stop the link (retry, race, live connection), pins kept, state `Connecting`. */
+        /** Pairing starts: stop the link (retry, attempt, live connection), pins kept, state `Connecting`. */
         fun stopForPairing()
 
         /** Pairing succeeded: [conn] becomes the link (or, with none, connect with the new pins). */
@@ -47,7 +47,7 @@ internal class LinkPairing(
             onResult: (LinkHub.RequestResult) -> Unit,
         )
 
-        /** Unpair: drop the link (retry, race, live connection) and clear any hold. */
+        /** Unpair: drop the link (retry, attempt, live connection) and clear any hold. */
         fun dropForUnpair()
     }
 

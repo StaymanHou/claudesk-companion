@@ -71,7 +71,7 @@ class CompanionTilesTest {
 
     @Test
     fun `the link keys are everything but the shortcut row`() {
-        assertEquals(CompanionKey.entries.toSet() - CompanionKey.LINK, (CompanionKey.SHORTCUTS - CompanionKey.Esc).toSet())
+        assertEquals(CompanionKey.entries.toSet() - CompanionKey.LINK, (CompanionKey.SHORTCUT_ROW_LAYOUT - CompanionKey.Esc).toSet())
         assertTrue(CompanionKey.Esc in CompanionKey.KEYS, "Esc is a Claudesk key (keys [\"esc\"])")
     }
 

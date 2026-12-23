@@ -62,7 +62,7 @@ class LinkConnection private constructor(
         ) : Opened
 
         data class Failed(
-            val failure: LegRace.Failure,
+            val failure: LegFailure,
             /** The exception's class name (never its message: it can carry an address), or a short reason. */
             val why: String,
         ) : Opened
@@ -124,15 +124,15 @@ class LinkConnection private constructor(
             e: Throwable,
             handshook: Boolean,
             keyUsable: () -> Boolean,
-        ): Pair<LegRace.Failure, String> {
+        ): Pair<LegFailure, String> {
             val chain = chainOf(e)
             val names = namesOf(chain)
             return when {
-                chain.any { it is PinnedTls.PinMismatch } -> LegRace.Failure.PinMismatch to "server_not_pinned"
-                handshook && isAlert(chain) -> LegRace.Failure.PinMismatch to "client_rejected:$names"
-                handshook -> LegRace.Failure.Network to "after_handshake:$names"
-                !keyUsable() -> LegRace.Failure.KeyLocked to "key_locked:$names"
-                else -> LegRace.Failure.Network to names
+                chain.any { it is PinnedTls.PinMismatch } -> LegFailure.PinMismatch to "server_not_pinned"
+                handshook && isAlert(chain) -> LegFailure.PinMismatch to "client_rejected:$names"
+                handshook -> LegFailure.Network to "after_handshake:$names"
+                !keyUsable() -> LegFailure.KeyLocked to "key_locked:$names"
+                else -> LegFailure.Network to names
             }
         }
 
@@ -238,8 +238,8 @@ class LinkConnection private constructor(
                         val (f, why) = classify(e, handshook = false, keyUsable)
                         val a =
                             when (f) {
-                                LegRace.Failure.PinMismatch -> PairingFlow.Attempt.KeyMismatch
-                                LegRace.Failure.KeyLocked -> PairingFlow.Attempt.KeyLocked
+                                LegFailure.PinMismatch -> PairingFlow.Attempt.KeyMismatch
+                                LegFailure.KeyLocked -> PairingFlow.Attempt.KeyLocked
                                 else -> PairingFlow.Attempt.NetworkBeforePair
                             }
                         fail(a, why)
@@ -263,8 +263,8 @@ class LinkConnection private constructor(
         /**
          * Opens a connection on [leg]. Blocking (up to about 3 × [timeoutMs]); call it off the main thread. A
          * certificate that isn't the pinned one, or Claudesk refusing this phone's certificate (the alert on the
-         * first read), is [LegRace.Failure.PinMismatch]; `hello.protocol` ≠ 1 is [LegRace.Failure.Protocol];
-         * everything else is [LegRace.Failure.Network].
+         * first read), is [LegFailure.PinMismatch]; `hello.protocol` ≠ 1 is [LegFailure.Protocol];
+         * everything else is [LegFailure.Network].
          */
         fun open(
             leg: Leg,
@@ -295,16 +295,16 @@ class LinkConnection private constructor(
                     }
                 if (first == null) {
                     runCatching { s.close() }
-                    return Opened.Failed(LegRace.Failure.Network, "eof_before_hello")
+                    return Opened.Failed(LegFailure.Network, "eof_before_hello")
                 }
                 val hello = LinkProtocol.decode(first) as? Inbound.Hello
                 if (hello == null) {
                     runCatching { s.close() }
-                    return Opened.Failed(LegRace.Failure.Network, "first_line_not_hello")
+                    return Opened.Failed(LegFailure.Network, "first_line_not_hello")
                 }
                 if (LinkProtocol.checkHello(hello) != null) {
                     runCatching { s.close() }
-                    return Opened.Failed(LegRace.Failure.Protocol, "protocol")
+                    return Opened.Failed(LegFailure.Protocol, "protocol")
                 }
                 val ms = (System.nanoTime() - t0) / 1_000_000
                 return Opened.Ok(LinkConnection(leg, s, reader, hello, ms))
@@ -314,10 +314,10 @@ class LinkConnection private constructor(
                 return Opened.Failed(failure, why)
             } catch (_: SocketTimeoutException) {
                 runCatching { raw.close() }
-                return Opened.Failed(LegRace.Failure.Network, "timeout")
+                return Opened.Failed(LegFailure.Network, "timeout")
             } catch (e: IOException) {
                 runCatching { raw.close() }
-                return Opened.Failed(LegRace.Failure.Network, e.javaClass.simpleName)
+                return Opened.Failed(LegFailure.Network, e.javaClass.simpleName)
             }
         }
     }

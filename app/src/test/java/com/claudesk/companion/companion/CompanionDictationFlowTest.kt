@@ -60,7 +60,14 @@ class CompanionDictationFlowTest {
     private val timers = mutableListOf<() -> Unit>()
     private val dictation =
         DictationController(actions, session, micGranted = { true }, askMic = { true }, notice = {}, schedule = { _, f -> timers += f })
-    private val controller = CompanionController(actions, log = { logged += it }, count = { counted += it }, dictation = dictation)
+    private val controller =
+        CompanionController(
+            actions,
+            shortcuts = { Press.NotSent },
+            log = { logged += it },
+            count = { counted += it },
+            dictation = dictation,
+        )
 
     private fun typeNext() {
         val (t, r) = pending.removeFirst()

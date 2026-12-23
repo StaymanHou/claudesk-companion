@@ -14,7 +14,7 @@ class LinkConnectionTest {
     @Test
     fun `the pin check's own exception anywhere in the chain is a wrong server key`() {
         val e = handshake(java.security.cert.CertificateException("wrapped", PinnedTls.PinMismatch()))
-        assertEquals(LegRace.Failure.PinMismatch to "server_not_pinned", LinkConnection.classify(e, handshook = false) { true })
+        assertEquals(LegFailure.PinMismatch to "server_not_pinned", LinkConnection.classify(e, handshook = false) { true })
     }
 
     @Test
@@ -26,10 +26,10 @@ class LinkConnectionTest {
                     "error:10000412:SSL routines:OPENSSL_internal:SSLV3_ALERT_BAD_CERTIFICATE (external/boringssl/src/ssl/tls_record.cc:592 0x7b:0x00000001)",
             )
         val (f, why) = LinkConnection.classify(alert, handshook = true) { true }
-        assertEquals(LegRace.Failure.PinMismatch, f)
+        assertEquals(LegFailure.PinMismatch, f)
         assertEquals("client_rejected:SSLException", why)
         val tls1 = javax.net.ssl.SSLException("x", javax.net.ssl.SSLProtocolException("error:...:TLSV1_ALERT_CERTIFICATE_REQUIRED"))
-        assertEquals(LegRace.Failure.PinMismatch, LinkConnection.classify(tls1, handshook = true) { true }.first)
+        assertEquals(LegFailure.PinMismatch, LinkConnection.classify(tls1, handshook = true) { true }.first)
     }
 
     @Test
@@ -40,14 +40,14 @@ class LinkConnectionTest {
                 java.net.SocketException("Connection reset by peer"),
             )
         assertEquals(
-            LegRace.Failure.Network to "after_handshake:SSLException<SocketException",
+            LegFailure.Network to "after_handshake:SSLException<SocketException",
             LinkConnection.classify(reset, handshook = true) { true },
         )
         val timeout = javax.net.ssl.SSLException("Read timed out", java.net.SocketTimeoutException("Read timed out"))
-        assertEquals(LegRace.Failure.Network, LinkConnection.classify(timeout, handshook = true) { true }.first)
+        assertEquals(LegFailure.Network, LinkConnection.classify(timeout, handshook = true) { true }.first)
         val bare = javax.net.ssl.SSLException("alert")
         assertEquals(
-            LegRace.Failure.Network,
+            LegFailure.Network,
             LinkConnection.classify(bare, handshook = true) { true }.first,
             "the word alone isn't an alert code",
         )
@@ -61,7 +61,7 @@ class LinkConnectionTest {
                 asked++
                 false
             }
-        assertEquals(LegRace.Failure.KeyLocked, f)
+        assertEquals(LegFailure.KeyLocked, f)
         assertEquals("key_locked:SSLHandshakeException<IOException", why)
         assertEquals(1, asked)
         var askedOnPin = 0
@@ -75,7 +75,7 @@ class LinkConnectionTest {
     @Test
     fun `any other handshake failure is the network`() {
         val (f, why) = LinkConnection.classify(handshake(), handshook = false) { true }
-        assertEquals(LegRace.Failure.Network, f)
+        assertEquals(LegFailure.Network, f)
         assertEquals("SSLHandshakeException", why)
     }
 

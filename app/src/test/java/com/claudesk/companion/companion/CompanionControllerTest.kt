@@ -141,19 +141,6 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `the last agent sent is remembered, and a refused one doesn't replace it`() {
-        assertEquals(0, controller.lastAgent.value)
-        controller.press(CompanionKey.Agent4)
-        assertEquals(4, controller.lastAgent.value)
-        result = Press.Refused
-        controller.press(CompanionKey.Agent7)
-        assertEquals(4, controller.lastAgent.value)
-        result = Press.Sent
-        controller.press(CompanionKey.TokA)
-        assertEquals(4, controller.lastAgent.value)
-    }
-
-    @Test
     fun `usage names and descriptions are unique, and every description starts with a word the input-safety pin knows`() {
         val keys = CompanionKey.entries
         assertEquals(keys.size, keys.map { it.usageName }.toSet().size)
@@ -373,14 +360,13 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `New workspace logs and counts its name, isn't an agent key, and leaves the last-sent outline alone`() {
+    fun `New workspace logs and counts its name and isn't an agent key`() {
         controller.press(CompanionKey.Agent4)
         controller.press(CompanionKey.NewWorkspace)
         assertEquals(listOf("companion key=agent4", "companion key=newWorkspace"), logged)
         assertEquals(listOf("agent4", "newWorkspace"), counted)
         assertEquals(0, CompanionKey.NewWorkspace.workspace)
         assertTrue(CompanionKey.NewWorkspace !in CompanionKey.AGENTS)
-        assertEquals(4, controller.lastAgent.value)
     }
 
     @Test
@@ -399,14 +385,6 @@ class CompanionControllerTest {
         assertEquals(listOf(5, 5), CompanionKey.TILES.chunked(5).map { it.size })
         assertEquals("+", CompanionKey.NewWorkspace.cap)
         assertTrue(CompanionKey.AGENTS.all { it.cap.isEmpty() }, "agent tiles carry no cap")
-    }
-
-    @Test
-    fun `only the agent tile sent last is outlined, never New workspace`() {
-        for (last in 0..9) {
-            for (k in CompanionKey.TILES) assertEquals(k.workspace > 0 && k.workspace == last, k.outlinedAsLastSent(last), "$k at $last")
-        }
-        assertEquals(false, CompanionKey.NewWorkspace.outlinedAsLastSent(0), "no agent sent yet: New workspace isn't outlined")
     }
 
     @Test

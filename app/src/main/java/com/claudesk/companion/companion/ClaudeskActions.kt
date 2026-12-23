@@ -11,7 +11,7 @@ import com.claudesk.companion.hid.TextResult
  * when nothing was sent.
  */
 interface ClaudeskActions {
-    /** Promote filmstrip tile [n] (1–9; ⌘⇧n). Claudesk then focuses that workspace's CC terminal. */
+    /** `focus_workspace` for the workspace in filmstrip slot [n] (1–9). Claudesk comes to the front and focuses that workspace's CC terminal. */
     fun focusWorkspace(n: Int): Press
 
     /**

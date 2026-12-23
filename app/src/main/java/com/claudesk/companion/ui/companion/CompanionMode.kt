@@ -139,7 +139,7 @@ fun CompanionMode(
             Text(HidHub.DRY_RUN_BANNER, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
         }
         Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (k in CompanionKey.SHORTCUTS) {
+            for (k in CompanionKey.SHORTCUT_ROW_LAYOUT) {
                 Key(
                     k,
                     keyEnabled(k),

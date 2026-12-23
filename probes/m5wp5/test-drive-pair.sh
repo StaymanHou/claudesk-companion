@@ -60,6 +60,13 @@ untouched; ok "… before any install or intent" $?
 STUB_FRONT=com.claudesk.companion/com.claudesk.companion.MainActivity run 5 "the release app in front → exit 5" ok "$d/o"
 untouched; ok "… before any install or intent" $?
 
+# M5 WP7: the real pairing is set aside before the first pairing and put back at exit; modes that delete the link key ask.
+for m in unpair all; do
+  run 2 "$m without ALLOW_REPAIR → exit 2" "$m" "$d/o"
+  [[ ! -s "$d/calls" ]]; ok "… before any adb call" $?
+done
+[[ -n "$(grep -E '^link_pins_save ' "$drv")" && -n "$(grep -E '^ +link_pins_restore ' "$drv")" ]]; ok "static: the real pairing is saved and restored at exit" $?
+
 src="$(grep -vE '^[[:space:]]*#' "$drv")"
 if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
 ok "static: no adb input of any kind" $?
