@@ -1,6 +1,5 @@
 package com.claudesk.companion.companion
 
-import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.speech.DictationView
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
@@ -14,46 +13,11 @@ class CompanionControllerTest {
     private val counted = mutableListOf<String>()
 
     private val actions =
-        object : ClaudeskActions {
-            fun r(call: String): Press {
+        object : StubActions() {
+            override fun r(call: String): Press {
                 calls += call
                 return result
             }
-
-            override fun focusWorkspace(n: Int) = r("workspace $n")
-
-            override fun newWorkspace() = r("newWorkspace")
-
-            override fun focusPrompt() = r("focusPrompt")
-
-            override fun sendPrompt() = r("sendPrompt")
-
-            override fun deliverText(
-                text: String,
-                onResult: (TextResult) -> Unit,
-            ) {
-                r("deliver ${text.length}")
-                onResult(TextResult.Typed(text.length))
-            }
-
-            override fun showDocs() = r("showDocs")
-
-            override fun typeToken(token: Token) = r("token ${token.text}")
-
-            override fun arrow(dir: Arrow) = r("arrow $dir")
-
-            override fun enter() = r("enter")
-
-            override fun escape() = r("escape")
-
-            override fun focusClaudesk() = r("focusClaudesk")
-
-            override fun runCommand(
-                command: com.claudesk.companion.link.Command,
-                on: String?,
-            ) = r("command ${command.wire}" + if (on != null) " on $on" else "")
-
-            override fun phrase(phrase: Phrase) = r("phrase ${phrase.text}")
 
             override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession =
                 object : ScrollSession {
@@ -78,13 +42,13 @@ class CompanionControllerTest {
             val notes = mutableListOf<String>()
             var tapResult: Press = Press.Sent
             var armResult: Press = Press.Sent
-            var armedSend: (() -> Unit)? = null
+            var armedSend: ((String) -> Unit)? = null
 
             override val view = MutableStateFlow(DictationView())
 
             override fun tap() = tapResult
 
-            override fun stopAndSend(send: () -> Unit): Press {
+            override fun stopAndSend(send: (String) -> Unit): Press {
                 if (armResult.sent) armedSend = send
                 return armResult
             }
@@ -95,8 +59,8 @@ class CompanionControllerTest {
 
             override fun linkUsable(usable: Boolean) = Unit
 
-            override fun notePromptSent() {
-                notes += "sent"
+            override fun notePromptSent(workspaceId: String) {
+                notes += "sent $workspaceId"
             }
 
             override fun noteNewline() {
@@ -195,7 +159,7 @@ class CompanionControllerTest {
         result = Press.Refused
         controller.press(CompanionKey.Enter)
         controller.swipeSend()
-        assertEquals(listOf("newline", "typed", "typed", "sent"), dictation.notes, "only presses that went out, a hold once")
+        assertEquals(listOf("newline", "typed", "typed", "sent center"), dictation.notes, "only presses that went out, a hold once")
     }
 
     private fun dictating(v: DictationView) {
@@ -212,26 +176,30 @@ class CompanionControllerTest {
         dictating(DictationView(finishing = true))
         assertEquals(Press.Refused, controller.press(CompanionKey.Agent1))
         dictating(DictationView(typing = true))
-        assertEquals(Press.Refused, controller.press(CompanionKey.CmdTab))
+        assertEquals(Press.Refused, controller.press(CompanionKey.Clear))
     }
 
     @Test
-    fun `the focus-moving set is the agent keys, New workspace, Clear, Restore, cmd-Tab, cmd-Space, Mission Control and Esc`() {
+    fun `the focus-moving set is the agent keys, New workspace, Clear, Restore and Esc`() {
         assertEquals(
             CompanionKey.AGENTS.toSet() +
-                setOf(CompanionKey.NewWorkspace, CompanionKey.Clear, CompanionKey.Restore) +
-                setOf(CompanionKey.CmdTab, CompanionKey.CmdSpace, CompanionKey.MissionControl, CompanionKey.Esc),
+                setOf(CompanionKey.NewWorkspace, CompanionKey.Clear, CompanionKey.Restore, CompanionKey.Esc),
             CompanionKey.FOCUS_MOVING,
         )
     }
 
     @Test
-    fun `arrows and cmd-C, cmd-V, cmd-Z still send while listening, they act inside the Prompt editor`() {
-        dictating(DictationView(listening = true))
-        for (k in listOf(CompanionKey.Up, CompanionKey.Left, CompanionKey.CmdC, CompanionKey.CmdV, CompanionKey.CmdZ)) {
-            assertEquals(Press.Sent, controller.press(k), k.name)
-        }
-        assertEquals(5, calls.size)
+    fun `arrows and the whole shortcut row still work while dictating, since the words are pinned (operator, 2026-12-23)`() {
+        dictating(DictationView(listening = true, typing = true))
+        val row = CompanionKey.SHORTCUT_ROW_LAYOUT - CompanionKey.Esc
+        for (k in row + CompanionKey.Up + CompanionKey.Left) assertEquals(Press.Sent, controller.press(k), k.name)
+        assertEquals(row.size + 2, calls.size)
+    }
+
+    @Test
+    fun `a tile or a shortcut types nothing, so it leaves the next segment's spacing alone`() {
+        for (k in listOf(CompanionKey.Agent1, CompanionKey.CmdTab, CompanionKey.CmdV, CompanionKey.FocusClaudesk)) controller.press(k)
+        assertEquals(emptyList(), dictation.notes)
     }
 
     @Test
@@ -267,32 +235,32 @@ class CompanionControllerTest {
             assertEquals(Press.Sent, controller.swipeSend(), v.toString())
             kotlin.test.assertNotNull(dictation.armedSend, v.toString())
         }
-        assertEquals(emptyList(), calls, "no cmd-return, no Docs chord until the last words typed")
+        assertEquals(emptyList(), calls, "no send until the last words have landed")
         assertEquals(List(4) { "companion key=dictateSend" }, logged)
         assertEquals(List(4) { "dictateSend" }, counted)
     }
 
     @Test
-    fun `the armed send, when the dictation runs it, is cmd return then Docs, counted as send, and resets the spacing`() {
+    fun `the armed send goes to the workspace the dictation names, counts as send, and resets that Prompt's spacing`() {
         dictating(DictationView(listening = true))
         controller.swipeSend()
         dictating(DictationView())
-        checkNotNull(dictation.armedSend)()
-        assertEquals(listOf("sendPrompt", "showDocs"), calls)
+        checkNotNull(dictation.armedSend)("ws-1")
+        assertEquals(listOf("sendPrompt ws-1"), calls)
         assertEquals(listOf("companion key=dictateSend", "companion key=send"), logged)
         assertEquals(listOf("dictateSend", "send"), counted)
-        assertEquals(listOf("sent"), dictation.notes)
+        assertEquals(listOf("sent ws-1"), dictation.notes)
     }
 
     @Test
-    fun `an armed send whose cmd return doesn't go out sends no Docs chord and counts nothing`() {
+    fun `an armed send that doesn't go out counts nothing and leaves the spacing`() {
         dictating(DictationView(listening = true))
         controller.swipeSend()
         result = Press.NotSent
-        checkNotNull(dictation.armedSend)()
-        assertEquals(listOf("sendPrompt"), calls)
+        checkNotNull(dictation.armedSend)("ws-1")
         assertEquals("companion key=send not-sent", logged.last())
         assertEquals(listOf("dictateSend"), counted)
+        assertEquals(emptyList(), dictation.notes)
     }
 
     @Test
@@ -310,16 +278,16 @@ class CompanionControllerTest {
         dictating(DictationView(sendCancelled = "tap"))
         assertEquals(Press.Sent, controller.swipeSend())
         assertEquals(null, dictation.armedSend)
-        assertEquals(listOf("sendPrompt", "showDocs"), calls)
+        assertEquals(listOf("sendPrompt center"), calls)
     }
 
     @Test
-    fun `a swipe past the threshold sends cmd return and logs send, a short one sends nothing`() {
+    fun `a swipe past the threshold sends the center-stage prompt and logs send, a short one sends nothing`() {
         assertEquals(Press.Sent, controller.swipeSend())
         controller.swipeShort()
         result = Press.Refused
         assertEquals(Press.Refused, controller.swipeSend())
-        assertEquals(listOf("sendPrompt", "showDocs", "sendPrompt"), calls, "Docs follows a sent prompt only")
+        assertEquals(listOf("sendPrompt center", "sendPrompt center"), calls)
         assertEquals(listOf("companion key=send", "companion key=sendShort", "companion key=send refused"), logged)
     }
 
@@ -355,7 +323,7 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `send, sendShort and dictate are counted, the Docs chord isn't a key of its own, refusals aren't`() {
+    fun `send, sendShort and dictate are counted, refusals aren't`() {
         controller.swipeSend()
         controller.swipeShort()
         controller.dictate()

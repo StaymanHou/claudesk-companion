@@ -91,9 +91,6 @@ press() { local u="$1" k="$2"; shift 2; printf '%s\n' "$@" >"$scratch/log"; pyth
 press agent3 chord "$C" 'I Companion: companion key=agent3'; expect "a chord, then the press: ok" 0 $?
 press tok1 key "$K" 'I Companion: companion key=tok1'; expect "a key, then the press: ok" 0 $?
 press agent3 chord "$K" 'I Companion: companion key=agent3'; expect "the wrong kind caught" 1 $?
-press send chord2 "$C" "$C" 'I Companion: companion key=send'; expect "chord2: two chords then the press: ok" 0 $?
-press send chord2 "$C" 'I Companion: companion key=send'; expect "chord2: only one chord caught" 1 $?
-press send chord2 "$C" "$K" 'I Companion: companion key=send'; expect "chord2: a key among them caught" 1 $?
 press agent3 chord "$C" "$C" 'I Companion: companion key=agent3'; expect "two sends for one press caught" 1 $?
 press agent3 chord 'I Companion: companion key=agent3'; expect "a press with no send caught" 1 $?
 press agent3 chord "$C"; expect "no press line yet → 3 (keep waiting)" 3 $?

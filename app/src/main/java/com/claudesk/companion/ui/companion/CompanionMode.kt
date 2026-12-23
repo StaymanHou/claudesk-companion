@@ -107,16 +107,15 @@ import kotlinx.coroutines.launch
  *   `group-keys-by-effect`), two rows of short replies, and the arrows. The scroll strip and
  *   its panel toggle stand to their left ([ScrollColumn], left thumb);
  * - bottom: one Dictate/Send key across the row (right thumb): a tap starts or stops dictation (WP5), a
- *   swipe up sends ⌘↵ and then shows the Docs tab (⌘⇧K).
+ *   swipe up sends the prompt.
  * Every key is disabled until its carrier is ready (prior `visible-block-over-silent-buffer`), and calls only
  * [CompanionController] → `ClaudeskActions`:
  * - **Claudesk link requests** ([CompanionKey.LINK]), enabled only while the link is up and never sent as keystrokes:
- *   the tiles, New workspace, Focus Claudesk, Clear, Restore, the tokens, ⏎, the short replies, the arrows, Esc and the
- *   scroll strip. Each tile shows its workspace's name and status dot ([CompanionTiles]).
+ *   the tiles, New workspace, Focus Claudesk, Clear, Restore, the tokens, ⏎, the short replies, the arrows, Esc, the
+ *   scroll strip and Dictate/Send (M5 WP8). Each tile shows its workspace's name and status dot ([CompanionTiles]).
  * - **The Claudesk line** above the tiles holds Focus Claudesk, Clear and Restore (M5 WP7), and the last refusal ([LinkClaudeskActions.notice]:
  *   Claudesk's own words, a Reject haptic, cleared by the next link press or after [NOTICE_MS]).
- * - **HID:** the shortcut row's chords, and Dictate/Send until M5 WP8 Phase 2: ready when the HID link is, or in the
- *   debug dry run.
+ * - **HID:** only the shortcut row's chords, ready when the HID link is, or in the debug dry run.
  */
 @Composable
 fun CompanionMode(
@@ -126,23 +125,21 @@ fun CompanionMode(
 ) {
     val dryRun by HidHub.dryRun.collectAsState()
     val ready = HidHub.state.collectAsState().value == HidState.Connected
-    val enabled = controlsEnabled(ready, dryRun)
+    val hidReady = controlsEnabled(ready, dryRun)
     val linkUp = LinkHub.state.collectAsState().value is LinkState.Up
     val claudesk by LinkHub.view.collectAsState()
     val ctx = KeyContext.of(claudesk)
     val notice by link.notice.collectAsState()
-    // While dictation is active, the keys that would move the Mac's focus out of the Prompt editor are off (WP5 AC 8).
-    val dictating =
-        controller.dictation.view
-            .collectAsState()
-            .value.active
+    // While dictation is active, the keys that would leave the Prompt it goes to are off (M4 WP5 AC 8).
+    val dictation by controller.dictation.view.collectAsState()
+    val dictating = dictation.active
     // Leaving Companion mode (another mode, or the screen going away) stops listening (WP5 AC 12).
     DisposableEffect(controller) { onDispose { controller.dictation.leave() } }
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
     // One rule for every key: its carrier is ready (the link for link keys, HID for the rest), dictation allows it, and
     // Claudesk has something for it to act on.
     val target = KeyTarget.of(claudesk)
-    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, enabled, ctx) }
+    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, hidReady, ctx, dictation.workspaceId) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
@@ -179,7 +176,7 @@ fun CompanionMode(
                 ArrowKeys(keyEnabled, press)
             }
         }
-        DictateSendKey(enabled, controller, Modifier.fillMaxWidth().height(88.dp))
+        DictateSendKey(controller.dictateEnabled(dictating, linkUp, ctx), controller, Modifier.fillMaxWidth().height(88.dp))
     }
 }
 
@@ -470,11 +467,11 @@ private suspend fun ScrollGesture.Fling.run(
 }
 
 /**
- * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate (M4 WP5): it focuses the Prompt editor
- * once and listens, and a second tap stops; each finished segment types on the Mac. A swipe up is Send ⌘↵
- * (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
+ * The one Dictate/Send key (spec "Layout decisions"). A tap is Dictate (M4 WP5; over the link since M5 WP8): it listens
+ * for the workspace at center stage, and a second tap stops; each finished segment lands in that workspace's Prompt. A
+ * swipe up is Send (operator: "B + drag fill"): the key fills as the thumb travels, a tick at the threshold
  * ([CompanionTuning.sendSwipeDp]), and only releasing past it sends ([SendSwipe]). While dictating, the same swipe
- * stops and sends once the last words have typed (M4 WP9), and a tap then cancels that send. Released short, it
+ * stops and sends once the last words have landed (M4 WP9), and a tap then cancels that send. Released short, it
  * springs back and logs `companion key=sendShort`. A resting thumb never moves, so it can't send.
  */
 @Composable
@@ -502,7 +499,7 @@ private fun DictateSendKey(
             .background(if (enabled) toneFill else Color.Transparent, KEY_SHAPE)
             .border(
                 if (tone == DictateTone.Idle) 1.dp else 2.dp,
-                if (enabled) toneEdge else colors.outline.copy(alpha = 0.38f),
+                if (enabled || tone == DictateTone.NotTyped) toneEdge else colors.outline.copy(alpha = 0.38f),
                 KEY_SHAPE,
             ).testTag(tone.tag)
             .semantics(mergeDescendants = true) {
@@ -514,7 +511,7 @@ private fun DictateSendKey(
                         onTap()
                         true
                     }
-                    customActions = listOf(CustomAccessibilityAction("Send ⌘↵") { controller.swipeSend().sent })
+                    customActions = listOf(CustomAccessibilityAction("Send") { controller.swipeSend().sent })
                 } else {
                     disabled()
                 }
@@ -573,7 +570,7 @@ private fun DictateSendKey(
         ) {
             Text(
                 face.title,
-                color = (if (face.unsent) ERROR_RED else colors.onSurface).copy(alpha = alpha),
+                color = if (face.unsent) ERROR_RED else colors.onSurface.copy(alpha = alpha),
                 fontSize = if (face.body == null) 20.sp else 14.sp,
                 lineHeight = if (face.body == null) 24.sp else 17.sp,
                 maxLines = 1,
@@ -582,7 +579,8 @@ private fun DictateSendKey(
                 // Bounded to the key: the partial is already its tail; untyped words scroll.
                 Text(
                     body,
-                    color = colors.onSurface.copy(alpha = alpha),
+                    // Undelivered words stay readable while the link that lost them is down.
+                    color = colors.onSurface.copy(alpha = if (face.unsent) 1f else alpha),
                     fontSize = 13.sp,
                     lineHeight = 16.sp,
                     maxLines = if (face.unsent) Int.MAX_VALUE else 2,

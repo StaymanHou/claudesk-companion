@@ -1,6 +1,5 @@
 package com.claudesk.companion.speech
 
-import com.claudesk.companion.hid.TextResult
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,32 +31,32 @@ class DictationSessionTest {
         fun segment(t: String) = emit(RecognizerEvent.Segment(t))
     }
 
-    /** Holds each run until the test answers it, unless [auto] answers Typed at once (a synchronous sink). */
+    /** Holds each delivery until the test answers it, unless [auto] answers Delivered at once (a synchronous sink). */
     private class FakeSink(
         var auto: Boolean = false,
     ) : TextSink {
         val delivered = mutableListOf<String>()
-        private val pending = ArrayDeque<Pair<String, (TextResult) -> Unit>>()
+        private val pending = ArrayDeque<(Delivery) -> Unit>()
+
+        val workspaces = mutableListOf<String>()
 
         override fun deliver(
+            workspaceId: String,
             text: String,
-            onResult: (TextResult) -> Unit,
+            onResult: (Delivery) -> Unit,
         ) {
             delivered += text
-            if (auto) onResult(TextResult.Typed(text.length)) else pending.addLast(text to onResult)
+            workspaces += workspaceId
+            if (auto) onResult(Delivery.Delivered) else pending.addLast(onResult)
         }
 
-        fun typeNext() {
-            val (t, cb) = pending.removeFirst()
-            cb(TextResult.Typed(t.length))
-        }
+        fun typeNext() = answerNext(Delivery.Delivered)
 
-        fun answerNext(r: (String) -> TextResult) {
-            val (t, cb) = pending.removeFirst()
-            cb(r(t))
-        }
+        fun answerNext(d: Delivery) = pending.removeFirst()(d)
+    }
 
-        val waitingOnRun get() = pending.size
+    private companion object {
+        const val WS = "ws-1"
     }
 
     private val port = FakePort()
@@ -66,7 +65,7 @@ class DictationSessionTest {
     private val session = DictationSession(port, sink, log = { logs += it })
 
     private fun startReady() {
-        assertTrue(session.start())
+        assertTrue(session.start(WS))
         port.emit(RecognizerEvent.Ready("ondevice"))
     }
 
@@ -135,9 +134,9 @@ class DictationSessionTest {
         startReady()
         port.segment("first")
         port.segment("second")
-        session.noteNewline()
+        session.noteNewline(WS)
         port.segment("third")
-        session.noteTyped()
+        session.noteTyped(WS)
         port.segment("fourth")
         assertEquals(listOf(" first", " second", "third", " fourth"), sink.delivered)
     }
@@ -149,7 +148,7 @@ class DictationSessionTest {
         port.segment("draft")
         session.stop()
         port.emit(RecognizerEvent.End)
-        session.notePromptSent()
+        session.notePromptSent(WS)
         startReady()
         port.segment("next prompt")
         assertEquals(listOf(" draft", "next prompt"), sink.delivered)
@@ -222,47 +221,71 @@ class DictationSessionTest {
     }
 
     @Test
-    fun `the untyped rest is cut by keys, so a two-key accent or a skipped character doesn't shift it`() {
-        // é is a dead-key accent (2 keys); 🙂 is untypable (0 keys, skipped by the run).
-        val count = { t: String ->
-            t
-                .codePoints()
-                .map {
-                    if (it == 'é'.code) {
-                        2
-                    } else if (it == 0x1F642) {
-                        0
-                    } else {
-                        1
-                    }
-                }.sum()
-        }
-        val keys = DictationSession(port, sink, keyCount = count)
-        keys.start()
-        port.segment("café 🙂 ok")
-        // " café" is 1 + 3 + 2 = 6 keys; the run sent 6, so the rest starts at the space after it.
-        sink.answerNext { TextResult.Dropped(6, 10) }
-        assertEquals("🙂 ok", keys.view.value.unsent)
-        val p2 = FakePort()
-        val k2 = FakeSink()
-        val cut = DictationSession(p2, k2, keyCount = count)
-        cut.start()
-        p2.segment("café")
-        // 4 keys sent: " caf" (4) — the é (2 keys) wasn't, so it shows whole.
-        k2.answerNext { TextResult.Dropped(4, 6) }
-        assertEquals("é", cut.view.value.unsent)
+    fun `the workspace is pinned at start, and every segment goes there`() {
+        sink.auto = true
+        startReady()
+        port.segment("one")
+        assertFalse(session.start("ws-2"), "a second start can't move it")
+        port.segment("two")
+        assertEquals(listOf(WS, WS), sink.workspaces)
+        assertEquals(WS, session.view.value.workspaceId)
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        assertTrue(session.start("ws-2"))
+        port.segment("three")
+        assertEquals("ws-2", sink.workspaces.last())
+    }
+
+    @Test
+    fun `whether the caret follows a break is remembered per workspace`() {
+        sink.auto = true
+        session.notePromptSent("ws-2")
+        startReady()
+        port.segment("one")
+        session.stop()
+        port.emit(RecognizerEvent.End)
+        session.start("ws-2")
+        port.segment("two")
+        assertEquals(listOf(" one", "two"), sink.delivered)
+    }
+
+    @Test
+    fun `a segment over protocol v1's limit goes in pieces, one at a time, that join back to it`() {
+        startReady()
+        val long = "中文".repeat(6_000)
+        port.segment(long)
+        port.segment("after")
+        assertEquals(1, sink.delivered.size)
+        repeat(3) { sink.typeNext() }
+        assertEquals(" $long", sink.delivered.dropLast(1).joinToString(""))
+        assertEquals(" after", sink.delivered.last(), "the next segment waits for the last piece")
+        assertEquals(1, logs.count { it.startsWith("dictation: segment 1 ") })
+    }
+
+    @Test
+    fun `a piece that fails leaves itself and the pieces behind it, not the ones that arrived`() {
+        startReady()
+        port.segment("a".repeat(20_000))
+        sink.typeNext()
+        sink.answerNext(Delivery.NotSent)
+        assertEquals(
+            20_001 - 16_384,
+            session.view.value.unsent
+                ?.length,
+        )
+        assertEquals(2, sink.delivered.size)
     }
 
     @Test
     fun `start is refused while a dictation is still active`() {
         startReady()
-        assertFalse(session.start())
+        assertFalse(session.start(WS))
         port.segment("x")
         session.stop()
         port.emit(RecognizerEvent.End)
-        assertFalse(session.start(), "the final segment still types")
+        assertFalse(session.start(WS), "the final segment still types")
         sink.typeNext()
-        assertTrue(session.start())
+        assertTrue(session.start(WS))
         assertEquals(2, port.starts)
     }
 
@@ -279,71 +302,64 @@ class DictationSessionTest {
         sink.typeNext()
         assertEquals(listOf(" kept", " also kept"), sink.delivered)
         assertTrue("dictation: error=NO_MATCH" in logs)
-        assertTrue(session.start())
+        assertTrue(session.start(WS))
         assertNull(session.view.value.error)
     }
 
     @Test
-    fun `a dropped run ends dictation and keeps its untyped rest and the waiting segments, in order`() {
+    fun `a delivery that didn't go out ends dictation and keeps its words and the waiting segments, in order`() {
         startReady()
         port.segment("hello world")
         port.segment("second part")
         port.segment("third")
-        sink.answerNext { TextResult.Dropped(sent = 6, total = it.length) }
+        sink.answerNext(Delivery.NotSent)
         val v = session.view.value
-        assertEquals("world second part third", v.unsent)
+        assertEquals("hello world second part third", v.unsent)
+        assertFalse(v.unconfirmed)
         assertEquals(0, v.waiting)
         assertFalse(v.active)
-        assertFalse(v.listening)
         assertEquals(1, port.destroys)
-        assertEquals(1, sink.delivered.size, "nothing waiting is typed after a drop")
         port.segment("after the drop")
-        assertEquals(1, sink.delivered.size, "nor anything the recognizer still sends")
-        assertTrue(logs.any { it.startsWith("dictation: dropped unsent=") && it.endsWith(" keys") })
+        assertEquals(1, sink.delivered.size, "nothing waiting or still coming goes out after a failure")
+        assertTrue("dictation: dropped unsent=29 bytes" in logs, logs.toString())
     }
 
     @Test
-    fun `refused, stopped and not-running runs drop too, not-running showing the whole segment`() {
-        for (result in listOf<
-            (
-                Int,
-            ) -> TextResult,
-        >({ TextResult.Refused(it) }, { TextResult.Stopped(3, it) }, { TextResult.NotRunning(it) })) {
-            val p = FakePort()
-            val k = FakeSink()
-            val s = DictationSession(p, k)
-            s.start()
-            p.segment("abcdef")
-            k.answerNext { result(it.length) }
-            // The run typed " ab" (the joining space counts) when stopped after 3 keys.
-            val expected = if (result(7) is TextResult.Stopped) "cdef" else "abcdef"
-            assertEquals(expected, s.view.value.unsent)
-            assertFalse(s.view.value.active)
-        }
+    fun `a delivery with no clear answer says the words may have arrived, until the next start`() {
+        startReady()
+        port.segment("maybe there")
+        sink.answerNext(Delivery.Unconfirmed)
+        assertEquals("maybe there", session.view.value.unsent)
+        assertTrue(session.view.value.unconfirmed)
+        assertTrue("dictation: dropped unsent=11 bytes unconfirmed" in logs, logs.toString())
+        assertTrue(session.start(WS))
+        assertFalse(session.view.value.unconfirmed)
     }
 
     @Test
-    fun `link lost while a segment types - its untyped rest goes ahead of the waiting ones`() {
+    fun `link lost while a segment is on its way - it goes ahead of the waiting ones`() {
         startReady()
         port.segment("first segment")
         port.segment("second")
         session.linkLost()
         assertEquals(1, port.destroys)
-        assertTrue(session.view.value.active, "the typing run still has to report")
+        assertTrue(session.view.value.active, "the delivery still has to report")
         assertNull(session.view.value.unsent)
-        sink.answerNext { TextResult.Dropped(sent = 7, total = it.length) }
-        assertEquals("segment second", session.view.value.unsent)
+        sink.answerNext(Delivery.Unconfirmed)
+        assertEquals("first segment second", session.view.value.unsent)
+        assertTrue(session.view.value.unconfirmed)
         assertFalse(session.view.value.active)
     }
 
     @Test
-    fun `link lost while a segment types that still finishes - only the waiting ones are unsent`() {
+    fun `link lost while a segment that still arrives is on its way - only the waiting ones are unsent`() {
         startReady()
         port.segment("done")
         port.segment("not typed")
         session.linkLost()
         sink.typeNext()
         assertEquals("not typed", session.view.value.unsent)
+        assertFalse(session.view.value.unconfirmed)
         assertEquals(1, sink.delivered.size)
     }
 
@@ -360,19 +376,19 @@ class DictationSessionTest {
     fun `the unsent words stay until the next start, which clears them`() {
         startReady()
         port.segment("lost words")
-        sink.answerNext { TextResult.Dropped(0, it.length) }
+        sink.answerNext(Delivery.NotSent)
         assertEquals("lost words", session.view.value.unsent)
-        assertTrue(session.start())
+        assertTrue(session.start(WS))
         assertNull(session.view.value.unsent)
     }
 
     @Test
     fun `after a drop the next dictation is joined with a space`() {
         startReady()
-        session.notePromptSent()
+        session.notePromptSent(WS)
         port.segment("x")
-        sink.answerNext { TextResult.Dropped(0, 1) }
-        session.start()
+        sink.answerNext(Delivery.NotSent)
+        session.start(WS)
         port.segment("y")
         assertEquals(" y", sink.delivered.last())
     }
@@ -393,11 +409,11 @@ class DictationSessionTest {
         port.segment("secret plans for tail scale")
         port.segment("more secret words")
         sink.typeNext()
-        sink.answerNext { TextResult.Dropped(2, it.length) }
+        sink.answerNext(Delivery.NotSent)
         for (word in listOf("secret", "plans", "Tailscale", "tail", "words")) {
             assertTrue(logs.none { it.contains(word, ignoreCase = true) }, "$word leaked: $logs")
         }
-        assertTrue("dictation: segment 1 keys=27 fixups=1 marks=0" in logs, "the fixup is counted, its text never logged")
+        assertTrue("dictation: segment 1 bytes=27 fixups=1 marks=0" in logs, "the fixup is counted, its text never logged")
     }
 
     // ---------- M4 WP9: stop, then send ----------
@@ -466,8 +482,8 @@ class DictationSessionTest {
         session.linkLost()
         assertTrue(session.view.value.active, "the dropped run hasn't reported yet")
         assertFalse(arm(), "dropped")
-        sink.answerNext { TextResult.Dropped(0, it.length) }
-        session.start()
+        sink.answerNext(Delivery.NotSent)
+        session.start(WS)
         port.segment("b")
         port.emit(RecognizerEvent.Error("CLIENT"))
         assertTrue(session.view.value.active)
@@ -482,10 +498,10 @@ class DictationSessionTest {
         port.segment("hello there")
         arm()
         port.emit(RecognizerEvent.End)
-        sink.answerNext { TextResult.Dropped(6, it.length) }
+        sink.answerNext(Delivery.NotSent)
         assertEquals(0, sends)
         assertEquals("drop", session.view.value.sendCancelled)
-        assertEquals("there", session.view.value.unsent)
+        assertEquals("hello there", session.view.value.unsent)
         assertTrue("dictation: send cancelled reason=drop" in logs)
     }
 
@@ -553,7 +569,7 @@ class DictationSessionTest {
         assertFalse(session.view.value.active)
         session.cancelSend("left") // nothing armed: no change
         assertEquals("tap", session.view.value.sendCancelled)
-        session.start()
+        session.start(WS)
         assertNull(session.view.value.sendCancelled)
     }
 
@@ -573,7 +589,7 @@ class DictationSessionTest {
         sink.auto = true
         startReady()
         port.segment("Check the build, then run the tests. Did it pass?")
-        assertTrue("dictation: segment 1 keys=50 fixups=0 marks=3" in logs, logs.toString())
+        assertTrue("dictation: segment 1 bytes=50 fixups=0 marks=3" in logs, logs.toString())
         assertTrue(logs.none { it.contains("build", ignoreCase = true) })
     }
 }

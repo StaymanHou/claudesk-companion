@@ -1,6 +1,8 @@
 package com.claudesk.companion.companion
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.Command
@@ -105,12 +107,13 @@ enum class CompanionKey(
         val SHORTCUT_ROW_LAYOUT: List<CompanionKey> = listOf(Esc, CmdTab, CmdSpace, MissionControl, CmdC, CmdV, CmdZ)
 
         /**
-         * Keys that would move the Mac's focus out of the Prompt editor: off while dictation is active (M4 WP5
-         * spec AC 8), so a segment can never land in a CC terminal or another app, and no segment needs another
-         * ⌘⇧O. Clear and Restore too (M5 WP7): they act on the session the words are meant for.
+         * Keys that would take the operator away from the Prompt they dictate into: off while dictation is active (M4
+         * WP5 spec AC 8). The words themselves are safe since M5 WP8 (they go to the pinned workspace, whatever has the
+         * focus), so the shortcut row stays on: the operator may look at another app while they talk (2026-12-23). Clear and
+         * Restore are off too (M5 WP7): they act on the session the words are meant for.
          */
         val FOCUS_MOVING: Set<CompanionKey> =
-            AGENTS.toSet() + setOf(NewWorkspace, Clear, Restore, CmdTab, CmdSpace, MissionControl, Esc)
+            AGENTS.toSet() + setOf(NewWorkspace, Clear, Restore, Esc)
 
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
         val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter + PHRASE_ROW_1 + PHRASE_ROW_2).toSet()
@@ -143,6 +146,8 @@ class CompanionController(
     private val count: (String) -> Unit = {},
     /** The Dictate key's half (M4 WP5); none in tests that don't need it. */
     val dictation: Dictation = NoDictation,
+    /** Runs a link callback on the main thread, where [dictation] lives. */
+    private val onMain: (() -> Unit) -> Unit = { it() },
 ) {
     /**
      * Press [key]. [repeat] marks a hold's repeats (arrows): they send, but don't log again, so one hold is
@@ -157,7 +162,8 @@ class CompanionController(
         val result = if (blocked(key)) Press.Refused else act(key, on)
         if (!repeat) record(key.usageName, result)
         // Dictation joins its next segment with a space, unless the caret is known to follow a line break.
-        if (result.sent && !repeat) {
+        // Only the keys that go into a Prompt count: a tile or ⌘Tab types nothing.
+        if (result.sent && !repeat && key in CompanionKey.KEYS) {
             if (key == CompanionKey.Enter) {
                 dictation.noteNewline()
             } else {
@@ -188,7 +194,9 @@ class CompanionController(
      * the rest: the HID link or the debug dry run), dictation allows it, and what Claudesk shows ([ctx]) gives it
      * something to act on: an agent key a workspace in its slot, a command key a workspace that offers it, a `keys` key
      * a workspace at center stage. While the project picker is open only [CompanionKey.PICKER] work it, with or without
-     * a workspace. A link key with the link down is never enabled, so it can't be sent as a keystroke.
+     * a workspace. While dictating, a `keys` key needs the pinned workspace's **Prompt** as its target ([pinned]; M5
+     * WP8): until the first words land, Claudesk may still send keys to the terminal. A link key with the link down is
+     * never enabled, so it can't be sent as a keystroke.
      */
     fun enabled(
         key: CompanionKey,
@@ -196,13 +204,19 @@ class CompanionController(
         linkUp: Boolean,
         hidReady: Boolean,
         ctx: KeyContext,
+        pinned: String? = null,
     ): Boolean {
         val carrier = if (key in CompanionKey.LINK) linkUp else hidReady
         val actsOn =
             when {
                 key.workspace > 0 -> ctx.tiles.getOrNull(key.workspace - 1)?.present == true
                 key.command != null -> !ctx.picker && ctx.commands?.contains(key.command) == true
-                key in CompanionKey.KEYS -> if (ctx.picker) key in CompanionKey.PICKER else ctx.center != null
+                key in CompanionKey.KEYS ->
+                    when {
+                        dictating -> ctx.prompt != null && ctx.prompt == pinned
+                        ctx.picker -> key in CompanionKey.PICKER
+                        else -> ctx.center != null
+                    }
                 else -> true
             }
         return carrier && enabled(key, dictating) && actsOn
@@ -220,6 +234,16 @@ class CompanionController(
     /** The first tap on Clear ([ClearArm]): nothing sent, so logged but not counted. */
     fun clearArmed() = log("companion key=${CompanionKey.Clear.usageName} armed")
 
+    /**
+     * Whether the Dictate/Send key works (M5 WP8): the link is up and a workspace is at center stage to dictate into or
+     * send, with no project picker over it. A running dictation can always be stopped.
+     */
+    fun dictateEnabled(
+        dictating: Boolean,
+        linkUp: Boolean,
+        ctx: KeyContext,
+    ): Boolean = dictating || (linkUp && ctx.dictateTo != null)
+
     /** A tap on the Dictate/Send key: start or stop dictation (M4 WP5); logged and counted like a key. */
     fun dictate(): Press {
         val r = dictation.tap()
@@ -228,29 +252,24 @@ class CompanionController(
     }
 
     /**
-     * A swipe up past the threshold on the Dictate/Send key. Idle: ⌘↵ now ([sendNow]). While dictation is active
-     * (M4 WP9; reverses WP5's refusal): stop, and send once every segment has typed in full, logged and counted
-     * as `dictateSend`; the ⌘↵ that follows counts as `send`. A drop, an error, the end timeout, a tap or leaving
-     * the mode cancels it ([Dictation.stopAndSend]).
+     * A swipe up past the threshold on the Dictate/Send key. Idle: Claudesk sends the center-stage workspace's draft now
+     * ([sendNow]). While dictation is active (M4 WP9): stop, and send the pinned workspace's once every segment has been
+     * delivered, logged and counted as `dictateSend`; the send that follows counts as `send`. A failed delivery, an
+     * error, the end timeout, a tap or leaving the mode cancels it ([Dictation.stopAndSend]).
      */
     fun swipeSend(): Press {
-        if (!dictation.view.value.active) return sendNow()
-        val r = dictation.stopAndSend { sendNow() }
+        if (!dictation.view.value.active) return sendNow(null)
+        val r = dictation.stopAndSend { sendNow(it) }
         record(UsageNames.DICTATE_SEND, r)
         return r
     }
 
     /**
-     * ⌘↵, then, only if that went out, ⌘⇧K to show the Docs tab (P2.5, operator: "after the prompt got sent out …
-     * automatically switch to the Docs tab"). Claudesk sends the draft inside the ⌘↵ keydown, so the panel switch
-     * right after can't lose it.
+     * `send_prompt` (M5 WP8). The spacing is reset only once Claudesk says it went: a refused send leaves the draft. M4's
+     * jump to the Docs tab after it (⌘⇧K) went with HID: the protocol has no such request.
      */
-    private fun sendNow(): Press {
-        val r = actions.sendPrompt()
-        if (r.sent) {
-            actions.showDocs()
-            dictation.notePromptSent()
-        }
+    private fun sendNow(workspaceId: String?): Press {
+        val r = actions.sendPrompt(workspaceId) { sent -> onMain { dictation.notePromptSent(sent) } }
         record(UsageNames.SEND, r)
         return r
     }
@@ -353,6 +372,7 @@ object CompanionHub {
     @Volatile
     private var settings: CompanionSettings? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val main = Handler(Looper.getMainLooper())
 
     fun attach(context: Context) {
         if (settings == null) settings = CompanionSettings(context.applicationContext)
@@ -365,13 +385,12 @@ object CompanionHub {
     }
 
     val controller: CompanionController by lazy {
-        val hid = HidClaudeskActions()
         CompanionController(
-            CompanionActions(link, hid),
-            shortcuts = ShortcutKeys(hid::shortcut),
+            link,
+            shortcuts = HidShortcuts(),
             count = { name -> settings?.let { s -> scope.launch { s.countUsage(name) } } },
-            // Dictation stays on HID until WP8 moves it to the link as a whole (focus, text, Send + Docs).
-            dictation = DictationHub.controller(hid),
+            dictation = DictationHub.controller(link),
+            onMain = { f -> main.post(f) },
         )
     }
 }

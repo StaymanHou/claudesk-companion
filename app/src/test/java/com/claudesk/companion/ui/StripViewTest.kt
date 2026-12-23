@@ -62,16 +62,12 @@ class StripViewTest {
     }
 
     @Test
-    fun `with the link on, the strip shows the refusal while a text run types`() {
-        assertEquals(HidHub.TYPING_PROMPT, stripView(HidState.Connected, HidHub.TYPING_PROMPT, false).notice)
+    fun `with the link on, the strip shows the refusal while the password types`() {
+        assertEquals(HidHub.TYPING_PASSWORD, stripView(HidState.Connected, HidHub.TYPING_PASSWORD, false).notice)
     }
 
     @Test
-    fun `Off keeps a text run's stop or drop notice, and only that`() {
-        val stopped = HidHub.stoppedNotice(1129, 1500)
-        assertEquals(StripView(OFF_TEXT, stopped, StripAction.Connect), stripView(HidState.Unregistered, stopped, userStopped = true))
-        val dropped = HidHub.droppedNotice(3, 9)
-        assertEquals(dropped, stripView(HidState.Unregistered, dropped, userStopped = true).notice)
-        assertEquals(null, stripView(HidState.Unregistered, HidHub.NOT_READY, userStopped = true).notice)
+    fun `Off shows no notice`() {
+        assertEquals(StripView(OFF_TEXT, null, StripAction.Connect), stripView(HidState.Unregistered, HidHub.NOT_READY, userStopped = true))
     }
 }

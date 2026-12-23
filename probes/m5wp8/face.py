@@ -1,4 +1,4 @@
-"""M4 WP5: the Dictate key's face in a `uiautomator dump`, for probes/m4wp5/drive-dictation.sh.
+"""The Dictate key's face in a `uiautomator dump`, for probes/m5wp8/drive-dictation-link.sh (M4 WP5).
 
     python3 -I face.py <ui.xml> <package>
         Prints the texts on the Dictate/Send key (the node described "Dictate" and every text node inside its

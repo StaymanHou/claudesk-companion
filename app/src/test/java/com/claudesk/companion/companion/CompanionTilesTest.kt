@@ -97,7 +97,7 @@ class CompanionTilesTest {
 
 /** M5 WP6 Phase 2 codify: the Companion screen's one enable rule (`CompanionController.enabled`, pure). */
 class CompanionGateTest {
-    private val controller = CompanionController(LinkActionsStub, shortcuts = { Press.NotSent }, log = {})
+    private val controller = CompanionController(StubActions(), shortcuts = { Press.NotSent }, log = {})
 
     private fun ctx(
         commands: Set<Command> = Command.entries.toSet(),
@@ -198,41 +198,26 @@ class CompanionGateTest {
         assertTrue(!on(CompanionKey.Clear, dictating = true) && !on(CompanionKey.Restore, dictating = true))
         assertTrue(on(CompanionKey.FocusClaudesk, dictating = true), "activate doesn't move focus inside Claudesk")
     }
-}
 
-/** A [ClaudeskActions] that sends nothing: the gate tests never press. */
-private object LinkActionsStub : ClaudeskActions {
-    override fun focusWorkspace(n: Int) = Press.NotSent
+    @Test
+    fun `while dictating the keys work only once they land in the pinned workspace's Prompt (M5 WP8)`() {
+        fun typing(
+            ctx: KeyContext,
+            pinned: String?,
+        ) = CompanionKey.KEYS.filter { controller.enabled(it, true, linkUp = true, hidReady = false, ctx = ctx, pinned = pinned) }.toSet()
 
-    override fun newWorkspace() = Press.NotSent
+        assertTrue(typing(ctx(panel = Panel.Terminal), "a").isEmpty(), "until the first words land, keys go to the terminal")
+        assertEquals(CompanionKey.KEYS - CompanionKey.Esc, typing(ctx(panel = Panel.Prompt), "a"), "Esc stays off while dictating")
+        assertTrue(typing(ctx(panel = Panel.Prompt), "b").isEmpty(), "another workspace's Prompt isn't where the words go")
+        assertTrue(on(CompanionKey.Tok1, ctx = ctx(panel = Panel.Terminal)), "idle: the terminal takes keys as before")
+    }
 
-    override fun focusPrompt() = Press.NotSent
-
-    override fun deliverText(
-        text: String,
-        onResult: (com.claudesk.companion.hid.TextResult) -> Unit,
-    ) = Unit
-
-    override fun sendPrompt() = Press.NotSent
-
-    override fun showDocs() = Press.NotSent
-
-    override fun typeToken(token: Token) = Press.NotSent
-
-    override fun arrow(dir: Arrow) = Press.NotSent
-
-    override fun enter() = Press.NotSent
-
-    override fun escape() = Press.NotSent
-
-    override fun focusClaudesk() = Press.NotSent
-
-    override fun runCommand(
-        command: com.claudesk.companion.link.Command,
-        on: String?,
-    ) = Press.NotSent
-
-    override fun phrase(phrase: Phrase) = Press.NotSent
-
-    override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
+    @Test
+    fun `Dictate needs the link, a workspace and no picker, never HID, and can always be stopped`() {
+        assertTrue(controller.dictateEnabled(dictating = false, linkUp = true, ctx = ctx()))
+        assertTrue(!controller.dictateEnabled(dictating = false, linkUp = false, ctx = ctx()))
+        assertTrue(!controller.dictateEnabled(dictating = false, linkUp = true, ctx = ctx(center = null, panel = Panel.Other)))
+        assertTrue(!controller.dictateEnabled(dictating = false, linkUp = true, ctx = ctx(panel = Panel.Picker)))
+        assertTrue(controller.dictateEnabled(dictating = true, linkUp = false, ctx = ctx(center = null, panel = Panel.Other)))
+    }
 }

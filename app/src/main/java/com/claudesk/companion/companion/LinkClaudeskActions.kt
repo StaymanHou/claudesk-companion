@@ -12,6 +12,7 @@ import com.claudesk.companion.link.Panel
 import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
 import com.claudesk.companion.link.ScrollPanel
+import com.claudesk.companion.speech.Delivery
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +65,10 @@ data class CompanionNotice(
  *   ([phraseTokens]); while Claudesk's project picker is open, ↑ ↓ ⏎ Esc → `picker`, and the keys with no meaning there
  *   are [Press.NotSent]. All of them share the `keys` queue, so a Clear or a pick never overtakes the keys before it.
  *
+ * - **WP8:** dictated text → `deliver_text`, Send → `send_prompt`, in the same queue, so a Send never overtakes the keys
+ *   or the text before it. A failed *key* or command drops the keys and any Send behind it (the prompt would go out
+ *   wrong), but not dictated text; a failed *text* drops all of them.
+ *
  * [Press.Sent] means the request was handed to a live link (or queued behind one); its answer comes later, on the
  * link's thread: an `ok` is silent, anything else becomes the [notice]. Pure apart from [link] and [log]
  * (unit-tested with a fake). Logs carry counts only, never a key's text.
@@ -71,7 +76,7 @@ data class CompanionNotice(
 class LinkClaudeskActions(
     private val link: LinkPort = LinkHubPort,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
-) {
+) : ClaudeskActions {
     private val _notice = MutableStateFlow<CompanionNotice?>(null)
 
     /** The latest refusal or failure, until [clearNotice] (the next press, or the screen's timeout). */
@@ -79,21 +84,21 @@ class LinkClaudeskActions(
     private var seq = 0L
 
     /** Filmstrip slot [n] (1–9): `focus_workspace` with that workspace's id; no workspace there → [Press.NotSent]. */
-    fun focusWorkspace(n: Int): Press {
+    override fun focusWorkspace(n: Int): Press {
         val id = CompanionTiles.idAt(link.view.value, n) ?: return Press.NotSent
         return send(Request.FocusWorkspace(id))
     }
 
-    fun newWorkspace(): Press = send(Request.NewWorkspace)
+    override fun newWorkspace(): Press = send(Request.NewWorkspace)
 
-    fun focusClaudesk(): Press = send(Request.Activate)
+    override fun focusClaudesk(): Press = send(Request.Activate)
 
-    fun typeToken(token: Token): Press = keys(listOf(token.text))
+    override fun typeToken(token: Token): Press = keys(listOf(token.text))
 
     /** The reply's text only, all of it in one request; never a ⏎ or a send. */
-    fun phrase(phrase: Phrase): Press = keys(phraseTokens(phrase.text))
+    override fun phrase(phrase: Phrase): Press = keys(phraseTokens(phrase.text))
 
-    fun arrow(dir: Arrow): Press =
+    override fun arrow(dir: Arrow): Press =
         when (dir) {
             Arrow.Up -> pickerOr(PickerAction.Up, "up")
             Arrow.Down -> pickerOr(PickerAction.Down, "down")
@@ -102,20 +107,38 @@ class LinkClaudeskActions(
         }
 
     /** Return: a newline in the Prompt (Claudesk: never a send), Enter in the terminal, the pick in the project picker. */
-    fun enter(): Press = pickerOr(PickerAction.Enter, "enter")
+    override fun enter(): Press = pickerOr(PickerAction.Enter, "enter")
 
-    fun escape(): Press = pickerOr(PickerAction.Cancel, "esc")
+    override fun escape(): Press = pickerOr(PickerAction.Cancel, "esc")
 
     /** [command] on the center-stage workspace (and only if that is [on], when given), if it offers it; not while the project picker covers it. */
-    fun runCommand(
+    override fun runCommand(
         command: Command,
-        on: String? = null,
+        on: String?,
     ): Press {
         val v = link.view.value
         val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId } ?: return Press.NotSent
         if (on != null && ws.workspaceId != on) return Press.NotSent
         if (pickerOpen() || command !in ws.commands) return Press.NotSent
         return offer(Single(Request.RunCommand(ws.workspaceId, command)))
+    }
+
+    override fun sendPrompt(
+        workspaceId: String?,
+        onSent: (String) -> Unit,
+    ): Press {
+        val v = link.view.value
+        val id = workspaceId ?: v.focus?.workspaceId ?: return Press.NotSent
+        return offer(Send(id) { onSent(id) })
+    }
+
+    override fun deliverText(
+        workspaceId: String,
+        text: String,
+        onResult: (Delivery) -> Unit,
+    ) {
+        val t = Text(Request.DeliverText(workspaceId, text), onResult)
+        if (!offer(t).sent) onResult(Delivery.NotSent)
     }
 
     private fun pickerOpen(): Boolean =
@@ -143,6 +166,22 @@ class LinkClaudeskActions(
         val request: Request,
     ) : Work {
         override val size get() = 1
+    }
+
+    /** `send_prompt` for one workspace; [onSent] on its `ok`. */
+    private class Send(
+        val workspaceId: String,
+        val onSent: () -> Unit,
+    ) : Work {
+        override val size get() = 1
+    }
+
+    /** One piece of dictated text. Not a press, so it doesn't count towards the queue's limit. */
+    private class Text(
+        val request: Request.DeliverText,
+        val onResult: (Delivery) -> Unit,
+    ) : Work {
+        override val size get() = 0
     }
 
     private val queueLock = Any()
@@ -187,6 +226,8 @@ class LinkClaudeskActions(
                     Request.Keys(w.workspaceId, w.keys.toList())
                 }
                 is Single -> w.request
+                is Send -> Request.SendPrompt(w.workspaceId)
+                is Text -> w.request
             }
         link.request(r) { onWorkResult(w, it) }
     }
@@ -196,21 +237,32 @@ class LinkClaudeskActions(
         r: LinkHub.RequestResult,
     ) {
         val next: Work?
-        var dropped = 0
+        var dropped = emptyList<Work>()
         synchronized(queueLock) {
             if (inFlight !== w) return // [onLinkState] already gave up on it
-            if (r == LinkHub.RequestResult.Ok) {
-                next = queue.removeFirstOrNull()
-            } else {
-                dropped = queue.sumOf { it.size }
-                queue.clear()
-                next = null
+            if (r != LinkHub.RequestResult.Ok) {
+                // Dictated text outlives a failed key, not a failed text (see the class doc).
+                dropped = queue.filter { w is Text || it !is Text }
+                queue.removeAll(dropped)
             }
+            next = queue.removeFirstOrNull()
             inFlight = next
         }
-        if (dropped > 0) log("companion keys dropped n=$dropped")
-        noticeFor(r)?.let { show(if (dropped > 0) "$it ($dropped more ${if (dropped == 1) "key" else "keys"} not sent.)" else it) }
+        val keys = dropped.sumOf { if (it is Send) 0 else it.size }
+        if (keys > 0) log("companion keys dropped n=$keys")
+        val send = dropped.any { it is Send }
+        if (send) log("companion send dropped")
+        noticeFor(r)?.let {
+            val more = if (keys > 0) " ($keys more ${if (keys == 1) "key" else "keys"} not sent.)" else ""
+            show(it + more + if (send) " The prompt wasn't sent." else "")
+        }
         next?.let { sendWork(it) }
+        when (w) {
+            is Text -> w.onResult(deliveryOf(r))
+            is Send -> if (r == LinkHub.RequestResult.Ok) w.onSent()
+            else -> Unit
+        }
+        dropped.forEach { (it as? Text)?.onResult?.invoke(Delivery.NotSent) }
     }
 
     /**
@@ -219,10 +271,17 @@ class LinkClaudeskActions(
      */
     fun onLinkState(s: LinkState) {
         if (s is LinkState.Up) return
+        val lost: Work?
+        val unsent: List<Work>
         synchronized(queueLock) {
+            lost = inFlight
+            unsent = queue.toList()
             inFlight = null
             queue.clear()
         }
+        // Dictation must hear the end of a text it waits for, or its key would stay "Typing…".
+        (lost as? Text)?.onResult?.invoke(Delivery.Unconfirmed)
+        unsent.forEach { (it as? Text)?.onResult?.invoke(Delivery.NotSent) }
         synchronized(scrollLock) {
             scrollInFlight = null
             scrollPending.clear()
@@ -246,7 +305,7 @@ class LinkClaudeskActions(
     /** Per target, the direction (sign) Claudesk refused in the current gesture, e.g. at the end of the content. */
     private val scrollStuck = mutableMapOf<ScrollTarget, Int>()
 
-    fun scrollSession(panel: ScrollPanel): ScrollSession = LinkScroll(panel)
+    override fun scrollSession(panel: ScrollPanel): ScrollSession = LinkScroll(panel)
 
     /**
      * One drag on the strip → `scroll` on the workspace at center stage when it began. One request is in flight at a
@@ -347,6 +406,9 @@ class LinkClaudeskActions(
         return Press.Sent
     }
 
+    /** The phone's own words on the same line (e.g. the microphone permission Dictate needs). */
+    fun say(text: String) = show(text)
+
     @Synchronized
     private fun show(text: String) {
         _notice.value = CompanionNotice(text, ++seq)
@@ -371,6 +433,19 @@ class LinkClaudeskActions(
                 if (c in LinkProtocol.NAMED_KEYS) c.map { it.toString() } else listOf(c)
             }
 
+        /** What a `deliver_text`'s end means for the words: with no clear answer they may have arrived. */
+        fun deliveryOf(r: LinkHub.RequestResult): Delivery =
+            when (r) {
+                LinkHub.RequestResult.Ok -> Delivery.Delivered
+                is LinkHub.RequestResult.Error ->
+                    when (r.error.code) {
+                        ErrorCode.Timeout, ErrorCode.Internal, ErrorCode.Other -> Delivery.Unconfirmed
+                        else -> Delivery.NotSent
+                    }
+                is LinkHub.RequestResult.RefusedLocally, LinkHub.RequestResult.LinkOff -> Delivery.NotSent
+                LinkHub.RequestResult.TimedOut, LinkHub.RequestResult.Dropped -> Delivery.Unconfirmed
+            }
+
         /** What the screen says for a request's end; null for `ok`. Claudesk's own words win when it sent some. */
         fun noticeFor(r: LinkHub.RequestResult): String? =
             when (r) {
@@ -391,7 +466,7 @@ class LinkClaudeskActions(
                         "Not sent: Claudesk would refuse it."
                     }
                 LinkHub.RequestResult.TimedOut -> "No answer from Claudesk."
-                LinkHub.RequestResult.Dropped -> "The link dropped before Claudesk answered."
+                LinkHub.RequestResult.Dropped -> "The link dropped, no answer."
                 LinkHub.RequestResult.LinkOff -> NOT_SENT_LINK_OFF
             }
 

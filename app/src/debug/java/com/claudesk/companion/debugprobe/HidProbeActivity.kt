@@ -172,7 +172,7 @@ class HidProbeActivity : ComponentActivity() {
         const val READY_TIMEOUT_MS = 8_000L
         const val MAX_PACE_MS = 100
 
-        /** [keys] with a [paceMs] wait after each one (none when 0): the probe's stand-in for WP4's TextRun pace. */
+        /** [keys] with a [paceMs] wait after each one (none when 0): the M4 WP1 burst probe's pace. */
         fun paced(
             keys: List<HidItem.Key>,
             paceMs: Int,

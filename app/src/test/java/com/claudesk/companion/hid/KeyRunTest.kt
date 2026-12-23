@@ -3,7 +3,7 @@ package com.claudesk.companion.hid
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
-/** [KeyRun] (M4 WP4): the loop shared by the stored password and text runs. */
+/** [KeyRun] (M4 WP4): the loop that types the stored password. */
 class KeyRunTest {
     private sealed interface Ev {
         data class Sent(
@@ -64,24 +64,6 @@ class KeyRunTest {
         val seen = mutableListOf<Int>()
         KeyRun.type(3, keys::get, 0L, FakeLink(), progress = { seen += it })
         assertEquals(listOf(1, 2, 3), seen)
-    }
-
-    @Test
-    fun `a cancel stops between keys, after the last key's release, and sends nothing more`() {
-        val link = FakeLink()
-        var calls = 0
-        // Answers true on the third check: two full keys typed, then the stop.
-        val o = KeyRun.type(4, keys::get, 0L, link, cancelled = { ++calls >= 3 })
-        assertEquals(KeyRun.Outcome.Cancelled(2), o)
-        val one = listOf(pressA(), Ev.Slept(KEY_GAP_MS), release, Ev.Slept(KEY_GAP_MS))
-        assertEquals(one + one, link.events, "the run ends on a release: no key is left held")
-    }
-
-    @Test
-    fun `cancelled before the first key sends nothing`() {
-        val link = FakeLink()
-        assertEquals(KeyRun.Outcome.Cancelled(0), KeyRun.type(4, keys::get, 0L, link, cancelled = { true }))
-        assertEquals(emptyList(), link.events)
     }
 
     @Test

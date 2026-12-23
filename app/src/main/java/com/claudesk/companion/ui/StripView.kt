@@ -38,9 +38,8 @@ fun stripView(
     paired: Boolean = true,
 ): StripView =
     when {
-        // Off drops stale notices, but keeps a text run's stop/drop notice: a Disconnect mid-prompt cuts the run,
-        // and the operator must see that the rest wasn't sent (M4 WP4).
-        userStopped -> StripView(OFF_TEXT, notice?.takeIf(HidHub::isRunEndNotice), StripAction.Connect)
+        // Off drops stale notices.
+        userStopped -> StripView(OFF_TEXT, null, StripAction.Connect)
         !paired && (state == HidState.Registered || state == HidState.Connecting) -> StripView(NO_MAC_TEXT, notice, StripAction.Pair)
         state == HidState.Error(HidState.Reason.PermissionMissing) -> StripView(state.label(), notice, StripAction.Allow)
         state == HidState.Error(HidState.Reason.BluetoothOff) -> StripView(state.label(), notice, StripAction.TurnOn)

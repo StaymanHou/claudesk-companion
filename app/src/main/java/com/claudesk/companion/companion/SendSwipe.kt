@@ -3,7 +3,7 @@ package com.claudesk.companion.companion
 /**
  * Swipe-to-send on the Dictate/Send key (spec "Layout decisions", operator 2026-12-16: "B + drag fill"), as a
  * pure state machine for one gesture. A tap (no movement past touch slop) is Dictate; a swipe up past
- * [thresholdPx] and released there sends ⌘↵; a swipe released short, or moved any other way, is [End.Short]
+ * [thresholdPx] and released there sends the prompt; a swipe released short, or moved any other way, is [End.Short]
  * and sends nothing. A thumb resting on the key never moves past slop, so it can only ever be a tap. Nothing
  * is decided until release, so a cancelled gesture (the link drops, the key is disabled) sends nothing.
  */
@@ -49,7 +49,7 @@ class SendSwipe(
         /** No movement past slop: the Dictate tap. */
         Tap,
 
-        /** Released past the threshold: send ⌘↵. */
+        /** Released past the threshold: send. */
         Send,
 
         /** Moved, but released short of the threshold (or not upward): nothing sent. */

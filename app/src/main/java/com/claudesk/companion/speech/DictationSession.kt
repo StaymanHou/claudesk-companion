@@ -1,33 +1,35 @@
 package com.claudesk.companion.speech
 
-import com.claudesk.companion.hid.TextResult
+import com.claudesk.companion.link.LinkProtocol
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Near-streaming dictation (M4 WP5; arch → Dictation), pure: no Android imports, unit-tested over fake events.
+ * Near-streaming dictation (M4 WP5, over the Claudesk link since M5 WP8; arch → Dictation), pure: no Android imports,
+ * unit-tested over fake events.
  *
- * [start] listens through [port]; each committed segment, after [VocabularyFixups], goes to [sink] as one text
- * run at the Prompt editor's caret, joined to the text before it by one space (none after a line break or
- * right after the companion's own Send). One run at a time: a segment that arrives while the previous one types
- * **waits here, in order**, and goes from that run's result. That is a pipeline of the operator's own speech,
- * not input queued for a link that isn't ready.
+ * [start] pins one workspace and listens through [port]; each committed segment, after [VocabularyFixups], goes to
+ * [sink] for that workspace's Prompt, joined to the text before it by one space (none after a line break or right after
+ * the companion's own Send). One delivery at a time: a segment that arrives while the previous one is on its way
+ * **waits here, in order**, and goes on that one's `ok`; one longer than protocol v1 takes goes in [TextPieces]. That is
+ * a pipeline of the operator's own speech, not input queued for a link that isn't up.
  *
- * [stop] closes the audio; the segments still coming up to [RecognizerEvent.End] are typed (they're what the
- * operator said). A run that ends short (`Dropped`, `Stopped`, `Refused`, `NotRunning`) or [linkLost] ends the
- * dictation at once: listening stops, nothing waiting is typed or retried later (prior
- * `visible-block-over-silent-buffer`), and the words that weren't typed are kept in [DictationView.unsent] for
- * the screen to show until the next [start] (spec AC 10: show, don't retry).
+ * [stop] closes the audio; the segments still coming up to [RecognizerEvent.End] are delivered (they're what the
+ * operator said). A delivery that fails or [linkLost] ends the dictation at once: listening stops, nothing waiting is
+ * delivered or retried later (prior `visible-block-over-silent-buffer`), and the words are kept in
+ * [DictationView.unsent] for the screen to show until the next [start] (spec AC 10: show, don't retry). When the piece
+ * on its way got no clear answer it **may have arrived**: [DictationView.unconfirmed] says so, so the operator looks
+ * before saying it again.
  *
  * **Stop, then send** (M4 WP9): [armSend] while dictation is active (stopping it first if it listens) holds one
- * send, which runs only at a **clean end**: the recognizer's [RecognizerEvent.End] came, every segment typed in
- * full and none waits. A drop or a short run, a recognizer error, the [endTimeout], or [cancelSend] (a tap, the
+ * send, which runs only at a **clean end**: the recognizer's [RecognizerEvent.End] came, every segment was delivered
+ * and none waits. A failed delivery, a recognizer error, the [endTimeout], or [cancelSend] (a tap, the
  * mode left) cancels it, and the reason stays in [DictationView.sendCancelled] until the next [start]. Never an
  * automatic Send: the operator's swipe armed it.
  *
  * **One thread:** every call, and the sink's result callbacks, must come on one thread (the main thread: the
- * hub posts the HID thread's results there). The sink may also call back synchronously.
+ * hub posts the link's results there). The sink may also call back synchronously.
  *
  * Logs carry counts and states only, never text (M4 rule).
  */
@@ -35,7 +37,6 @@ class DictationSession(
     private val port: RecognizerPort,
     private val sink: TextSink,
     private val log: (String) -> Unit = {},
-    private val keyCount: (String) -> Int = { it.codePointCount(0, it.length) },
 ) {
     private val _view = MutableStateFlow(DictationView())
 
@@ -47,6 +48,7 @@ class DictationSession(
     private var partial = ""
     private var error: String? = null
     private var unsent: String? = null
+    private var unconfirmed = false
 
     // The armed send (M4 WP9): run once at a clean end, or cancelled with a reason.
     private var sendDue: (() -> Unit)? = null
@@ -54,7 +56,7 @@ class DictationSession(
 
     // Each waiting segment with its fixup count (for the log line when it types).
     private val waiting = ArrayDeque<Pair<String, Int>>()
-    private var typing: String? = null
+    private var typing: Outgoing? = null
     private var segments = 0
 
     /**
@@ -67,20 +69,32 @@ class DictationSession(
     private var pumping = false
     private var wasActive = false
 
-    // Whether the caret is known to follow a line break or an empty Prompt (no leading space then).
-    private var atBreak = false
+    /** The workspace this dictation goes to, pinned by [start]; it keeps its value until the next one. */
+    var workspaceId: String? = null
+        private set
+
+    // The workspaces whose Prompt is known to end in a line break, or to be empty (no leading space then).
+    private val atBreak = mutableSetOf<String>()
+
+    /** One segment on its way: the [piece] sent now and those still to follow. */
+    private class Outgoing(
+        val piece: String,
+        val rest: List<String>,
+    )
 
     private enum class Phase { Listening, Finishing, Done, Failed, Dropped }
 
-    /** Start listening. False (and nothing happens) while a dictation is still active. */
-    fun start(): Boolean {
+    /** Start listening, for [workspaceId]'s Prompt. False (and nothing happens) while a dictation is still active. */
+    fun start(workspaceId: String): Boolean {
         if (_view.value.active) return false
+        this.workspaceId = workspaceId
         generation++
         phase = Phase.Listening
         recognizer = null
         partial = ""
         error = null
         unsent = null
+        unconfirmed = false
         sendDue = null
         sendCancelled = null
         segments = 0
@@ -143,28 +157,28 @@ class DictationSession(
         publish()
     }
 
-    /** The HID link went down: end now, keep what wasn't typed for the screen. */
+    /** The Claudesk link went down: end now, keep what wasn't delivered for the screen. */
     fun linkLost() {
         if (!_view.value.active || phase == Phase.Dropped) return
         log("dictation: link lost")
         enterDropped()
-        // A segment still typing reports its own result first, so its untyped rest goes ahead of the waiting ones.
-        if (typing == null) finishDrop(typingRest = null) else publish()
+        // A segment on its way reports its own end first, so it goes ahead of the waiting ones.
+        if (typing == null) finishDrop(outgoing = null) else publish()
     }
 
-    /** ⏎ (a newline in the Prompt editor) was typed between segments: no space before the next one. */
-    fun noteNewline() {
-        atBreak = true
+    /** ⏎ (a newline) went to [workspaceId]'s Prompt: no space before the next segment. */
+    fun noteNewline(workspaceId: String) {
+        atBreak += workspaceId
     }
 
-    /** A token key typed a character between segments: the next segment is joined with a space. */
-    fun noteTyped() {
-        atBreak = false
+    /** A key typed a character in [workspaceId]'s Prompt: the next segment is joined with a space. */
+    fun noteTyped(workspaceId: String) {
+        atBreak -= workspaceId
     }
 
-    /** The companion's own Send went out: the Prompt is empty, so the next dictation starts with no space. */
-    fun notePromptSent() {
-        atBreak = true
+    /** The companion's own Send emptied [workspaceId]'s Prompt, so its next dictation starts with no space. */
+    fun notePromptSent(workspaceId: String) {
+        atBreak += workspaceId
     }
 
     private fun onEvent(e: RecognizerEvent) {
@@ -198,7 +212,7 @@ class DictationSession(
         pump()
     }
 
-    // Send the next waiting segment when nothing types. Re-entrant safe: a sink that answers synchronously
+    // Deliver the next waiting segment when nothing is on its way. Re-entrant safe: a sink that answers synchronously
     // lands in onDelivered, whose pump() returns at once and lets this loop carry on.
     private fun pump() {
         if (pumping) {
@@ -207,15 +221,15 @@ class DictationSession(
         }
         pumping = true
         try {
-            while (typing == null && waiting.isNotEmpty() && phase != Phase.Dropped) {
+            val ws = workspaceId
+            while (ws != null && typing == null && waiting.isNotEmpty() && phase != Phase.Dropped) {
                 val (segment, fixups) = waiting.removeFirst()
                 // No space after a line break, or before a segment that starts with punctuation (M4 WP9).
-                val text = (if (atBreak || segment.first() in CLOSING_PUNCTUATION) "" else " ") + segment
-                typing = text
+                val text = (if (ws in atBreak || segment.first() in CLOSING_PUNCTUATION) "" else " ") + segment
                 segments++
                 // marks: the punctuation the recognizer added (M4 WP9 formatting), a count only, never the text.
-                log("dictation: segment $segments keys=${keyCount(text)} fixups=$fixups marks=${text.count { it in MARKS }}")
-                sink.deliver(text) { r -> onDelivered(text, r) }
+                log("dictation: segment $segments bytes=${LinkProtocol.utf8Bytes(text)} fixups=$fixups marks=${text.count { it in MARKS }}")
+                deliver(ws, TextPieces.split(text))
             }
         } finally {
             pumping = false
@@ -231,22 +245,31 @@ class DictationSession(
         }
     }
 
-    private fun onDelivered(
-        text: String,
-        r: TextResult,
+    private fun deliver(
+        ws: String,
+        pieces: List<String>,
     ) {
-        if (typing !== text) return
+        val out = Outgoing(pieces.first(), pieces.drop(1))
+        typing = out
+        sink.deliver(ws, out.piece) { onDelivered(ws, out, it) }
+    }
+
+    private fun onDelivered(
+        ws: String,
+        out: Outgoing,
+        d: Delivery,
+    ) {
+        if (typing !== out) return
         typing = null
-        when {
-            r !is TextResult.Typed -> {
-                enterDropped()
-                finishDrop(typingRest = rest(text, r))
+        if (d == Delivery.Delivered) {
+            if (out.piece.endsWith('\n')) atBreak += ws else atBreak -= ws
+            when {
+                phase == Phase.Dropped -> finishDrop(outgoing = out.rest)
+                out.rest.isNotEmpty() -> deliver(ws, out.rest)
             }
-            phase == Phase.Dropped -> {
-                atBreak = text.endsWith('\n')
-                finishDrop(typingRest = null)
-            }
-            else -> atBreak = text.endsWith('\n')
+        } else {
+            enterDropped()
+            finishDrop(outgoing = listOf(out.piece) + out.rest, unconfirmed = d == Delivery.Unconfirmed)
         }
         pump()
     }
@@ -260,35 +283,19 @@ class DictationSession(
         dropSend("drop")
     }
 
-    // Keep what wasn't typed, in spoken order, for the screen: never typed, never retried.
-    private fun finishDrop(typingRest: String?) {
-        val parts = listOfNotNull(typingRest) + waiting.map { it.first }
+    // Keep what wasn't delivered, in spoken order, for the screen: never delivered, never retried. What is on its way is
+    // one text cut into pieces, so it joins back without spaces.
+    private fun finishDrop(
+        outgoing: List<String>?,
+        unconfirmed: Boolean = false,
+    ) {
+        val parts = listOf(outgoing.orEmpty().joinToString("")) + waiting.map { it.first }
         waiting.clear()
-        atBreak = false
+        workspaceId?.let { atBreak -= it }
         unsent = parts.filter { it.isNotBlank() }.joinToString(" ") { it.trim() }.ifEmpty { null }
-        log("dictation: dropped unsent=${unsent?.let(keyCount) ?: 0} keys")
+        this.unconfirmed = unconfirmed
+        log("dictation: dropped unsent=${unsent?.let(LinkProtocol::utf8Bytes) ?: 0} bytes" + if (unconfirmed) " unconfirmed" else "")
         publish()
-    }
-
-    // The part of a short run that wasn't typed: from the character whose keys weren't all sent. [sent] counts
-    // keys, and a character can take two (a dead-key accent) or none (untypable, skipped by the run), so walk
-    // the text by [keyCount]; a character cut halfway is shown whole. NotRunning's sent count is unknown, so
-    // the whole segment is shown.
-    private fun rest(
-        text: String,
-        r: TextResult,
-    ): String {
-        val sent = if (r is TextResult.NotRunning) 0 else r.sent
-        var keys = 0
-        var i = 0
-        while (i < text.length) {
-            val end = text.offsetByCodePoints(i, 1)
-            val k = keyCount(text.substring(i, end))
-            if (keys + k > sent) break
-            keys += k
-            i = end
-        }
-        return text.substring(i)
     }
 
     private fun destroyPort() {
@@ -309,6 +316,8 @@ class DictationSession(
                 typing = typing != null,
                 error = if (phase == Phase.Failed) error else null,
                 unsent = if (phase == Phase.Dropped) unsent else null,
+                unconfirmed = phase == Phase.Dropped && unsent != null && unconfirmed,
+                workspaceId = workspaceId,
                 sendArmed = sendDue != null,
                 sendCancelled = sendCancelled,
             )
@@ -324,14 +333,6 @@ private const val CLOSING_PUNCTUATION = ".,;:?!"
 /** The punctuation a segment's `marks=` count covers in the log. */
 private const val MARKS = ".,;:?!"
 
-/** Types one segment and reports its result once (on the session's thread, or synchronously). */
-fun interface TextSink {
-    fun deliver(
-        text: String,
-        onResult: (TextResult) -> Unit,
-    )
-}
-
 /** What the Dictate key shows (spec AC 13) and whether dictation is active (spec AC 7–9). */
 data class DictationView(
     val listening: Boolean = false,
@@ -339,13 +340,18 @@ data class DictationView(
     /** `ondevice` or `default`, once listening began. */
     val recognizer: String? = null,
     val partial: String = "",
-    /** Segments waiting behind the one typing. */
+    /** Segments waiting behind the one on its way. */
     val waiting: Int = 0,
+    /** A segment is on its way to Claudesk. */
     val typing: Boolean = false,
     /** The recognizer's error name, until the next start. */
     val error: String? = null,
-    /** The words a link drop left untyped, until the next start: shown, never typed. */
+    /** The words a drop or a refusal left undelivered, until the next start: shown, never delivered. */
     val unsent: String? = null,
+    /** The first of [unsent] went out with no clear answer: it may be in the Prompt already. */
+    val unconfirmed: Boolean = false,
+    /** The workspace the current (or last) dictation is pinned to. */
+    val workspaceId: String? = null,
     /** A swipe armed a send for the clean end (M4 WP9). */
     val sendArmed: Boolean = false,
     /** Why an armed send was cancelled (`drop`, `error`, `timeout`, `tap`, `left`), until the next start. */

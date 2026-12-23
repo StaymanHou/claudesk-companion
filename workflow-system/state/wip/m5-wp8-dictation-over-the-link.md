@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP8 — Dictation over the link + 中文
 
 **Workflow:** feature
-**State:** verify-codify (phase 1 complete)
+**State:** verify-codify (phase 2 complete)
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP8 (8.1–8.3)
 
@@ -65,7 +65,7 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
     - Test scope: full — suite not long (runtimes.md: gate 17s, guard suite 125s)
     - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 104 passed, 0 failed (126s)
 
-- [ ] Phase 2: Dictation and Send over the link; the HID text path retires (WBS 8.1, 8.3 English)  <!-- status: in-progress -->
+- [x] Phase 2: Dictation and Send over the link; the HID text path retires (WBS 8.1, 8.3 English)
   **Relevance check (before Phase 2):**
   - Requester still needs this: yes — "start wp8", today
   - Requirements unchanged: yes — WBS 8.1 as planned
@@ -86,18 +86,49 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
   - (decision) After Send, Claudesk no longer jumps to the Docs tab. Should I send Claudesk a request to add that to the link, or is it fine without?
   - (decision) Dictated text now goes to its own workspace whatever has the Mac's focus. Should ⌘Tab, ⌘Space and ⌃↑ become available while dictating (they are off today, as in M4)?
   - (decision) When the link drops mid-segment, the key says the text may have arrived and to check the Mac. Are the words clear?
-  - [ ] P2.1 `DictationSession` delivers through a port with its own result type (delivered / not sent / unconfirmed); drop `hid.TextResult`, `keyCount` and the partial-run arithmetic; per-workspace "after a break" memory; the 16 KiB splitter (pure)  <!-- status: NOT-STARTED -->
-  - [ ] P2.2 `LinkClaudeskActions`: `deliverText(workspaceId, …)` and `sendPrompt(workspaceId)` in the ordered queue with per-item results and the drop rules above; `onLinkState` settles a delivery whose callback was lost  <!-- status: NOT-STARTED -->
-  - [ ] P2.3 `DictationController`/`DictationHub`: pin at start (no workspace or the picker open → refused), the link instead of HID as "usable", Send to the pinned or center-stage workspace  <!-- status: NOT-STARTED -->
-  - [ ] P2.4 The enable rules: Dictate on the link (a running dictation can always be stopped); the `keys` keys while dictating follow the reported target; the faces and wording (no "⌘↵"; the unconfirmed state)  <!-- status: NOT-STARTED -->
-  - [ ] P2.5 Retire the HID text path: `CompanionActions`, `HidClaudeskActions` (its shortcut chords become a small `ShortcutKeys` class), `TextRun`/`TextRunner`/`sendTextRun`, their debug extras and tests, `probes/m4wp4/drive-textrun.sh`; keep `KeyRun` for `SecretRun`; update the probe checks and docs that name them  <!-- status: NOT-STARTED -->
-  - [ ] P2.6 `probes/m5wp8/drive-dictation-link.sh` + self-test, taking over `drive-dictation.sh`'s face, tone and log checks (the old driver goes); it uses `lib-link-pins.sh`, `lib-link-hygiene.sh` and `dry_tap`  <!-- status: NOT-STARTED -->
-  - [ ] verify-auto  <!-- status: NOT-STARTED -->
-  - [ ] verify-self  <!-- status: NOT-STARTED -->
-  - [ ] verify-human  <!-- status: NOT-STARTED -->
-  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+  - [x] P2.1 `DictationSession` delivers through a port with its own result type (delivered / not sent / unconfirmed); drop `hid.TextResult`, `keyCount` and the partial-run arithmetic; per-workspace "after a break" memory; the 16 KiB splitter (pure)
+  - [x] P2.2 `LinkClaudeskActions`: `deliverText(workspaceId, …)` and `sendPrompt(workspaceId)` in the ordered queue with per-item results and the drop rules above; `onLinkState` settles a delivery whose callback was lost
+  - [x] P2.3 `DictationController`/`DictationHub`: pin at start (no workspace or the picker open → refused), the link instead of HID as "usable", Send to the pinned or center-stage workspace
+  - [x] P2.4 The enable rules: Dictate on the link (a running dictation can always be stopped); the `keys` keys while dictating follow the reported target; the faces and wording (no "⌘↵"; the unconfirmed state)
+  - [x] P2.5 Retire the HID text path: `CompanionActions`, `HidClaudeskActions` (its shortcut chords become a small `ShortcutKeys` class), `TextRun`/`TextRunner`/`sendTextRun`, their debug extras and tests, `probes/m4wp4/drive-textrun.sh`; keep `KeyRun` for `SecretRun`; update the probe checks and docs that name them
+  - Build notes:
+    - The stand-in plumbing moved out of `drive-companion-link.sh` into `probes/lib-companion-link.sh`, shared with the new driver. `drive-companion.sh`'s `swipe` mode went to the new driver too (Send is a link key now).
+    - "Microphone permission needed" now shows on Companion's own notice line, since the strip hides notices while Bluetooth is off.
+    - The spacing after a Send is reset only once Claudesk answers `ok`, so a refused Send keeps the space.
+    - Backlog items this phase makes moot, to close at finalize: RUN-END-NOTICE-BY-PREFIX, DROPSEND-STREAM-ORPHAN, TAPCANCEL-RING-BUFFER, TONE-SAMPLES-STALE; DEBUG-HOOKS-IN-MAIN and SENDOUTCOME-SENT-TEST-ONLY need rewording.
+  - [x] P2.6 `probes/m5wp8/drive-dictation-link.sh` + self-test, taking over `drive-dictation.sh`'s face, tone and log checks (the old driver goes); it uses `lib-link-pins.sh`, `lib-link-hygiene.sh` and `dry_tap`
+  - [x] verify-auto
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 (ktlint, lint, unit tests, assembleDebug, permission guard, input-safety pins, lost-status 0)
+    — evidence: self-tests, 0 failed: drive-dictation-link 40, drive-companion-link 44, drive-companion 52
+  - [x] verify-self (runner subagent, 2026-12-23; boundary: Companion mode's Dictate/Send key, driven on the phone against the stand-in)
+    - [x] gate + the tests assert each listed behaviour — evidence: `verify-auto.sh` → exit 0; DictationSessionTest 40, DictationControllerTest 15, CompanionDictationFlowTest 11, LinkClaudeskActionsTest 36, TextPiecesTest 2, 0 failures
+    - [x] the HID text path is gone — evidence: the grep prints nothing
+    - [x] `drive-dictation-link.sh english` — evidence: 3 segments = 3 `deliver_text` (124, 201, 59 bytes) to ws-1, no send, nothing over HID, Type 1 off until the first words land
+    - [x] `stopsend`, `pinned`, `tapcancel`, `left`, `swipe` — evidence: 0 failed each; one `send_prompt` after the last text, none after a tap or on leaving; ws-1 kept after center stage moved
+    - [x] `drop`, `refused` — evidence: 0 failed; nothing resent after the link came back
+    - [x] `gates` — evidence: Dictate enabled without Bluetooth, disabled with the link down
+    - [x] no word of the prompt in either log; safe area — evidence: every dictating mode's leak check (added to `drop` and `refused` after the run); "checked 106 node(s) … OK"
+    - [x] regression — evidence: `drive-companion-link.sh` tiles/keys/commands/picker and `drive-companion.sh` dry/usage/disabled → 0 failed
+    - [x] cosmetic, fixed: the drop notice was cut off; now "The link dropped, no answer." — evidence: `run-2026-12-23-p2c/drop.png`
+    - [ ] cosmetic: kept words longer than two lines scroll on the key with no sign that there is more  <!-- status: FAILED-cosmetic -->
+    - [x] align: are the "May have arrived — check the Mac:" words clear? — evidence: `probes/m5wp8/run-2026-12-23-p2c/drop.png`
+  - [x] verify-human (operator, 2026-12-23)
+    - [x] P2.verify-human.1 real dictation on Claudesk Dev — operator: "good"
+    - [x] P2.verify-human.2 (decision) Docs after Send — operator: yes, ask. Sent: `outbox/2026-12-23-claudesk-companion-show-docs-command.md`; phone side = SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK
+    - [x] P2.verify-human.3 (decision) the shortcut row while dictating — operator: yes. ⌘Tab, ⌘Space, ⌃↑ stay on while dictating — evidence: `drive-dictation-link.sh english` → "⌘Tab stays on", 0 failed
+    - [x] P2.verify-human.4 (decision) the wording — operator: keep
+    - [x] P2.verify-human.5 (decision) two lines, the rest scrolls — operator: accept
+  - [x] verify-codify — every approved behaviour has a test: `CompanionDictationFlowTest` (the Dictate/Send key end to end on the JVM), `CompanionControllerTest` (the shortcut row while dictating) and, on the consuming surface, `drive-dictation-link.sh`'s nine modes.
+    - Test scope: full — suite not long (runtimes.md: gate 17s, guard suite 126s)
+    - evidence: `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed, 0 failed (112s)
 
-- [ ] Phase 3: 中文 on the Dictate key (WBS 8.2, 8.3 中文)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+- [ ] Phase 3: 中文 on the Dictate key (WBS 8.2, 8.3 中文)  <!-- status: in-progress -->
+  **Relevance check (before Phase 3):**
+  - Requester still needs this: yes — WBS 8.2; Phase 2 approved today ("1 good")
+  - Requirements unchanged: yes
+  - Solution still feasible: yes — `cmn-Hans-CN` is installed on the Pixel (WP1), and the link carries UTF-8
+  - No superior alternative discovered: yes
+  **Verdict:** proceed
   **Observable outcomes:**
   - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. JVM tests cover: a long press while idle switches the language and never starts, stops or sends; a hold that moved is still a swipe; the language survives a restart; segment joining for English–English, 中文–中文 and mixed; fixups skipped for 中文; the model states (ready, downloading, download failed, not supported) and what Dictate does in each, through a fake port.
   - CLI (state-changing, phone + stand-in): `bash probes/m5wp8/drive-dictation-link.sh chinese <out>` holds the Dictate key (`dry_hold`), the face shows 中文, and a zh audio file (`z01.pcm`) is dictated. The recognizer logs `lang=cmn-Hans-CN`; the stand-in logs `deliver_text` in order, with byte counts equal to the app's; the delivered text scores a character error rate ≤ 10 % against `zh-prompts.txt` (`score-cer.py`; the text is kept only in the gitignored run directory).
@@ -118,11 +149,11 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
   - [ ] verify-codify  <!-- status: NOT-STARTED -->
 
 ## Current Node
-- **Path:** Feature > Phase 2 > P2.1
-- **Active scope:** P2.1 (`DictationSession` behind a delivery port)
+- **Path:** Feature > Phase 3 > P3.1
+- **Active scope:** P3.1 (`DictationLanguage`)
 - **Blocked:** none
-- **Unvisited:** Phase 3
-- **Open discoveries:** none
+- **Unvisited:** none
+- **Open discoveries:** SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK (waits for Claudesk)
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

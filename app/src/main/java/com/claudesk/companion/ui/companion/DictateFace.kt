@@ -6,7 +6,7 @@ import com.claudesk.companion.speech.DictationView
  * What the Dictate/Send key's face says (M4 WP5 spec AC 10, 11, 13): the dictation view lives on the key
  * itself, so the rest of the Companion screen never moves. Pure; unit-tested.
  * - [title]: the state ("Dictate", "Listening · on-device", "Typing…", "Not typed — say it again:");
- * - [body]: the live partial (its tail, bounded to two lines) or the words a link drop left untyped; never
+ * - [body]: the live partial (its tail, bounded to two lines) or the words a drop left undelivered; never
  *   editable, never logged;
  * - [detail]: the gesture hint, the segments waiting, or the recognizer's error by name.
  * M4 WP9: a swipe while dictating arms "send after the last words" ([SENDING]); a cancelled send says so.
@@ -26,8 +26,8 @@ fun dictateFace(
     val waiting = if (v.waiting > 0) "${v.waiting} waiting" else null
     val notSent = if (v.sendCancelled != null) "not sent · " else ""
     return when {
-        armed && v.active && !v.sendArmed -> DictateFace("Dictate", detail = "release to stop + send ⌘↵")
-        armed && !v.active -> DictateFace("Dictate", detail = "release to send ⌘↵")
+        armed && v.active && !v.sendArmed -> DictateFace("Dictate", detail = "release to stop + send")
+        armed && !v.active -> DictateFace("Dictate", detail = "release to send")
         v.listening ->
             DictateFace(
                 title = listOfNotNull("Listening", v.recognizer?.let(::recognizerLabel)).joinToString(" · "),
@@ -36,10 +36,16 @@ fun dictateFace(
             )
         v.sendArmed -> DictateFace(SENDING, detail = listOfNotNull(waiting, "tap: don't send").joinToString(" · "))
         v.active -> DictateFace("Typing…", detail = notSent + (waiting ?: "the last words"))
-        v.unsent != null -> DictateFace(NOT_TYPED, body = v.unsent, detail = notSent + "tap: dictate", unsent = true)
+        v.unsent != null ->
+            DictateFace(
+                if (v.unconfirmed) UNCONFIRMED else NOT_TYPED,
+                body = v.unsent,
+                detail = notSent + "tap: dictate",
+                unsent = true,
+            )
         v.error != null -> DictateFace("Dictate", detail = "Recognizer error: ${v.error} · ${notSent}tap: dictate")
         v.sendCancelled != null -> DictateFace("Dictate", detail = "${cancelledWhy(v.sendCancelled)} · tap: dictate")
-        else -> DictateFace("Dictate", detail = "tap: dictate · swipe up: send ⌘↵")
+        else -> DictateFace("Dictate", detail = "tap: dictate · swipe up: send")
     }
 }
 
@@ -70,6 +76,9 @@ fun partialTail(partial: String): String? {
 }
 
 const val NOT_TYPED = "Not typed — say it again:"
+
+/** The link dropped with these words on their way: saying them again could type them twice (M5 WP8). */
+const val UNCONFIRMED = "May have arrived — check the Mac:"
 
 /** About two lines of the 14 sp partial across the full-width key on the Pixel. */
 const val PARTIAL_TAIL_CHARS = 80

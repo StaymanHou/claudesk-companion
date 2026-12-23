@@ -1,0 +1,9 @@
+{
+  "_doc": "M5 WP8 (probes/m5wp8/drive-dictation-link.sh pinned): alpha at center stage; at 14 s beta takes it, while the phone dictates. The words and the Send must still go to alpha (ws-1).",
+  "workspaces": [
+    {"name": "alpha", "display_state": "idle", "agent": "claude", "commands": ["clear"]},
+    {"name": "beta", "display_state": "idle", "agent": "claude", "commands": ["clear"]}
+  ],
+  "focus": {"center": "alpha", "claudesk_active": false},
+  "timeline": [{"at_ms": 14000, "op": "focus", "center": "beta"}]
+}

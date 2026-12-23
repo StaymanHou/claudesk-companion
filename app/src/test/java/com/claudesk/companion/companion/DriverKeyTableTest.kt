@@ -35,11 +35,11 @@ class DriverKeyTableTest {
     fun `each row's kind is what the key sends`() {
         var sent: List<HidItem> = emptyList()
         val hid =
-            HidClaudeskActions(send = {
+            HidShortcuts(send = {
                 sent = it
                 SendOutcome.DryRun
             })
-        val controller = CompanionController(hid, shortcuts = ShortcutKeys(hid::shortcut), log = {})
+        val controller = CompanionController(StubActions(), shortcuts = hid, log = {})
         for ((key, row) in CompanionKey.entries.zip(rows)) {
             // M5 WP6: the link keys (agent tiles, New workspace, Focus Claudesk) go over the Claudesk link in production
             // (CompanionActions), never as HID: the table marks exactly those `link`, and the M4 driver skips them.

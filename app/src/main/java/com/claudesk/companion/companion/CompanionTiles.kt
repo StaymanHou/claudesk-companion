@@ -45,11 +45,25 @@ data class KeyContext(
     val center: String?,
     val picker: Boolean,
     val commands: Set<Command>?,
+    /** The center-stage workspace when the keys land in its Prompt (`focus.panel`), else null. */
+    val prompt: String? = null,
 ) {
+    /** Where a dictation started now goes: the center-stage workspace, unless the project picker covers it (M5 WP8). */
+    val dictateTo: String? get() = center.takeIf { !picker }
+
     companion object {
         fun of(view: ClaudeskView): KeyContext {
             val w = view.workspaces.firstOrNull { it.workspaceId == view.focus?.workspaceId }
-            return KeyContext(CompanionTiles.of(view), w?.workspaceId, view.focus?.panel == Panel.Picker, w?.commands)
+            return KeyContext(
+                CompanionTiles.of(view),
+                w?.workspaceId,
+                view.focus?.panel == Panel.Picker,
+                w?.commands,
+                w?.workspaceId.takeIf {
+                    view.focus?.panel ==
+                        Panel.Prompt
+                },
+            )
         }
     }
 }

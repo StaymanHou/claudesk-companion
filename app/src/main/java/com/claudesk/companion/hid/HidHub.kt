@@ -96,10 +96,8 @@ object HidHub {
      */
     fun send(items: List<HidItem>): SendOutcome {
         _inputSeq.update { it + 1 }
-        // Refused, not queued behind the run (prior visible-block-over-silent-buffer). Checked before the dry
-        // run, so a dry-run text run refuses other input as a real one does (M4 WP4 device check).
+        // Refused, not queued behind the password (prior visible-block-over-silent-buffer).
         refusal(items.size)?.let { return it }
-        clearRunEndNotice()
         if (debugDryRun) {
             log("HID dry-run: ${summary(items)}")
             return SendOutcome.DryRun
@@ -107,24 +105,20 @@ object HidHub {
         return deliver(items)
     }
 
-    /** Refuse input while a run of keys types: the log line and the strip's notice name which run. */
+    /** Refuse input while the stored password types: a log line and the strip's notice. */
     private fun refusal(items: Int): SendOutcome? {
-        val run = busy() ?: return null
-        val what = if (run is HidItem.TextRun) "the prompt" else "the password"
-        log("HID input refused (typing $what, $items items)")
-        _notice.value = typingNotice(run)
+        if (busy() == null) return null
+        log("HID input refused (typing the password, $items items)")
+        _notice.value = TYPING_PASSWORD
         return SendOutcome.Refused
     }
 
-    private fun typingNotice(run: HidItem): String = if (run is HidItem.TextRun) TYPING_PROMPT else TYPING_PASSWORD
-
     private fun deliver(items: List<HidItem>): SendOutcome {
-        busy()?.let {
-            _notice.value = typingNotice(it)
+        if (busy() != null) {
+            _notice.value = TYPING_PASSWORD
             return SendOutcome.Refused
         }
-        // Nothing reaches the Mac during a dry run, whatever path got here: a trackpad gesture that started during
-        // a dry-run text run takes the real path (so it is refused), and must not send for real once the run ends.
+        // Nothing reaches the Mac during a dry run, whatever path got here (a trackpad gesture that started before it).
         if (debugDryRun) return SendOutcome.DryRun
         val s = service
         if (s == null || !s.enqueue(items)) {
@@ -136,9 +130,9 @@ object HidHub {
 
     private val runLock = Any()
 
-    /** The one run of keys typing now ([HidItem.Secret] or [HidItem.TextRun]); every other input is refused. */
+    /** The stored password's run of keys typing now, if any; every other input is refused. */
     @Volatile
-    private var runInFlight: HidItem? = null
+    private var runInFlight: HidItem.Secret? = null
     private var runSince = 0L
 
     /** The clock for a run's safety deadline (monotonic ms); tests swap it. */
@@ -149,29 +143,24 @@ object HidHub {
      * its result once, from whichever thread ends it (the HID thread for a real run), and its keys are
      * zeroed on every path:
      * - **dry run:** nothing is sent; one `HID dry-run: secret: N keys` line, reported as typed;
-     * - another secret (or a text run) still typing: refused;
+     * - another secret still typing: refused;
      * - no running service: refused as not running, with the strip's notice;
      * - otherwise queued, and until it reports, every other input is refused with [TYPING_PASSWORD].
      */
     fun sendSecret(secret: HidItem.Secret) {
         if (debugDryRun) {
-            if (busy() is HidItem.TextRun) {
-                log("HID secret refused (typing the prompt)")
-                secret.finish(SecretResult.Refused(secret.size))
-                return
-            }
             log("HID dry-run: secret: ${secret.size} keys")
             secret.finish(SecretResult.Typed(secret.size))
             return
         }
         // Results (callbacks) are reported only after the lock is released, so a caller's callback can never
         // run under the hub's lock.
-        var expired: HidItem? = null
-        var blocker: HidItem? = null
+        var expired: HidItem.Secret? = null
+        var blocked = false
         synchronized(runLock) {
             expired = expireLocked()
-            blocker = runInFlight
-            if (blocker == null) {
+            blocked = runInFlight != null
+            if (!blocked) {
                 runInFlight = secret
                 runSince = nowMs()
                 secret.afterFinish = {
@@ -180,9 +169,8 @@ object HidHub {
             }
         }
         expired?.let(::finishExpired)
-        if (blocker != null) {
-            val why = if (blocker is HidItem.TextRun) "typing the prompt" else "another is still typing"
-            log("HID secret refused ($why)")
+        if (blocked) {
+            log("HID secret refused (another is still typing)")
             secret.finish(SecretResult.Refused(secret.size))
             return
         }
@@ -193,181 +181,12 @@ object HidHub {
         }
     }
 
-    /**
-     * Debug dry run only (M4 WP5, `--ez dictationDropNext true`): the next dry-run text run ends `Dropped` after
-     * half its keys, as a link drop mid-segment would, so a device check can see dictation's drop path without
-     * breaking the real link. Consumed by that run; ignored outside the dry run.
-     */
-    @Volatile
-    var debugDropNextTextRun: Boolean = false
-
-    /**
-     * Debug dry run only (M4 WP9, `--ei dryRunTextScale N`): the dry-run text run's sleeps are multiplied by N, so
-     * a device check has time to tap while the last words of a dictation type. 1 = real timing. Ignored outside
-     * the dry run (only the dry-run links read it).
-     */
-    @Volatile
-    var debugDryRunTextScale: Int = 1
-
-    /** Debug dry run only: the dry-run text run's sleeps (real time on the phone); tests swap it. */
-    internal var dryRunSleep: (Long) -> Unit = { Thread.sleep(it) }
-
-    /**
-     * Type [text] on the Mac as **one** stoppable item (M4 WP4; arch → `HidItem.TextRun`): one dictated segment
-     * (near-streaming). Untypable characters are named on the strip, as [sendText] does, and the typable rest is
-     * typed. [onResult] gets the run's result once, from whichever thread ends it ([TextResult]); with nothing
-     * typable it gets `Typed(0)` at once.
-     * - **dry run:** nothing is sent. The same loop walks the keys at real timing on its own thread against a
-     *   link that sends nothing, so the refusal of other input and [stopTextRun] behave as in a real run;
-     *   it logs `HID dry-run: text: N keys`, then `HID dry-run: text: typed|stopped n/N`;
-     * - another run (a secret, or text) still typing: refused (and its untypable characters aren't named);
-     * - no running service: not running, with the strip's notice;
-     * - otherwise queued; until it reports, every other input is refused with [TYPING_PROMPT]. [stopTextRun]
-     *   stops it between keys.
-     *
-     * One run at a time: a caller with more text (e.g. the next dictated segment) sends it from [onResult],
-     * never by queuing it here.
-     */
-    fun sendTextRun(
-        text: CharSequence,
-        onResult: (TextResult) -> Unit,
-    ): TypeResult {
-        _inputSeq.update { it + 1 }
-        val r = KeyMapper.type(text)
-        if (r.keys.isEmpty()) {
-            noteUntypable(r)
-            onResult(TextResult.Typed(0))
-            return r
-        }
-        if (startTextRun(HidItem.TextRun(IntArray(r.keys.size) { KeyRun.pack(r.keys[it]) }, onResult))) noteUntypable(r)
-        return r
-    }
-
-    /** Start [run]; false when another run holds the slot (then [run] is finished as refused). */
-    private fun startTextRun(run: HidItem.TextRun): Boolean {
-        var expired: HidItem? = null
-        var blocker: HidItem? = null
-        synchronized(runLock) {
-            expired = expireLocked()
-            blocker = runInFlight
-            if (blocker == null) {
-                runInFlight = run
-                runSince = nowMs()
-            }
-        }
-        expired?.let(::finishExpired)
-        if (blocker != null) {
-            log(if (blocker is HidItem.Secret) "HID text refused (typing the password)" else "HID text refused (another is still typing)")
-            _notice.value = typingNotice(blocker)
-            run.finish(TextResult.Refused(run.size))
-            return false
-        }
-        // The hook goes on only once the run owns the slot, so a refused run can't touch the slot or the notice.
-        run.afterFinish = { result ->
-            synchronized(runLock) { if (runInFlight === run) runInFlight = null }
-            runEnded(result)
-        }
-        clearRunEndNotice()
-        if (debugDryRun) {
-            log("HID dry-run: text: ${run.size} keys")
-            val link = if (debugDropNextTextRun) droppingLink(run.size / 2) else dryRunLink
-            debugDropNextTextRun = false
-            Thread({
-                val res = TextRunner.run(run, link)
-                log("HID dry-run: text: ${outcomeWord(res)} ${res.sent}/${res.total}")
-            }, "hid-dry-run-text").apply { isDaemon = true }.start()
-            return true
-        }
-        val s = service
-        if (s == null || !s.enqueue(listOf(run))) {
-            _notice.value = NOT_RUNNING
-            run.finish(TextResult.NotRunning(run.size))
-        }
-        return true
-    }
-
-    /** A dry-run link whose sends fail from key [after] on: a link drop mid-run, for the debug drop hook. */
-    private fun droppingLink(after: Int) =
-        object : KeyLink {
-            private var presses = 0
-
-            override fun send(
-                id: Int,
-                report: ByteArray,
-            ): Boolean {
-                // A key is a press report then a release report; count presses (any non-empty report).
-                if (report.any { it != 0.toByte() }) presses++
-                return presses <= after
-            }
-
-            override fun sleep(ms: Long) = dryRunSleep(ms * debugDryRunTextScale)
-        }
-
-    private val dryRunLink =
-        object : KeyLink {
-            override fun send(
-                id: Int,
-                report: ByteArray,
-            ) = true
-
-            override fun sleep(ms: Long) = dryRunSleep(ms * debugDryRunTextScale)
-        }
-
-    private fun outcomeWord(r: TextResult): String =
-        when (r) {
-            is TextResult.Typed -> "typed"
-            is TextResult.Stopped -> "stopped"
-            is TextResult.Dropped -> "dropped"
-            is TextResult.Refused -> "refused"
-            is TextResult.NotRunning -> "not running"
-        }
-
-    // The notice a stopped or dropped text run left, so the next input can clear it.
-    @Volatile
-    private var runEndNotice: String? = null
-
-    /** What the strip says once a text run ends short; a full run clears the "typing" notice. */
-    private fun runEnded(r: TextResult) {
-        val n =
-            when (r) {
-                is TextResult.Stopped -> stoppedNotice(r.sent, r.total)
-                is TextResult.Dropped -> droppedNotice(r.sent, r.total)
-                else -> null
-            }
-        if (n != null) {
-            runEndNotice = n
-            _notice.value = n
-        } else if (_notice.value == TYPING_PROMPT) {
-            _notice.value = null
-        }
-    }
-
-    private fun clearRunEndNotice() {
-        val n = runEndNotice ?: return
-        if (_notice.value == n) _notice.value = null
-        runEndNotice = null
-    }
-
-    /**
-     * Stop the text run typing now, before its next key. Reserved: no caller since M4 WP5 (dictation lets a
-     * segment finish on stop or leave, and a drop ends the run by itself; there is no Stop button). Does nothing
-     * when none types.
-     */
-    fun stopTextRun() {
-        val run = busy() as? HidItem.TextRun ?: return
-        log("HID text: stop requested")
-        run.cancel()
-    }
-
     /** Whether a secret is being typed now, so other input is refused. */
-    fun typingSecret(): Boolean = busy() is HidItem.Secret
+    fun typingSecret(): Boolean = busy() != null
 
-    /** Whether a text run is being typed now, so other input is refused (M4 WP4). */
-    fun typingText(): Boolean = busy() is HidItem.TextRun
-
-    /** The run of keys typing now, if any, after the safety deadline has had its say. */
-    private fun busy(): HidItem? {
-        var expired: HidItem? = null
+    /** The secret typing now, if any, after the safety deadline has had its say. */
+    private fun busy(): HidItem.Secret? {
+        var expired: HidItem.Secret? = null
         val run =
             synchronized(runLock) {
                 expired = expireLocked()
@@ -379,37 +198,21 @@ object HidHub {
     }
 
     /**
-     * Finish a run whose result never came. A secret's keys are zeroed too: a HID thread that quit without
-     * running it never will, and if it is somehow still typing, the rest of the keys go out as nothing. A text
-     * run is cancelled too, so a loop still somehow typing stops at its next key.
+     * Finish a secret whose result never came. Its keys are zeroed too: a HID thread that quit without running it
+     * never will, and if it is somehow still typing, the rest of the keys go out as nothing.
      */
-    private fun finishExpired(run: HidItem) {
-        when (run) {
-            is HidItem.Secret -> run.finish(SecretResult.NotRunning(run.size))
-            is HidItem.TextRun -> {
-                run.cancel()
-                run.finish(TextResult.NotRunning(run.size))
-            }
-            else -> Unit
-        }
-    }
+    private fun finishExpired(run: HidItem.Secret) = run.finish(SecretResult.NotRunning(run.size))
 
     /**
      * Safety net: a result that never comes (the HID thread gone without running it) must not block the
-     * keyboard for good. A full secret takes about size × 64 ms, a text run about size × 24 ms. Returns the
+     * keyboard for good. A full secret takes about size × 64 ms. Returns the
      * expired run, for the caller to finish once the lock is released.
      */
-    private fun expireLocked(): HidItem? {
+    private fun expireLocked(): HidItem.Secret? {
         val run = runInFlight ?: return null
-        val budget =
-            when (run) {
-                is HidItem.Secret -> run.size * SECRET_MS_PER_KEY + SECRET_GRACE_MS
-                is HidItem.TextRun -> run.size * TEXT_MS_PER_KEY + TEXT_GRACE_MS
-                else -> return null
-            }
+        val budget = run.size * SECRET_MS_PER_KEY + SECRET_GRACE_MS
         if (nowMs() - runSince <= budget) return null
-        val kind = if (run is HidItem.TextRun) "text" else "secret"
-        log("HID $kind: no result in time, input unblocked")
+        log("HID secret: no result in time, input unblocked")
         runInFlight = null
         return run
     }
@@ -421,7 +224,6 @@ object HidHub {
      */
     fun openPointerSink(): PointerSink {
         _inputSeq.update { it + 1 }
-        if (busy() == null) clearRunEndNotice()
         return HubPointerSink(
             // A gesture that starts while a run types takes the real path, so it is refused like any input,
             // dry run included (M4 WP4). `deliver` still sends nothing in a dry run if the run ends mid-gesture.
@@ -565,27 +367,9 @@ object HidHub {
 
     const val NOT_RUNNING = "Keyboard service not running — nothing sent"
     const val TYPING_PASSWORD = "Typing the password — nothing else sent"
-    const val TYPING_PROMPT = "Typing the prompt — nothing else sent"
-
-    fun stoppedNotice(
-        sent: Int,
-        total: Int,
-    ): String = "Stopped after $sent of $total keys — the rest wasn't sent"
-
-    fun droppedNotice(
-        sent: Int,
-        total: Int,
-    ): String = "Link dropped after $sent of $total keys — the rest wasn't sent"
-
-    /** Whether [n] is a text run's stop/drop notice (the strip keeps it even when the link is Off). */
-    fun isRunEndNotice(n: String): Boolean = n.startsWith("Stopped after ") || n.startsWith("Link dropped after ")
 
     private const val SECRET_MS_PER_KEY = 200L
     private const val SECRET_GRACE_MS = 10_000L
-
-    // A text run's key takes about 24 ms (two 12 ms report gaps, a 0 ms pace); the budget is four times that.
-    private const val TEXT_MS_PER_KEY = 100L
-    private const val TEXT_GRACE_MS = 10_000L
     const val NOT_READY = "Not connected yet — nothing sent"
     const val CONNECT_FAILED = "Couldn't reach the Mac"
     const val NO_PAIRED_MAC = "No Mac paired — nothing sent"
@@ -608,7 +392,7 @@ enum class SendOutcome {
     /** The debug dry run: logged, nothing sent. */
     DryRun,
 
-    /** Refused while a run of keys types, the stored password or a text run (nothing queued behind it). */
+    /** Refused while the stored password types (nothing queued behind it). */
     Refused,
 
     /** No running service took it; the strip says so. */

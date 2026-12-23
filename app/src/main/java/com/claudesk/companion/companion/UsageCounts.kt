@@ -27,7 +27,7 @@ object UsageNames {
     const val SEND = "send"
     const val SEND_SHORT = "sendShort"
 
-    /** A swipe up while dictating (M4 WP9): stop, then send once the last words typed. Its ⌘↵ counts as [SEND]. */
+    /** A swipe up while dictating (M4 WP9): stop, then send once the last words typed. The send itself counts as [SEND]. */
     const val DICTATE_SEND = "dictateSend"
     const val SCROLL = "scroll"
 

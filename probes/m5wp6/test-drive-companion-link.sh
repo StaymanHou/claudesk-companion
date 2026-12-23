@@ -136,7 +136,8 @@ ALLOW_REPAIR=1 pins gate strip && pins gate tailnet; ok "pins: … passes with A
 grep -F 'if (file.exists() && !pairedSince) return false' "$here/../../app/src/debug/java/com/claudesk/companion/PinsBackup.kt" >/dev/null; ok "static: the app overwrites a pins backup only after a real re-pair" $?
 
 # --- static ---
-src="$(grep -vE '^[[:space:]]*#' "$drv")"
+all="$d/all.sh"; cat "$here/../lib-companion-link.sh" "$drv" >"$all"  # the driver runs both
+src="$(grep -vE '^[[:space:]]*#' "$all")"
 if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
 ok "static: no bare adb input (taps are dry_tap's)" $?
 if grep -E 'am start' >/dev/null <<<"$src"; then false; else true; fi
@@ -146,10 +147,10 @@ rel="$(grep -E '^[[:space:]]*relaunch "\$pkg"' <<<"$src" | grep -v -- '--ez hidD
 ok "static: every relaunch carries --ez hidDisconnect true and --ez hidDryRun true" $?
 grep -E 'link_pins_restore relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false' <<<"$src" >/dev/null &&
   grep -E 'relaunch "\$pkg" --ez hidDisconnect true --ez hidDryRun false --ez linkOff true' <<<"$src" >/dev/null &&
-  grep -E '^trap cleanup EXIT' <<<"$src" >/dev/null
+  grep -E '^[[:space:]]*trap cleanup EXIT' <<<"$src" >/dev/null
 ok "static: the exit trap turns the dry run off and gives back the saved pairing (or holds the link off)" $?
-save_at="$(grep -nE '^link_pins_save ' "$drv" | cut -d: -f1)"
-seed_at="$(grep -n -- '--es linkSeed' "$drv" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
+save_at="$(grep -nE '^[[:space:]]*link_pins_save ' "$all" | cut -d: -f1)"
+seed_at="$(grep -n -- '--es linkSeed' "$all" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 | cut -d: -f1)"
 [[ -n "$save_at" && -n "$seed_at" && "$save_at" -lt "$seed_at" ]]
 ok "static: the pairing is saved before the first stand-in seed (lines $save_at < $seed_at)" $?
 binds="$(grep -oE -- '--bind [^ ]+' <<<"$src" | sort -u)"
@@ -161,7 +162,7 @@ if grep -E -- '--es linkSeed' <<<"$src" | grep -vF 'ts=$addr:$port' >/dev/null; 
 ok "static: the seed names only the stand-in's address and port" $?
 legs="$(sed -n '/^mode_legs() {/,/^}/p' "$drv")"
 grep -F -- '--one-connection' <<<"$legs" >/dev/null && grep -F 'pm grant' <<<"$legs" >/dev/null &&
-  grep -E 'grant0.*granted=false.*pm revoke' "$drv" >/dev/null
+  grep -E 'grant0.*granted=false.*pm revoke' "$all" >/dev/null
 ok "static: legs runs Claudesk's one-connection rule, grants local network and the exit trap revokes it again" $?
 modes="$(sed -n 's/^MODES="\(.*\)"$/\1/p' "$drv")"
 missing=""; for m in $modes; do grep -E "^mode_${m//-/_}\(\)" "$drv" >/dev/null || missing="$missing $m"; done

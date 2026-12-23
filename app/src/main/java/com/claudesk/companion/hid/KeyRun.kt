@@ -1,8 +1,7 @@
 package com.claudesk.companion.hid
 
 /**
- * What a [KeyRun] needs from the HID link: the service's on the HID thread, a fake in tests, a link that sends
- * nothing in the debug dry run. There is no "is the link ready?" call: a run blocks the HID thread, so nothing
+ * What a [KeyRun] needs from the HID link: the service's on the HID thread, a fake in tests. There is no "is the link ready?" call: a run blocks the HID thread, so nothing
  * that would change the answer can land until it ends (see [SecretRun]). [send] failing is the only drop a run
  * can see.
  */
@@ -25,13 +24,11 @@ typealias SecretLink = KeyLink
 /**
  * The one loop that types a run of keys (M4 WP4, generalized from M3's [SecretRun]): for each key, press (with
  * its modifiers), wait [KEY_GAP_MS], release, wait [KEY_GAP_MS], then the run's pace before the next key.
- * Each press report is zeroed once sent. Shared by [HidItem.Secret] (40 ms pace) and [HidItem.TextRun] (0 ms).
+ * Each press report is zeroed once sent. [SecretRun] is its one user since dictation left HID (M5 WP8).
  *
  * It ends at the first of:
  * - the last key: [Outcome.Completed];
- * - a failed send: [Outcome.Dropped] with how far it got, and nothing is sent after it;
- * - [cancelled] answering true, checked between keys (after a key's release, so no key is ever left held):
- *   [Outcome.Cancelled].
+ * - a failed send: [Outcome.Dropped] with how far it got, and nothing is sent after it.
  */
 object KeyRun {
     sealed interface Outcome {
@@ -43,10 +40,6 @@ object KeyRun {
         ) : Outcome
 
         data class Dropped(
-            override val sent: Int,
-        ) : Outcome
-
-        data class Cancelled(
             override val sent: Int,
         ) : Outcome
     }
@@ -62,10 +55,8 @@ object KeyRun {
         paceMs: Long,
         link: KeyLink,
         progress: (Int) -> Unit = {},
-        cancelled: () -> Boolean = { false },
     ): Outcome {
         for (i in 0 until size) {
-            if (cancelled()) return Outcome.Cancelled(i)
             val key = packed(i)
             val press = HidDescriptor.keyboardReport((key shr 8) and 0xFF, listOf(key and 0xFF))
             val pressed =

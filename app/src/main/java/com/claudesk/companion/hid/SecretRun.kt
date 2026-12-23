@@ -68,8 +68,6 @@ object SecretRun {
         return when (val o = KeyRun.type(total, packed, KEY_PACE_MS, link, progress = { progress[0] = it })) {
             is KeyRun.Outcome.Completed -> SecretResult.Typed(total)
             is KeyRun.Outcome.Dropped -> SecretResult.Dropped(o.sent, total)
-            // A secret is never cancelled: KeyRun's default never asks it to stop.
-            is KeyRun.Outcome.Cancelled -> SecretResult.Dropped(o.sent, total)
         }
     }
 }

@@ -75,50 +75,6 @@ sealed interface HidItem {
 
         override fun toString() = "Secret($size keys)"
     }
-
-    /**
-     * A run of text as **one** queue item (M4 WP4; arch → `HidItem.TextRun`): one dictated segment, typed by
-     * [TextRunner] on the shared [KeyRun] loop at [TextRunner.TEXT_PACE_MS], so nothing else interleaves with
-     * it. Each key is packed as `usage | mods << 8` ([KeyRun.pack]); it takes ownership of [keys].
-     *
-     * Not a data class: compared by identity, and a redacted [toString] (`TextRun(N keys)`), so a log line
-     * can never spell the prompt. [cancel] asks the run to stop between keys (`HidHub.stopTextRun`, reserved: WP5's
-     * dictation lets a segment finish, and there is no Stop button). [finish] reports the
-     * result exactly once, on every path (typed, stopped, dropped, refused, not running).
-     */
-    class TextRun(
-        private val keys: IntArray,
-        private val onResult: (TextResult) -> Unit,
-    ) : HidItem {
-        val size: Int = keys.size
-
-        private val finished = AtomicBoolean(false)
-        private val cancelled = AtomicBoolean(false)
-
-        /** [HidHub]'s own hook, run just before [onResult]: it stops refusing other input and sets the run-end notice. */
-        @Volatile
-        internal var afterFinish: ((TextResult) -> Unit)? = null
-
-        internal fun packed(i: Int): Int = keys[i]
-
-        /** Ask the run to stop before its next key (any thread). A run not yet started stops before its first. */
-        fun cancel() {
-            cancelled.set(true)
-        }
-
-        val isCancelled: Boolean get() = cancelled.get()
-
-        val isFinished: Boolean get() = finished.get()
-
-        /** Report [result]: only the first call reports. Any thread. */
-        fun finish(result: TextResult) {
-            if (!finished.compareAndSet(false, true)) return
-            afterFinish?.invoke(result)
-            onResult(result)
-        }
-
-        override fun toString() = "TextRun($size keys)"
-    }
 }
 
 /** How a [HidItem.Secret] run ended: counts only, never which keys. */
@@ -190,7 +146,6 @@ fun HidItem.steps(): List<HidStep> {
             listOf(HidStep.Report(HidDescriptor.MOUSE_ID, HidDescriptor.mouseReport(buttons, dx, dy, wheel, pan)))
         // A list of its reports would be an un-zeroable copy of the password's keys.
         is HidItem.Secret -> error("a Secret is typed by SecretRun, never expanded into steps")
-        is HidItem.TextRun -> error("a TextRun is typed by TextRunner, never expanded into steps")
     }
 }
 
@@ -198,7 +153,6 @@ fun HidItem.steps(): List<HidStep> {
 fun HidItem.reportCount(): Int =
     when (this) {
         is HidItem.Secret -> 2 * size
-        is HidItem.TextRun -> 2 * size
         else -> steps().count { it is HidStep.Report }
     }
 

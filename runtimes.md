@@ -30,9 +30,11 @@ updated: 2026-12-23
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 126s (2026-12-23), all guard self-tests (104). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
-- **Use timeout:** 248000
+- **Last:** 112s (2026-12-23), all guard self-tests (104). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
+- **Use timeout:** 281000
 - **History:**
+  - 112s — 2026-12-23
+  - 147s — 2026-12-23 (beside the gate and a phone driver)
   - 126s — 2026-12-23
   - 125s — 2026-12-23
   - 117s — 2026-12-23
@@ -85,18 +87,6 @@ updated: 2026-12-23
 - **Use timeout:** 536000
 - **History:**
   - 317s — 2026-12-16
-
-## bash probes/m4wp5/drive-dictation.sh dry com.claudesk.companion.debug <out>
-- **Last:** 62s (2026-12-16), Pixel 8a, dry run: p07.pcm (36 s of audio) fed in real time, stop tap at 70 %, 10 s quiet check after idle.
-- **Use timeout:** 153000
-- **History:**
-  - 62s — 2026-12-16
-
-## bash probes/m4wp5/drive-dictation.sh all com.claudesk.companion.debug <out>
-- **Last:** 175s (2026-12-16), Pixel 8a, dry run: dry (with the listening/idle checks) + drop + left.
-- **Use timeout:** 323000
-- **History:**
-  - 175s — 2026-12-16
 
 ## bash probes/m5wp4/drive-link.sh all <out>
 - **Last:** 341s (2026-12-21), WP5 Phase 1's re-verify run (18 modes incl. `many`/`reset`, 71 checks; the phone unlocked, Tailscale on). Run it in the background.

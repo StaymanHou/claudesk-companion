@@ -1,6 +1,5 @@
 package com.claudesk.companion.companion
 
-import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.link.ClaudeskView
 import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.DisplayState
@@ -16,6 +15,7 @@ import com.claudesk.companion.link.PickerAction
 import com.claudesk.companion.link.Request
 import com.claudesk.companion.link.ScrollPanel
 import com.claudesk.companion.link.WorkspaceItem
+import com.claudesk.companion.speech.Delivery
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -465,67 +465,119 @@ class LinkClaudeskActionsTest {
         )
     }
 
+    // ---------- M5 WP8: dictated text and Send ----------
+
+    private val ends = mutableListOf<Delivery>()
+    private val promptsSent = mutableListOf<String>()
+
+    private fun deliver(
+        text: String,
+        ws: String = "ws-3",
+    ) = actions.deliverText(ws, text) { ends += it }
+
     @Test
-    fun `CompanionActions routes the link keys to the link and nothing else to it`() {
-        val hidCalls = mutableListOf<String>()
-        val hid =
-            object : ClaudeskActions {
-                fun r(c: String): Press {
-                    hidCalls += c
-                    return Press.Sent
-                }
+    fun `text goes to the workspace it names, whatever is at center stage, and Send to the one named or center stage`() {
+        deliver(" hello")
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(Press.Sent, actions.sendPrompt("ws-3") { promptsSent += it })
+        assertTrue(promptsSent.isEmpty(), "not until Claudesk says so")
+        answer(LinkHub.RequestResult.Ok)
+        actions.sendPrompt(null) { promptsSent += it }
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(
+            listOf<Request>(Request.DeliverText("ws-3", " hello"), Request.SendPrompt("ws-3"), Request.SendPrompt("ws-7")),
+            link.sent,
+        )
+        assertEquals(listOf(Delivery.Delivered), ends)
+        assertEquals(listOf("ws-3", "ws-7"), promptsSent)
+    }
 
-                override fun focusWorkspace(n: Int) = r("workspace $n")
+    @Test
+    fun `a token, the text after it and Send leave in that order, one at a time`() {
+        actions.typeToken(Token.One)
+        deliver("words", "ws-7")
+        actions.sendPrompt("ws-7")
+        assertEquals(1, link.sent.size)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(2, link.sent.size)
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(
+            listOf(Request.Keys("ws-7", listOf("1")), Request.DeliverText("ws-7", "words"), Request.SendPrompt("ws-7")),
+            link.sent,
+        )
+    }
 
-                override fun newWorkspace() = r("new")
+    @Test
+    fun `a failed key drops the Send behind it but not dictated text`() {
+        actions.typeToken(Token.One)
+        actions.typeToken(Token.Two)
+        deliver("words", "ws-7")
+        actions.sendPrompt("ws-7") { promptsSent += it }
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, "No.")))
+        assertEquals("No. (1 more key not sent.) The prompt wasn't sent.", actions.notice.value?.text)
+        assertEquals(Request.DeliverText("ws-7", "words"), link.sent.last())
+        answer(LinkHub.RequestResult.Ok)
+        assertEquals(listOf(Delivery.Delivered), ends)
+        assertTrue(link.sent.none { it is Request.SendPrompt } && promptsSent.isEmpty())
+    }
 
-                override fun focusPrompt() = r("focusPrompt")
+    @Test
+    fun `a failed text drops everything behind it`() {
+        deliver("words")
+        actions.typeToken(Token.One)
+        actions.sendPrompt("ws-3")
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.UnknownWorkspace, "Gone.")))
+        assertEquals(listOf(Delivery.NotSent), ends)
+        assertEquals(1, link.sent.size)
+        assertEquals("Gone. (1 more key not sent.) The prompt wasn't sent.", actions.notice.value?.text)
+    }
 
-                override fun deliverText(
-                    text: String,
-                    onResult: (TextResult) -> Unit,
-                ) {
-                    r("deliver")
-                }
+    @Test
+    fun `a refused Send shows why and never says it went`() {
+        actions.sendPrompt(null) { promptsSent += it }
+        answer(LinkHub.RequestResult.Error(LinkError(ErrorCode.SurfaceAbsent, "The Prompt is empty, so nothing was sent.")))
+        assertTrue(promptsSent.isEmpty())
+        assertEquals("The Prompt is empty, so nothing was sent.", actions.notice.value?.text)
+    }
 
-                override fun sendPrompt() = r("send")
+    @Test
+    fun `an unknown outcome means the text may have arrived, a refusal that it didn't`() {
+        fun error(c: ErrorCode) = LinkHub.RequestResult.Error(LinkError(c, ""))
+        val maybe =
+            listOf(LinkHub.RequestResult.TimedOut, LinkHub.RequestResult.Dropped, error(ErrorCode.Timeout), error(ErrorCode.Internal))
+        val no =
+            listOf(LinkHub.RequestResult.LinkOff, LinkHub.RequestResult.RefusedLocally("too_large")) +
+                listOf(ErrorCode.UnknownWorkspace, ErrorCode.SurfaceAbsent, ErrorCode.TooLarge, ErrorCode.BadRequest).map(::error)
+        for (r in maybe) assertEquals(Delivery.Unconfirmed, LinkClaudeskActions.deliveryOf(r), "$r")
+        for (r in no) assertEquals(Delivery.NotSent, LinkClaudeskActions.deliveryOf(r), "$r")
+        assertEquals(Delivery.Delivered, LinkClaudeskActions.deliveryOf(LinkHub.RequestResult.Ok))
+    }
 
-                override fun showDocs() = r("docs")
+    @Test
+    fun `text whose answer is lost with the link still ends, once`() {
+        deliver("words")
+        val lost = link.pending.last()
+        actions.onLinkState(LinkState.Off)
+        assertEquals(listOf(Delivery.Unconfirmed), ends)
+        lost(LinkHub.RequestResult.Ok)
+        assertEquals(1, ends.size)
+    }
 
-                override fun typeToken(token: Token) = r("token")
-
-                override fun arrow(dir: Arrow) = r("arrow")
-
-                override fun enter() = r("enter")
-
-                override fun escape() = r("escape")
-
-                override fun focusClaudesk() = r("focusClaudesk")
-
-                override fun runCommand(
-                    command: Command,
-                    on: String?,
-                ) = r("command")
-
-                override fun phrase(phrase: Phrase) = r("phrase")
-
-                override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
-            }
-        val c = CompanionActions(actions, hid)
-        c.focusWorkspace(1)
-        c.newWorkspace()
-        c.focusClaudesk()
-        assertTrue(hidCalls.isEmpty(), "no link key ever falls back to HID: $hidCalls")
-        assertEquals(3, link.sent.size)
+    @Test
+    fun `with the link down neither goes out, and no workspace means no Send`() {
+        link.view.value = ClaudeskView()
+        assertEquals(Press.NotSent, actions.sendPrompt(null))
         link.state.value = LinkState.Off
-        assertEquals(Press.NotSent, c.focusWorkspace(1))
-        assertTrue(hidCalls.isEmpty(), "link down: still no HID")
-        assertEquals(Press.NotSent, c.typeToken(Token.One))
-        assertEquals(Press.NotSent, c.enter())
-        assertTrue(hidCalls.isEmpty(), "Phase 3: the keys are link keys too, never HID")
-        c.sendPrompt()
-        c.showDocs()
-        c.focusPrompt()
-        assertEquals(listOf("send", "docs", "focusPrompt"), hidCalls, "dictation's half stays HID until WP8")
+        assertEquals(Press.NotSent, actions.sendPrompt("ws-7"))
+        deliver("words")
+        assertEquals(listOf(Delivery.NotSent), ends)
+        assertTrue(link.sent.isEmpty())
+    }
+
+    @Test
+    fun `no log line carries the text`() {
+        deliver("zebra crossing")
+        answer(LinkHub.RequestResult.TimedOut)
+        assertTrue(logged.none { "zebra" in it }, logged.toString())
     }
 }

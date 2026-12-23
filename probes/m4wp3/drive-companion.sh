@@ -8,19 +8,13 @@
 #         - all 30 keys (keys.tsv; 29 before M4 WP8's New workspace) are on screen, clickable, enabled, at least 48 dp tall;
 #         - each key, tapped with `dry_tap` (banner-gated), logs `companion key=<name>` and exactly one
 #           dry-run line of its kind (an agent key or shortcut: one chord; a token, ⏎, an arrow, Esc: one key);
-#         - Dictate isn't tapped here: since M4 WP5 a tap starts dictation (⌘⇧O, then the microphone), so it
-#           is checked by probes/m4wp5/drive-dictation.sh with file audio in place of the microphone.
+#         - Dictate/Send isn't touched here: it is a link key since M5 WP8 (probes/m5wp8/drive-dictation-link.sh).
 #   probes/m4wp3/drive-companion.sh mode <package> <out-dir>
 #       Mode memory: select Keyboard & mouse, relaunch → it opens there; select Companion, relaunch → it
 #       opens in Companion. Ends in Companion.
 #   probes/m4wp3/drive-companion.sh disabled <package> <out-dir>
 #       With the dry run off and the HID service stopped (no link), Companion's 30 keys are all disabled.
 #       Taps nothing.
-#   probes/m4wp3/drive-companion.sh swipe <package> <out-dir>
-#       (Phase 2) The Dictate/Send key, with `dry_drag` (banner-gated): a swipe up of 150 dp logs
-#       `companion key=send` and two chords (⌘↵, then ⌘⇧K for the Docs tab: P2.5); 75 dp at the default 100 dp threshold logs `sendShort` and
-#       sends nothing; after `--ei sendSwipeDp 60`, the same 75 dp sends. Ends with the default threshold.
-#       (A tap starts dictation since M4 WP5: probes/m4wp5/drive-dictation.sh checks it.)
 #   probes/m4wp3/drive-companion.sh usage <package> <out-dir>
 #       (Phase 3) The usage record: opens ⋯ (the Usage sheet, which repeats the dry-run banner) and reads every
 #       row ("Usage <name> <count>"), taps ⌘C twice and ⌘V once (`dry_tap`; the dry run sends nothing), reopens the sheet and
@@ -29,14 +23,14 @@
 #       (`run-as`, read-only), decoded, holds the same non-zero counts as the sheet. No force-stop (the guard
 #       rules), so the file stands in for a process restart.
 #   probes/m4wp3/drive-companion.sh all <package> <out-dir>
-#       dry, swipe, usage, then mode, then disabled.
+#       dry, usage, then mode, then disabled.
 # Every run ends by relaunching the app with the dry run off (its HID service stays stopped until Connect).
 #
 # Needs one adb device (ANDROID_SERIAL honoured), unlocked, the debug build installed. bash 3.2 compatible.
 # Exit codes: 0 all checks passed, 1 a check failed, 2 usage / environment, 3 aborted by a guard (nothing sent).
 set -uo pipefail
 
-[[ $# -eq 3 ]] || { sed -n '2,42p' "$0" >&2; exit 2; }
+[[ $# -eq 3 ]] || { sed -n '2,30p' "$0" >&2; exit 2; }
 mode="$1" pkg="$2" out="$3"
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -129,35 +123,7 @@ dry() {
   done <"$KEYS"
 }
 
-# ---------------------------------------------------------------- swipe: the Dictate/Send key
-px() { echo $(( $1 * $(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }') / 160 )); }
-control() { ui; python3 -I "$here/node_box.py" "$out/ui.xml" "$pkg" "$1"; }  # <desc> → "x1 y1 x2 y2"
 settle_log() { sleep 1.5; since "$1" >"$out/$2.log"; }  # <mark> <name>
-
-swipe_up() { # <dp> → a 400 ms drag up from the key's centre
-  local b x1 y1 x2 y2 cx cy
-  b="$(control Dictate)" || { no "no Dictate/Send key"; return 1; }
-  read -r x1 y1 x2 y2 <<<"$b"
-  cx=$(( (x1 + x2) / 2 )) cy=$(( (y1 + y2) / 2 ))
-  dry_drag "$pkg" "$cx" "$cy" "$cx" $(( cy - $(px "$1") )) 400 10
-}
-
-swipe() {
-  start_dry || return
-  to_companion || return
-  local m
-  m="$(mark)"; swipe_up 150 || return; settle_log "$m" swipe-150
-  if python3 -I "$here/logcheck.py" "$out/swipe-150.log" press send chord2 2>"$out/press.err"; then ok "swipe up 150 dp → companion key=send + two chords (⌘↵, then ⌘⇧K Docs)"; else no "swipe up 150 dp: $(cat "$out/press.err")"; fi
-  m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75
-  if grep -qF "companion key=sendShort" "$out/swipe-75.log" && python3 -I "$here/logcheck.py" "$out/swipe-75.log" quiet; then ok "swipe up 75 dp (threshold 100) → sendShort, nothing sent"; else no "swipe up 75 dp: not a clean sendShort (see $out/swipe-75.log)"; fi
-  m="$(mark)"
-  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 60 || { no "relaunch with sendSwipeDp 60 failed"; return; }
-  wait_label "$BANNER" 16 || { no "no banner after the sendSwipeDp relaunch"; return; }
-  since "$m" | grep -F "companion sendSwipeDp=60" >/dev/null && ok "debug extra: sendSwipeDp=60 logged" || no "no 'companion sendSwipeDp=60' line"
-  m="$(mark)"; swipe_up 75 || return; settle_log "$m" swipe-75-tuned
-  if python3 -I "$here/logcheck.py" "$out/swipe-75-tuned.log" press send chord2 2>"$out/press.err"; then ok "threshold 60 dp: swipe up 75 dp → send"; else no "threshold 60 dp, 75 dp: $(cat "$out/press.err")"; fi
-  relaunch "$pkg" --ez hidDryRun true --ez hidDisconnect true --ei sendSwipeDp 0 >/dev/null 2>&1
-}
 
 # ---------------------------------------------------------------- usage: the usage record
 sheet_counts() { # <file>: open ⋯ (fresh dry-run relaunch closes any sheet first) and write the sheet's rows
@@ -250,10 +216,9 @@ case "$mode" in
   dry) dry ;;
   mode) modecheck ;;
   disabled) disabled ;;
-  swipe) swipe ;;
   usage) usage ;;
-  all) dry; swipe; usage; modecheck; disabled ;;
-  *) sed -n '2,42p' "$0" >&2; exit 2 ;;
+  all) dry; usage; modecheck; disabled ;;
+  *) sed -n '2,30p' "$0" >&2; exit 2 ;;
 esac
 echo "drive-companion $mode: $fails failure(s)"
 [[ $fails -eq 0 ]]

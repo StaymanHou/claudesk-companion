@@ -14,7 +14,7 @@ class DictateFaceTest {
 
     @Test
     fun `idle shows the two gestures`() {
-        assertEquals(DictateFace("Dictate", detail = "tap: dictate · swipe up: send ⌘↵"), face(DictationView()))
+        assertEquals(DictateFace("Dictate", detail = "tap: dictate · swipe up: send"), face(DictationView()))
     }
 
     @Test
@@ -52,15 +52,23 @@ class DictateFaceTest {
     }
 
     @Test
+    fun `words that may have arrived say to check the Mac first (M5 WP8)`() {
+        val v = DictationView(unsent = "world", unconfirmed = true)
+        assertEquals(UNCONFIRMED, face(v).title)
+        assertEquals("world", face(v).body)
+        assertEquals(DictateTone.NotTyped, dictateTone(v))
+    }
+
+    @Test
     fun `a recognizer error is named`() {
         assertEquals("Recognizer error: NO_MATCH · tap: dictate", face(DictationView(error = "NO_MATCH")).detail)
     }
 
     @Test
     fun `an armed swipe says releasing sends, or stops and sends while dictating`() {
-        assertEquals("release to send ⌘↵", face(DictationView(), armed = true).detail)
-        assertEquals("release to stop + send ⌘↵", face(DictationView(listening = true), armed = true).detail)
-        assertEquals("release to stop + send ⌘↵", face(DictationView(typing = true), armed = true).detail)
+        assertEquals("release to send", face(DictationView(), armed = true).detail)
+        assertEquals("release to stop + send", face(DictationView(listening = true), armed = true).detail)
+        assertEquals("release to stop + send", face(DictationView(typing = true), armed = true).detail)
     }
 
     @Test

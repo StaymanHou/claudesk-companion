@@ -1,6 +1,6 @@
 package com.claudesk.companion.companion
 
-import com.claudesk.companion.hid.TextResult
+import com.claudesk.companion.speech.Delivery
 import com.claudesk.companion.speech.DictationSession
 import com.claudesk.companion.speech.RecognizerEvent
 import com.claudesk.companion.speech.RecognizerPort
@@ -12,12 +12,14 @@ import kotlin.test.assertTrue
 
 class DictationControllerTest {
     private val calls = mutableListOf<String>()
-    private var focus: Press = Press.Sent
+    private var center: String? = "ws-1"
+    private var promptTarget: String? = "ws-1"
+    private val sentTo = mutableListOf<String>()
     private var granted = true
     private var canAsk = true
     private val notices = mutableListOf<String>()
     private val scheduled = mutableListOf<Pair<Long, () -> Unit>>()
-    private val runs = mutableListOf<(TextResult) -> Unit>()
+    private val runs = mutableListOf<(Delivery) -> Unit>()
 
     private val port =
         object : RecognizerPort {
@@ -37,27 +39,20 @@ class DictationControllerTest {
             }
         }
 
-    private val actions =
-        object : ClaudeskActions by stubActions() {
-            override fun focusPrompt(): Press {
-                calls += "focusPrompt"
-                return focus
-            }
-        }
-
     private val session =
         DictationSession(
             port,
-            TextSink { t, r ->
-                calls += "deliver ${t.length}"
+            TextSink { ws, t, r ->
+                calls += "deliver $ws ${t.length}"
                 runs += r
             },
         )
 
     private val dictation =
         DictationController(
-            actions,
             session,
+            pin = { center },
+            promptTarget = { promptTarget },
             micGranted = { granted },
             askMic = {
                 calls += "ask mic"
@@ -68,24 +63,35 @@ class DictationControllerTest {
         )
 
     @Test
-    fun `a tap focuses the Prompt editor once, then listens`() {
+    fun `a tap pins the center-stage workspace and listens, and the words go there wherever center stage moves`() {
         assertEquals(Press.Sent, dictation.tap())
-        assertEquals(listOf("focusPrompt", "listen"), calls)
+        assertEquals(listOf("listen"), calls)
         assertTrue(dictation.view.value.listening)
+        center = "ws-2"
+        port.onEvent?.invoke(RecognizerEvent.Segment("words"))
+        assertEquals("deliver ws-1 6", calls.last())
     }
 
     @Test
-    fun `if cmd shift O didn't go out, nothing listens`() {
-        focus = Press.Refused
-        assertEquals(Press.Refused, dictation.tap())
-        focus = Press.NotSent
+    fun `with no workspace to dictate into, nothing listens`() {
+        center = null
         assertEquals(Press.NotSent, dictation.tap())
-        assertEquals(listOf("focusPrompt", "focusPrompt"), calls)
+        assertEquals(emptyList(), calls)
         assertFalse(dictation.view.value.active)
     }
 
     @Test
-    fun `a tap while listening stops, and schedules the end timeout - no second focus`() {
+    fun `a key counts for the spacing only when it landed in a Prompt`() {
+        dictation.noteNewline()
+        promptTarget = null // the terminal has the keys now
+        dictation.noteTyped()
+        dictation.tap()
+        port.onEvent?.invoke(RecognizerEvent.Segment("words"))
+        assertEquals("deliver ws-1 5", calls.last(), "no joining space: the Prompt still ends in the newline")
+    }
+
+    @Test
+    fun `a tap while listening stops, and schedules the end timeout - nothing else`() {
         dictation.tap()
         calls.clear()
         assertEquals(Press.Sent, dictation.tap())
@@ -109,7 +115,7 @@ class DictationControllerTest {
         assertFalse("destroy" in calls, "the second recognizer is kept for its last segment")
         port.onEvent?.invoke(RecognizerEvent.Segment("quick fix"))
         port.onEvent?.invoke(RecognizerEvent.End)
-        assertTrue(calls.contains("deliver 10"), "the correction still types")
+        assertTrue(calls.contains("deliver ws-1 10"), "the correction still types")
         scheduled[1].second() // and the second's own timer, after its end, does nothing
     }
 
@@ -122,7 +128,7 @@ class DictationControllerTest {
         calls.clear()
         assertEquals(Press.Refused, dictation.tap())
         assertEquals(emptyList(), calls)
-        runs.single()(TextResult.Typed(13))
+        runs.single()(Delivery.Delivered)
         assertEquals(Press.Sent, dictation.tap(), "idle again: a new dictation")
     }
 
@@ -132,7 +138,7 @@ class DictationControllerTest {
         assertEquals(Press.NotSent, dictation.tap())
         assertEquals(listOf("ask mic"), calls)
         dictation.onMicResult(true)
-        assertEquals(listOf("ask mic", "focusPrompt", "listen"), calls)
+        assertEquals(listOf("ask mic", "listen"), calls)
     }
 
     @Test
@@ -143,7 +149,7 @@ class DictationControllerTest {
         canAsk = false
         dictation.tap()
         assertEquals(listOf(DictationController.MIC_NEEDED, DictationController.MIC_NEEDED), notices)
-        assertFalse(calls.contains("focusPrompt"))
+        assertFalse(calls.contains("listen"))
     }
 
     @Test
@@ -163,8 +169,8 @@ class DictationControllerTest {
         port.onEvent?.invoke(RecognizerEvent.Segment("second part"))
         dictation.linkUsable(false)
         assertTrue("destroy" in calls)
-        runs.single()(TextResult.Dropped(7, 11)) // " first " went out (the joining space counts)
-        assertEquals("part second part", dictation.view.value.unsent)
+        runs.single()(Delivery.Unconfirmed)
+        assertEquals("first part second part", dictation.view.value.unsent)
         assertFalse(dictation.view.value.active)
         assertEquals(1, runs.size, "nothing more typed, nothing retried")
     }
@@ -181,89 +187,48 @@ class DictationControllerTest {
     fun `stopAndSend while listening stops, schedules the end timeout, and sends at the clean end (M4 WP9)`() {
         dictation.tap()
         port.onEvent?.invoke(RecognizerEvent.Segment("words"))
-        var sends = 0
         calls.clear()
-        assertEquals(Press.Sent, dictation.stopAndSend { sends++ })
+        assertEquals(Press.Sent, dictation.stopAndSend { sentTo += it })
         assertTrue("stop audio" in calls)
         assertEquals(DictationController.END_TIMEOUT_MS, scheduled.single().first)
         port.onEvent?.invoke(RecognizerEvent.End)
-        runs.single()(TextResult.Typed(6))
-        assertEquals(1, sends)
+        runs.single()(Delivery.Delivered)
+        assertEquals(listOf("ws-1"), sentTo)
     }
 
     @Test
     fun `stopAndSend after a tap stop schedules no second timeout, and is refused while idle`() {
-        var sends = 0
-        assertEquals(Press.Refused, dictation.stopAndSend { sends++ }, "idle: nothing to arm")
+        assertEquals(Press.Refused, dictation.stopAndSend { sentTo += it }, "idle: nothing to arm")
         dictation.tap()
         port.onEvent?.invoke(RecognizerEvent.Segment("words"))
         dictation.tap()
-        assertEquals(Press.Sent, dictation.stopAndSend { sends++ })
+        assertEquals(Press.Sent, dictation.stopAndSend { sentTo += it })
         assertEquals(1, scheduled.size)
         port.onEvent?.invoke(RecognizerEvent.End)
-        runs.single()(TextResult.Typed(6))
-        assertEquals(1, sends)
+        runs.single()(Delivery.Delivered)
+        assertEquals(listOf("ws-1"), sentTo)
     }
 
     @Test
     fun `a tap while the send is armed cancels it instead of being refused`() {
         dictation.tap()
         port.onEvent?.invoke(RecognizerEvent.Segment("words"))
-        var sends = 0
-        dictation.stopAndSend { sends++ }
+        dictation.stopAndSend { sentTo += it }
         assertEquals(Press.Sent, dictation.tap())
         assertEquals("tap", dictation.view.value.sendCancelled)
         assertEquals(Press.Refused, dictation.tap(), "still typing, nothing armed: refused as before")
         port.onEvent?.invoke(RecognizerEvent.End)
-        runs.single()(TextResult.Typed(6))
-        assertEquals(0, sends)
+        runs.single()(Delivery.Delivered)
+        assertEquals(emptyList(), sentTo)
     }
 
     @Test
     fun `leaving with the send armed cancels it, and the end timeout firing later sends nothing`() {
         dictation.tap()
-        var sends = 0
-        dictation.stopAndSend { sends++ }
+        dictation.stopAndSend { sentTo += it }
         dictation.leave()
         assertEquals("left", dictation.view.value.sendCancelled)
         scheduled.single().second()
-        assertEquals(0, sends)
+        assertEquals(emptyList(), sentTo)
     }
-
-    private fun stubActions(): ClaudeskActions =
-        object : ClaudeskActions {
-            override fun focusWorkspace(n: Int) = Press.Sent
-
-            override fun newWorkspace() = Press.Sent
-
-            override fun focusPrompt() = Press.Sent
-
-            override fun deliverText(
-                text: String,
-                onResult: (TextResult) -> Unit,
-            ) = onResult(TextResult.Typed(text.length))
-
-            override fun sendPrompt() = Press.Sent
-
-            override fun showDocs() = Press.Sent
-
-            override fun typeToken(token: Token) = Press.Sent
-
-            override fun arrow(dir: Arrow) = Press.Sent
-
-            override fun enter() = Press.Sent
-
-            override fun escape() = Press.Sent
-
-            override fun focusClaudesk() = Press.Sent
-
-            override fun runCommand(
-                command: com.claudesk.companion.link.Command,
-                on: String?,
-            ) = Press.NotSent
-
-            override fun phrase(phrase: Phrase) = Press.NotSent
-
-            override fun scrollSession(panel: com.claudesk.companion.link.ScrollPanel): ScrollSession = ScrollSession.None
-        }
 }

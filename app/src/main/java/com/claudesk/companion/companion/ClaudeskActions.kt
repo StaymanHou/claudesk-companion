@@ -1,16 +1,15 @@
 package com.claudesk.companion.companion
 
-import com.claudesk.companion.hid.TextResult
 import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.ScrollPanel
+import com.claudesk.companion.speech.Delivery
 
 /**
- * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion
- * UI calls only this, never `HidHub` or `HidService`. M4's implementation, [HidClaudeskActions], sends
- * Claudesk's existing hotkeys over Bluetooth HID; M5 moves the calls onto the link one by one ([CompanionActions]
- * routes each, WP6–WP8, prior `companion-talks-to-claudesk-not-the-os`). The shortcut row is not Claudesk's: it is
- * [ShortcutKeys], always HID. Every call reports what became of it ([Press]), so the UI can give a `Reject` haptic
- * when nothing was sent.
+ * The companion's vocabulary of Claudesk operations (arch → `ClaudeskActions`): the stable seam. Companion UI calls only
+ * this, never `HidHub` or `LinkHub`. [LinkClaudeskActions] is the one implementation: every call is a request on the
+ * Claudesk link, never a keystroke (M5 WP6–WP8; prior `companion-talks-to-claudesk-not-the-os`). The shortcut row is not
+ * Claudesk's: it is [ShortcutKeys], always HID. Every call reports what became of it ([Press]), so the UI can give a
+ * `Reject` haptic when nothing was sent.
  */
 interface ClaudeskActions {
     /** `focus_workspace` for the workspace in filmstrip slot [n] (1–9). Claudesk comes to the front and focuses that workspace's CC terminal. */
@@ -22,27 +21,24 @@ interface ClaudeskActions {
      */
     fun newWorkspace(): Press
 
-    /** Focus the Prompt editor, caret at the end (⌘⇧O on Claudesk ≥ v0.11.3, M4 WP1). Dictate's first step (WP5). */
-    fun focusPrompt(): Press
-
     /**
-     * Type one dictated segment at the caret as one stoppable run (M4 WP5; arch → `deliverText`). Dictation
-     * focuses the Prompt editor once, when it starts; this never focuses and is never followed by ⌘↵.
-     * [onResult] gets the run's result once, possibly synchronously, possibly from the HID thread.
+     * Append one piece of dictated text to [workspaceId]'s Prompt draft (M5 WP8, `deliver_text`), whatever has the Mac's
+     * focus. Never sends it. [onResult] gets its [Delivery] once, possibly synchronously, possibly from the link's thread.
      */
     fun deliverText(
+        workspaceId: String,
         text: String,
-        onResult: (TextResult) -> Unit,
+        onResult: (Delivery) -> Unit,
     )
 
-    /** Send the Prompt draft (⌘↵). */
-    fun sendPrompt(): Press
-
     /**
-     * Show the right panel's Docs tab (⌘⇧K; Claudesk's workflow-features gate on). The swipe-to-send follows a
-     * sent prompt with it (operator, 2026-12-16: Docs is where they spend most of their time after sending).
+     * Send a workspace's Prompt draft (`send_prompt`): [workspaceId]'s, or with null the one at center stage. [onSent]
+     * runs once Claudesk says it went (the draft is then empty), with that workspace, from the link's thread.
      */
-    fun showDocs(): Press
+    fun sendPrompt(
+        workspaceId: String? = null,
+        onSent: (String) -> Unit = {},
+    ): Press
 
     /** Type one answer token where focus is: CC's menu takes it, or the Prompt editor gets the character. */
     fun typeToken(token: Token): Press

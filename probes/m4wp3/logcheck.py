@@ -7,7 +7,6 @@ The driver reads the log from a clock mark taken just before one tap, so the win
         "not-sent"), and exactly one "HID dry-run:" line, one item of that kind:
           chord → "HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)"
           key   → "HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)"
-          chord2 → exactly two lines, each one chord (swipe-to-send: ⌘↵, then ⌘⇧K for the Docs tab)
         (HidHub logs the dry-run line before the controller logs the press.) Exit 0 yes; 1 the press is
         logged but the dry-run lines are wrong; 3 the press isn't logged (yet).
     python3 -I logcheck.py <logcat.txt> quiet
@@ -21,10 +20,8 @@ WANT = {
     "chord": "HID dry-run: 1 items (keys=0 chords=1 waits=0 pointers=0)",
     "key": "HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)",
 }
-COUNT = {"chord": 1, "key": 1, "chord2": 2}
-KIND = {"chord2": "chord"}
 a = sys.argv[1:]
-ok_usage = len(a) >= 2 and ((a[1] == "press" and len(a) == 4 and a[3] in COUNT) or (a[1] == "quiet" and len(a) == 2))
+ok_usage = len(a) >= 2 and ((a[1] == "press" and len(a) == 4 and a[3] in WANT) or (a[1] == "quiet" and len(a) == 2))
 if not ok_usage:
     print(__doc__, file=sys.stderr)
     sys.exit(2)
@@ -35,8 +32,8 @@ if a[1] == "quiet":
 pat = re.compile(r"companion key=" + re.escape(a[2]) + r"\s*$")
 if not any(pat.search(l) for l in lines):
     sys.exit(3)
-want = WANT[KIND.get(a[3], a[3])]
-if len(dry) == COUNT[a[3]] and all(l.rstrip().endswith(want) for l in dry):
+want = WANT[a[3]]
+if len(dry) == 1 and all(l.rstrip().endswith(want) for l in dry):
     sys.exit(0)
-print(f"companion key={a[2]}: dry-run lines {dry!r}, want exactly {COUNT[a[3]]} x {want!r}", file=sys.stderr)
+print(f"companion key={a[2]}: dry-run lines {dry!r}, want exactly one {want!r}", file=sys.stderr)
 sys.exit(1)

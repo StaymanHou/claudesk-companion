@@ -331,6 +331,16 @@
 - **Priority:** medium
 - **Status:** pending: waits for Claudesk
 
+## SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK
+- **Source:** feature:verify-human (M5 WP8 Phase 2)
+- **Target level:** product:wbs (M5 WP9)
+- **Type:** new-work
+- **Summary:** After a Send, the phone should show that workspace's Docs tab again (M4 did it with ⌘⇧K; the link has no command for it yet).
+- **Context:** the operator wants the jump back (2026-12-23). Requested in `workflow-system/outbox/2026-12-23-claudesk-companion-show-docs-command.md`: `run_command` with `show_docs`, listed in `commands` when the workspace has a Docs tab.
+- **Suggested action:** once Claudesk has it, add `ShowDocs("show_docs")` to `Command` and send it after `send_prompt`'s `ok`, for the same workspace, if listed; teach the stand-in the command.
+- **Priority:** medium
+- **Status:** pending: waits for Claudesk
+
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
 - **Target level:** product:wbs

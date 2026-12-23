@@ -8,9 +8,8 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.claudesk.companion.AppInfo
-import com.claudesk.companion.hid.HidHub
-import com.claudesk.companion.hid.HidState
-import com.claudesk.companion.hid.KeyMapper
+import com.claudesk.companion.link.LinkHub
+import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.speech.AndroidRecognizer
 import com.claudesk.companion.speech.AudioSource
 import com.claudesk.companion.speech.DictationSession
@@ -22,8 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The Dictate key's half of Companion mode (M4 WP5), as [CompanionController] sees it. */
@@ -31,16 +30,16 @@ interface Dictation {
     val view: StateFlow<DictationView>
 
     /**
-     * A tap on Dictate: start (focus the Prompt editor once, then listen), stop while listening, or cancel an
+     * A tap on Dictate: start (for the workspace at center stage, pinned), stop while listening, or cancel an
      * armed send (M4 WP9: a tap never sends).
      */
     fun tap(): Press
 
     /**
-     * A swipe up while dictation is active (M4 WP9): stop if listening, and run [send] once every segment has
-     * typed in full. [Press.Sent] when armed, [Press.Refused] when nothing can be armed (idle, dropped, failed).
+     * A swipe up while dictation is active (M4 WP9): stop if listening, and run [send] with the pinned workspace once
+     * every segment has been delivered. [Press.Sent] when armed, [Press.Refused] when nothing can be armed (idle, dropped, failed).
      */
-    fun stopAndSend(send: () -> Unit): Press
+    fun stopAndSend(send: (workspaceId: String) -> Unit): Press
 
     /** The answer to the microphone permission dialog a [tap] opened. */
     fun onMicResult(granted: Boolean)
@@ -48,11 +47,13 @@ interface Dictation {
     /** Companion mode or the app left the front: stop listening; what was said still types. */
     fun leave()
 
-    /** Whether the HID link can take input now (ready, or the debug dry run). Going false ends a dictation. */
+    /** Whether the Claudesk link is up. Going false ends a dictation. */
     fun linkUsable(usable: Boolean)
 
-    fun notePromptSent()
+    /** The companion's Send emptied [workspaceId]'s Prompt. */
+    fun notePromptSent(workspaceId: String)
 
+    /** ⏎, or another key, went out: it counts for the spacing only when it landed in a Prompt. */
     fun noteNewline()
 
     fun noteTyped()
@@ -64,7 +65,7 @@ object NoDictation : Dictation {
 
     override fun tap(): Press = Press.NotSent
 
-    override fun stopAndSend(send: () -> Unit): Press = Press.Refused
+    override fun stopAndSend(send: (workspaceId: String) -> Unit): Press = Press.Refused
 
     override fun onMicResult(granted: Boolean) = Unit
 
@@ -72,7 +73,7 @@ object NoDictation : Dictation {
 
     override fun linkUsable(usable: Boolean) = Unit
 
-    override fun notePromptSent() = Unit
+    override fun notePromptSent(workspaceId: String) = Unit
 
     override fun noteNewline() = Unit
 
@@ -80,15 +81,18 @@ object NoDictation : Dictation {
 }
 
 /**
- * The Dictate tap's rules (spec AC 1, 3): the first tap asks for the microphone; with it, `focusPrompt()` is sent
- * **once** and listening starts (nothing more if ⌘⇧O didn't go out); a tap while listening stops; a tap while an
+ * The Dictate tap's rules (spec AC 1, 3): the first tap asks for the microphone; with it, the workspace at
+ * center stage is **pinned** and listening starts (nothing without one: [pin]); a tap while listening stops; a tap while an
  * armed send waits cancels it (M4 WP9); a tap while the last segments still type is otherwise refused. A swipe
  * while active ([stopAndSend]) stops and arms one send for the clean end; leaving cancels an armed send. After a stop, [endTimeoutMs] later the session is told to give up waiting
  * for the recognizer's end. Pure apart from its injected ports; unit-tested.
  */
 class DictationController(
-    private val actions: ClaudeskActions,
     private val session: DictationSession,
+    /** The workspace a dictation started now goes to, or null when there is none (the link down, the picker open). */
+    private val pin: () -> String?,
+    /** The workspace whose Prompt Companion's keys land in now, or null when they land elsewhere. */
+    private val promptTarget: () -> String?,
     private val micGranted: () -> Boolean,
     /** Open the permission dialog; false when no screen can show it. */
     private val askMic: () -> Boolean,
@@ -129,9 +133,10 @@ class DictationController(
         }
     }
 
-    override fun stopAndSend(send: () -> Unit): Press {
+    override fun stopAndSend(send: (workspaceId: String) -> Unit): Press {
         val listening = session.view.value.listening
-        if (!session.armSend(send)) return Press.Refused
+        val ws = session.workspaceId ?: return Press.Refused
+        if (!session.armSend { send(ws) }) return Press.Refused
         // armSend stopped a listening session (reason=send): its end timeout starts here, as for a tap's stop.
         if (listening) scheduleEndTimeout()
         return Press.Sent
@@ -148,19 +153,23 @@ class DictationController(
         if (!usable) session.linkLost()
     }
 
-    override fun notePromptSent() = session.notePromptSent()
+    override fun notePromptSent(workspaceId: String) = session.notePromptSent(workspaceId)
 
-    override fun noteNewline() = session.noteNewline()
+    override fun noteNewline() {
+        promptTarget()?.let(session::noteNewline)
+    }
 
-    override fun noteTyped() = session.noteTyped()
+    override fun noteTyped() {
+        promptTarget()?.let(session::noteTyped)
+    }
 
     private fun begin(): Press {
-        val p = actions.focusPrompt()
-        if (!p.sent) {
-            log("dictation: not started (prompt focus not sent)")
-            return p
+        val ws = pin()
+        if (ws == null) {
+            log("dictation: not started (no workspace)")
+            return Press.NotSent
         }
-        session.start()
+        session.start(ws)
         return Press.Sent
     }
 
@@ -186,7 +195,7 @@ class DictationController(
 /**
  * The one dictation for the app's process. [attach] gives it the application context (`MainActivity.onCreate`,
  * via [CompanionHub.attach]); the activity sets [askMic] while it is alive, since only it can show the
- * permission dialog. Everything runs on the main thread: the HID thread's run results are posted there.
+ * permission dialog. Everything runs on the main thread: the link's results are posted there.
  */
 object DictationHub {
     private val main = Handler(Looper.getMainLooper())
@@ -218,18 +227,19 @@ object DictationHub {
      * session and link watcher, so a second call is refused.
      */
     @Synchronized
-    fun controller(actions: ClaudeskActions): DictationController {
+    fun controller(actions: LinkClaudeskActions): DictationController {
         check(!built) { "DictationHub.controller is built once" }
         built = true
         val ctx = checkNotNull(appContext) { "DictationHub.attach first" }
         val recognizer =
             AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
-        val sink = TextSink { text, onResult -> actions.deliverText(text) { r -> main.post { onResult(r) } } }
-        val session = DictationSession(recognizer, sink, log = ::log, keyCount = { KeyMapper.type(it).keys.size })
+        val sink = TextSink { ws, text, onResult -> actions.deliverText(ws, text) { r -> main.post { onResult(r) } } }
+        val session = DictationSession(recognizer, sink, log = ::log)
         val controller =
             DictationController(
-                actions = actions,
                 session = session,
+                pin = { KeyContext.of(LinkHub.view.value).dictateTo.takeIf { LinkHub.state.value is LinkState.Up } },
+                promptTarget = { KeyContext.of(LinkHub.view.value).prompt },
                 micGranted = {
                     audioOverride != null ||
                         ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -240,13 +250,14 @@ object DictationHub {
                         true
                     } ?: false
                 },
-                notice = { HidHub.setNotice(it) },
+                notice = actions::say,
                 schedule = { ms, f -> main.postDelayed(f, ms) },
                 log = ::log,
             )
-        // The link as the keys see it (ready, or the debug dry run): a drop mid-dictation ends it at once.
+        // A drop of the Claudesk link mid-dictation ends it at once.
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
-            combine(HidHub.state, HidHub.dryRun) { s, dry -> s == HidState.Connected || dry }
+            LinkHub.state
+                .map { it is LinkState.Up }
                 .distinctUntilChanged()
                 .collect { controller.linkUsable(it) }
         }
