@@ -1,0 +1,102 @@
+---
+drive_mode: autopilot
+---
+
+# Feature: M5 WP7 — Link-only keys: Clear, Restore, scroll both panels, project picker; the button set
+
+**Workflow:** feature
+**State:** plan (complete)
+**Created:** 2026-12-23
+**WBS:** `workflow-system/product/wbs.md` → WP7 (7.1–7.5)
+
+## Problem Statement
+
+Companion's keys now reach Claudesk over the link (WP6), but it still can't do the things only the link makes possible: run Clear or Restore, scroll either panel, or pick a project once New workspace has opened the picker (today the arrows go to the terminal behind it). The operator also asked for keys for the short replies they use most, chosen from measured use. Those additions need a layout decision, because the screen is already full.
+
+First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the older link drivers that lose the operator's real pairing. The phrase count and the layout mockup run in the same phase, so the operator's one pause there settles the layout before any new key is built.
+
+**Boundaries and decisions taken at plan time (disclosed):**
+- **Dictate/Send stays on HID until WP8**, as in WP6.
+- **Phrase keys go as `keys`, not `deliver_text`.** *Changes WBS 7.1a's assumption* that a phrase over 8 characters needs `deliver_text`: one `keys` call takes up to 64 entries, so a longer phrase is split into tokens of ≤ 8 characters. It lands where the other token keys land (terminal after a tile press, Prompt after dictation). It needs no Bluetooth, and **⏎ or Send is always a separate press**.
+- **While the picker is open** (`focus.panel = picker`): ↑/↓/⏎/Esc send `picker {up|down|enter|cancel}`, even with no workspace in focus. Tokens, phrases, ←/→, Clear and Restore are disabled, since they would act on a workspace hidden behind the picker. *Changes WP6*, where a token pressed over the picker still went to that workspace.
+- **Clear and Restore are off while dictating**, like the other focus-moving keys.
+- **Scroll direction follows touch:** finger up = later content = positive `lines` (Claudesk: negative = up).
+- **The HID scroll path is deleted** (`HidScroll`, `PointerHoming`, `SCROLL_STRIP`, `stripInsetDp`): the operator rejected the pointer jump, and nothing else uses it. Git keeps it.
+- **3rd-party probe:** not needed. Claudesk is the operator's own app; the protocol is in its `companion-link.md` §E/§F, mirrored by the WP3 stand-in, and released in Claudesk v0.12.0.
+- **Backlog:** no high-priority item. The M4 dogfood day hasn't reported, so the layout proposal has no usage counts for the existing keys.
+
+## Work Tree
+
+- [ ] Phase 1: WP6 review fixes, drivers that keep the real pairing, the phrase count and the layout proposal (WBS 7.1, 7.1a)  <!-- status: in-progress -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0. `LinkHubTest` gains cases for: a network change while the UI is away in `AskLeg` → the UI's return tries Wi-Fi first; Use tailnet then new pins adopted → the next attempt is Wi-Fi. `LinkClaudeskActionsTest` gains: the link drops with a `keys` in flight whose callback never comes → after the link is up again a key press is sent.
+  - CLI: `grep -rnE 'LegRace|both start|start together|losers' app/src` prints nothing, and `LinkEngine.kt` is shorter than its current 764 lines.
+  - CLI (state-changing, phone: debug app's pins): `linkPinsSave` sent twice logs `link: debug pins save skipped reason=backup_exists` the second time, and the first backup is what `linkPinsRestore` puts back.
+  - CLI (state-changing, phone): `bash probes/m5wp4/drive-link.sh request <out>` and `bash probes/m5wp5/drive-pair.sh ok <out>` pass; after each, logcat shows `link: debug pins restored paired=yes`. A mode that deletes the link key (`strip`, `unpair`, `panel`, `all`) exits 2 with an explanation, before touching the phone, unless `ALLOW_REPAIR=1` is set.
+  - CLI: with a stub adb that never logs `pins restored`, `test-drive-companion-link.sh` sees the exit trap print a loud warning naming the recovery.
+  - CLI: `python3 -I probes/m5wp7/count-short-replies.py` on its synthetic fixture prints the expected counts (user turns only; case and trailing punctuation folded; tool results, slash commands, system reminders and pasted blocks excluded). On the real transcripts it exits 0 and prints aggregates only: phrase, count, share of sessions. Its output goes to the gitignored `probes/m5wp7/run-*/`, and `git status` shows no phrase list.
+  - Browser: the local mockup file, loaded in headless Playwright, shows 2–3 phone-sized layouts, each with Clear, Restore, the scroll strip with its ◧/◨ toggle, the phrase keys and every kept key; no console error, and no control overlapping another or overflowing the 411 dp width.
+  **Alignment questions:**
+  - Which layout: A, B or C (the mockup, with a recommendation), and which phrases from the measured list get a key?
+  - (decision) Clear with one tap, or guarded? Claudesk's own Clear button doesn't confirm (the old conversation stays reachable through `/resume`), but the prior `confirm-destructive-actions` leans to a dialog. Proposal: a second tap on the same key ("Clear?" for 3 s).
+  - (decision) May the reviewed top phrases and their counts be written into the repo?
+  - [ ] P1.1 MAJOR LEGRACE-DEAD-RACE-AND-STALE-DOCS: replace `LegRace` with `LegFailure` (the enum and the failure → verdict mapping, `Backoff` in its own file); the engine keeps one attempt (leg + generation), no map or thread loop; rewrite the docs, and the "legs together" wording in arch and CLAUDE.md  <!-- status: NOT-STARTED -->
+  - [ ] P1.2 MAJOR PINS-BACKUP-NOT-IDEMPOTENT: `savePins` refuses when a backup exists (a driver treats that as saved); the exit trap waits for `pins restored` and warns if it never comes; a static pin in the self-test  <!-- status: NOT-STARTED -->
+  - [ ] P1.3 SURFACE-2026-12-21-LINK-DRIVERS-DONT-RESTORE-PAIRING: P1.2's save/restore becomes `probes/lib-link-pins.sh`, used by `drive-companion-link.sh`, `drive-link.sh`, `drive-pair.sh`, `drive-panel.sh` and `drive-allow.sh`; the `ALLOW_REPAIR=1` gate on modes that delete the key; self-tests  <!-- status: NOT-STARTED -->
+  - [ ] P1.4 Engine MINORs with tests: a network change leaves `AskLeg` while the UI is away; `adopt` resets the leg choice; the `keys` queue clears when the link leaves `Up`  <!-- status: NOT-STARTED -->
+  - [ ] P1.5 Remaining MINORs: rename `SHORTCUTS` to `SHORTCUT_ROW_LAYOUT`; remove `lastAgent`/`outlinedAsLastSent`; make `CompanionController.shortcuts` required; the `focusWorkspace` doc; `drive-panel.sh`'s confirm loop; the gate source test's comment; the `--one-connection` doc bullet  <!-- status: NOT-STARTED -->
+  - [ ] P1.6 `probes/m5wp7/count-short-replies.py` + synthetic fixture + self-test; run it on the real transcripts, local output only  <!-- status: NOT-STARTED -->
+  - [ ] P1.7 The layout proposal: 2–3 options as a local HTML mockup (`/util-option-mockup`; not published, since it shows the operator's phrases), rendered and checked before showing it, with a recommendation  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 2: The chosen layout with Clear, Restore, the phrase keys and the project picker (WBS 7.1, 7.2, 7.4)  <!-- status: NOT-STARTED; depends on Phase 1's layout choice -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0, with unit tests for: the key → request table (`run_command` clear / session_restore, `picker` actions, phrase tokenizing: every chunk ≤ 8 characters and the chunks join back to the phrase); the enable/visible rule per `commands`, picker, dictation and link state; `picker` and `keys` sharing one ordered queue.
+  - CLI (state-changing, phone + stand-in): `bash probes/m5wp6/drive-companion-link.sh commands <out>` passes: with center stage on a workspace offering both commands, Clear and Restore are on screen and each press logs one `run_command` for that workspace in the stand-in; on a workspace with `commands: ["clear"]` Restore isn't in the dump; with `[]` neither is.
+  - CLI (state-changing, phone + stand-in): mode `picker` passes: New → `target-picker`; ↓ ↓ ↑ ⏎ log `picker` down, down, up, enter in order and no `keys`; the picked workspace becomes the center tile; New then Esc logs `cancel`. While the picker is open, a token and Clear read disabled. The same holds with no workspace open.
+  - CLI (state-changing, phone + stand-in): mode `phrases` passes: each phrase key logs one `keys` request whose entries are all ≤ 8 characters, with no `enter`, `send_prompt` or `deliver_text`; logcat carries the key's name and never its words.
+  - CLI (read-only on the phone): with the dry run and Bluetooth off, every new key is enabled while the link is up; with the stand-in stopped, every one is disabled. `scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Focus Claudesk"` passes, and a screenshot shows no clipped cap at font scale 1.0 and 1.3.
+  **Alignment questions:**
+  - On the phone against Claudesk Dev: New → arrows → ⏎ picks a project; Clear, then Restore, on a scratch workspace; a phrase, then ⏎. Does the flow feel right?
+  - The chosen layout on the real phone: are the sizes and places still what you want, now that you hold it?
+  - Tokens and phrases off while the picker is open: still what you want?
+  - [ ] P2.1 `ClaudeskActions` + `LinkClaudeskActions`: `runCommand`, `picker`, `phrase`; `keys` and `picker` go through one ordered queue (a failure drops what is behind it and says how many)  <!-- status: NOT-STARTED -->
+  - [ ] P2.2 `CompanionKey` entries (Clear, Restore, phrases) with usage names and log names; the one enable/visible rule extended with `commands` and the picker; the Clear guard as decided  <!-- status: NOT-STARTED -->
+  - [ ] P2.3 `CompanionMode` rebuilt to the chosen layout; the key-target line covers the picker with no workspace; the usage sheet lists the new keys  <!-- status: NOT-STARTED -->
+  - [ ] P2.4 Driver modes `commands`, `picker`, `phrases` + stand-in fixtures; `target`'s token-over-picker check reversed; input-safety pins cover the new descriptions; self-tests  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+- [ ] Phase 3: The scroll strip over the link, both panels (WBS 7.3, 7.5)  <!-- status: NOT-STARTED; depends on Phase 2 -->
+  **Observable outcomes:**
+  - CLI: `zsh -lc './scripts/verify-auto.sh'` exits 0, with unit tests for: finger up → positive `lines`; one `scroll` in flight, movement meanwhile summed into the next one and clamped to ±500; a failed scroll drops the remainder; the gesture ending sends what is left once.
+  - CLI (state-changing, phone + stand-in): `drive-companion-link.sh scroll <out>` passes: `dry_drag` up on the strip logs `scroll` with `panel=left` and positive lines, down logs negative; after the toggle, `panel=right`. The logged lines add up to the app's own count. With `--fault slow=0.5`, one drag makes fewer requests than wheel steps and loses none. With the stand-in stopped, the strip reads disabled.
+  - CLI (state-changing, phone + stand-in): a drag starting at the strip's outer edge scrolls and the app stays in front (no back navigation).
+  - CLI: `grep -rnE 'PointerHoming|HidScroll|SCROLL_STRIP|stripInset' app/src` prints nothing; `CompanionTuning` is no longer in `SendSwipe.kt`; `drive-companion.sh` has no `scroll` mode and its self-test passes.
+  **Alignment questions:**
+  - On the phone against Claudesk Dev: scroll the Claude Code panel, then toggle to Docs and scroll it. Are the speed and direction right (it uses the trackpad's 16 dp per step)?
+  - The ◧/◨ toggle stays where you left it: still what you want, or should it follow what you last did (right after a Send, left after a tile)?
+  - [ ] P3.1 `LinkClaudeskActions.scroll(panel)`: a `ScrollSession` with one request in flight and summed remainders, on `ScrollMapper`  <!-- status: NOT-STARTED -->
+  - [ ] P3.2 The strip and its ◧/◨ toggle on screen, link-gated by the one enable rule; usage count `scroll`  <!-- status: NOT-STARTED -->
+  - [ ] P3.3 Delete the HID scroll path and move `CompanionTuning` to its own file (deferred M4 WP3 MINOR)  <!-- status: NOT-STARTED -->
+  - [ ] P3.4 Driver mode `scroll` + self-test; retire `drive-companion.sh scroll`; arch/CLAUDE.md as-built notes  <!-- status: NOT-STARTED -->
+  - [ ] verify-auto  <!-- status: NOT-STARTED -->
+  - [ ] verify-self  <!-- status: NOT-STARTED -->
+  - [ ] verify-human  <!-- status: NOT-STARTED -->
+  - [ ] verify-codify  <!-- status: NOT-STARTED -->
+
+## Current Node
+- **Path:** Feature > Phase 1 > P1.1
+- **Active scope:** P1.1
+- **Blocked:** none
+- **Unvisited:** Phase 2 (layout, Clear/Restore, phrases, picker), Phase 3 (scroll strip)
+- **Open discoveries:** none
+
+## Discoveries
+<!-- Format: [SURFACED-<date>] <target node> — <summary>
+     Each entry is also logged to workflow-system/state/backlog.md -->
