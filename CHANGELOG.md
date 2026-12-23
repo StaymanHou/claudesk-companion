@@ -23,6 +23,24 @@
 - **Backlog resolved:** SURFACE-2026-12-18-GUARD-SUITE-NEAR-BASH-CAP — the guard suite runs its self-tests in parallel: 568 s → 117 s.
 - **Backlog resolved:** SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS (partly) — the M5 layout and key set are chosen and built; what the dogfood day shows is still open.
 - **Backlog resolved:** SURFACE-2026-12-23-DOCS-SCROLL-AWAITS-CLAUDESK — Claudesk's dev build scrolls the open document on the Docs tab instead of the document list, confirmed with a flick on the phone.
+- **Feature shipped:** M5 WP8 dictation over the link: Dictate and Send go over the Claudesk link into the workspace dictation started in, whatever has the Mac's focus and without Bluetooth, in English or 中文 (hold Dictate to switch), and a sent prompt is followed by that workspace's Docs tab.
+- **Milestone:** WP8: Dictation over the link + 中文
+- **Backlog resolved:** SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH — a long press on Dictate switches between English and 中文, recognized on the phone and delivered over the link.
+- **Backlog resolved:** SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE — `LinkHubTest` waits for its log lines, and passed 25 runs in a row.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-SCROLL-GESTURE-UNTESTED-IN-COMPOSABLE — the scroll strip's gesture and fling decisions are `ScrollGesture`, a pure class with tests.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-PHRASE-SWAP-NOT-ONE-LINE — a short reply's cap, description and action come from its `Phrase`, and the drivers read `keys.tsv`; a swap is two lines that a test holds together.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-SCROLL-REFUSAL-NOT-PER-TARGET — a refused scroll affects only its own workspace and panel.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-CLEAR-TARGET-REREAD — a confirmed Clear runs only on the workspace it was armed for.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-PINS-BACKUP-SURVIVES-REPAIR — a real re-pair replaces a leftover pairing backup, and a stand-in's doesn't.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-COMPANIONMODE-KDOC-STALE — `CompanionMode`'s doc names the link keys and the one HID row.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-BOTH-LEGS-WORDING-LEFT — the last "both legs" comments say one leg at a time.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-GATE-SOURCE-TEST-STRIP-HID — the source test pins that the HID flag reaches nothing but the per-key rule.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-ARCH-ENABLE-RULE-SIGNATURE — arch.md gives the enable rule with its `KeyContext`.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-RUN-END-NOTICE-BY-PREFIX — text runs and their notices are gone with the HID text path.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DUPLICATE-PUNCTUATION-SETS — the join rule and the log count share `Joining.CLOSING_MARKS`.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DROPSEND-STREAM-ORPHAN — the Bluetooth dictation driver and its background log stream are gone.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-TAPCANCEL-RING-BUFFER — the new link driver's `tapcancel` run is short enough for the phone's log buffer.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-TONE-SAMPLES-STALE — the driver that compared colour samples across runs is gone; the new one reads the key's tone tag.
 
 ## 2026-12-21
 

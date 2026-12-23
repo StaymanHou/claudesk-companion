@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP8 — Dictation over the link + 中文
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-23
 **Created:** 2026-12-23
 **WBS:** `workflow-system/product/wbs.md` → WP8 (8.1–8.3)
 
@@ -225,8 +225,8 @@ Well built: the move from HID to the link is complete, the thread handover is de
 **After the fixes:** `verify-auto.sh` → exit 0; `test-check-probes.sh` → 103 passed; `drive-dictation-link.sh` `chinese` and `pinned` → 0 failed (`run-2026-12-23-rq`).
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize
+- **Path:** Feature > done (archived)
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none
 - **Open discoveries:** none
@@ -234,3 +234,11 @@ Well built: the move from HID to the link is complete, the thread handover is de
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
+
+## Retrospect
+- **What changed in our understanding:** the link made dictation safer than Bluetooth, not just equal to it: words pinned to a workspace can't be misplaced, so the shortcut row could be freed while dictating. An outcome can also be unknown, which HID never showed us, and that needed its own words on the key.
+- **Assumptions that held:** Claudesk's ordering guarantee, `cmn-Hans-CN` and its accuracy (1.1 % CER on three TTS prompts, against 5.8 % on WP1's five), and M4's near-streaming design, which moved over almost unchanged.
+- **Assumptions that were wrong:** that an empty `deliver_text` could focus the Prompt (Claudesk treats it as a no-op), and that the jump to Docs was lost until WP9: Claudesk built the command within the hour.
+- **Approach delta:** a fourth phase (Docs after Send) was added on the day. The review found a lost tap on the most natural first use of 中文; it was fixed before closing instead of being backlogged as autopilot's default would have it.
+
+**Feature complete:** M5 WP8 has shipped. Dictate and Send now go over the Claudesk link into the workspace you started in, in English or 中文, with no Bluetooth needed. Try it in the debug app against Claudesk Dev. Requester = operator — closure notice for self-record.

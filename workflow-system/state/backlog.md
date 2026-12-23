@@ -210,17 +210,10 @@
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
-  - 1 MINOR: debug-only switches as public vars in main (`HidHub.debugDropNextTextRun`, `DictationHub.audioOverride`), the `debugDryRun` pattern.
+  - 1 MINOR: debug-only switches as public vars in main (`DictationHub.audioOverride`, `CompanionTuning.debugFlingDpPerSec`), the `debugDryRun` pattern.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** one small paydown task across HidHub and DictationHub (an `internal` debug-hook holder).
-
-## Code-quality findings — m4-wp4-text-run (2026-12-16)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL, the MAJOR and 5 MINORs were fixed in the refactor):
-  - 1 MINOR: the Off state recognises a run-end notice by its wording (`isRunEndNotice` prefix match).
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** WP5 didn't touch the strip notices; a few lines with its StripViewTest case, in the next strip or notice change.
+- **Pickup shape:** one small paydown task across HidHub, DictationHub and CompanionTuning (an `internal` debug-hook holder).
 
 ## SURFACE-2026-12-16-CLAUDE-MD-OVER-40K
 - **Source:** feature:finalize (M4 WP5)
@@ -255,15 +248,6 @@
 - **Priority:** low
 - **Status:** pending: waits for the Usage Copy
 
-## SURFACE-2026-12-17-DICTATION-OTHER-LANGUAGES-ZH
-- **Source:** operator (M4 WP6/WP7, 2026-12-17, dictated): "Can we add support for other languages … at the moment it's just primarily Chinese, Simplified Chinese."
-- **Target level:** product:wbs (M5 WP8)
-- **Type:** new-work
-- **Summary:** Dictate (and Gboard voice typing in Keyboard & mouse mode) in Simplified Chinese, beside English.
-- **Resolved part (M5 WP1, 2026-12-18; CHANGELOG):** recognition on the phone is a go. The on-device recognizer's tag is `cmn-Hans-CN` (both recognizers refuse `zh-CN`); its model downloads in ~4 min; mean CER is 5.8 % on TTS prompts (`probes.md` §M5 WP1).
-- **Open work (M5 WP8.2):** a language switch on the Dictate key (English / 中文); `AndroidRecognizer` takes the locale (the recognizer's own tag, read from `checkRecognitionSupport`); the model check/download before the first 中文 use; delivery over the link (`deliver_text`, UTF-8), which removes the HID typing blocker.
-- **Priority:** medium
-- **Status:** planned — M5 WBS WP8 (8.2); resolved when WP8 ships
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
 - **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
   - 5 MINOR: the IME override's lifetime doc; a mixed-flags test fixture; the voice-key exact match unpinned offline; the tab tap aborts check-ime-bridge's retry loop; check-ime-bridge leaves the debug HID service live.
@@ -272,11 +256,11 @@
 - **Pickup shape:** the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner. (The arch-line finding was fixed at WP7 finalize.)
 
 ## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
-- **Pointer:** 6 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
-  - 6 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends; duplicate punctuation constants; `dropsend`'s stream not killed by the EXIT trap; `tapcancel` exposed to the ring buffer; stale tone samples.
+- **Pointer:** 2 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
+  - 2 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends. (The other four went with M5 WP8.)
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** two small app touches (`DictateFace`/`DictationSession`/`CompanionKeys`) and one `drive-dictation.sh` robustness pass (a shared stream helper for the long legs, trap cleanup, per-run tone samples).
+- **Pickup shape:** two small app touches (`DictateFace`, `DictationSession`/`CompanionKeys`).
 
 ## SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED
 - **Source:** feature:build (M5 WP4 Phase 3, device run)
@@ -324,12 +308,12 @@
 ## SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK
 - **Source:** feature:verify-human (M5 WP8 Phase 2)
 - **Target level:** product:wbs (M5 WP9)
-- **Type:** new-work
-- **Summary:** After a Send, the phone should show that workspace's Docs tab again (M4 did it with ⌘⇧K; the link has no command for it yet).
-- **Context:** the operator wants the jump back (2026-12-23). Requested in `workflow-system/outbox/2026-12-23-claudesk-companion-show-docs-command.md`: `run_command` with `show_docs`, listed in `commands` when the workspace has a Docs tab.
-- **Suggested action:** once Claudesk has it, add `ShowDocs("show_docs")` to `Command` and send it after `send_prompt`'s `ok`, for the same workspace, if listed; teach the stand-in the command.
+- **Type:** gap
+- **Summary:** The Docs tab after a Send is built on both sides but not yet seen together: Claudesk's running dev build predates its `show_docs` (`959ca2c`).
+- **Context:** the phone sends `run_command show_docs` after `send_prompt`'s `ok` when the workspace lists it (M5 WP8 Phase 4, checked against the stand-in). Not in Claudesk v0.12.0.
+- **Suggested action:** with a Claudesk build from `959ca2c` or later, send a prompt from the phone at WP9.3 and see Docs come to the front with another app active; then close this.
 - **Priority:** medium
-- **Status:** pending: waits for Claudesk
+- **Status:** pending: waits for a Claudesk build
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
@@ -340,24 +324,6 @@
 - **Suggested action:** weigh the Docs list at the next milestone's planning; leave the other tabs until asked.
 - **Priority:** low
 - **Status:** pending
-
-## SURFACE-2026-12-23-LINKHUBTEST-LOG-RACE
-- **Source:** feature:build (M5 WP7 Phase 2)
-- **Target level:** product:wbs
-- **Type:** tech-debt
-- **Summary:** `LinkHubTest` "an ended pairing clears when the panel closes, and when the link is refused" failed twice in about fifteen runs on 2026-12-23, so the gate can go red with nothing wrong.
-- **Context:** the test waits for `pairing == Idle` and then reads the log at once; `LinkPairing` publishes the state before it logs `pair: state=idle`, so the line can be a moment late.
-- **Suggested action:** wait for the log line with `eventually(…)` instead of asserting it immediately; check the file's other log assertions for the same shape.
-- **Priority:** low
-- **Status:** pending
-
-## Code-quality findings — m5-wp7-link-only-keys (2026-12-23)
-- **Pointer:** 9 open findings from the M5 WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp7-link-only-keys — 2026-12-23`.
-  - 2 MAJOR: the scroll strip's gesture and fling logic sits untested in `CompanionMode.kt`; swapping a short reply takes about five edits, not the one its comment promises.
-  - 7 MINOR: two narrow races (a late scroll refusal, Clear's target), a pins backup that outlives a re-pair, and four stale comments or docs.
-- **Priority:** medium (the MAJORs), low (the rest)
-- **Status:** pending
-- **Pickup shape:** WP8's first phase, since WP8 edits `CompanionMode.kt` again: extract the gesture logic with tests first, then the two races, then the wording.
 
 ## Code-quality findings — m5-wp8-dictation-over-the-link (2026-12-23)
 - **Pointer:** 1 open finding from the M5 WP8 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp8-dictation-over-the-link — 2026-12-23` (its 2 MAJOR and 4 other MINOR were fixed right after the review).

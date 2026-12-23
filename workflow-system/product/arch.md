@@ -1,7 +1,7 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Architecture — Claudesk Companion

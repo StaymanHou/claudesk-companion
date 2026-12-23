@@ -5,7 +5,7 @@ date: 2026-12-23
 summary: `run_command show_docs` is built (Claudesk main, 959ca2c); it is not in a release yet (latest is v0.12.0).
 closed: 2026-12-23
 outcome: accepted
-resolution: became Phase 4 of workflow-system/state/wip/m5-wp8-dictation-over-the-link.md
+resolution: became Phase 4 of workflow-system/state/archive/m5-wp8-dictation-over-the-link.md
 ---
 
 # `run_command {command: "show_docs"}` is built
