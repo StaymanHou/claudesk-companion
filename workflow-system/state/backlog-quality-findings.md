@@ -827,3 +827,94 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
+# m5-wp7-link-only-keys — 2026-12-23
+
+## SURFACE-2026-12-23-QUALITY-SCROLL-GESTURE-UNTESTED-IN-COMPOSABLE
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** The strip's gesture and fling state machine (stop on press, hand-off to the fling, the refusal latch, the minimum fling speed, the debug velocity) lives in the 889-line `CompanionMode.kt` with no JVM test.
+- **Context:** `ui/companion/CompanionMode.kt` `scrollGestures`/`fling`. Only `drive-companion-link.sh scroll` covers it, and WP8 edits this file again.
+- **Suggested action:** extract the decisions into a pure class in the pattern of `SendSwipe`/`ScrollMapper`, with unit tests; leave only the Compose glue.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-PHRASE-SWAP-NOT-ONE-LINE
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** `Phrase`'s "One line each to swap" is false: a swap also touches the `CompanionKey` entry, `act()`, `probes/m4wp3/keys.tsv` and the driver's `PHRASES` array and lengths.
+- **Context:** `companion/ClaudeskActions.kt`. The phrases came from usage counts, so they are likely to be swapped.
+- **Suggested action:** derive the key's cap, description and action from its `Phrase`, and the driver's list from `keys.tsv`; then correct the comment.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-SCROLL-REFUSAL-NOT-PER-TARGET
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** A refused scroll clears every pending target and sets one global `scrollStuck`, whichever workspace or panel it was for.
+- **Context:** `companion/LinkClaudeskActions.kt` `sendScroll`. A late left-panel refusal after toggling right would drop the new gesture's lines. Found by reading, not reproduced.
+- **Suggested action:** key the pending sum's clearing and the stuck direction by `ScrollTarget`.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-CLEAR-TARGET-REREAD
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** Clear's guard checks the composed center stage, but `runCommand` picks its target again from the live view.
+- **Context:** `CompanionMode.kt` `ClaudeskLine`. If center stage changes in between, Clear hits a workspace that was never confirmed; the window is tiny, the action destructive. Found by reading, not reproduced.
+- **Suggested action:** pass the armed workspace id to `runCommand` and refuse when it is no longer at center stage.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-PINS-BACKUP-SURVIVES-REPAIR
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** A leftover pins backup always counts as the real pairing, and a genuine re-pair doesn't clear it.
+- **Context:** `src/debug/.../PinsBackup.kt`. After a failed restore, a re-pair and another driver run, the older pins overwrite the new ones.
+- **Suggested action:** delete the backup when a real pairing succeeds (or compare fingerprints before restoring).
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-COMPANIONMODE-KDOC-STALE
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** `CompanionMode`'s KDoc still says the last tile sent is outlined and "Everything else is HID".
+- **Context:** The outline is center stage, and tokens, arrows, phrases and the strip are link keys: the misreading behind WP6's gating bug.
+- **Suggested action:** rewrite the two bullets.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-BOTH-LEGS-WORDING-LEFT
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** "Reconnect with both legs" survives in `LocalNetworkAsk.kt`, `ConnectionStrip.kt`, `MainActivity.kt` (twice) and `CompanionDebugExtras.kt`.
+- **Context:** WP7 P1.1's grep didn't match this phrasing; the link opens one leg at a time.
+- **Suggested action:** reword the five places.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-GATE-SOURCE-TEST-STRIP-HID
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** `CompanionModeGateSourceTest`'s comment and allow-list still call the scroll strip HID-only.
+- **Context:** It is link-gated since WP7 Phase 3; the assertion beside it says so.
+- **Suggested action:** drop the strip from the comment and the allow-list.
+- **Priority:** low
+- **Status:** pending
+
+## SURFACE-2026-12-23-QUALITY-ARCH-ENABLE-RULE-SIGNATURE
+- **Source:** feature:review-quality (M5 WP7)
+- **Target level:** feature
+- **Type:** tech-debt
+- **Summary:** arch.md still gives the enable rule as `enabled(…, tiles, hasTarget)`.
+- **Context:** The signature takes a `KeyContext` since WP7.
+- **Suggested action:** correct the line.
+- **Priority:** low
+- **Status:** pending

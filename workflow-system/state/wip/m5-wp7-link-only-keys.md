@@ -136,14 +136,43 @@ First comes a cleanup phase: WP6's 2 MAJOR + 10 MINOR review findings, and the o
     Test scope: full — last phase (gate → 0; guard suite → 104 passed, 0 failed)
 
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality
+- **Path:** Feature > finalize
+- **Active scope:** finalize
 - **Blocked:** none
-- **Unvisited:** finalize
+- **Unvisited:** none
 - **Open discoveries:** none
 
 ## Ship
 - 2026-12-23, on `main` (no remote). Full suite: reused the last-phase codify run (Test scope: full — last phase; gate → 0, guard suite → 104 passed); no source change since. Release build → signed by the pinned key, permissions OK. Not installed on the phone's release app.
+
+## Code-Quality Review — m5-wp7-link-only-keys
+
+### Strengths
+- One ordered queue for `keys`, `picker` and `run_command`, with scroll on its own line; pure, tested enable/visible rules; `LegRace` replaced by a single attempt; `check-lost-status.sh` in the gate; one pins save/restore path for all link drivers.
+
+### Issues
+**CRITICAL**
+- (none)
+
+**MAJOR**
+- [CLAUDE.md:194] the WP6 bullet still told agents to re-pair after any driver run — fixed at finalize, not backlogged.
+- The strip's gesture and fling state machine (stop on press, hand-off to the fling, the refusal latch, the minimum fling speed, the debug velocity) lives in the 889-line `CompanionMode.kt` with no JVM test. (SURFACE-2026-12-23-QUALITY-SCROLL-GESTURE-UNTESTED-IN-COMPOSABLE)
+- `Phrase`'s "One line each to swap" is false: a swap also touches the `CompanionKey` entry, `act()`, `probes/m4wp3/keys.tsv` and the driver's `PHRASES` array and lengths. (SURFACE-2026-12-23-QUALITY-PHRASE-SWAP-NOT-ONE-LINE)
+
+**MINOR**
+- A refused scroll clears every pending target and sets one global `scrollStuck`, whichever workspace or panel it was for. (SURFACE-2026-12-23-QUALITY-SCROLL-REFUSAL-NOT-PER-TARGET)
+- Clear's guard checks the composed center stage, but `runCommand` picks its target again from the live view. (SURFACE-2026-12-23-QUALITY-CLEAR-TARGET-REREAD)
+- A leftover pins backup always counts as the real pairing, and a genuine re-pair doesn't clear it. (SURFACE-2026-12-23-QUALITY-PINS-BACKUP-SURVIVES-REPAIR)
+- `CompanionMode`'s KDoc still says the last tile sent is outlined and "Everything else is HID". (SURFACE-2026-12-23-QUALITY-COMPANIONMODE-KDOC-STALE)
+- "Reconnect with both legs" survives in `LocalNetworkAsk.kt`, `ConnectionStrip.kt`, `MainActivity.kt` (twice) and `CompanionDebugExtras.kt`. (SURFACE-2026-12-23-QUALITY-BOTH-LEGS-WORDING-LEFT)
+- `CompanionModeGateSourceTest`'s comment and allow-list still call the scroll strip HID-only. (SURFACE-2026-12-23-QUALITY-GATE-SOURCE-TEST-STRIP-HID)
+- arch.md still gives the enable rule as `enabled(…, tiles, hasTarget)`. (SURFACE-2026-12-23-QUALITY-ARCH-ENABLE-RULE-SIGNATURE)
+
+### Assessment
+Leaves the codebase in better shape than it found it; no correctness problem needs a refactor before finalize. The two races were found by reading and not reproduced. The debt is gesture logic in `CompanionMode.kt` and prose that still describes the replaced design.
+
+### If you disagree
+Mark a finding `[DISMISSED]` here before finalize archives this file.
 
 ## Discoveries
 - [2026-12-23] Phase 3 — problem statement unchanged: the strip works; the operator wants it to feel like a phone's own scrolling, and Docs needs a Claudesk change.

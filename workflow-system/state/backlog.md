@@ -401,3 +401,11 @@
 - **Priority:** medium (the MAJORs), low (the rest)
 - **Status:** pending
 - **Pickup shape:** WP7's first phase, before it adds to `LinkEngine`. Do one engine pass: one-leg docs, `LegRace` reduced to a single-leg verdict, the two leg-choice resets (each with a `LinkHubTest` case). Then make `linkPinsSave` refuse to overwrite and the driver check the restore, then the MINOR tidy-ups.
+
+## Code-quality findings — m5-wp7-link-only-keys (2026-12-23)
+- **Pointer:** 9 open findings from the M5 WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp7-link-only-keys — 2026-12-23`.
+  - 2 MAJOR: the scroll strip's gesture and fling logic sits untested in `CompanionMode.kt`; swapping a short reply takes about five edits, not the one its comment promises.
+  - 7 MINOR: two narrow races (a late scroll refusal, Clear's target), a pins backup that outlives a re-pair, and four stale comments or docs.
+- **Priority:** medium (the MAJORs), low (the rest)
+- **Status:** pending
+- **Pickup shape:** WP8's first phase, since WP8 edits `CompanionMode.kt` again: extract the gesture logic with tests first, then the two races, then the wording.
