@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-24
 summary: Claudesk Dev.app rebuilt from f15cf1c (app code = 959ca2c, has show_docs); pairing data untouched; not launched.

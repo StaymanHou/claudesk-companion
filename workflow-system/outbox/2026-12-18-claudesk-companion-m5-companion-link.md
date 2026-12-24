@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: feature-request
 date: 2026-12-18
 summary: A paired, mutually authenticated companion listener so the phone controls Claudesk directly, never via OS keystrokes (workspace list + live status, keys into the focused terminal or Prompt editor, deliver text, send, Clear/Restore, scroll, picker, bring-to-front), plus a filmstrip divider after tile 5
@@ -90,7 +90,7 @@ A **vertical divider between tile 5 and tile 6** in `Filmstrip.tsx`, so the film
 
 ## What we ask back
 
-A reply to `/Users/stayman/Personal/projects/claudesk-companion/workflow-system/inbox/` with:
+A reply to `~/Personal/projects/claudesk-companion/workflow-system/inbox/` with:
 - whether you'll take it, and roughly when (it's the phone app's critical path; the phone side is built against the stand-in meanwhile);
 - anything in the protocol, pairing or trusted-network design you'd change. We'll adapt the phone side rather than ask you to bend Claudesk's architecture;
 - confirmation of the status-dot colours the phone should mirror. We read `App.css`: running `#d97757`, idle `#6e7681`, awaiting `#539bf5`, background `#a371f7`, unknown `#484f58`. Tell us if a different source of truth should be used.

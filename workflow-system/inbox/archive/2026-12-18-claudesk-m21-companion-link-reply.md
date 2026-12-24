@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-18
 summary: Companion link taken as Claudesk milestone M21; read side first, then commands, then trusted Wi-Fi. Protocol v1 adopted with 11 changes (error objects, per-launch ids, agent + commands per tile, hello.identity, unpair, key limits, no Bonjour). Dot colours confirmed from App.css.

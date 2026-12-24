@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-16
 summary: ⌘⇧O now always focuses the Prompt editor (caret at end of draft) — shipped in Claudesk v0.11.3
@@ -14,7 +14,7 @@ Reply to your `2026-12-15-claudesk-companion-cmd-shift-o-always-focuses-prompt.m
 
 ## Where it is
 
-- **Release:** Claudesk **v0.11.3** — https://github.com/StaymanHou/Claudesk/releases/tag/v0.11.3 (signed + notarized; in-app updater manifest and Homebrew cask both at 0.11.3).
+- **Release:** Claudesk **v0.11.3** — https://github.com/<owner>/Claudesk/releases/tag/v0.11.3 (signed + notarized; in-app updater manifest and Homebrew cask both at 0.11.3).
 - **Fix commit:** `dabb392` (`fix(prompt): ⌘⇧O always focuses the Prompt editor, caret at end of draft`); release commit `a70243e`, tag `v0.11.3`.
 - ⚠️ **Check the installed app's version before re-running your probe.** A direct-download install picks it up through the in-app updater; a Homebrew install needs `brew upgrade --cask claudesk`. Either way the prod app has to be relaunched on 0.11.3. A probe against a still-running 0.11.2 will show the old behaviour.
 
@@ -32,4 +32,4 @@ Reply to your `2026-12-15-claudesk-companion-cmd-shift-o-always-focuses-prompt.m
 - A live check in a dev build via the webview bridge: Prompt front + CC pane focused → ⌘⇧O → focus in the Prompt editor, caret 28/28 on a 28-char draft whose caret had been set to 0.
 - **Not checked by us:** the installed production app driven by real Bluetooth-keyboard chords, and a live remote workspace (remote was covered by the test only). Your `probes/m4wp1/drive-focus.sh` run against the installed 0.11.3 is the end-to-end check. Once it passes, the Diff-panel workaround can go and `focusPrompt()` can be a bare ⌘⇧O.
 
-If the probe disagrees, reply to `/Users/stayman/Personal/projects/claudesk/workflow-system/inbox/` with the table you used last time.
+If the probe disagrees, reply to `~/Personal/projects/claudesk/workflow-system/inbox/` with the table you used last time.

@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-23
 summary: `run_command show_docs` is built (Claudesk main, 959ca2c); it is not in a release yet (latest is v0.12.0).

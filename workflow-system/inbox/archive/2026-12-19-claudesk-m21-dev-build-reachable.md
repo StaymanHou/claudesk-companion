@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-19
 summary: The Claudesk DEV build now pairs a phone from a QR (⌘⇧M → Phone sheet) and serves the read side (hello, workspaces, focus, status) on port 47824; commands are not wired yet (WP4).

@@ -62,15 +62,22 @@ hit() { echo "$1"; fail=1; }
 # Non-comment lines of <file>, numbered "N:line".
 code() { grep -n '' "$1" | grep -vE '^[0-9]+:[[:space:]]*#'; }
 
-check_launch() { # <file> <rel>: rules 3 and 4
+check_launch() { # <numbered code lines> <rel>: rules 3 and 4
   local n l
   while IFS=: read -r n l; do hit "$2:$n: force-stops an app (use relaunch from lib-adb-guard.sh)"; done \
-    < <(code "$1" | grep -E 'am[[:space:]]+force-stop')
+    < <(grep -E 'am[[:space:]]+force-stop' <<<"$1")
   while IFS=: read -r n l; do hit "$2:$n: starts an activity other than com.claudesk.companion.MainActivity"; done \
-    < <(code "$1" | grep -E 'am[[:space:]]+start' | grep -v 'com\.claudesk\.companion\.MainActivity')
+    < <(grep -E 'am[[:space:]]+start' <<<"$1" | grep -v 'com\.claudesk\.companion\.MainActivity')
 }
 
-[[ -f "$lib" ]] && check_launch "$lib" "scripts/lib-adb-guard.sh"
+[[ -f "$lib" ]] && check_launch "$(code "$lib")" "scripts/lib-adb-guard.sh"
+
+# The scripts worth reading closely: any that mention an input command, a tap helper or a guard lib at all. Looser than
+# every test below, so it only skips scripts none of them could match (this check runs ~50 times in the probe self-test).
+candidates() { # [more find tests]
+  find "$root/scripts" "$root/probes" -type f -name '*.sh' ! -name 'test-*.sh' "$@" \
+    -exec grep -lE 'input|dry_|hid_|guard|relaunch|lib-mac-focus' {} + 2>/dev/null | sort
+}
 
 scanned=0
 # Read each script once and grep the text: under pipefail, `code "$f" | grep -q …` races (grep -q exits early,
@@ -90,12 +97,12 @@ while IFS= read -r f; do
   has "$c" '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-(adb-guard|mac-focus)\.sh' \
     || hit "$rel: sends input but doesn't source scripts/lib-adb-guard.sh"
   while IFS=: read -r n l; do hit "$rel:$n: defines its own guard() (use the one in lib-adb-guard.sh)"; done \
-    < <(code "$f" | grep -E '^[0-9]+:[[:space:]]*(function[[:space:]]+)?guard[[:space:]]*\(\)')
+    < <(grep -E '^[0-9]+:[[:space:]]*(function[[:space:]]+)?guard[[:space:]]*\(\)' <<<"$c")
   # 2. no text or key injection
   while IFS=: read -r n l; do hit "$rel:$n: injects text or keys (only guarded taps / touch streams are allowed)"; done \
-    < <(code "$f" | grep -E '(^|[^[:alnum:]_.-])input[[:space:]]+(text|keyevent|keycombination|swipe|press|roll|draganddrop)([[:space:]]|$)')
+    < <(grep -E '(^|[^[:alnum:]_.-])input[[:space:]]+(text|keyevent|keycombination|swipe|press|roll|draganddrop)([[:space:]]|$)' <<<"$c")
   # 3, 4
-  check_launch "$f" "$rel"
+  check_launch "$c" "$rel"
   # 5. every tap / touch-down guarded
   while IFS= read -r n; do hit "$rel:$n: a tap or touch-down not directly preceded by guard"; done < <(awk '
     /^[[:space:]]*#/ { next }
@@ -109,7 +116,7 @@ while IFS= read -r f; do
       if (!ok) print NR
     }
     NF { prev = $0 }' "$f")
-done < <(find "$root/scripts" "$root/probes" -type f -name '*.sh' ! -name 'test-*.sh' ! -name 'lib-adb-guard.sh' 2>/dev/null | sort)
+done < <(candidates ! -name 'lib-adb-guard.sh')
 
 # 6. HID-sending buttons: Mac-side focus guard
 hid_scanned=0
@@ -128,7 +135,7 @@ while IFS= read -r f; do
   fi
   while IFS=: read -r n l; do hit "$rel:$n: taps directly; tap HID-sending buttons with hid_tap (lib-mac-focus.sh) or dry_tap (lib-adb-guard.sh)"; done \
     < <(grep -E '(^|[^[:alnum:]_.-])input[[:space:]]+(tap|motionevent)([[:space:]]|$)' <<<"$c")
-done < <(find "$root/scripts" "$root/probes" -type f -name '*.sh' ! -name 'test-*.sh' ! -name 'lib-mac-focus.sh' 2>/dev/null | sort)
+done < <(candidates ! -name 'lib-mac-focus.sh')
 ag="$root/scripts/lib-adb-guard.sh"
 if [[ -f "$ag" ]]; then
   while IFS= read -r n; do hit "scripts/lib-adb-guard.sh:$n: a tap not directly preceded by a guard line"; done < <(awk '

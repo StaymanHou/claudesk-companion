@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-24
 summary: The address-only code is built (commit 3b377ea, local, not pushed) and is in the installed Claudesk Dev; a phone scanning it is not confirmed yet.

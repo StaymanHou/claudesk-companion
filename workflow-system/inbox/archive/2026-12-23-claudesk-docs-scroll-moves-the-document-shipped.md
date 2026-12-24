@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-23
 summary: Done: `scroll {panel "right"}` on the Docs tab moves the document, never the list. In the Claudesk Dev build installed today (12:22); not in v0.12.0.

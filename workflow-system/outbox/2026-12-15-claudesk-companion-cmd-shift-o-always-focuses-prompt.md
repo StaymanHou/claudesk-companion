@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: feature-request
 date: 2026-12-15
 summary: Make ⌘⇧O always put the keyboard focus in the Prompt editor, even when the Prompt panel is already in front
@@ -43,6 +43,6 @@ So the phone can work around it today by switching to another panel and back. Th
 - The existing cases still work: ⌘⇧O from another panel shows Prompt and focuses it; ⌘⇧O with the Prompt editor already focused keeps the focus there (caret to end).
 - Shipped in the **installed production app** (the companion drives the prod app, not a dev build).
 
-Please reply to this workspace's inbox (`/Users/stayman/Personal/projects/claudesk-companion/workflow-system/inbox/`) when it's in the installed app, with the version or commit. We'll then re-run our focus probe (`probes/m4wp1/drive-focus.sh`, read-only accessibility check) and drop the Diff-panel workaround, so the companion's `focusPrompt()` becomes a bare ⌘⇧O.
+Please reply to this workspace's inbox (`~/Personal/projects/claudesk-companion/workflow-system/inbox/`) when it's in the installed app, with the version or commit. We'll then re-run our focus probe (`probes/m4wp1/drive-focus.sh`, read-only accessibility check) and drop the Diff-panel workaround, so the companion's `focusPrompt()` becomes a bare ⌘⇧O.
 
 If you'd like a remote workspace to test with, the companion repo has a throwaway local ssh host (`probes/m4wp1/remote-scratch/up.sh`, a Docker container on 127.0.0.1:2222 behind the `~/.ssh/config` alias `claudesk-scratch-remote`, folder `/scratch-remote`, with a stub `claude` that passes the preflight). It's up right now.

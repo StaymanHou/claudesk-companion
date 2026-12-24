@@ -24,7 +24,12 @@ fresh() {
   cp "$repo/workflow-system/product/arch.md" "$repo/workflow-system/product/roadmap.md" "$scratch/workflow-system/product/"
   cp "$repo/CLAUDE.md" "$scratch/CLAUDE.md"
   mkdir -p "$scratch/scripts"; cp -p "$repo/scripts/"* "$scratch/scripts/"
+  # The name scan lists files through git, so the copy is a repository with the same ignore rules (nothing committed).
+  cp "$repo/.gitignore" "$scratch/.gitignore"; git -C "$scratch" init -q
 }
+# stub <tool> <shell line>: puts a fake <tool> first on PATH for `stubbed` runs, outside the scanned copy
+stub() { mkdir -p "$pool/stub.$1"; printf '#!/bin/sh\n%s\n' "$2" >"$pool/stub.$1/$1"; chmod +x "$pool/stub.$1/$1"; }
+stubbed() { local t="$1"; shift; PATH="$pool/stub.$t:$PATH" run "$@"; }
 run() { CHECK_PROBES_ROOT="$scratch" "$check" "$@"; }
 expect() { # <name> <want-exit> <got-exit> [extra-condition-result]
   if [[ "$2" == "$3" && "${4:-0}" == 0 ]]; then echo "ok   - $1"; pass=$((pass + 1)); else
@@ -144,6 +149,34 @@ sed -i '' 's/no `HidDeviceService`/a HidDeviceService/' "$scratch/workflow-syste
 run --complete wp4-p3 >/dev/null; expect "softened wp4-p3 HID finding caught" 1 $?
 fresh; sed -i '' 's/lenient WER 16\.7 %/lenient WER 6.7 %/' "$scratch/workflow-system/product/probes.md"
 run --complete wp4-p3 >/dev/null; expect "edited wp4-p3 streaming WER caught" 1 $?
+}
+
+cases_names() {
+# 2c. The scan covers everything git tracks or would track, and commit messages; not only probes/.
+fresh; mkdir -p "$scratch/workflow-system/state/wip"; printf 'seen on %s\n' "$acct" >"$scratch/workflow-system/state/wip/x.md"
+out="$(run)"; rc=$?; grep -F 'workflow-system/state/wip/x.md:1' <<<"$out" >/dev/null; expect "a name in a new WIP note caught" 1 $rc $?
+fresh; mkdir -p "$scratch/app/build"; printf '%s\n' "$acct" >"$scratch/app/build/kept.txt"; git -C "$scratch" add -f app/build/kept.txt
+out="$(run)"; rc=$?; grep -F 'app/build/kept.txt:1' <<<"$out" >/dev/null; expect "a name in a tracked file under an ignored folder caught" 1 $rc $?
+fresh; git -C "$scratch" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "fix" -m "seen on $acct"
+out="$(run)"; rc=$?; grep -E 'appears at commit [0-9a-f]+:3' <<<"$out" >/dev/null; expect "a name in a commit message caught" 1 $rc $?
+grep -qF -- "$acct" <<<"$out"; expect "and the report doesn't print it" 1 $?
+fresh; rm -rf "$scratch/.git"; run >/dev/null; expect "no file list (not a git repository) fails" 1 $?
+# 2d. The name sources: the tailnet and an attached phone count, and a source that can't be read fails. The made-up names
+# are built at run time: written out, this file (it is in the scanned copy) would hold them itself.
+local suffix="tail$$.ts.example" peer="peerhost-$$" serial="SERIAL$$" t
+caught() { # <stubbed tool> <name of the case>: exactly a.md:1 is reported
+  out="$(stubbed "$1")"; rc=$?
+  [[ "$(grep -c 'appears at' <<<"$out")" == 1 ]] && grep -F 'appears at a.md:1' <<<"$out" >/dev/null; expect "$2" 1 $rc $?
+}
+fresh; stub tailscale "echo '{\"Self\":{\"HostName\":\"self-$$-x\"},\"MagicDNSSuffix\":\"$suffix\",\"Peer\":{\"k\":{\"HostName\":\"$peer\"}}}'"
+stubbed tailscale >/dev/null; expect "stubbed tailnet, clean notes: passes" 0 $?
+echo "via x.$suffix" >"$scratch/a.md"; caught tailscale "the tailnet's suffix caught"
+echo "from $(tr p P <<<"$peer")" >"$scratch/a.md"; caught tailscale "another machine on the tailnet caught, whatever its case"
+stub adb "printf 'List of devices attached\\n$serial\\tdevice\\n\\n'"
+echo "phone $serial" >"$scratch/a.md"; caught adb "an attached phone's serial caught"
+rm "$scratch/a.md"; for t in tailscale jq system_profiler; do
+  stub "$t" 'exit 1'; out="$(stubbed "$t")"; rc=$?; grep -F "they weren't checked" <<<"$out" >/dev/null; expect "a failing $t fails the check and says why" 1 $rc $?
+done
 }
 
 cases_b() {
@@ -305,7 +338,7 @@ printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: certific
 "$rs" --from-output "$scratch/two.sig" >/dev/null; expect "sig: two signers caught" 1 $?
 }
 
-# The numbered cases run as five groups at once, each on its own scratch copy; their output is printed in order below.
+# The numbered cases run as six groups at once, each on its own scratch copy; their output is printed in order below.
 group() { # <function>
   (
     scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
@@ -317,9 +350,9 @@ group() { # <function>
   ) >"$pool/$1.txt" 2>&1
 }
 group_pids=()
-for g in cases_a cases_b cases_c cases_d cases_e; do group "$g" & group_pids+=("$!"); done
+for g in cases_a cases_names cases_b cases_c cases_d cases_e; do group "$g" & group_pids+=("$!"); done
 wait "${group_pids[@]}"
-for g in cases_a cases_b cases_c cases_d cases_e; do
+for g in cases_a cases_names cases_b cases_c cases_d cases_e; do
   cat "$pool/$g.txt"
   if [[ -s "$pool/$g.count" ]]; then
     read -r p f <"$pool/$g.count"; pass=$((pass + p)) failn=$((failn + f))

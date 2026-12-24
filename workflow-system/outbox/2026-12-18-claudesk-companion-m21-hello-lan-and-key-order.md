@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: question
 date: 2026-12-18
 summary: Re M21: could hello carry the Wi-Fi address (lan) now that Bonjour is out, and is keys ordered with an in-flight deliver_text? Also, no ⌘⇧M Pair Phone key.

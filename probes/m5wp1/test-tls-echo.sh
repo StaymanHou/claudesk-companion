@@ -52,16 +52,30 @@ srv_fp="$(openssl x509 -in "$tmp/run/server.crt" -noout -fingerprint -sha256 | s
 client() { # $@ = extra s_client args; prints what came back
   printf '{"probe":"hello"}\n' | timeout 10 openssl s_client -quiet -tls1_3 -connect "127.0.0.1:$port" "$@" 2>/dev/null || true
 }
-out="$(client)"
+# The three clients run at once: each mostly waits out its 10 s timeout (in series this test took 64 s).
+client >"$tmp/none.out" & c1=$!
+client -cert "$tmp/stranger.pem" -key "$tmp/stranger.key" >"$tmp/stranger.out" & c2=$!
+client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key" >"$tmp/pinned.out" & c3=$!
+wait $c1 $c2 $c3
+out="$(cat "$tmp/none.out")"
 grep -F '"ok":true' >/dev/null <<<"$out" && bad "no client certificate was echoed" || ok "no client certificate: refused"
-out="$(client -cert "$tmp/stranger.pem" -key "$tmp/stranger.key")"
+out="$(cat "$tmp/stranger.out")"
 grep -F '"ok":true' >/dev/null <<<"$out" && bad "an unpinned certificate was echoed" || ok "unpinned certificate: refused"
-out="$(client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key")"
+out="$(cat "$tmp/pinned.out")"
 grep -F '"ok":true' >/dev/null <<<"$out" && ok "pinned certificate: echoed" || bad "the pinned certificate got no echo"
 
 # 6. No fd left behind: after 5 more pinned connections, the listener holds its listening socket only (the
 #    makefile used to keep each connection's socket open until the next one).
-for _ in 1 2 3 4 5; do client -cert "$tmp/pinned.pem" -key "$tmp/pinned.key" >/dev/null; done
+#    One after another (the listener serves one connection at a time); each leaves once it has its answer.
+quick() { # a pinned client that closes as soon as the echo is in
+  : >"$tmp/quick.out"
+  { printf '{"probe":"hello"}\n'; for _ in $(seq 1 100); do grep -F '"ok":true' "$tmp/quick.out" >/dev/null && break; sleep 0.1; done; } |
+    timeout 12 openssl s_client -quiet -no_ign_eof -tls1_3 -connect "127.0.0.1:$port" -cert "$tmp/pinned.pem" -key "$tmp/pinned.key" >"$tmp/quick.out" 2>/dev/null
+  grep -F '"ok":true' "$tmp/quick.out" >/dev/null
+}
+echoed=0
+for _ in 1 2 3 4 5; do quick && echoed=$((echoed + 1)); done
+[[ $echoed == 5 ]] && ok "five more pinned connections, each echoed" || bad "only $echoed of 5 more pinned connections were echoed"
 sleep 0.5
 tcp="$(lsof -nP -a -p "$pid" -iTCP 2>/dev/null | awk 'NR>1' || true)"
 ntcp="$(grep -c . <<<"$tcp" || true)"

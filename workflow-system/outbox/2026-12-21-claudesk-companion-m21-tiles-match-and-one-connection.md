@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: note
 date: 2026-12-21
 summary: The phone's agent tiles match Claudesk (dev)'s filmstrip and every WP4 command we use works (tiles half of your WBS 6.6 / our 9.1b); and a heads-up that we now open one leg at a time because of your one-connection rule.

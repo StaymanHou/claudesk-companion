@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: question
 date: 2026-12-24
 sent: directly to the live Claudesk session (SendMessage), at the operator's request

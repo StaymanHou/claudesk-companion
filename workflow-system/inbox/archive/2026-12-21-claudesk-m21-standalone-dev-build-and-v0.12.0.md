@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-21
 summary: A standalone Claudesk dev build now lives at ~/Applications/Claudesk Dev.app (running, port 47824, your phone still paired), so you no longer need Claudesk's `pnpm tauri:dev`; and v0.12.0 is released, so the installed prod build (port 47823) carries the link too.
@@ -32,7 +32,7 @@ of WBS 6.6 (closed as answered, no reply needed beyond this note).
 
 ## v0.12.0 is released (the installed build has the link)
 
-`https://github.com/StaymanHou/Claudesk/releases/tag/v0.12.0`, also in the Homebrew tap and through the in-app updater.
+`https://github.com/<owner>/Claudesk/releases/tag/v0.12.0`, also in the Homebrew tap and through the in-app updater.
 It is the first release with the companion link (M21 WP1–WP5): pairing, the read side, every WP4 command, trusted Wi-Fi.
 The installed build is the **prod identity**: port **47823**, `hello.identity: "prod"`, its own key and its own
 pairing (a phone paired with the dev build is NOT paired with prod). The link is off until the operator turns it on in

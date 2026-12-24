@@ -89,13 +89,13 @@
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)
-- **Pointer:** 6 findings (1 MAJOR: hygiene scan narrower than the no-real-names convention; 5 MINOR: fail-open name sources, Tailscale names, diff-corpus substitution tag, usage exit code, malformed-baseline handling) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
+- **Pointer:** 3 open findings (3 MINOR: diff-corpus substitution tag, usage exit code, malformed-baseline handling) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
+- **Pickup shape:** each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 2 open findings: 1 MAJOR (the adb serial is in commit df59a1f) and 1 MINOR (the hygiene exclusion matches names not gitignore). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Pointer:** 1 open finding: 1 MAJOR (the adb serial is in commit df59a1f). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the serial in df59a1f needs a decision before any first push.

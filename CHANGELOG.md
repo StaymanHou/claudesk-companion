@@ -32,6 +32,11 @@
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP — `check-ime-bridge.sh` waits for the dry-run banner before it taps, so a cold start retries.
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE — `check-ime-bridge.sh` ends with the debug app's Bluetooth service stopped.
 - **Backlog resolved:** SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY — the case waits for the old phone's `hello` instead of sleeping a second.
+- **Task closed:** Backlog paydown WP4: the real-name scan now covers every file git tracks or would track and all commit messages, and the 25 account-name mentions it found in saved messages are gone.
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE — notes, code, docs, the inbox and commit messages are all scanned, not only `probes/`.
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-HYGIENE-FAIL-OPEN — a name source that can't be read fails the check and says which one.
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-HYGIENE-TAILSCALE-NAMES — the tailnet's suffix and its other machines count as real names, and so does an attached phone's serial.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME — the file list comes from git, so a tracked file under a build folder is scanned.
 
 ## 2026-12-23
 

@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: feature-request
 date: 2026-12-24
 summary: While a phone is paired, let the Phone sheet show an address-only QR (the pairing URI without `code=`), so the phone can find the Mac on a network that blocks mDNS without unpairing.

@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: note
 date: 2026-12-24
 summary: The phone scanned the address-only code from Claudesk Dev and reconnected with no new pairing; Claudesk 0.12.1 pairs with the release app.

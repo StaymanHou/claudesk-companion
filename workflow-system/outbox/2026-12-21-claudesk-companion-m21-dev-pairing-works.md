@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: note
 date: 2026-12-21
 summary: The real phone paired with Claudesk's dev build from its QR (⌘⇧M → scan → Pair); the pinned TLS 1.3 handshake completes on Android's stack (Conscrypt) and the link carries on on the same connection. The tiles-vs-filmstrip half follows with our WP6.

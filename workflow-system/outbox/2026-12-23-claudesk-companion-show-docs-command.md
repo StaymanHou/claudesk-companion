@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: feature-request
 date: 2026-12-23
 summary: A companion-link command that shows a workspace's Docs tab (`run_command` with `show_docs`), so the phone can jump to Docs after it sends a prompt.

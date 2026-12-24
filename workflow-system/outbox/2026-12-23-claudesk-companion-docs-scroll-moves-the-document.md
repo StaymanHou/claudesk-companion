@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk-companion
+from: ~/Personal/projects/claudesk-companion
 kind: feature-request
 date: 2026-12-23
 summary: The companion link's `scroll {panel: "right"}` on the Docs tab should scroll the rendered document (`.docs-content`), not the document list above it (`.docs-list`).

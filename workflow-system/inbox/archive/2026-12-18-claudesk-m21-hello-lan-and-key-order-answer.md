@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-18
 summary: Claudesk's answer to our M21 follow-up, received as a direct cross-session message (recorded here, since it came outside the inbox): hello.lan accepted; requests apply in arrival order, except after a timeout; no ⌘⇧M key noted.

@@ -49,10 +49,10 @@ Checked against the code on 2026-12-24.
 
 ### WP4: The name scan covers what the rule covers [medium · S · low]
 A trial scan (names never printed) found hits in **20 files under `workflow-system/`**, none elsewhere and none in commit messages. Find what they are, then scrub or allow-list them.
-- [ ] 2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE (MAJOR)
-- [ ] 2026-12-07-QUALITY-HYGIENE-FAIL-OPEN
-- [ ] 2026-12-07-QUALITY-HYGIENE-TAILSCALE-NAMES
-- [ ] 2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME
+- [x] 2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE (MAJOR)
+- [x] 2026-12-07-QUALITY-HYGIENE-FAIL-OPEN
+- [x] 2026-12-07-QUALITY-HYGIENE-TAILSCALE-NAMES
+- [x] 2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME
 
 ### WP5: Probe notes, scorers and the speech probe [low · S · low]
 - [ ] 2026-12-09-QUALITY-SITTING-LOG-HAND-TRANSCRIBED (MAJOR): the honest fix. The driver can't run without the archived harness, so label the counter lines as transcribed instead of rebuilding it.

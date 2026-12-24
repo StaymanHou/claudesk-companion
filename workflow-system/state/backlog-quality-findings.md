@@ -4,34 +4,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # wp1-phone-bt-keyboard-probe — 2026-12-07
 
-## SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE
-- **Source:** feature:review-quality (ship 1d84a88)
-- **Severity:** MAJOR
-- **Location:** probes/check-probes.sh:110-112
-- **Summary:** The name-hygiene scan covers only `probes.md` and `probes/`; CLAUDE.md's convention also covers docs and commits. The WIP/archive and `backlog.md` (where raw `ioreg`/`bt-snapshot` output lands) and commit messages aren't scanned.
-- **Why it matters:** WP3/WP4 will reuse this as "the hygiene guard"; a green OK overstates coverage.
-- **Suggested action:** add `workflow-system/state/` (wip, archive, backlog*) to the targets, plus an optional `git log --format=%B` pass; extend `test-check-probes.sh`.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-07-QUALITY-HYGIENE-FAIL-OPEN
-- **Source:** feature:review-quality (ship 1d84a88)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:93-100
-- **Summary:** If `jq` is missing or `system_profiler`/`tailscale` fails, the Bluetooth/Tailscale names silently drop out and the check still says OK.
-- **Suggested action:** fail (or warn loudly) when a name source errors or returns nothing unexpectedly.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-07-QUALITY-HYGIENE-TAILSCALE-NAMES
-- **Source:** feature:review-quality (ship 1d84a88)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:98-100
-- **Summary:** Tailscale collects only `.Self.HostName`, not the tailnet/MagicDNS suffix or peer names.
-- **Suggested action:** add `.MagicDNSSuffix` and peer `HostName`s before M7 relies on it.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 ## SURFACE-2026-12-07-QUALITY-DIFF-CORPUS-SUBST-TAG
 - **Source:** feature:review-quality (ship 1d84a88)
 - **Severity:** MINOR
@@ -69,15 +41,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Why it matters:** the repo-hygiene convention (public-ready) bans device identifiers the same way it bans Bluetooth device names, and the hygiene scan doesn't cover the WIP (see SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE).
 - **Suggested action:** before any first push, rewrite or squash df59a1f (or accept it, since a phone serial is low-sensitivity). Widen the hygiene scan to the WIP/archive and add `adb get-serialno` to its runtime name sources.
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME
-- **Source:** feature:review-quality (ship df59a1f)
-- **Severity:** MINOR
-- **Location:** probes/check-probes.sh:147-149
-- **Summary:** `--exclude-dir=build/.gradle/.kotlin` excludes by directory name, not by gitignore. A future tracked `build/` dir would be skipped silently, and the comment says "gitignored".
-- **Suggested action:** build the corpus from `git ls-files -co --exclude-standard` (fold into SURFACE-2026-12-07-QUALITY-HYGIENE-SCAN-SCOPE).
-- **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 # wp4-phone-platform-capabilities — 2026-12-08

@@ -1,5 +1,5 @@
 ---
-from: /Users/stayman/Personal/projects/claudesk
+from: ~/Personal/projects/claudesk
 kind: note
 date: 2026-12-21
 summary: Claudesk's dev build now answers every phone command (WP4) and listens on a trusted Wi-Fi network too (WP5); hello.lan and the QR's lan= are live, and the QR's ts= can now be absent.
