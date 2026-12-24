@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP5: Milestone-1 verdict and the unlock decision (D1)
 
 **Workflow:** feature
-**State:** Completed 2026-12-09 (ship c92cd5d; finalize archived)
+**State:** Completed 2026-12-09 (ship b81dd78; finalize archived)
 **Created:** 2026-12-09
 **WBS:** Milestone 1 → WP5 (`workflow-system/product/wbs.md`)
 
@@ -92,7 +92,7 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
   **Relevance check (before Phase 3):**
   - Requester still needs this: yes — WBS 5.4; the operator OK'd keeping the installed harness only "for now" (until 5.4)
   - Requirements unchanged: yes — minSdk 31 (Phase 2) means the moved permission guard drops the harness-only legacy-Bluetooth allowance
-  - Solution still feasible: yes — `git status probes/harness` clean, so HEAD (98da377) holds the full harness for the tag
+  - Solution still feasible: yes — `git status probes/harness` clean, so HEAD (cdab3b9) holds the full harness for the tag
   - No superior alternative discovered: yes
   **Verdict:** proceed
   **Observable outcomes:**
@@ -103,7 +103,7 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
   - CLI (state-changing, Pixel: uninstalls the debug harness and with it the test StrongBox key): `adb uninstall com.claudesk.companion.probe.debug` → `Success`; `adb shell pm list packages com.claudesk` prints nothing.
   **Alignment questions:**
   - (decision) Archive by deleting the harness from the tree behind a local `m1-probe-harness` tag (its `HidProbe.kt`/keystore code stays one `git checkout` away for M2 reference), rather than keeping it on disk: OK?
-  - [x] P3.1 Tag `m1-probe-harness` at HEAD (last commit with the harness).  <!-- done 2026-12-09: annotated local tag `m1-probe-harness` → 98da377 (harness clean in the tree, so HEAD had it all); `git ls-tree` on the tag → 19 files under probes/harness -->
+  - [x] P3.1 Tag `m1-probe-harness` at HEAD (last commit with the harness).  <!-- done 2026-12-09: annotated local tag `m1-probe-harness` → cdab3b9 (harness clean in the tree, so HEAD had it all); `git ls-tree` on the tag → 19 files under probes/harness -->
   - [x] P3.2 `git mv` the two guards + cert pin + permission self-test to `scripts/` (renamed `check-manifest-permissions.sh`); default APK paths → the product's future `app/build/outputs/…`; allowlist per the Phase 2 minSdk; repoint `check-probes.sh`, `test-check-probes.sh`, `runtimes.md`, `CLAUDE.md`.  <!-- done 2026-12-09: 4 `git mv`s into scripts/ (renames staged); check-manifest-permissions.sh: product default APK path, legacy BLUETOOTH/BLUETOOTH_ADMIN allowance removed (minSdk 31), INTERNET message now cites D1 = Bluetooth HID; self-test: product package, + all-7 case, (d) legacy capped at 30 now expects FAIL → 10 passed; check-release-signing.sh: header + default path; check-probes.sh wp3-p3 reads scripts/release-cert.sha256 and now fails on a missing/short pin (resolves backlog SURFACE-2026-12-08-QUALITY-EMPTY-PIN-PASSES; self-test 4g2); test-check-probes.sh repointed + scratch copies the pin; CLAUDE.md (layout note, signing key, Gradle note, WP3 lines) and runtimes.md (archived note) updated; shellcheck clean -->
   - [x] P3.3 `git rm -r probes/harness`; add a "Harness archived" note to `probes.md` §WP3 (tag name, recover command, what moved where); update `backlog.md` / `backlog-quality-findings.md` harness paths to `m1-probe-harness:` form.  <!-- done 2026-12-09: `git rm -r` of the 15 remaining tracked files + the untracked `.gradle/`/`.kotlin/` caches; probes.md §WP3 "Harness archived (WP5.4, 2026-12-09)" (tag, recover command, what moved where); backlog.md HidProbe pointer and 3 backlog-quality-findings Locations now name the tag; check-probes OK, test-check-probes 48 passed -->
   - [x] P3.4 Operator plugs the Pixel in; `adb uninstall com.claudesk.companion.probe.debug`; confirm no `com.claudesk` package remains.  <!-- done 2026-12-09: operator plugged in; `adb devices` → `device model:Pixel_8a`; `adb uninstall com.claudesk.companion.probe.debug` → Success; `pm list packages com.claudesk` → empty -->
@@ -114,7 +114,7 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
     — evidence: `scripts/release-cert.sha256` == `git show m1-probe-harness:probes/harness/release-cert.sha256` (whitespace-stripped) → same
     — evidence: scripts/ guards executable (`-rwxr-xr-x`); `git ls-files probes/harness | wc -l` → 0; `ls probes/harness` → No such file or directory
   - [x] verify-self  <!-- done 2026-12-09 (runner subagent): 5/5 PASS, 1 decision CAPTURED. Integration boundary: probes/check-probes.sh (wp3-p3 now reads scripts/release-cert.sha256, rejects an empty/short pin) + probes/test-check-probes.sh, both driven. Live-reference review: nothing breaks; 3 stale present-tense lines fixed in place (CLAUDE.md tree comment, wbs.md WP3 pin path, a quality-finding "reuse this harness"); 3 more are close-time bookkeeping (wbs 5.4 tick at codify; backlog SURFACE-…-QUALITY-EMPTY-PIN-PASSES and SURFACE-…-ARCH-MINSDK-VS-ONEPLUS-TEST-DEVICE resolve at finalize, delete-on-resolve) -->
-    - [x] O1 tag + tree  — evidence: `git tag -l` → m1-probe-harness (annotated, `git cat-file -t` → tag) → 98da377; tag holds 19 harness files; `git ls-files probes/harness` → 0; dir gone
+    - [x] O1 tag + tree  — evidence: `git tag -l` → m1-probe-harness (annotated, `git cat-file -t` → tag) → cdab3b9; tag holds 19 harness files; `git ls-files probes/harness` → 0; dir gone
     - [x] O2 release-signing guard + pin  — evidence: good sample → rc=0 "signed by the pinned release key (63b6f0104e02…)"; wrong digest → rc=1 "signed by a different key"; no Verifies → rc=1; scripts pin == tag pin (byte-identical, 64 hex)
     - [x] O3 permission guard self-test  — evidence: `scripts/test-check-manifest-permissions.sh` → rc=0 "10 passed, 0 failed" incl. all-7 pass, INTERNET fails, legacy capped at 30 now fails
     - [x] O4 consuming surfaces + references  — evidence: `probes/check-probes.sh` → rc=0 OK; `probes/test-check-probes.sh` → rc=0 "48 passed" incl. "wp3-p3 empty release-cert pin caught"; `git grep probes/harness/` → CLAUDE.md:125 (past tense, tag) + the synthetic scratch fixture in test 2b only
@@ -131,7 +131,7 @@ Milestone 1's probes are done (WP1, WP3, WP4, WP4b; WP2 skipped), but their resu
 
 ## Code-Quality Review — wp5-m1-verdict-and-d1
 
-_Ship commit c92cd5d. drive_mode=autopilot: the MAJOR and the MINORs were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` under `# wp5-m1-verdict-and-d1 — 2026-12-09`; pointer in `backlog.md`._
+_Ship commit b81dd78. drive_mode=autopilot: the MAJOR and the MINORs were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` under `# wp5-m1-verdict-and-d1 — 2026-12-09`; pointer in `backlog.md`._
 
 ### Strengths
 - The harness is archived through git (an annotated tag at the exact SHA, plus the recover command in probes.md), and the reused guards moved with `git mv`, so they keep their history and self-tests.

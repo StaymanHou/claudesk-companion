@@ -54,13 +54,13 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
   - [x] P1.5 Unit tests: `KeyRunTest`, `TextRunTest`, `HidHubTest` additions (the list in the outcomes above).  <!-- status: done -->
   - [x] verify-auto  <!-- status: done -->
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (ktlint, lint, 700 unit tests, assembleDebug, merged-manifest guard: 8 permissions OK, input-safety pins: 8 scripts OK)
-    — evidence: `git diff --stat a32b77e -- …/hid/SecretRunTest.kt` → empty (M3's secret tests unchanged); SecretRunTest 11/11 pass
+    — evidence: `git diff --stat 312f542 -- …/hid/SecretRunTest.kt` → empty (M3's secret tests unchanged); SecretRunTest 11/11 pass
     — evidence: KeyRunTest 7/7, TextRunTest 12/12, HidHubTest 32/32 (11 new text-run cases: one item + progress + refusal of keys/text/pointer/secret with `Typing the prompt — nothing else sent`, second run refused, text refused while the password types, NotRunning ×2, Stop, deadline 3×100 ms + 10 s → cancelled + NotRunning, `ab🙂c` → 3 keys + `Not sent: 🙂`, nothing typable → Typed(0), paced dry run refuses input and stops at `stopped 1/5`, no log line spells the text, input count)
   - [x] verify-self  <!-- status: done (runner subagent, 4/4 PASS) -->
     - [x] gate — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, `verify-auto: OK` (manifest guard 8 permissions OK; input-safety pins 8 scripts OK)
-    - [x] secret path unchanged — evidence: `git diff --stat a32b77e -- …/SecretRunTest.kt` → empty; `--tests "*SecretRunTest"` → 11/11 pass
+    - [x] secret path unchanged — evidence: `git diff --stat 312f542 -- …/SecretRunTest.kt` → empty; `--tests "*SecretRunTest"` → 11/11 pass
     - [x] new tests cover every listed case — evidence: `--tests "*KeyRunTest" --tests "*TextRunTest" --tests "*HidHubTest"` → 7 + 12 + 32 pass; each case mapped to a named test. Cancel ends on a release report, so no key is left held. The HidHubTest diff only adds lines: the existing send/secret/pointer tests (the integration boundary) are untouched and pass
-    - [x] untypable + log hygiene — evidence: `ab🙂c` → 3 keys + `Not sent: 🙂`. The 10 log() calls added since a32b77e interpolate only counts and kind words; the dry-run test asserts no log line contains the text
+    - [x] untypable + log hygiene — evidence: `ab🙂c` → 3 keys + `Not sent: 🙂`. The 10 log() calls added since 312f542 interpolate only counts and kind words; the dry-run test asserts no log line contains the text
   - [x] verify-human — zero admissible leaves (F11)  <!-- status: done; autopilot auto-advance, digest printed -->
   - [x] verify-codify  <!-- status: done -->
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh`: last warm run 5s)
@@ -101,7 +101,7 @@ The way to get there: generalize `SecretRun`'s loop into a shared `KeyRun` and t
     — evidence: the gap was the debug seed's own guard (`textRunDemo` refused with the dry run off), which has no JVM path (src/debug, Android `Intent`). The device driver now checks it with the HID service stopped in the same start: `drive-textrun.sh dry … textrun5` → exit 0, 7/7 incl. "seed guard: with the dry run off, textRunDemo is refused and no run starts". The self-test pin was updated (see Test Triage): 16/16, incl. a negative case
     — evidence (full): `zsh -lc './scripts/verify-auto.sh'` → exit 0, 4 s, 706 unit tests; `bash probes/test-check-probes.sh` → exit 0, `83 passed, 0 failed`, 232 s (runtimes.md updated)
     — integration boundary: the strip (`ConnectionStrip` / `stripView`) is covered by StripViewTest (11, incl. the Off state and the refusal with the link on); the hub's existing entry points by HidHubTest (36); the device path by the driver
-  **History (first Phase 2 pass, before the back-loop):** verify-auto green (e8e25af); verify-self run 1 found the Off state hid the stop notice → in-place fix (aa677cd); run 2 all PASS, with screenshots of the progress line and Stop that the operator then rejected.
+  **History (first Phase 2 pass, before the back-loop):** verify-auto green (23cef9d); verify-self run 1 found the Off state hid the stop notice → in-place fix (28235da); run 2 all PASS, with screenshots of the progress line and Stop that the operator then rejected.
 
 **Out of scope:**
 - `ClaudeskActions.deliverText` and the Deliver key are WP5's, built on `sendTextRun`.
@@ -129,7 +129,7 @@ Confidence: high
 Evidence: codify adds a driver check that the seed is refused with the dry run off (`--ez hidDryRun false --ez hidDisconnect true --ei textRunDemo 50` → `companion textRunDemo refused (dry run off)`); the old pin forbade any seed without the dry run
 Action: the pin now allows a seed with the dry run off only when the same start stops the HID service (`--ez hidDisconnect true`), so even a broken guard couldn't reach the Mac; added a negative case (a seed with neither flag is caught)
 
-## Code-Quality Review — m4-wp4-text-run (2026-12-16, a32b77e..0b5d015)
+## Code-Quality Review — m4-wp4-text-run (2026-12-16, 312f542..5c95c23)
 
 ### Strengths
 - `KeyRun` is a real extraction: the secret path is unchanged (zeroing, stop at the first failed send, 40 ms, masking), and `SecretRunTest` passes untouched.
@@ -154,7 +154,7 @@ Action: the pin now allows a seed with the dry run off only when the same start 
 - [HidHubTest dry-run tests] An unsynchronized `logged` list is read across threads, waiting on `Thread.sleep(50)`: could be flaky.
 
 ### Assessment
-The core is well built; the flaw is where the dry run meets a text run (the 2bb614a fix switched the sink to the real path). Refactor before WP5 adds more dry-run checks. Keep the cancel API; drop the unused progress flow; clean up the stale Stop/progress wording and the parser that can't fail.
+The core is well built; the flaw is where the dry run meets a text run (the b579795 fix switched the sink to the real path). Refactor before WP5 adds more dry-run checks. Keep the cancel API; drop the unused progress flow; clean up the stale Stop/progress wording and the parser that can't fail.
 
 ### If you disagree
 Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
@@ -167,7 +167,7 @@ Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
 - **Re-verified:** `verify-auto.sh` OK; HidHubTest 36, TextRunTest 11, KeyRunTest 7, SecretRunTest 11, StripViewTest 11, all green; `test-drive-textrun.sh` 9/9; the device driver `drive-textrun.sh dry` → 7/7 on the reinstalled debug build.
 
 ## Ship (2026-12-16)
-- Cleanup: no scratch files in the repo, no TODO/FIXME/debug logging added (`git diff a32b77e -- app probes`).
+- Cleanup: no scratch files in the repo, no TODO/FIXME/debug logging added (`git diff 312f542 -- app probes`).
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: verify-auto 706 unit tests OK, guard self-tests 83/83); the linters and gate re-run at ship → `verify-auto: OK`.
 - Release: local `main`, no remote (sideloaded app; nothing to push). Not a release build: WP6 installs the release app.
 

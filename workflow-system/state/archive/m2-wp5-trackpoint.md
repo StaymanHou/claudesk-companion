@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP5 — Trackpoint (pointing, clicks, scroll)
 
 **Workflow:** feature
-**State:** Completed 2026-12-12 (ship 219ba33)
+**State:** Completed 2026-12-12 (ship 14b40ca)
 **Created:** 2026-12-12
 **Entry:** spec (complex feature)
 **WBS:** Milestone 2, WP5 (tasks 5.1–5.6). Depends on WP3 (HidService) and WP4 (the final layout); both shipped.
@@ -249,7 +249,7 @@ The phone types on the Mac (WP4) but can't point. To replace the travel mouse (r
 
 ## Code-Quality Review — m2-wp5-trackpoint
 
-Ship 219ba33, 2026-12-12. Reviewer subagent: 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all six were auto-backlogged (`backlog-quality-findings.md` → `# m2-wp5-trackpoint — 2026-12-12`).
+Ship 14b40ca, 2026-12-12. Reviewer subagent: 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all six were auto-backlogged (`backlog-quality-findings.md` → `# m2-wp5-trackpoint — 2026-12-12`).
 
 ### Strengths
 - The pure/impure split is followed. The trackpad maths is pure and unit-tested piece by piece, and the stop rules sit in `PointerController`, outside Compose, so the WP4 CRITICAL rule is tested directly.
@@ -297,11 +297,11 @@ Mark a finding `[DISMISSED]` here before `feature-finalize` archives the WIP.
   - Settings shrank to one speed slider.
   - The Mac check was narrowed to a move; clicks and scroll were left to the operator's hand on the shared Mac.
   - Two fixes in verify-self: Mac mode now refuses before its trap; the scroll re-anchors on a finger swap.
-- **Communicate:** **Feature complete:** M2 WP5 Trackpad has shipped (commit 219ba33). The phone's Keyboard & mouse mode now has a laptop-style trackpad (one finger points, two scroll, a tap does nothing) with dedicated Left/Right click buttons and a pointer-speed slider, sharing the screen with the soft keyboard one tap apart. To see it, put the keyboard down in Keyboard & mouse mode. Requester = operator: closure notice for self-record.
+- **Communicate:** **Feature complete:** M2 WP5 Trackpad has shipped (commit 14b40ca). The phone's Keyboard & mouse mode now has a laptop-style trackpad (one finger points, two scroll, a tap does nothing) with dedicated Left/Right click buttons and a pointer-speed slider, sharing the screen with the soft keyboard one tap apart. To see it, put the keyboard down in Keyboard & mouse mode. Requester = operator: closure notice for self-record.
 
 ## Current Node
 - **Path:** Feature > complete (archived)
-- **Active scope:** none. WP5 shipped (219ba33) and finalized 2026-12-12.
+- **Active scope:** none. WP5 shipped (14b40ca) and finalized 2026-12-12.
 - **Blocked:** none
 - **Unvisited:** none (next: M2 WP6 acceptance)
 - **Open discoveries:** none (review findings backlogged: `backlog-quality-findings.md` → `# m2-wp5-trackpoint — 2026-12-12`)

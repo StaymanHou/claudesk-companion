@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP2: Probe — the Pixel's recognizer for long dictation
 
 **Workflow:** feature
-**State:** Completed 2026-12-13 (ship 63b5b13; refactor 6f0150d; finalize archived)
+**State:** Completed 2026-12-13 (ship c0b18af; refactor 196a047; finalize archived)
 **Created:** 2026-12-13
 **WBS:** Milestone 4 → WP2 (`workflow-system/product/wbs.md`)
 
@@ -142,7 +142,7 @@ Correction: the re-time still showed 268 s. Timing the pieces found the real cau
 
 ## Code-Quality Review
 
-## Code-Quality Review — m4-wp2-recognizer-probe (ship 63b5b13)
+## Code-Quality Review — m4-wp2-recognizer-probe (ship c0b18af)
 
 ### Strengths
 - The probe is isolated by construction: a debug-only activity with its own entry point, pinned by `test-verify-auto.sh`.

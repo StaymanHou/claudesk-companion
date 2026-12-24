@@ -195,7 +195,7 @@ Dictate and Send are the last Companion keys still typed over Bluetooth: they ne
 
 ## Code-Quality Review — m5-wp8-dictation-over-the-link
 
-(code-quality-reviewer subagent, 2026-12-23, window b908561..447b787; it read the code only)
+(code-quality-reviewer subagent, 2026-12-23, window b81c9bc..cfe19ab; it read the code only)
 
 ### Strengths
 - One ordered queue carries keys, commands, text and Send, with the per-kind drop rules in one place.

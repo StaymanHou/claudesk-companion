@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP4: Probe: phone platform capabilities (re-scoped to the `<oneplus>`)
 
 **Workflow:** feature
-**State:** Completed 2026-12-08 (ship 7720921; finalize archived)
+**State:** Completed 2026-12-08 (ship 3fd9e12; finalize archived)
 **Created:** 2026-12-08
 **WBS:** Milestone 1 → WP4 (`workflow-system/product/wbs.md`; re-scoped 2026-12-08)
 
@@ -173,7 +173,7 @@ WP5's product-minSdk decision and Milestones 2/4 need to know what the developme
 ## Code-Quality Review
 
 ## Code-Quality Review — wp4-phone-platform-capabilities
-_Reviewer subagent, ship 7720921 vs base ae4186d, 2026-12-08. drive_mode autopilot → 0 CRITICAL, 1 MAJOR, 6 MINOR._
+_Reviewer subagent, ship 3fd9e12 vs base 5296815, 2026-12-08. drive_mode autopilot → 0 CRITICAL, 1 MAJOR, 6 MINOR._
 
 ### Strengths
 - The recorded numbers are checked by script: wp4-p2/p3 rerun `score-dictation.sh` on the saved raw PROBE lines and fail if `probes.md` drifts (14.2 / 12.0 / 16.7 % reproduced by the reviewer).

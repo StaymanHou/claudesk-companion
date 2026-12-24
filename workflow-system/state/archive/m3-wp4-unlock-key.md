@@ -334,7 +334,7 @@ Two things come first, because the Unlock flow reuses them:
       - `bash probes/m3wp4/drive-unlock.sh empty …` → "drive-unlock empty: OK" (/private/tmp/claude-501/s/856219695648/scratchpad/m3wp4-p3b/empty).
 
 ## Ship
-- **Shipped:** 2026-12-12, local `main` (no remote). Phase commits d13c624 (Phase 1), 5485207 (Phase 2), e9a21b5 (Phase 3).
+- **Shipped:** 2026-12-12, local `main` (no remote). Phase commits c963e3e (Phase 1), 593bb95 (Phase 2), fd92357 (Phase 3).
 - **Cleanup:** the tree was clean; no TODO/FIXME or debug output in the changed files (only `mktemp` name templates).
 - **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`, unit total=593 failures=0; `test-check-probes.sh` 74/0). Nothing changed since. Gate re-run at ship → "verify-auto: OK".
 
@@ -347,7 +347,7 @@ Two things come first, because the Unlock flow reuses them:
 
 ## Code-Quality Review
 
-_Reviewer subagent, ship 694c032 (window d13c624^..694c032), 2026-12-12. drive_mode=autopilot → the MAJOR and the MINORs are auto-backlogged to `backlog-quality-findings.md` → `# m3-wp4-unlock-key — 2026-12-12` (pointer in `backlog.md`)._
+_Reviewer subagent, ship 118de65 (window c963e3e^..118de65), 2026-12-12. drive_mode=autopilot → the MAJOR and the MINORs are auto-backlogged to `backlog-quality-findings.md` → `# m3-wp4-unlock-key — 2026-12-12` (pointer in `backlog.md`)._
 
 ### Strengths
 - `PromptFlow` + `PromptSteps` + `FlowThreads` take the begin → prompt → use sequence out of Compose, on threads that don't belong to a screen. This fixes both WP3 MAJORs. Disposal is tested at every stage, and `SetSteps.release()` is the single place the password copy is zeroed.

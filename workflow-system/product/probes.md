@@ -203,7 +203,7 @@ Input for M2's trackpoint curve, not pass/fail. **Deferred to M2** (operator dec
 
 ### Harness archived (WP5.4, 2026-12-09)
 
-- **Tag:** `m1-probe-harness` (annotated, local) marks commit `98da377`, the last one with the full harness: 19 tracked files. `probes/harness/` is gone from the tree. To read or rebuild it: `git checkout m1-probe-harness -- probes/harness`.
+- **Tag:** `m1-probe-harness` (annotated, local) marks commit `cdab3b9`, the last one with the full harness: 19 tracked files. `probes/harness/` is gone from the tree. To read or rebuild it: `git checkout m1-probe-harness -- probes/harness`.
 - **Moved, not deleted:** the guards M2's `verify-auto.sh` reuses now live in `scripts/`:
   - `check-permissions.sh` → `scripts/check-manifest-permissions.sh`. At product minSdk 31 it no longer accepts the harness-only legacy `BLUETOOTH` / `BLUETOOTH_ADMIN`.
   - `test-check-permissions.sh` → `scripts/test-check-manifest-permissions.sh`.
@@ -455,7 +455,7 @@ Calls as logged, in order. Every edit is followed by our own `-> updateSelection
 
 ## M3 acceptance (WP1 + WP5, 2026-12-13)
 
-**What was run:** the release build with the Unlock key on the `<pixel>`, and the operator's **real** Mac password stored in it. The cold-boot unlock (WP5) and WP1's question (does **our** app type at the FileVault screen?) ride on the operator's **next natural restart** together. WP4's review MAJOR was fixed first (commit 790a76a): a password run stops at the first failed `sendReport`; there is no per-key link check (it couldn't see a mid-run drop).
+**What was run:** the release build with the Unlock key on the `<pixel>`, and the operator's **real** Mac password stored in it. The cold-boot unlock (WP5) and WP1's question (does **our** app type at the FileVault screen?) ride on the operator's **next natural restart** together. WP4's review MAJOR was fixed first (commit c03fa31): a password run stops at the first failed `sendReport`; there is no per-key link check (it couldn't see a mid-run drop).
 
 **Release build:**
 - `assembleRelease` (24 s), signed by the pinned release key (`check-release-signing.sh`: `63b6f0104e02…`). The merged manifest requests 7 permissions, all on the allowlist: no `INTERNET`, no `USE_FINGERPRINT`.
@@ -714,7 +714,7 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 
 ## M4 acceptance (WP6, 2026-12-17)
 
-**What was run:** the release build of the M4 code on the `<pixel>`: b43c124 on 2026-12-17 (the first release run), then **774ee2c** with WP7–WP9 on 2026-12-18 (see "Re-install" below), and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
+**What was run:** the release build of the M4 code on the `<pixel>`: a2357a4 on 2026-12-17 (the first release run), then **7341f63** with WP7–WP9 on 2026-12-18 (see "Re-install" below), and a passive capture of its `Companion` log. The exit criterion (one real working or conference day driving Claudesk from the phone, prompts by dictation, no headset or physical keyboard) is the operator's **dogfood day**, unscheduled, as for M2.
 
 **Release build:**
 - `assembleRelease`, signed by the pinned release key (`scripts/check-release-signing.sh`). The merged manifest requests the 7 allow-listed permissions (`RECORD_AUDIO` new since M3) plus AndroidX's own app-private receiver permission. No `INTERNET`, no `USE_FINGERPRINT`.
@@ -732,13 +732,13 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 3. Work a real day from the phone: agent keys, Prompt, Dictate (tap to start, tap to stop), swipe up on Dictate to Send, arrows/⏎/Esc for `AskUserQuestion`. Keyboard & mouse mode is one tap away for anything else.
 4. Afterwards: **⋯ → Usage → Copy** and paste it, and say: what you missed or found awkward; any moment a keyboard or headset was needed; notable mishearings (for `VocabularyFixups`).
 
-**Re-install on the WP7–WP9 code (2026-12-18):** WP6 was held open after the first release run (2026-12-17) so the day runs on the fixes it asked for. The release build of 774ee2c is signed by the pinned key, requests the same 8 permissions, installed in place (data kept, SHA-256 match, no Play Protect dialog) and re-adopted the Mac ("ready in 1070 ms"). Its UI shows WP9's Dictate key. The debug app's keyboard service wasn't running. A new capture streams to `probes/m4wp6/run-2026-12-18/companion.log` (the 2026-12-17 one died with the Mac's restart). What's new for the day:
+**Re-install on the WP7–WP9 code (2026-12-18):** WP6 was held open after the first release run (2026-12-17) so the day runs on the fixes it asked for. The release build of 7341f63 is signed by the pinned key, requests the same 8 permissions, installed in place (data kept, SHA-256 match, no Play Protect dialog) and re-adopted the Mac ("ready in 1070 ms"). Its UI shows WP9's Dictate key. The debug app's keyboard service wasn't running. A new capture streams to `probes/m4wp6/run-2026-12-18/companion.log` (the 2026-12-17 one died with the Mac's restart). What's new for the day:
 - **Keyboard & mouse:** "Type here" is a plain text field, so Gboard's mic (voice typing) and glide work (WP7).
 - **Companion:** a **+** tile after Workspace 9 opens Claudesk's project picker (⌘⇧N); the project is still chosen on the Mac (WP8).
 - **Dictate:** the key is blue while listening, amber while the last words type, and green while a send waits; red only marks untyped words. A **swipe up while dictating stops and sends** once the last words have typed (a tap still only stops, and a tap while it's green cancels the send). Dictated text arrives punctuated (WP9).
 
 **Day report:** not yet. The operator chose to close WP6 before the day (2026-12-18: "just do it then"), so the day is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT. Real use so far:
-- **2026-12-17, the first release run** (b43c124): agent keys, a first Dictate (mic dialog once, then 2 segments typed in full, 0 fixups), a refused swipe while dictating (as designed then), stop, Send. Its feedback became WBS WP7–WP9.
+- **2026-12-17, the first release run** (a2357a4): agent keys, a first Dictate (mic dialog once, then 2 segments typed in full, 0 fixups), a refused swipe while dictating (as designed then), stop, Send. Its feedback became WBS WP7–WP9.
 - **2026-12-18, the WP9 sitting** (debug app, the operator's own dictation, live over HID): 3 segments typed in full with punctuation (1, 2 and 3 marks), then a swipe up mid-speech: the last segment typed, then ⌘↵ went out. The operator: "works as meant", punctuation "good enough, keep it".
 
 **Usage counts (used / never touched):** pending the day (the release app's Usage Copy; the capture `probes/m4wp6/run-2026-12-18/companion.log` as a cross-check).
@@ -752,7 +752,7 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 - **The first release run's findings (WP7–WP9):** go. Built, verified on the phone, and approved by the operator.
 - **The working day:** **not yet run.** The operator closed WP6 before it (2026-12-18).
 
-**M4 verdict: go, provisional** (operator, 2026-12-18). Every M4 deliverable is built, verified on the device and installed in the release app (774ee2c). The exit criterion that needs a real day of use is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT and closes on the operator's report, as M2's and M3's verdicts did. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.
+**M4 verdict: go, provisional** (operator, 2026-12-18). Every M4 deliverable is built, verified on the device and installed in the release app (7341f63). The exit criterion that needs a real day of use is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT and closes on the operator's report, as M2's and M3's verdicts did. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.
 
 ## M5 WP9: the real Claudesk (2026-12-24)
 
@@ -802,7 +802,7 @@ Question: can the official Claude app replace our own Session mode? **Verdict: y
 
 ## Phone checks after the December paydown (2026-12-24)
 
-Debug build of `af3f142` on the Pixel, in the dry run, Tailscale on for the link drivers only. **All passed**; they had not run since the paydown.
+Debug build of `5a88eba` on the Pixel, in the dry run, Tailscale on for the link drivers only. **All passed**; they had not run since the paydown.
 
 - `check-ime-bridge.sh`; `drive-keyboard.sh dry` (11 checks); the RC key's `all` (37), after the review fixes.
 - Companion over the link `all` (75); dictation over the link `all` (85).
@@ -812,7 +812,7 @@ Debug build of `af3f142` on the Pixel, in the dry run, Tailscale on for the link
 
 ## M6 WP3: RC against the real Claudesk (2026-12-24)
 
-Claudesk Dev 0.12.2 (`34f3c69`), Claude Code 2.1.358, debug build of `8513938` on the Pixel. The phone recorded each open instead of doing it, except in the operator's own try. Two scratch workspaces: `scratch-a` in bypass mode, `scratch-b` in manual mode.
+Claudesk Dev 0.12.2 (`34f3c69`), Claude Code 2.1.358, debug build of `9f8e4b2` on the Pixel. The phone recorded each open instead of doing it, except in the operator's own try. Two scratch workspaces: `scratch-a` in bypass mode, `scratch-b` in manual mode.
 
 | Case | Remote Control before | Result on the phone |
 |---|---|---|

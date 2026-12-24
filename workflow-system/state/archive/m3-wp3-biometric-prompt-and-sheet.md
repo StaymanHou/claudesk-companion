@@ -5,10 +5,10 @@ drive_mode: autopilot
 # Feature: M3 WP3 — Biometric prompt and the Mac password sheet
 
 **Workflow:** feature
-**State:** Completed 2026-12-12 (ship e90ee31 / 3b0dda2; review 6e42568)
+**State:** Completed 2026-12-12 (ship b4a9064 / 402abb6; review 733bfba)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple). The design is already fixed in `arch.md` → "Milestone 3 design detail" (Biometric prompt, UI) and in WBS 3.1–3.5, so a spec would repeat them.
-**WBS:** Milestone 3, WP3. Depends on WP2 (shipped daab893). WP4 (Unlock key) consumes it.
+**WBS:** Milestone 3, WP3. Depends on WP2 (shipped 53c9a3e). WP4 (Unlock key) consumes it.
 
 ## Problem Statement
 WP2 built the vault with no caller. WP3 adds the first callers:
@@ -268,11 +268,11 @@ The reviewer: "cheap now, expensive once WP3 wires biometric callbacks."
 - **Full suite:** reused the last-phase codify run (`Test scope: full — last phase`: verify-auto OK with 534 unit tests, 0 failures; guard self-tests 73/73; drive-sheet.sh 19/19). Nothing changed since.
 - **Linters and guards:** `verify-auto.sh` re-run at ship → exit 0, "verify-auto: OK". `probes/check-probes.sh` (hygiene) → exit 0, "checked 9 runtime names … OK".
 - **Cleanup:** working tree clean; no TODO/FIXME/debug prints in the feature's diff (the only `XXX` hits are `mktemp` templates).
-- **Release:** commits 6c37d41 (Phase 1), fdb9272 (Phase 2), e90ee31 (Phase 3) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
+- **Release:** commits a36b447 (Phase 1), f1f3331 (Phase 2), b4a9064 (Phase 3) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit 3e96d8c, a wp3 quality MAJOR).
 - **Phone:** the debug app is in front, with its HID service off and its vault empty. The release app has no process: the operator taps it to get the keyboard link back.
 
 ## Code-Quality Review
-*m3-wp3-biometric-prompt-and-sheet — ship e90ee31, range 6c37d41^..e90ee31, 2026-12-12. 0 CRITICAL / 2 MAJOR / 7 MINOR; all auto-backlogged (drive_mode=autopilot).*
+*m3-wp3-biometric-prompt-and-sheet — ship b4a9064, range a36b447^..b4a9064, 2026-12-12. 0 CRITICAL / 2 MAJOR / 7 MINOR; all auto-backlogged (drive_mode=autopilot).*
 
 
 ### Strengths

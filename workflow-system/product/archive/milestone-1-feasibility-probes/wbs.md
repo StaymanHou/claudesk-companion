@@ -72,7 +72,7 @@ updated: 2026-12-09
 
 ---
 
-### WP3: Environment — Android toolchain and probe harness ✅ SHIPPED 2026-12-08 (commit df59a1f)
+### WP3: Environment — Android toolchain and probe harness ✅ SHIPPED 2026-12-08 (commit 3e96d8c)
 **Type:** build (environment)
 **Milestone:** 1
 **Dependencies:** none (can run in parallel with WP1–2)
@@ -91,7 +91,7 @@ updated: 2026-12-09
 
 ---
 
-### WP4: Probe — Phone platform capabilities (Pixel 8a) ✅ SHIPPED 2026-12-08 (commit 7720921)
+### WP4: Probe — Phone platform capabilities (Pixel 8a) ✅ SHIPPED 2026-12-08 (commit 3fd9e12)
 
 **Re-scoped 2026-12-08 (operator):** WP4 runs on the `<oneplus>` only. The Pixel 8a is the operator's main phone and isn't to be a development or testing phone. The Pixel-only questions (4.1 StrongBox key, 4.2 fingerprint + face, on-device speech, 4.5 developer verification) move to Milestone 3, which is now last on the roadmap. The harness's keystore/crypt probes are kept for that. What WP4 still answers, on the `<oneplus>`: the permission guard (sdk-23 + capped legacy Bluetooth), that the OnePlus can't hold the unlock key (no StrongBox; fingerprint sensor not working), dictation accuracy with the default recognizer (online, plus a short airplane-mode check), and HID `registerApp` + typing + the ⌘⇧O / ⌘↵ chords from our own code. The original text follows.
 
@@ -119,7 +119,7 @@ updated: 2026-12-09
 
 ---
 
-### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08) ✅ SHIPPED 2026-12-09 (commit 2eb97e5)
+### WP4b: Catch-up — Pixel 8a capability probes (operator, 2026-12-08) ✅ SHIPPED 2026-12-09 (commit 5a2c599)
 **Type:** probe · **Milestone:** 1 · **Dependencies:** WP4 · **Size:** XS (one session)
 **Why:** WP4 ran on the `<oneplus>` while the Pixel wasn't a dev phone; the operator then made the 8a the dev phone and restored M3 to its slot, so the WP4 Pixel probes whose slot passed are caught up in a dedicated session before WP5 (operator: "dedicate next session to catch up").
 **Tasks:**
@@ -128,7 +128,7 @@ updated: 2026-12-09
 - [x] 4b.3 Operator touches: `crypt` with fingerprint, then with face; enroll a test fingerprint → `crypt` expects `KeyPermanentlyInvalidatedException` → remove it → `keystore regen=true` → `crypt` ok (old 4.1/4.2). Batch all touches in one sitting.
 - [x] 4b.4 Record in `probes.md` §WP4 (Pixel 8a column) — the D1 evidence for WP5.
 
-### WP5: Milestone-1 verdict and the unlock decision (D1) ✅ SHIPPED 2026-12-09 (commit c92cd5d)
+### WP5: Milestone-1 verdict and the unlock decision (D1) ✅ SHIPPED 2026-12-09 (commit b81dd78)
 **Type:** build (docs + decision)
 **Milestone:** 1
 **Dependencies:** WP1, WP2 (or its recorded skip), WP4

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP6 — Milestone 2 acceptance (soak, trackpad feel, a full session)
 
 **Workflow:** feature
-**State:** Completed 2026-12-12 (ship 71cd507)
+**State:** Completed 2026-12-12 (ship e5b37ca)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple: a probe WP; no new models, no architecture decisions)
 **WBS:** Milestone 2, WP6 (tasks 6.1–6.4). Depends on WP4 and WP5; both shipped.

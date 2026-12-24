@@ -119,7 +119,7 @@ Problem statement unchanged (2026-12-19, F9b from Phase 4 verify-self) — the l
   **Alignment questions:**
   - none
   - [x] P3.1 Manifest: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`; `check-manifest-permissions.sh` allow-list + an explicit `CAMERA` refusal (and drop the "INTERNET always fails" branch); its self-test flipped and extended  <!-- status: done -->
-  - [x] P3.2 Remove the `probe` build type, `app/src/probe/` and the `probeImplementation` line (keep the code-scanner catalog entry for WP5); note in `probes/m5wp1/drive-link.sh`'s header that its app is gone (recover with `git checkout ee2f77c -- app/src/probe`); close the two WP1 MINOR findings at finalize  <!-- status: done -->
+  - [x] P3.2 Remove the `probe` build type, `app/src/probe/` and the `probeImplementation` line (keep the code-scanner catalog entry for WP5); note in `probes/m5wp1/drive-link.sh`'s header that its app is gone (recover with `git checkout a4dbf4c -- app/src/probe`); close the two WP1 MINOR findings at finalize  <!-- status: done -->
   - [x] P3.3 `link/LinkKey.kt`: Keystore EC P-256 sign key, StrongBox with a TEE fallback only when StrongBox generation fails (the level logged), `setUnlockedDeviceRequired(true)`, its self-signed certificate; the `X509ExtendedKeyManager` and the exact-SHA-256 `TrustManager` (carried from WP1's `PinnedTls`)  <!-- status: done -->
   - [x] P3.4 `link/LinkStore.kt` (D-f) on DataStore: pins + the cached Wi-Fi address (D-a)  <!-- status: done -->
   - [x] P3.5 A minimal `LinkHub.connectOnce(leg)` on the tailnet leg: socket (5 s), TLS 1.3, read `hello`, reader thread, decode, log counts only  <!-- status: done -->
@@ -244,11 +244,11 @@ Problem statement unchanged (2026-12-19, F9b from Phase 4 verify-self) — the l
     — evidence: `zsh -lc './scripts/verify-auto.sh'` → 0, `verify-auto: OK` (904 unit tests, 0 failures; `LanCacheTest` 4/4); `bash probes/m5wp4/test-drive-link.sh` → `28 passed, 0 failed`; `bash probes/test-check-probes.sh` → 0, `98 passed, 0 failed` (452 s)
 
 ## Ship
-- 2026-12-19: shipped on `main` (no remote configured, so no push), phase commits 5b9f260, 9ab054a, db578ef, aa4394e, 548a533. Cleanup: no TODO/FIXME, no added debug logging. Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto.sh` OK with 904 unit tests, `test-check-probes.sh` 98/98); the gate re-run at ship → OK. The debug app's link was stopped (`linkOff`) after the verify-human setup.
+- 2026-12-19: shipped on `main` (no remote configured, so no push), phase commits 0b48a0e, 476ea9e, 820a3c4, f70d401, 36f8186. Cleanup: no TODO/FIXME, no added debug logging. Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto.sh` OK with 904 unit tests, `test-check-probes.sh` 98/98); the gate re-run at ship → OK. The debug app's link was stopped (`linkOff`) after the verify-human setup.
 
 ## Code-Quality Review
 
-Reviewer: fresh `code-quality-reviewer` subagent, 2026-12-19, range 9b81f52^..346a578. **0 CRITICAL, 3 MAJOR, 8 MINOR**, all auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp4-link-core — 2026-12-19` (pointer in `backlog.md`).
+Reviewer: fresh `code-quality-reviewer` subagent, 2026-12-19, range f4a967a^..eda6365. **0 CRITICAL, 3 MAJOR, 8 MINOR**, all auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp4-link-core — 2026-12-19` (pointer in `backlog.md`).
 
 ### Strengths
 - The link's decision logic is in small pure, unit-tested classes (`LegRace`, `Backoff`/`BackoffReset`, `Requests`/`KeyHold`, `ClaudeskView`, `LineReader`, `LanCache`, `PairPayload`, `linkView`) with shared `.jsonl` fixtures; `LinkHub` only puts them together.

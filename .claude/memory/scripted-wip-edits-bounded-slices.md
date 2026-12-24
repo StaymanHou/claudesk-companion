@@ -11,7 +11,7 @@ Never use `s.replace(s[i:j], new)` where `i` and `j` come from two independent `
 
 **Why:** on 2026-12-11 this turned the M2 WP4 WIP (378 lines) into ~375,000 lines. A "## Test Triage" section had been inserted *before* "## Current Node", which reversed the assumed order. The file was still untracked (a WIP is first committed at ship), so git couldn't restore it. It was recovered exactly only because the inserted block was known: removing all 53,534 copies left the original. Related: [[bash-tool-is-zsh]].
 
-**Recurred 2026-12-15** (M4 WP1 WIP, 118 → 126,307 lines, and committed this time in 30f38fd): the edit again used two independent `index()` calls, and the end heading's text ("## Test Triage") also appeared earlier, inside evidence prose ("see ## Test Triage"). So a heading string is not unique even when the section is. It was recovered the same way, checked with `corrupted == blk + blk.join(orig) + blk`.
+**Recurred 2026-12-15** (M4 WP1 WIP, 118 → 126,307 lines, and committed this time in b8ef707): the edit again used two independent `index()` calls, and the end heading's text ("## Test Triage") also appeared earlier, inside evidence prose ("see ## Test Triage"). So a heading string is not unique even when the section is. It was recovered the same way, checked with `corrupted == blk + blk.join(orig) + blk`.
 
 **Recurred 2026-12-16** (M4 WP4, a shell driver this time): `s.index('dry() {')` matched inside `start_dry() {`, so the slice replaced `start_dry`, `to_companion` and `seed` with the new `dry()` body. Bash still parsed it, and only a self-test count (0 seeds) caught it. A function or heading name is also a substring of longer names: anchor on the line start (`'\ndry() {'`) and assert `count == 1`.
 

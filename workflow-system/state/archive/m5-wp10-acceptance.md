@@ -12,7 +12,7 @@ drive_mode: autopilot
 M5's exit is a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, on the release build, over Wi-Fi with Tailscale off. The security half passed in WP9. What is left: the final build's own rerun against the real Claudesk (WP9's review fixes ran on the stand-in only), a release build paired with the installed Claudesk, a passive capture of the day, and the verdict. No product code is planned: a defect found here is a fix inside this WP or a backlog item, by severity.
 
 **Facts at plan time (2026-12-24):**
-- The release app on the phone dates from 2026-12-18 and has no link. `app-release.apk` on disk (10:20) predates the review fixes in eb48516 (10:26), so it must be rebuilt.
+- The release app on the phone dates from 2026-12-18 and has no link. `app-release.apk` on disk (10:20) predates the review fixes in 3291fd0 (10:26), so it must be rebuilt.
 - The installed Claudesk is v0.12.0 (tagged 2026-12-21). It has the companion link but not `show_docs` (959ca2c) or the Docs scroll fix (4d415fb). The day needs a newer release (operator, in Claudesk).
 - Claudesk Dev has the address-only code since today's install (its task file, T5). Its reply to our inbox is still to come.
 - The phone's log buffer is 256 KiB, so a capture over a cable gap loses all but the last minutes.
@@ -94,7 +94,7 @@ M5's exit is a working day in which the phone's agent keys agree with Claudesk's
 [SURFACED-2026-12-24] Phase 2 > P2.2b — SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT: the grant works, the panel doesn't show it
 
 ## Code-Quality Review
-Of 38e41a0 (code-quality-reviewer, 2026-12-24): 0 CRITICAL, 1 MAJOR, 3 MINOR.
+Of ca9a2ac (code-quality-reviewer, 2026-12-24): 0 CRITICAL, 1 MAJOR, 3 MINOR.
 - **Strengths:** reuses `soak.sh` and `link_hygiene`; every counted line pinned to its producer; start/stop tested on a stub adb; the verdict says what the short capture can't show.
 - **MAJOR, fixed:** `tailnet_untapped` missed a tailnet up after a Wi-Fi retry or a network change, the case the day is for. A retry now clears the tap; ups after a network change are counted apart (`tailnet_after_change`).
 - **MINOR, fixed:** elapsed time ignored the date, so a capture over several days read short.

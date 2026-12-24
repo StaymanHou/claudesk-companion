@@ -268,7 +268,7 @@ fresh; sed -i '' '/^\*\*Operator (2026-12-09, WP2 verify-human)/d' "$scratch/wor
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing operator decision line caught" 1 $?
 # The driver pins are scripts/check-adb-input-safety.sh's (its own self-test has the full set); these
 # cases check that m2wp2-p2 still enforces them on the driver.
-# (Since M2 WP4 the driver is a stub at commit 646a112's path; the cases plant input lines into it.)
+# (Since M2 WP4 the driver is a stub at commit 3b78b2f's path; the cases plant input lines into it.)
 fresh; printf '%s\n' 'tap() { sh input tap 1 2; }' >>"$scratch/probes/m2wp2/drive-gboard.sh"
 grep -q '^tap() { sh input tap 1 2; }$' "$scratch/probes/m2wp2/drive-gboard.sh"; planted=$?
 run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 unguarded tap in the driver caught" 1 $? $planted

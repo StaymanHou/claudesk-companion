@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP4b: Catch-up: Pixel 8a capability probes
 
 **Workflow:** feature
-**State:** Completed 2026-12-09 (ship 2eb97e5; finalize archived)
+**State:** Completed 2026-12-09 (ship 5a2c599; finalize archived)
 **Created:** 2026-12-09
 **WBS:** Milestone 1 → WP4b (`workflow-system/product/wbs.md`)
 
@@ -167,7 +167,7 @@ Edit this section and mark a finding `[DISMISSED]` before `feature-finalize` arc
 Requester = operator — closure notice for self-record.
 
 ## Ship
-- 2026-12-09: Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 37/37 + harness build/lint/guard OK). After it, only `probes/wp4b/biometric-sitting.sh` was added (the sitting driver, from the scratchpad) plus doc path updates: `shellcheck` exit 0, `check-probes.sh` OK, `test-check-probes.sh` 37/37. Committed on `main`, not pushed (no remote; the df59a1f adb-serial decision is still open before any first push).
+- 2026-12-09: Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 37/37 + harness build/lint/guard OK). After it, only `probes/wp4b/biometric-sitting.sh` was added (the sitting driver, from the scratchpad) plus doc path updates: `shellcheck` exit 0, `check-probes.sh` OK, `test-check-probes.sh` 37/37. Committed on `main`, not pushed (no remote; the 3e96d8c adb-serial decision is still open before any first push).
 
 ## Discoveries
 <!-- Format: [SURFACED-<date>] <target node> — <summary>

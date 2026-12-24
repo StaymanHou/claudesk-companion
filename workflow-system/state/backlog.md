@@ -10,17 +10,11 @@
 - **Priority:** medium
 - **Status:** deferred — reminded the operator 2026-12-24; open until they say both are changed (or that development goes on)
 
-## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 1 open finding: 1 MAJOR (the adb serial is in commit df59a1f). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** the serial in df59a1f needs a decision before any first push.
-
 ## SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT
 - **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
 - **Target level:** product:wbs (M4 acceptance; read at M5 planning)
 - **Type:** gap
-- **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build is installed and live: b43c124 on 2026-12-17, then **774ee2c (WP7–WP9) on 2026-12-18** (`probes.md` §M4 acceptance). M4 is **go, provisional** (operator, 2026-12-18: closed before the day) until the operator reports the day.
+- **Summary:** M4's exit criterion, one real working (or conference) day driving Claudesk from the release app with prompts by dictation and no headset or physical keyboard, hadn't happened when WP6 closed. The release build is installed and live: a2357a4 on 2026-12-17, then **7341f63 (WP7–WP9) on 2026-12-18** (`probes.md` §M4 acceptance). M4 is **go, provisional** (operator, 2026-12-18: closed before the day) until the operator reports the day.
 - **What to collect when the day happens:**
   - the Usage view's **Copy** (⋯ → Usage → Copy: one `name count` line per key, zeros included). **It is cumulative since the first release run (2026-12-17)**: take a baseline Copy before the day, or read the day as a difference;
   - what was missed or awkward, and any moment a keyboard or headset was needed;
@@ -102,7 +96,7 @@
 Not planned; kept for the record.
 
 ### SURFACE-2026-12-12-QUALITY-VAULT-NEWER-BY-MTIME
-- **Source:** feature:review-quality (ship 7b897e8)
+- **Source:** feature:review-quality (ship 7124209)
 - **Severity:** MINOR
 - **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:68
 - **Summary:** "Newer blob wins" uses file mtimes: equal times keep slot A (maybe the older one), and a phone clock change can flip the order. Crash recovery only; worst case the old password survives.

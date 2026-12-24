@@ -6,7 +6,7 @@ drive_mode: autopilot
 
 **Workflow:** feature
 **State:** finalize (complete)
-**Completed:** 2026-12-09 (ship commit 24ed201)
+**Completed:** 2026-12-09 (ship commit 21378af)
 **Created:** 2026-12-09
 
 ## Problem Statement
@@ -106,7 +106,7 @@ There's no HID, no keyboard and no trackpoint yet. Design source: `arch.md` → 
 
 ## Code-Quality Review
 
-## Code-Quality Review — m2-wp1-app-scaffold (ship 24ed201, 2026-12-09)
+## Code-Quality Review — m2-wp1-app-scaffold (ship 21378af, 2026-12-09)
 
 ### Strengths
 - Release signing fails loudly: `app/build.gradle.kts:37` always attaches the release config, read only from `CLAUDESK_RELEASE_*` Gradle properties, so a missing property breaks `assembleRelease` instead of producing an unsigned or debug-signed APK. The `.debug` suffix keeps debug installs from replacing the release app.

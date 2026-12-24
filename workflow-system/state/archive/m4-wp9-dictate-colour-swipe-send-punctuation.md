@@ -165,7 +165,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
     - [x] re-verify after the F12 palette fix (subagent, 2026-12-18) — evidence: tags idle → listening → idle (dry), sendarmed + typing (tapcancel), nottyped (after a drop, dry-run relaunch); samples idle 18/18/20, listening 35/60/102 (blue-dominant), typing 90/65/33, armed 36/72/32; pairs 141/132/84/129/83/62 (closest armed–typing 62, ≥ 60); safe area 83 nodes (listening) and 99 (at rest) OK; crops looked at: red only on the not-typed crop (`…/scratchpad/vs3/crop-*.png`).
     - [x] dropsend's log checks lost to the ring buffer (fixed in codify: the leg is streamed and checked after the stream stops)  <!-- status: was SURFACED: at 20× text runs the dropsend leg outlasts the phone's 256 KiB main log buffer, so `adb logcat -d -T <mark>` began at the drop (4 logcheck lines missing: tap, start, dictateSend, send armed); the app's behaviour checks passed. Fix in Phase 2 codify: a lower scale (the drop only needs the swipe to land before half of segment 1) or a bigger buffer for the run. -->
   - [x] verify-human  <!-- status: done 2026-12-18 (operator approved the palette from screenshots) -->
-    - [x] P2.verify-human.1: the colours — first look FAILED (operator 2026-12-18: "avoid red, reserve it for errors only; listening … blue"); palette fixed (c231fed) and re-verified; operator on the new crops: **"Yes, keep it"** (listening blue, typing amber, armed green, red only for untyped words)
+    - [x] P2.verify-human.1: the colours — first look FAILED (operator 2026-12-18: "avoid red, reserve it for errors only; listening … blue"); palette fixed (c6fefc8) and re-verified; operator on the new crops: **"Yes, keep it"** (listening blue, typing amber, armed green, red only for untyped words)
   - [x] verify-codify  <!-- status: done 2026-12-18 -->
     Test scope: full — suite not long (runtimes.md `./scripts/verify-auto.sh` Last: 53s)
     — evidence: the palette moved into the pure `DictatePalette` (`DictateFace.kt`); `DictateFaceTest` pins the operator's rule: red only on the untyped-words edge (hue check over every fill and edge), listening blue and the strongest fill, composited fills ≥ 60 apart pairwise incl. idle, untyped words edge-only. `drive-dictation.sh dropsend` now streams its leg to a file and logchecks it after the stream stops (re-run on the phone: 0 failures, no stray logcat). `zsh -lc './scripts/verify-auto.sh'` → exit 0, 822 tests / 0 failures; `bash probes/test-check-probes.sh` → 85 passed.
@@ -245,7 +245,7 @@ Problem statement unchanged (F12 from P2.verify-human.1, 2026-12-18): the state 
 
 ## Code-Quality Review
 
-### Code-Quality Review — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18, ship abdf013)
+### Code-Quality Review — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18, ship e90dd63)
 
 #### Strengths
 - The armed send is entirely inside the pure `DictationSession`: one clean-end check at the tail of `pump()` (cleared before `publish()`, run after), so it fires at most once. Every cancel goes through `dropSend(reason)` and is logged, and the generation-safe end timeout is kept.

@@ -59,7 +59,7 @@ After the first release run (2026-12-17) the operator asked for a Companion key 
 
 ## Code-Quality Review — m4-wp8-new-workspace-key
 
-(Ship 5e5513a, base 500118f; reviewer subagent, 2026-12-17. 0 CRITICAL, 0 MAJOR, 3 MINOR: auto-backlogged per drive_mode=autopilot.)
+(Ship a77d984, base 969b50a; reviewer subagent, 2026-12-17. 0 CRITICAL, 0 MAJOR, 3 MINOR: auto-backlogged per drive_mode=autopilot.)
 
 ### Strengths
 - The key goes only through the `ClaudeskActions` seam (`newWorkspace()`, `NEW_WORKSPACE` built like `FOCUS_PROMPT`, one exhaustive `act()` branch); the M5 link swap stays clean.

@@ -164,7 +164,7 @@ Settled at Phase 2 build from Claudesk's own spec (`../claudesk/workflow-system/
 
 ## Code-Quality Review — m5-wp3-fake-claudesk
 
-(Reviewer: `code-quality-reviewer`, ship 5ea05db, base 8dcd45c. drive_mode=autopilot: 0 CRITICAL; 2 MAJOR + 6 MINOR auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp3-fake-claudesk — 2026-12-18`.)
+(Reviewer: `code-quality-reviewer`, ship bb4e365, base 4201ed5. drive_mode=autopilot: 0 CRITICAL; 2 MAJOR + 6 MINOR auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp3-fake-claudesk — 2026-12-18`.)
 
 ### Strengths
 - Log hygiene is built in: `say()` and `requests.jsonl` record types/counts/reasons only, `threading.excepthook` stops traceback paths, and `lib-link-hygiene.sh` fails a missing/empty file and reports the leak kind without the match (its self-test buries a leak past 70 KB).

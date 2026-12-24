@@ -300,7 +300,7 @@ None. Both arch-flagged questions are rare paths (the link stays up while the UI
 > **Feature complete:** M4 WP5 Dictation has shipped. Tapping Dictate on the Companion screen focuses Claudesk's Prompt panel and types what you say, segment by segment, while you keep talking; tap again to stop, swipe up to send. Seen in the operator's own test dictation sent from the phone on 2026-12-16; agent-side, `probes/m4wp5/drive-dictation.sh all` checks it on the Pixel in the dry run.
 Requester = operator — closure notice for self-record.
 
-## Code-Quality Review — m4-wp5-dictation (2026-12-16, ship 154d1c3)
+## Code-Quality Review — m4-wp5-dictation (2026-12-16, ship b8184de)
 
 ### Strengths
 - `DictationSession` is pure and well documented: single-thread contract, re-entrant `pump()` (tested with a synchronous sink), the `typing !== text` stale-result guard, and "destroyed once per dictation" pinned by tests.

@@ -106,6 +106,7 @@
 - **Feature shipped:** M6 WP3: the RC key works against the real Claudesk (Remote Control off, on, busy, after `/clear`, after a disconnect, over an open question) and is in the installed release app.
 - **Milestone:** M6 WP3: Real Claudesk, end to end, and release
 - **Product cycle complete:** Milestone 6, session handoff to the Claude app: one tap in Companion opens a workspace's live Claude Code session in the Claude app; Milestone 7 (remote use) closed with it, needing no build of its own.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-ADB-SERIAL-IN-WIP — the retired test phone's serial was removed from the one early commit that held it; every commit from there on has a new ID, and the IDs quoted in the repo were updated to match.
 
 ## 2026-12-23
 

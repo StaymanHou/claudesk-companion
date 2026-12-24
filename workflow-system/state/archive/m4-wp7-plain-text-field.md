@@ -73,11 +73,11 @@ Keyboard & mouse mode's "Type here" surface reports `TYPE_CLASS_TEXT | TYPE_TEXT
 ## Ship
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`, `verify-auto.sh` exit 0, 782 unit tests, 0 failures); nothing changed after it.
 - Cleanup: tree clean, no TODOs in the touched files. Local repo, no remote: nothing to push.
-- Phone left with the **debug** app's HID service live (dry run off, after the operator's verify-human typing); the release app (b43c124, pre-WP7) is stopped. WP6 rebuilds and reinstalls release after WP9.
+- Phone left with the **debug** app's HID service live (dry run off, after the operator's verify-human typing); the release app (a2357a4, pre-WP7) is stopped. WP6 rebuilds and reinstalls release after WP9.
 
 ## Code-Quality Review — m4-wp7-plain-text-field
 
-Window 8032ab2^..04aedea. Reviewer: code-quality-reviewer subagent, 2026-12-17.
+Window 5d89f20^..247b806. Reviewer: code-quality-reviewer subagent, 2026-12-17.
 
 ### Strengths
 - Evidence-driven: the device probe found the second blocker (incognito disables the mic); the translator was left unchanged because the 7 new shape tests passed, only its KDoc was corrected.

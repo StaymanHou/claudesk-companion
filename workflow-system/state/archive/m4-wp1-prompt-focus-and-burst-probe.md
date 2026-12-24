@@ -64,7 +64,7 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
     — evidence: `bash probes/m4wp1/test-drive-focus.sh` → "22 passed, 0 failed" (run at build, unchanged since)
   - [x] verify-self (subagent, 8/8 PASS; no integration boundary beyond drive-keyboard.sh's moved helpers, which was checked)
     - [x] gate — evidence: `./scripts/verify-auto.sh` → exit 0 "verify-auto: OK"; drive-focus.sh has no `input` line (0 SENDS/TAPS matches), so the tap guards apply to nothing
-    - [x] release manifest — evidence: `processReleaseManifest` → 0 matches for HidProbe/debugprobe; `check-manifest-permissions.sh` → exit 0; allowlist unchanged since fd1093d
+    - [x] release manifest — evidence: `processReleaseManifest` → 0 matches for HidProbe/debugprobe; `check-manifest-permissions.sh` → exit 0; allowlist unchanged since 4e21c42
     - [x] dry run — evidence: `drive-focus.sh dry … tmp/m4wp1-verify-self` → exit 0, 15 ok; one `PROBE hidchords names=<spec>` + one `HID dry-run` line per candidate; `O,enter`/`cmdEnter`/`w5000` refused; `hidtext keys=1749 pace=0 items=1749` and `pace=15 items=3498` (1749 matches an independent key count); 0 marker/corpus text in logcat; no "HID service started", no debug service running
     - [x] greenlight + guard — evidence: `test-drive-focus.sh` → 22/22 (exit 4 with no call for 5 Mac modes; exit 3 with no `am start` for another app in front or a non-scratch workspace); ProbeChordSpecTest 7/7 refuses ⌘↵/⇧⌘↵/Return
     - [x] AX parser — evidence: fixtures → focus=prompt / cc / terminal-panel; no-window → exit 2 (the plan's "unknown" is spelled `none`)
@@ -101,7 +101,7 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
   - [x] P2.3 Clean up (TextEdit scratch closed, Prompt draft cleared, debug HID stopped, release app in front). — draft cleared (AX len 1 = empty CodeMirror), no TextEdit document open, `finish` → "debug HID service stopped", "release app in front, link ready"
   - [x] P2.4 Record `probes.md` §M4 WP1. Fill in arch's `focusPrompt()` row only as "chosen by WP1: <sequence>" (WP3 and WP4 put the values into code, per WBS 1.4). Mark WP1 shipped in `wbs.md` at finalize. — probes.md §M4 WP1 written; arch rows: focusPrompt() = ⌘⇧D,⌘⇧O, TextRun pace 0 ms
   - [x] verify-auto
-    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" (after adc53f8)
+    — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0 "verify-auto: OK" (after 1779142)
     — evidence: `bash probes/m4wp1/test-drive-focus.sh` → "28 passed, 0 failed" (+3 auto-correct diff cases); `bash -n drive-focus.sh` → 0; `py_compile` diff_burst.py, ax_focus.py → 0; `ax-dump.js` runs read-only → 0
     — evidence: `bash probes/check-probes.sh` → exit 0 (probes.md §M4 WP1 has no real names)
   - [x] verify-self (subagent, 5/5 PASS from the sitting's recorded evidence + read-only re-checks; the Mac wasn't re-driven after the greenlight ended)
@@ -127,9 +127,9 @@ The answers go into `probes.md` §M4 WP1. Claudesk chords, verified 2026-12-15 i
 - **Open discoveries:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS, SURFACE-2026-12-15-M4-DICTATION-STREAM-TO-PROMPT, code-quality findings m4-wp1 (backlog). Probe host removed 2026-12-16: `~/.ssh/config` restored byte-for-byte from its backup; container, image and throwaway key deleted.
 
 ## Ship
-- Full suite: reused the last-phase codify run (`Test scope: full — last phase`; `verify-auto.sh` → OK, `test-check-probes.sh` → 81 passed, 0 failed). Nothing changed since 559eb00.
+- Full suite: reused the last-phase codify run (`Test scope: full — last phase`; `verify-auto.sh` → OK, `test-check-probes.sh` → 81 passed, 0 failed). Nothing changed since 5778393.
 - Cleanup: working tree clean; no TODO/FIXME in WP1's files; captures live in gitignored `tmp/` (m4wp1-sitting, m4wp1-sitting2, m4wp1-remote).
-- Release: local repo, no remote; commits go straight to `main`, no push (the adb serial in df59a1f is still to be scrubbed before any first push). The deliverable is probe evidence + debug-only tooling; the release APK is unchanged (the probe activity is debug-only).
+- Release: local repo, no remote; commits go straight to `main`, no push (the adb serial in 3e96d8c is still to be scrubbed before any first push). The deliverable is probe evidence + debug-only tooling; the release APK is unchanged (the probe activity is debug-only).
 
 ## Test Triage — test-verify-auto.sh: "debug probe: no HID code (a probe run never touches the Mac link)"
 Classification: Obsolete test — the new feature intentionally supersedes what the test checked. The M4 WP2 pin greps all of `app/src/debug/java` for `companion.hid|HidHub|HidService`; its intent (its own comment: "the debug speech probe stays isolated") is that the *speech* probe never touches the Mac link. M4 WP1 deliberately adds a debug HID probe (`HidProbeActivity`, `ProbeChordSpec`) to the same source set.
@@ -138,7 +138,7 @@ Evidence: `scripts/test-verify-auto.sh:59-60` scans every file under `app/src/de
 Action: narrowed the pin to the speech probe's files (`SpeechProbe*.kt`, `AudioFeeder.kt`, `ProbeLog.kt`), and added a pin that `HidProbeActivity` is declared in the debug manifest only (absent from src/main's).
 
 ## Code-Quality Review
-Reviewer subagent, ship d2738ce, range fd1093d..d2738ce. 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all were auto-backlogged (F39): `backlog-quality-findings.md` → `# m4-wp1-prompt-focus-and-burst-probe — 2026-12-16`, with one pointer in `backlog.md`.
+Reviewer subagent, ship aa4b095, range 4e21c42..aa4b095. 0 CRITICAL, 2 MAJOR, 4 MINOR. drive_mode=autopilot, so all were auto-backlogged (F39): `backlog-quality-findings.md` → `# m4-wp1-prompt-focus-and-burst-probe — 2026-12-16`, with one pointer in `backlog.md`.
 
 ### Strengths
 - Several independent safety layers that each fail closed: greenlight first, the scratch-workspace guard before every Claudesk send, a whole-spec allow-list, and an intent validated before any of it is sent.
@@ -195,7 +195,7 @@ Mark a finding `[DISMISSED]` here before finalize archives this file.
 - **Approach delta:**
   - Two sittings instead of one: 2026-12-15 settled ⌘⇧D,⌘⇧O; 2026-12-16 re-checked on Claudesk 0.11.3, so `focusPrompt()` is a bare ⌘⇧O.
   - The plan's state-A builder (the scratch tile's own agent key) couldn't fire Claudesk's visible-edge focus, so state A switched between two tiles instead.
-  - One process slip: a `replace("")` corrupted the WIP (repaired in e51b73b; the memory rule was updated).
+  - One process slip: a `replace("")` corrupted the WIP (repaired in e565e4d; the memory rule was updated).
 - **Closure (communicate):** Requester = operator — closure notice for self-record. **Feature complete:** M4 WP1 (Prompt focus + long HID text runs) has shipped. Delivering text into Claudesk's Prompt box needs only a bare ⌘⇧O first (Claudesk ≥ 0.11.3), Return is a newline, and long text needs no pace. The evidence is in `probes.md` §M4 WP1, and `probes/m4wp1/drive-focus.sh` re-runs the check under a greenlight.
 
 ## Refactor (F18, 2026-12-16)

@@ -56,7 +56,7 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
     - `reset`: `--fault reset-before-hello` → phone log `link: leg failed leg=tailnet failure=Network`, then `link: retry backoff_ms=1000`; **no** `refused reason=pair_again` within 15 s.
     - `both` (tightened, review MINOR): after the winner's `state=up`, a `link: leg lost leg=<loser>` line for the other leg and a close on the loser's listener in the stand-in log.
   - CLI (state-changing: the debug app's `ACCESS_LOCAL_NETWORK` revoked and flagged `user-fixed` with `pm`, restored at exit; pins seeded with TEST-NET addresses): `bash probes/m5wp5/drive-allow.sh denied <out>` → one `dry_tap` on the strip's Allow (no dialog left, as after two denials) → log `link: local network grant=no`, then `link: local network settings opened`, and `dumpsys window` `mCurrentFocus` names a system settings window; the driver relaunches the app (clear-task) and restores the flag and grant. *(Build: its own driver, not a `drive-link.sh` mode: a script that taps may start no activity but MainActivity, and `drive-link.sh idle` sends a HOME intent; input-safety rule 4.)* Self-test `probes/m5wp5/test-drive-allow.sh` (guard suite).
-  - CLI: `grep -n 'ee2f77c\|9ab054a' CLAUDE.md probes/m5wp1/drive-link.sh` shows one recovery recipe for the removed probe build (CLAUDE.md points at the driver's).
+  - CLI: `grep -n 'a4dbf4c\|476ea9e' CLAUDE.md probes/m5wp1/drive-link.sh` shows one recovery recipe for the removed probe build (CLAUDE.md points at the driver's).
   **Alignment questions:**
   - none
   - [x] P1.1 `LinkHub`: a `LinkDeps` seam (pins, key, TLS context, leg opener, `wifiGranted`, idle limit, `onHello` store; the Android implementation wraps today's calls) + a `post {}` wrapper for every control task with a catch-all (`link: control error err=<Class>`, abandon the race, close live, Off + retry); `runCatching` around each leg thread's body → `Failed(Network, <Class>)`; the heartbeat body wrapped so one throw can't cancel later ticks; `settleAll` runs every callback even if one throws (MAJOR, SURFACE-2026-12-19-QUALITY-LINK-HUB-SWALLOWED-EXCEPTIONS)  <!-- status: done 2026-12-21 -->
@@ -84,7 +84,7 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
       — evidence: `lan-learn` "tried 1 leg before, 2 after" FAIL in `all` (a retry with the previous mode's pins logs `legs tried=2` after the `seeded` line), PASS on rerun; `silent` "dropped as silent -1.3s" FAIL in `all` (the check's "last line" is the reconnect's `focus`, after the drop; the phone's own log: 25.04 s), PASS on rerun → two pre-existing driver timing races.
       — evidence (this phase's device checks inside `all`, PASS): `pair-again` "Claudesk no longer pins the phone → refused (pair_again)" under the alert-only rule, `why=client_rejected:SSLProtocolException`; `both` tightened: `link: leg lost leg=wifi` after `state=up leg=tailnet`, stand-in `conn closed … listener=2`.
     - [x] drive-allow denied — evidence: `bash probes/m5wp5/drive-allow.sh denied probes/m5wp5/run-2026-12-21-p1/denied` → 0, "0 failed"; log `link: local network grant=no` → `link: local network settings opened`; focus `com.android.settings/.spa.SpaActivity`; `after-allow.png` = the system "App info" page for "Companion DEBUG"; afterwards `granted=true`, USER_FIXED gone; self-test 15/0
-    - [x] one probe-build recipe — evidence: `grep` → CLAUDE.md:178 points at `probes/m5wp1/drive-link.sh`'s header (9ab054a); `ee2f77c` gone
+    - [x] one probe-build recipe — evidence: `grep` → CLAUDE.md:178 points at `probes/m5wp1/drive-link.sh`'s header (476ea9e); `a4dbf4c` gone
     - [x] guard suite — evidence: `bash probes/test-check-probes.sh` → 0, `99 passed, 0 failed` (orchestrator, background)
   - [x] verify-human  <!-- status: done 2026-12-21 --> — zero admissible leaves (F11)
   - [x] verify-codify  <!-- status: done 2026-12-21 -->
@@ -209,7 +209,7 @@ Problem statement unchanged (2026-12-21, F9b from Phase 3 verify-self) — the s
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: `verify-auto: OK`, unit 950/0, guard suite 101/0); nothing changed since.
 - Release: the project ships on `main` directly (no remote; the phases are committed there).
 
-## Code-Quality Review — m5-wp5-pairing (2026-12-21, ship 9d76a92)
+## Code-Quality Review — m5-wp5-pairing (2026-12-21, ship 8f167c2)
 
 ### Strengths
 - The `LinkDeps`/`LinkChannel` seam makes `LinkEngine` testable on the JVM, and WP4's three MAJORs are really closed: every control task is guarded, leg threads that throw post `Failed(Network, leg_error:…)`, heartbeat ticks are guarded per tick, and one throwing callback can't stop the others. `LinkHubTest` pins each case, and a mutation check backed it.

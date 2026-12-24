@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M4 WP3 — Companion mode: keys and `HidClaudeskActions`
 
 **Workflow:** feature
-**State:** Completed 2026-12-16 (shipped 246a76d; review-quality → refactor d2c9c03; finalized)
+**State:** Completed 2026-12-16 (shipped 6e88ee2; review-quality → refactor 6392e2e; finalized)
 **Created:** 2026-12-16
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3; `arch.md` → "Milestone 4 design detail" → "Companion mode", "`ClaudeskActions` / `HidClaudeskActions`"
@@ -388,7 +388,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
     — evidence: `bash -n probes/m4wp3/drive-companion.sh` → ok; `python3 -I -m py_compile probes/m4wp3/usage_counts.py` → ok
     — re-run after F9b (2026-12-16): `zsh -lc './scripts/verify-auto.sh'` → exit 0 (`verify-auto: OK`); `bash probes/m4wp3/test-drive-companion.sh` → 55 passed (+3 clipped-control cases); `python3 -I -m py_compile probes/m4wp3/companion_nodes.py` → ok
   - [x] verify-self  <!-- status: done 2026-12-16 (full re-run after F9b: 4/4 PASS, 2 CAPTURED) -->
-    — full re-run (fresh subagent, 2026-12-16, after F9b; installed build current, no app/ change since e549284):
+    — full re-run (fresh subagent, 2026-12-16, after F9b; installed build current, no app/ change since f2c826d):
       — evidence: `zsh -lc './scripts/verify-auto.sh'` → exit 0, 667 tests / 0 failures (UsageCountsTest 7, CompanionControllerTest 13)
       — evidence: `bash probes/m4wp3/drive-companion.sh all com.claudesk.companion.debug tmp/m4wp3-p3v2/all` → exit 0 in 316 s, "drive-companion all: 0 failure(s)": Usage sheet 32 rows; agent2 7→9, tokA 5→6, the other 30 unchanged; Copy "companion usage copied lines=32"; DataStore file = the sheet's 31 non-zero counts (counts carried over from earlier runs and relaunches); Phase 1/2 regression (29 keys incl. ⌘Z, swipe, scroll skipped, mode, disabled) all ok
       — evidence: `test-drive-companion.sh` → 55 passed; `check-ui-safe-area.sh … "Companion"` → exit 0, 63 nodes; crash buffer since 14:00:35.951 → 0 lines; no Companion log line is a `name count` row (21 post-run buffer lines + 68 driver-captured lines; the buffer wrapped, the captures cover the earlier steps)
@@ -425,7 +425,7 @@ Problem statement unchanged (2026-12-16, F9b from Phase 3 verify-self): the usag
 
 ## Code-Quality Review
 
-Reviewed 2026-12-16 by the code-quality-reviewer subagent, window `a9eb4d4^..246a76d` (ship commit). 1 CRITICAL → F40 (refactor, drive_mode=autopilot).
+Reviewed 2026-12-16 by the code-quality-reviewer subagent, window `3a7ed81^..6e88ee2` (ship commit). 1 CRITICAL → F40 (refactor, drive_mode=autopilot).
 
 ### Strengths
 - The `ClaudeskActions` seam is kept cleanly. `CompanionMode` → `CompanionController` → `ClaudeskActions`, and `Press` keeps `hid.SendOutcome` out of the interface, so M5 can put a network link behind it without a UI change.

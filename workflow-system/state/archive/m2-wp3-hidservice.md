@@ -6,7 +6,7 @@ drive_mode: autopilot
 
 **Workflow:** feature
 **State:** finalize (Completed 2026-12-11)
-**Completed:** 2026-12-11 (ship commit 6ef70a4)
+**Completed:** 2026-12-11 (ship commit 9742d4e)
 **Created:** 2026-12-11
 **Entry:** spec (complex feature)
 **Source:** `workflow-system/product/wbs.md` → WP3 (tasks 3.1–3.7); design in `arch.md` → "Milestone 2 design detail" → HidService / Report descriptor / UI shell.
@@ -338,7 +338,7 @@ Action: no test or code modified; passed on retry; logged as backlog SURFACE-202
 ## Code-Quality Review
 
 ## Code-Quality Review — m2-wp3-hidservice
-(reviewer: code-quality-reviewer, ship 6ef70a4, 2026-12-11; 0 CRITICAL, 6 MAJOR, 5 MINOR; drive_mode autopilot → all auto-backlogged, see backlog-quality-findings.md `# m2-wp3-hidservice — 2026-12-11`)
+(reviewer: code-quality-reviewer, ship 9742d4e, 2026-12-11; 0 CRITICAL, 6 MAJOR, 5 MINOR; drive_mode autopilot → all auto-backlogged, see backlog-quality-findings.md `# m2-wp3-hidservice — 2026-12-11`)
 
 ### Strengths
 - The link and host decisions are pure, tested modules (LinkController action lists, HostPolicy, IdleStopPolicy, UiPresence, stripView), each with an injected clock. The tests encode real field regressions (the half-typed hello, stale settle ticks).

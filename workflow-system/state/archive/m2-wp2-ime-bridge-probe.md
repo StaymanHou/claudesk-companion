@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP2 — Probe: the soft-keyboard bridge with Gboard on the Pixel
 
 **Workflow:** feature
-**State:** Completed 2026-12-09 (shipped 646a112)
+**State:** Completed 2026-12-09 (shipped 3b78b2f)
 **Created:** 2026-12-09
 
 ## Problem Statement
@@ -100,7 +100,7 @@ Keyboard mode (WP4) has to forward every soft-keyboard keystroke to the Mac with
 
 ## Code-Quality Review
 
-**Review — m2-wp2-ime-bridge-probe (ship 646a112, 2026-12-09):** 0 CRITICAL, 2 MAJOR, 3 MINOR. All auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` § m2-wp2-ime-bridge-probe — 2026-12-09 (pointer in `backlog.md`).
+**Review — m2-wp2-ime-bridge-probe (ship 3b78b2f, 2026-12-09):** 0 CRITICAL, 2 MAJOR, 3 MINOR. All auto-backlogged per drive_mode=autopilot to `workflow-system/state/backlog-quality-findings.md` § m2-wp2-ime-bridge-probe — 2026-12-09 (pointer in `backlog.md`).
 
 ### Strengths
 - `ImeCall` makes every `InputConnection` call plain data with a pure, unit-tested `logLine()` (escaping, code points).

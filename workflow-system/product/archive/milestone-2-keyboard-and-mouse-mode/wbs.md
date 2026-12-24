@@ -21,7 +21,7 @@ updated: 2026-12-12
 
 ---
 
-### WP1: App scaffold, verify gate and UI shell ✅ SHIPPED 2026-12-09 (commit 24ed201)
+### WP1: App scaffold, verify gate and UI shell ✅ SHIPPED 2026-12-09 (commit 21378af)
 **Description:** The product's `:app` module on the M2 toolchain, with the verify-auto gate that every later WP runs and the edge-to-edge UI shell with the mode switcher. No HID yet.
 **Milestone:** 2
 **Dependencies:** none
@@ -37,7 +37,7 @@ updated: 2026-12-12
 
 **WP1 → WP2 rationale:** the spike needs an installable app on the Pixel and the gate it'll be checked against. The scaffold is low-risk and proves the AGP 9 toolchain (the youngest part of the stack) before any product code depends on it.
 
-### WP2: Probe — the soft-keyboard bridge with Gboard on the Pixel ✅ SHIPPED 2026-12-09 (commit 646a112)
+### WP2: Probe — the soft-keyboard bridge with Gboard on the Pixel ✅ SHIPPED 2026-12-09 (commit 3b78b2f)
 **Type:** probe
 **Milestone:** 2
 **Dependencies:** WP1
@@ -63,7 +63,7 @@ Does it compose or auto-correct anyway?
 
 **WP2 → WP3 rationale:** the IME bridge is the riskiest unknown in M2 (research headline 2). The HID link was already proven from our own code in M1 (WP4b), so it carries less risk and goes second. WP3 and the tail of WP2 can overlap if the probe waits on the operator.
 
-### WP3: HidService — registration, pairing, wake on demand ✅ SHIPPED 2026-12-11 (commit 6ef70a4)
+### WP3: HidService — registration, pairing, wake on demand ✅ SHIPPED 2026-12-11 (commit 9742d4e)
 **Description:** The foreground `HidService` from arch: the HID thread, the descriptor, registration, Mac-initiated pairing, the remembered Mac, and wake on demand with buffering, timeout and the wake log. A debug "type `hello`" button and a test chord prove it end to end before the real keyboard exists.
 **Shipped note (2026-12-11):** the wake design changed at verify-human. Buffering was replaced by **block, don't buffer**: proactive connect, ready 300 ms after CONNECTED, input disabled until ready, a 5 s timeout (operator; prior `visible-block-over-silent-buffer`). The link doesn't idle off, so WP6's soak needs forced drops (backlog SURFACE-2026-12-11-M2-WP6-SOAK-LINK-DOESNT-IDLE). Forget asks first (prior `confirm-destructive-actions`).
 **Milestone:** 2
@@ -80,7 +80,7 @@ Does it compose or auto-correct anyway?
 
 **WP3 → WP4 rationale:** the keyboard mode is a client of `HidService` and of the WP2 bridge verdict, so both must exist first.
 
-### WP4: Keyboard mode — typing, modifiers, non-ASCII, Launch Claudesk ✅ SHIPPED 2026-12-11 (commit 35d909d; refactor 719dab6)
+### WP4: Keyboard mode — typing, modifiers, non-ASCII, Launch Claudesk ✅ SHIPPED 2026-12-11 (commit c6fb23b; refactor 46ef751)
 **Description:** `KeyMapper` and the real typing surface: the WP2 bridge wired to `HidService`, the sticky modifier row (the real ⌘), Option-sequence non-ASCII with `TypeResult`, and the Launch Claudesk macro.
 **Milestone:** 2
 **Dependencies:** WP2 (bridge verdict), WP3
@@ -99,7 +99,7 @@ Does it compose or auto-correct anyway?
 - 4.1's table is the Mac's whole U.S. Option layer (128 characters), read with `UCKeyTranslate` (`probes/m2wp4/option-table.swift`, read-only), not taken from Keyboard Viewer, which would take the shared Mac's focus.
 - 4.6 ran under the operator's greenlight (`probes/m2wp4/drive-keyboard.sh mac`): the corpus had no HID loss, the Option line was exact 128/128, and ⌘A/⌘C/⌘V gave identical text. The operator checked Launch Claudesk and the terminal (a CC session) by hand.
 
-### WP5: Trackpad — pointing, clicks, scroll ✅ SHIPPED 2026-12-12 (commit 219ba33; revised from a trackpoint)
+### WP5: Trackpad — pointing, clicks, scroll ✅ SHIPPED 2026-12-12 (commit 14b40ca; revised from a trackpoint)
 **Description:** The pointer half of Keyboard & mouse mode. The first build was the planned trackpoint (TransferCurve plateau + optional negative inertia, a nub, a scroll strip). The operator rejected it at verify-human ("not like a joystick… like the trackpad on a laptop"), and it became a **trackpad**: one finger moves the pointer (position control, 1€ filter, a mild speed-based gain), two fingers scroll, a tap does nothing, and dedicated Left/Right click buttons sit below. The mode layout: IME up shows the modifier row; IME down shows the trackpad filling the screen; "Type here" and a Pointer key switch between them.
 **Milestone:** 2
 **Dependencies:** WP3 (WP4 for the final layout)
@@ -114,7 +114,7 @@ Does it compose or auto-correct anyway?
 
 **WP5 → WP6 rationale:** the acceptance run needs every M2 capability in place.
 
-### WP6: Milestone 2 acceptance — soak, pointer feel, a full session ✅ SHIPPED 2026-12-12 (commit 71cd507; refactor 696676c; M2 go, provisional)
+### WP6: Milestone 2 acceptance — soak, pointer feel, a full session ✅ SHIPPED 2026-12-12 (commit e5b37ca; refactor 2ad4e09; M2 go, provisional)
 **Type:** probe
 **Milestone:** 2
 **Dependencies:** WP4, WP5

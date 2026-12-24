@@ -74,9 +74,9 @@ M5's live status, focus-independent text delivery, and the link-only keys (Clear
 - **Active scope:** refactor of the review-quality findings: CRITICAL wbs 6.2; MAJOR wbs 4.5, CLAUDE.md `link/` line, runtimes verify-auto timeout, this Current Node; MINORs (triage attribution, Problem Statement name, fixture anchor, research.md note, WBS 9.1 ordering follow-up, diagram)
 - **Blocked:** none
 - **Unvisited:** feature-finalize
-- **Open discoveries:** the Claudesk request is sent; WP9 waits on Claudesk's reply. Ship 3f80d1d.
+- **Open discoveries:** the Claudesk request is sent; WP9 waits on Claudesk's reply. Ship 43b08e7.
 
-## Code-Quality Review — m5-wp2-claudesk-link-request (2026-12-18, ship 3f80d1d)
+## Code-Quality Review — m5-wp2-claudesk-link-request (2026-12-18, ship 43b08e7)
 
 **Counts:** 1 CRITICAL, 4 MAJOR, 6 MINOR → F40 (refactor). The full reviewer output is summarized here.
 
@@ -94,7 +94,7 @@ M5's live status, focus-independent text delivery, and the link-only keys (Clear
 - [WIP Current Node] It still said Phase 1 / Unvisited Phase 2 when the review read it. The ship edit only appended a line.
 
 **MINOR**
-- [WIP Test Triage / LATE-REGRESSION] The rewording came from the product-arch commit (75b6e92), not from WP2 Phase 1.
+- [WIP Test Triage / LATE-REGRESSION] The rewording came from the product-arch commit (1c20055), not from WP2 Phase 1.
 - [WIP Problem Statement] It still names `terminal_input`, which was renamed to `keys`.
 - [test-check-probes.sh] The "planted nothing" diagnostic isn't counted. An append would be anchor-free.
 - [research.md] "HID typing stays the fallback" has no superseded note.
@@ -112,11 +112,11 @@ Mark a finding `[DISMISSED]` here before finalize archives the WIP.
 ## Test Triage — test-check-probes.sh "wp5-p2 INTERNET conditional on D1 again caught"
 Classification: Obsolete test fixture. The test's intent (a doc making INTERNET conditional on D1 must be caught) is still valid, but its mutation is anchored to exact prose that Phase 1 reworded.
 Confidence: high
-Evidence: probes/test-check-probes.sh:131 seds `**\`INTERNET\` is forbidden through M4**` in a scratch arch.md, but the M5 product-arch commit (75b6e92, before this feature) had changed that sentence to "was forbidden through M4", so the sed matched nothing, check-probes.sh correctly passed (exit 0), and the expect-1 case failed. The guard itself (check-probes.sh wp5-p2, its `unless (arch )?D1` grep) is unchanged and correct.
+Evidence: probes/test-check-probes.sh:131 seds `**\`INTERNET\` is forbidden through M4**` in a scratch arch.md, but the M5 product-arch commit (1c20055, before this feature) had changed that sentence to "was forbidden through M4", so the sed matched nothing, check-probes.sh correctly passed (exit 0), and the expect-1 case failed. The guard itself (check-probes.sh wp5-p2, its `unless (arch )?D1` grep) is unchanged and correct.
 Action: plant the forbidden wording by inserting a line under `## Security model` (the same insertion style as case 4i's Open-decisions case), so the case no longer depends on the exact sentence; re-run the suite.
 
 ## Discoveries
-[LATE-REGRESSION-2026-12-18] (before this feature: product-arch 75b6e92, not Phase 1, per review) — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — the M5 arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2, made anchor-free (append + counted plant check) in refactor. Lesson: product-skill edits to arch.md/roadmap/CLAUDE.md can break check-probes.sh wp5-p2 pins; run `bash probes/test-check-probes.sh` after them.
+[LATE-REGRESSION-2026-12-18] (before this feature: product-arch 1c20055, not Phase 1, per review) — test-check-probes.sh wp5-p2 "INTERNET conditional on D1 again caught" — the M5 arch rewording ("was forbidden through M4") orphaned the test's prose-anchored sed; fixed in Phase 2, made anchor-free (append + counted plant check) in refactor. Lesson: product-skill edits to arch.md/roadmap/CLAUDE.md can break check-probes.sh wp5-p2 pins; run `bash probes/test-check-probes.sh` after them.
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
 

@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M3 WP2 — PasswordVault core (key, blob, rule, state)
 
 **Workflow:** feature
-**State:** Completed 2026-12-12 (ship daab893 / 7b897e8)
+**State:** Completed 2026-12-12 (ship 53c9a3e / 7124209)
 **Created:** 2026-12-12
 **Entry:** plan (small/simple. The design is fixed in `arch.md` → "Milestone 3 design detail" → PasswordVault, and the tasks come from WBS 2.1–2.6.)
 **WBS:** Milestone 3, WP2. No dependencies; runs alongside WP1, the FileVault probe, which waits on the operator's next natural restart.
@@ -145,11 +145,11 @@ The pure parts and the state machine are unit-tested over fakes, because the age
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`, verify-auto OK, PasswordVaultTest 21/21); nothing changed since.
 - Linters and guards: `verify-auto.sh` re-run at ship → exit 0, "verify-auto: OK".
 - Cleanup: working tree clean; no TODO/FIXME in `secrets/`, its tests or `check-vault-selftest.sh`.
-- Release: commits bd0b9a6 (Phase 1) and daab893 (Phase 2) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit df59a1f, a wp3 quality MAJOR).
+- Release: commits 6df231f (Phase 1) and 53c9a3e (Phase 2) on local `main`. The repo has no remote. The first push waits on the adb-serial decision (commit 3e96d8c, a wp3 quality MAJOR).
 
 ## Code-Quality Review — m3-wp2-password-vault-core
 
-Reviewed range bd0b9a6^..7b897e8 (ship 7b897e8). drive_mode=autopilot: 0 CRITICAL; the 4 MAJORs and 5 MINORs were auto-backlogged to `backlog-quality-findings.md` → `# m3-wp2-password-vault-core — 2026-12-12` (pointer in `backlog.md`).
+Reviewed range 6df231f^..7124209 (ship 7124209). drive_mode=autopilot: 0 CRITICAL; the 4 MAJORs and 5 MINORs were auto-backlogged to `backlog-quality-findings.md` → `# m3-wp2-password-vault-core — 2026-12-12` (pointer in `backlog.md`).
 
 ### Strengths
 - The seams (`VaultKeyStore`, `BlobStore`) are well placed, and `KeyPermanentlyInvalidatedException` is mapped to the app's own `KeyInvalidated`, so the whole state machine runs as a plain JVM test against a real temp directory.

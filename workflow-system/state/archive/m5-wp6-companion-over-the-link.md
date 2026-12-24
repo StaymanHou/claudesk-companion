@@ -281,13 +281,13 @@ Problem statement unchanged (2026-12-21, F12 re-entry for P3.verify-human.1): th
 - **Device state:** the debug app is paired with Claudesk (dev), up on Wi-Fi; ACCESS_LOCAL_NETWORK granted
 
 ## Ship
-- 2026-12-21, on `main` (no remote; this repo ships by commit). Phases: 66a7b29 (P1), 288c4f1 (P2), ada71da (P3), bc1d091 (P4).
+- 2026-12-21, on `main` (no remote; this repo ships by commit). Phases: 6be80c7 (P1), 0d9eac1 (P2), c59f841 (P3), 592c21c (P4).
 - Full suite: reused the last-phase codify run (`Test scope: full — last phase`: gate OK; guard suite 101 passed + the +x fix re-run OK). Only WIP/ship notes changed since.
 - Fast checks at ship: `./scripts/verify-auto.sh` → OK; `bash probes/check-probes.sh --complete wp5-p2` → OK. Cleanup: no TODO/FIXME in the changed app/probes/scripts; run dirs are gitignored; scratch files live outside the repo.
 
 ## Code-Quality Review
 
-Reviewer: code-quality-reviewer subagent, against ship bc3c89d (diff fb52375^..bc3c89d). 0 CRITICAL, 2 MAJOR, 10 MINOR. Per drive_mode=autopilot all were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp6-companion-over-the-link — 2026-12-21`; pointer in `backlog.md`.
+Reviewer: code-quality-reviewer subagent, against ship 3068624 (diff d0c0397^..3068624). 0 CRITICAL, 2 MAJOR, 10 MINOR. Per drive_mode=autopilot all were auto-backlogged to `workflow-system/state/backlog-quality-findings.md` → `# m5-wp6-companion-over-the-link — 2026-12-21`; pointer in `backlog.md`.
 
 ### Strengths
 - `LinkClaudeskActions` sits behind a narrow `LinkPort` seam. Its keys queue is disciplined: one request in flight, batches per workspace up to MAX_KEYS, refusal past MAX_QUEUED, and a failure drops the queue and says how many. The lock is released before calling into the link, and every path is fake-tested.

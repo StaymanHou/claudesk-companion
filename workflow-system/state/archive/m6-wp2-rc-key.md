@@ -133,7 +133,7 @@ None that block planning.
 - [NOTE-2026-12-24] Phase 2 — a text check of the Claude app's screen (`uiautomator dump /dev/tty`) found nothing, with no positive control, so it says nothing about which session opened; the operator judges that.
 
 ## Code-Quality Review
-**2026-12-24, `6535091`: 0 CRITICAL, 0 MAJOR, 4 MINOR** (all backlogged, `backlog-quality-findings.md` → "m6-wp2-rc-key"). The reviewer traced the main thread, the control thread and the timer: no path opens a session twice, leaves the key stuck, or lets a stale answer end a newer tap. Two small windows were accepted: Companion leaving the front between the check and the open, and a tap landing just as the previous tap's notice appears. To dismiss a finding, mark it `[DISMISSED]` here.
+**2026-12-24, `de64ca1`: 0 CRITICAL, 0 MAJOR, 4 MINOR** (all backlogged, `backlog-quality-findings.md` → "m6-wp2-rc-key"). The reviewer traced the main thread, the control thread and the timer: no path opens a session twice, leaves the key stuck, or lets a stale answer end a newer tap. Two small windows were accepted: Companion leaving the front between the check and the open, and a tap landing just as the previous tap's notice appears. To dismiss a finding, mark it `[DISMISSED]` here.
 
 ## Retrospect
 - **What changed in our understanding:** Claudesk accepted the request the same day but has no date, so the wire names stay provisional; the push should name the request it answers. The Claude app opens from our own app with no permission and no `<queries>` entry.

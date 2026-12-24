@@ -112,7 +112,7 @@ Every link feature was built against the stand-in listener. Only parts were trie
 
 ## Code-Quality Review — m5-wp9-integration-real-claudesk
 
-0 CRITICAL, 2 MAJOR, 5 MINOR (reviewer on 4079a4e, 2026-12-24). **All fixed the same day** instead of backlogged, because WP10 relies on the first.
+0 CRITICAL, 2 MAJOR, 5 MINOR (reviewer on e12f60f, 2026-12-24). **All fixed the same day** instead of backlogged, because WP10 relies on the first.
 - **MAJOR, fixed:** a successful connection didn't start a new round, so after a drop the old address was tried before the network was asked (`LinkEngine.onUp` → `choice.startRound()`).
 - **MAJOR, fixed:** pins with no tailnet address never asked, so Scan code never showed (`asksAtEnd`; `AskLeg.canUseTailnet`).
 - **MINOR, fixed:** the certificate mismatch outlived its round; a late name could be stored for another pairing; the Mac's unreachable addresses could crowd out the right one; stale design text in CLAUDE.md and arch; stale comments on `AskLeg` and `LocalNetwork`.

@@ -40,7 +40,7 @@ updated: 2026-12-24
 - [x] 1.4 Put it in `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/` (`2026-12-24-claudesk-companion-remote-session-command.md`, 2026-12-24)
 - [x] 1.5 Fold Claudesk's reply into `arch.md` and WP2: its spec is approved with our wire shape unchanged (`2026-12-24-claudesk-remote-session-wire-shape.md`). A second message will name the build. It added `req_id` to the push at our request (`2026-12-24-claudesk-companion-remote-session-req-id.md`)
 
-### WP2: The RC key, against the stand-in ✅ SHIPPED 2026-12-24 (commit 6535091)
+### WP2: The RC key, against the stand-in ✅ SHIPPED 2026-12-24 (commit de64ca1)
 **Description:** the whole phone side, built and checked on the Pixel with the stand-in Claudesk.
 **Milestone:** 6
 **Dependencies:** none to start; protocol changes in Claudesk's reply to WP1 are folded in
@@ -53,7 +53,7 @@ updated: 2026-12-24
 - [x] 2.5 Stand-in: scripted outcomes (already on, slow, refused, failed, silent, late); a driver that checks each on the Pixel with the dry run on
 - [x] 2.6 Safe-area check and a screenshot of the row: one more key must not crowd it or clip a label
 
-### WP3: Real Claudesk, end to end, and release ✅ SHIPPED 2026-12-24 (commit 811b7fa)
+### WP3: Real Claudesk, end to end, and release ✅ SHIPPED 2026-12-24 (commit 6ea7e2b)
 **Description:** the two halves together, then the release build.
 **Milestone:** 6
 **Dependencies:** WP2; Claudesk's half shipped

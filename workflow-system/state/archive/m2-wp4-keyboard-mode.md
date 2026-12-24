@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M2 WP4 — Keyboard mode (typing, modifiers, non-ASCII, Launch Claudesk)
 
 **Workflow:** feature
-**State:** Completed 2026-12-11 (ship 35d909d, refactor 719dab6)
+**State:** Completed 2026-12-11 (ship c6fb23b, refactor 46ef751)
 **Created:** 2026-12-11
 **Entry:** spec (complex feature)
 **WBS:** Milestone 2, WP4 (tasks 4.1–4.6); depends on WP2 (design A) and WP3 (HidService), both shipped.
@@ -235,7 +235,7 @@ No open unknowns. Next: `/feature-plan` (F4).
   - **Redaction:** `ImeCall.logLine()` and `toString()` show lengths in code points (`commitText(len=1, 1)`). `commitCorrection` logs only the offset, and `commitContent` only its flags (their objects' `toString` carries text).
   - **Dry run** is `HidHub.debugDryRun` (`--ez hidDryRun true|false`, debug only, memory only). `check-ime-bridge.sh` turns it on, and its EXIT trap relaunches with it **off**, so the operator's next typing isn't silently swallowed.
   - The untypable notice goes through `HidHub.sendText` itself ("Not sent: 🙂 日", each character once), and the next fully typed text clears it, but not any other notice.
-  - **`probes/m2wp2/drive-gboard.sh` is retired behind `DRIVE_GBOARD_WP2_BUILD=1`.** It taps the removed switches, and against a current build with the link up it would type on the Mac. It runs only against the WP2 build (commit 646a112).
+  - **`probes/m2wp2/drive-gboard.sh` is retired behind `DRIVE_GBOARD_WP2_BUILD=1`.** It taps the removed switches, and against a current build with the link up it would type on the Mac. It runs only against the WP2 build (commit 3b78b2f).
   - [x] P2.1 `HidHub` dry-run switch (`--ez hidDryRun true` in `DebugOverrides`, debug only, memory only) + summary log line  <!-- status: done -->
   - [x] P2.2 Bridge → HID: a `HidImeSink` that turns `ImeCall` edits into `HidItem`s through KeyMapper and sends via `HidHub`; drop the `sentinel` and `visiblePassword` probe paths (HidInputConnection, HidTextInput, EditorFlags, the debug switches); split the "edits" section (translated vs consumed-and-logged; `commitCorrection` informational)  <!-- status: done -->
   - [x] P2.3 Redacted logging: `ImeCall.logLine()` shows kinds and lengths only; `SessionStart` loses `sentinel=`; "Last IME call" debug-only; `check-ime-bridge.sh` uses dry run + the redacted assertion (and its self-test fixtures)  <!-- status: done -->
@@ -302,7 +302,7 @@ No open unknowns. Next: `/feature-plan` (F4).
     - `lib-adb-guard.sh` gains **`dry_tap` / `dry_hold`**, which refuse (exit 3) unless that banner shows in a fresh dump, then `guard`;
     - `check-adb-input-safety.sh` rule 6 now lists `Launch Claudesk`, `Type here` and the ⌘ descriptions as HID-sending, and allows `hid_tap` **or** `dry_tap`/`dry_hold`. Callers of the tap helpers count as input-sending (rules 1–4 apply to them), and the lib's own taps must follow a `guard` line;
     - 11 new self-tests (64 total).
-  - `check-ime-bridge.sh` taps through `dry_tap`. `probes/m2wp2/drive-gboard.sh` is now a stub pointing at commit 646a112: its direct taps on "Type here" would type on the Mac, and its WP2 build is kept with that commit.
+  - `check-ime-bridge.sh` taps through `dry_tap`. `probes/m2wp2/drive-gboard.sh` is now a stub pointing at commit 3b78b2f: its direct taps on "Type here" would type on the Mac, and its WP2 build is kept with that commit.
   - `ProbeClip` gains `--es probeClipB64 <base64>` (debug only), for the multi-line corpus with quotes and backslashes.
   - **`probes/m2wp4/drive-keyboard.sh`** has three modes:
     - `dry`: phone only, every tap a dry_tap or dry_hold;
@@ -365,7 +365,7 @@ No open unknowns. Next: `/feature-plan` (F4).
 ## Test Triage — probes/test-check-probes.sh "m2wp2-p2 unguarded tap in the driver caught"
 Classification: Obsolete test: this feature intentionally replaced what the test mutates.
 Confidence: high
-Evidence: the fixture `sed`s the WP2 driver's `tap() { …; guard "$pkg"; sh input tap` line to remove the guard, but since Phase 3 `probes/m2wp2/drive-gboard.sh` is a stub with no taps (the driver lives at commit 646a112), so nothing is planted (`$planted` ≠ 0) and m2wp2-p2 passes.
+Evidence: the fixture `sed`s the WP2 driver's `tap() { …; guard "$pkg"; sh input tap` line to remove the guard, but since Phase 3 `probes/m2wp2/drive-gboard.sh` is a stub with no taps (the driver lives at commit 3b78b2f), so nothing is planted (`$planted` ≠ 0) and m2wp2-p2 passes.
 Action: retarget the fixture so it still checks that m2wp2-p2 enforces the pins on that file: append an unguarded `tap() { sh input tap 1 2; }` to the stub. The planted check greps for it. Then re-run. **Done:** passes (caught).
 
 ## Test Triage — probes/test-check-probes.sh "m2wp2-p2 another app launched by the driver caught"
@@ -405,7 +405,7 @@ Action: retarget the fixture: append a guarded tap (`guard "$pkg"; sh input tap 
 
 ## Code-Quality Review — m2-wp4-keyboard-mode
 
-(reviewer: code-quality-reviewer, ship 35d909d, 2026-12-11; 1 CRITICAL, 2 MAJOR, 6 MINOR; drive_mode autopilot → CRITICAL → refactor (F40). The 2 MAJORs ride along in the refactor because both concern the input-safety guard and are a few lines each. The 6 MINORs are auto-backlogged in backlog-quality-findings.md `# m2-wp4-keyboard-mode — 2026-12-11`.)
+(reviewer: code-quality-reviewer, ship c6fb23b, 2026-12-11; 1 CRITICAL, 2 MAJOR, 6 MINOR; drive_mode autopilot → CRITICAL → refactor (F40). The 2 MAJORs ride along in the refactor because both concern the input-safety guard and are a few lines each. The 6 MINORs are auto-backlogged in backlog-quality-findings.md `# m2-wp4-keyboard-mode — 2026-12-11`.)
 
 ### Strengths
 - The Option table comes from the Mac's own layout data and is checked against it again (UCKeyTranslate + exported TSV). Untypable characters come back as a sealed `TypeResult.Untypable`.

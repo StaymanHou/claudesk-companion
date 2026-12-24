@@ -49,7 +49,7 @@ updated: 2026-12-24
 
 ---
 
-### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition ✅ SHIPPED 2026-12-18 (commit ee2f77c; verdicts: `probes.md` §M5 WP1)
+### WP1: Probe — the network legs, TLS from Keystore, discovery on the hotspot, zh-CN recognition ✅ SHIPPED 2026-12-18 (commit a4dbf4c; verdicts: `probes.md` §M5 WP1)
 **Type:** probe
 **Milestone:** 5
 **Dependencies:** none (operator step: install Tailscale on the Pixel and log in to the same tailnet; make sure no other VPN holds always-on)
@@ -76,7 +76,7 @@ updated: 2026-12-24
 
 ---
 
-### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side) ✅ SHIPPED 2026-12-18 (commit 3f80d1d; review fixes 13f5ae9)
+### WP2: The Claudesk `feature-request` (protocol v1 and everything Claudesk-side) ✅ SHIPPED 2026-12-18 (commit 43b08e7; review fixes c104aa2)
 **Milestone:** 5
 **Dependencies:** none (arch). Send on day one; WP1's verdicts follow as a short `note` if they change anything Claudesk-side (e.g. Bonjour not needed).
 **Size:** S
@@ -98,7 +98,7 @@ updated: 2026-12-24
 
 ---
 
-### WP3: A stand-in Claudesk listener (`probes/m5wp3/fake-claudesk`) ✅ SHIPPED 2026-12-18 (commit 5ea05db; `probes/m5wp3/fake-claudesk.py`, self-test 92 cases; review findings: backlog "Code-quality findings — m5-wp3-fake-claudesk")
+### WP3: A stand-in Claudesk listener (`probes/m5wp3/fake-claudesk`) ✅ SHIPPED 2026-12-18 (commit bb4e365; `probes/m5wp3/fake-claudesk.py`, self-test 92 cases; review findings: backlog "Code-quality findings — m5-wp3-fake-claudesk")
 **Milestone:** 5
 **Dependencies:** WP1 (its TLS server and certificate handling carry over)
 **Size:** S
@@ -112,7 +112,7 @@ updated: 2026-12-24
 
 ---
 
-### WP4: Link core — `LinkHub`, `LinkProtocol`, both legs, permissions ✅ SHIPPED 2026-12-19 (commit 346a578; archive `workflow-system/state/archive/m5-wp4-link-core.md`; review: 3 MAJOR + 8 MINOR backlogged)
+### WP4: Link core — `LinkHub`, `LinkProtocol`, both legs, permissions ✅ SHIPPED 2026-12-19 (commit eda6365; archive `workflow-system/state/archive/m5-wp4-link-core.md`; review: 3 MAJOR + 8 MINOR backlogged)
 **Milestone:** 5
 **Dependencies:** WP1, WP3
 **Size:** L
@@ -135,7 +135,7 @@ updated: 2026-12-24
 
 ---
 
-### WP5: Pairing — QR scan, `PairingFlow`, Unpair ✅ SHIPPED 2026-12-21 (commit 9d76a92; archive `workflow-system/state/archive/m5-wp5-pairing.md`; first phase fixed WP4's review; this review: 3 MAJOR + 5 MINOR backlogged; a real pairing with Claudesk's dev build passed)
+### WP5: Pairing — QR scan, `PairingFlow`, Unpair ✅ SHIPPED 2026-12-21 (commit 8f167c2; archive `workflow-system/state/archive/m5-wp5-pairing.md`; first phase fixed WP4's review; this review: 3 MAJOR + 5 MINOR backlogged; a real pairing with Claudesk's dev build passed)
 **Milestone:** 5
 **Dependencies:** WP4
 **Size:** M
@@ -147,7 +147,7 @@ updated: 2026-12-24
 
 ---
 
-### WP6: Companion over the link — live tiles, keys, Focus Claudesk ✅ SHIPPED 2026-12-21 (commit bc3c89d; archive `workflow-system/state/archive/m5-wp6-companion-over-the-link.md`; 4 phases: WP5 review fixes + `ts=` optional + the request clock; live tiles + New + Focus Claudesk; keys to the focused workspace; **one leg at a time, Wi-Fi first then ask** (Phase 4, added when the leg race broke against the real Claudesk); review: 2 MAJOR + 10 MINOR backlogged, best fixed as WP7's first phase)
+### WP6: Companion over the link — live tiles, keys, Focus Claudesk ✅ SHIPPED 2026-12-21 (commit 3068624; archive `workflow-system/state/archive/m5-wp6-companion-over-the-link.md`; 4 phases: WP5 review fixes + `ts=` optional + the request clock; live tiles + New + Focus Claudesk; keys to the focused workspace; **one leg at a time, Wi-Fi first then ask** (Phase 4, added when the leg race broke against the real Claudesk); review: 2 MAJOR + 10 MINOR backlogged, best fixed as WP7's first phase)
 **Milestone:** 5
 **Dependencies:** WP4 (WP5 for the release path)
 **Size:** M
@@ -160,7 +160,7 @@ updated: 2026-12-24
 
 ---
 
-### WP7: New link-only keys — Clear, Restore, scroll both panels, project picker; the button set ✅ SHIPPED 2026-12-23 (commit 4b74394; archive `workflow-system/state/archive/m5-wp7-link-only-keys.md`)
+### WP7: New link-only keys — Clear, Restore, scroll both panels, project picker; the button set ✅ SHIPPED 2026-12-23 (commit 2479d87; archive `workflow-system/state/archive/m5-wp7-link-only-keys.md`)
 **Milestone:** 5
 **Dependencies:** WP6
 **Size:** M
@@ -174,7 +174,7 @@ updated: 2026-12-24
 
 ---
 
-### WP8: Dictation over the link + 中文 ✅ SHIPPED 2026-12-23 (commit 447b787, review fixes 2894c5c; archive `workflow-system/state/archive/m5-wp8-dictation-over-the-link.md`; 4 phases: WP7 review fixes, dictation + Send over the link, 中文, the Docs tab after a Send)
+### WP8: Dictation over the link + 中文 ✅ SHIPPED 2026-12-23 (commit cfe19ab, review fixes 4d7fa64; archive `workflow-system/state/archive/m5-wp8-dictation-over-the-link.md`; 4 phases: WP7 review fixes, dictation + Send over the link, 中文, the Docs tab after a Send)
 **Milestone:** 5
 **Dependencies:** WP6, WP1 (1.6 verdict)
 **Size:** M
@@ -185,7 +185,7 @@ updated: 2026-12-24
 
 ---
 
-### WP9: Integration with the real Claudesk listener ✅ SHIPPED 2026-12-24 (commit 4079a4e, review fixes eb48516; archive `workflow-system/state/archive/m5-wp9-integration-real-claudesk.md`)
+### WP9: Integration with the real Claudesk listener ✅ SHIPPED 2026-12-24 (commit e12f60f, review fixes 3291fd0; archive `workflow-system/state/archive/m5-wp9-integration-real-claudesk.md`)
 **Milestone:** 5
 **Dependencies:** WP4–WP8, and **Claudesk's reply that its side has shipped** (external)
 **Size:** M
@@ -198,7 +198,7 @@ updated: 2026-12-24
 
 ---
 
-### WP10: Acceptance — a working day on the link (release build) ✅ SHIPPED 2026-12-24 (commit 38e41a0), go, provisional (archive `workflow-system/state/archive/m5-wp10-acceptance.md`)
+### WP10: Acceptance — a working day on the link (release build) ✅ SHIPPED 2026-12-24 (commit ca9a2ac), go, provisional (archive `workflow-system/state/archive/m5-wp10-acceptance.md`)
 **Milestone:** 5
 **Dependencies:** WP9
 **Size:** S

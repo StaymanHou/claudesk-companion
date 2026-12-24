@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: WP3: Android toolchain, probe harness and release signing key
 
 **Workflow:** feature
-**State:** Completed 2026-12-08 (ship df59a1f; finalize archived)
+**State:** Completed 2026-12-08 (ship 3e96d8c; finalize archived)
 **Created:** 2026-12-08
 **WBS:** Milestone 1 → WP3 (`workflow-system/product/wbs.md`)
 
@@ -171,7 +171,7 @@ Milestone 1 still needs an Android build path. WP4's capability checks (StrongBo
 Requester = operator — closure notice for self-record.
 
 ## Code-Quality Review
-<!-- feature-review-quality 2026-12-08, ship df59a1f; drive_mode=autopilot → MAJOR + MINOR auto-backlogged (backlog-quality-findings.md § wp3-android-toolchain-and-harness — 2026-12-08). Dismiss a finding by marking it [DISMISSED] before finalize archives this file. -->
+<!-- feature-review-quality 2026-12-08, ship 3e96d8c; drive_mode=autopilot → MAJOR + MINOR auto-backlogged (backlog-quality-findings.md § wp3-android-toolchain-and-harness — 2026-12-08). Dismiss a finding by marking it [DISMISSED] before finalize archives this file. -->
 
 ### Strengths
 - Release signingConfig always attached and read only from ~/.gradle/gradle.properties, so a missing key fails loudly at validateSigningRelease (verified live).
@@ -186,7 +186,7 @@ Requester = operator — closure notice for self-record.
 **MAJOR**
 - [probes/harness/check-permissions.sh:53] The parser matches only `^uses-permission:`, so `uses-permission-sdk-23: name='…INTERNET'` slips past the "INTERNET always fails" guard, and M2 will likely copy the gap. → backlog SURFACE-2026-12-08-QUALITY-PERM-GUARD-SDK23
 - [.gitignore:30-31] It ignores `*.jks` / `*.keystore` but not `*.p12`, the format actually in use. → backlog SURFACE-2026-12-08-QUALITY-GITIGNORE-P12
-- [WIP verify-self O4 + elsewhere] The test phone's real adb serial (a hardware identifier) is in the WIP and in commit df59a1f (local-only, unpushed). → backlog SURFACE-2026-12-08-QUALITY-ADB-SERIAL-IN-WIP. **[REDACTED in place 2026-12-08 at finalize; df59a1f still holds the serial, so rewrite or squash it before any first push.]**
+- [WIP verify-self O4 + elsewhere] The test phone's real adb serial (a hardware identifier) is in the WIP and in commit 3e96d8c (local-only, unpushed). → backlog SURFACE-2026-12-08-QUALITY-ADB-SERIAL-IN-WIP. **[REDACTED in place 2026-12-08 at finalize; 3e96d8c still holds the serial, so rewrite or squash it before any first push.]**
 
 **MINOR**
 - [probes/check-probes.sh:103-104] A missing or empty release-cert.sha256 makes `grep -qF ""` pass, so the fingerprint check checks nothing. → backlog

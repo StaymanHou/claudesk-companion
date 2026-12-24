@@ -9,7 +9,7 @@ drive_mode: autopilot
 **Created:** 2026-12-13
 
 ## Problem Statement
-M3's exit criterion is a cold boot unlocked from the phone: the operator taps Unlock at the FileVault screen, passes a fresh biometric, the stored password is typed over Bluetooth HID, and ⏎ is pressed separately. Each of the five stored-password conditions (arch → Security model) must be shown with evidence. Everything up to WP4 runs in the debug app with a dummy. WP5 puts the release build on the Pixel, the operator stores the **real** password themselves (the agent never sees it), and the next natural restart serves **WP1 and WP5 together**: Unlock first, typing in Keyboard & mouse mode as the fallback. The verdict is recorded in `probes.md` §M3 acceptance, provisional until the restart is reported. No 3rd-party dependency (platform Bluetooth/Keystore/biometric APIs, all probed in M1/WP4b). WP4's review MAJOR (the per-key link check) was fixed first (790a76a).
+M3's exit criterion is a cold boot unlocked from the phone: the operator taps Unlock at the FileVault screen, passes a fresh biometric, the stored password is typed over Bluetooth HID, and ⏎ is pressed separately. Each of the five stored-password conditions (arch → Security model) must be shown with evidence. Everything up to WP4 runs in the debug app with a dummy. WP5 puts the release build on the Pixel, the operator stores the **real** password themselves (the agent never sees it), and the next natural restart serves **WP1 and WP5 together**: Unlock first, typing in Keyboard & mouse mode as the fallback. The verdict is recorded in `probes.md` §M3 acceptance, provisional until the restart is reported. No 3rd-party dependency (platform Bluetooth/Keystore/biometric APIs, all probed in M1/WP4b). WP4's review MAJOR (the per-key link check) was fixed first (c03fa31).
 
 ## Context
 - Plan: `workflow-system/product/wbs.md` → WP5 (5.1–5.3) and WP1 (1.1–1.2). Design: `arch.md` → "Milestone 3 design detail", "Security model".
@@ -34,7 +34,7 @@ M3's exit criterion is a cold boot unlocked from the phone: the operator taps Un
   - [x] P1.1 `assembleRelease` + release-signing + merged-manifest guards
   - [x] P1.2 Stop the debug HID service, `adb install -r` the release APK, grant any missing runtime permissions with `pm grant`, launch, confirm the link is ready
   - [x] P1.3 Safe-area check + the Unlock key present in the release UI (empty vault → opens the sheet; no tap needed for the check)
-  - [x] verify-auto — evidence (no source changed this phase; the code is 790a76a, gate green at the task close):
+  - [x] verify-auto — evidence (no source changed this phase; the code is c03fa31, gate green at the task close):
     - `zsh -lc './gradlew -q assembleRelease'` → exit 0 (24s)
     - `scripts/check-release-signing.sh` → exit 0, "signed by the pinned release key (63b6f0104e02…)"
     - `scripts/check-manifest-permissions.sh app/build/outputs/apk/release/app-release.apk` → exit 0, "checked 7 requested permission(s)"
@@ -89,7 +89,7 @@ M3's exit criterion is a cold boot unlocked from the phone: the operator taps Un
 
 ## Code-Quality Review — m3-wp5-acceptance
 
-Window 790a76a^..ba843e7 (the task fix the release build ships, plus WP5). Reviewer: code-quality-reviewer subagent, 2026-12-13.
+Window c03fa31^..ba843e7 (the task fix the release build ships, plus WP5). Reviewer: code-quality-reviewer subagent, 2026-12-13.
 
 ### Strengths
 - SecretRun's KDoc claim holds against every `HidService` state writer (callbacks via `handler.post`, Pair/Forget/reconnect posted, teardown posted behind the run), so the removed per-key `ready()` was dead code. Its removal loses no guard (`dispatch` refuses a not-ready link; `dropLink()` clears `host` and the phase in one HID-thread step).
@@ -102,7 +102,7 @@ Window 790a76a^..ba843e7 (the task fix the release build ships, plus WP5). Revie
 - (none)
 
 **MAJOR**
-- [probes.md:484, backlog.md:14, this WIP, ship commit message] The real password's length (the `HID secret: sent N/N` count) was committed. **[FIXED 2026-12-13]** Scrubbed to "full count (sent equal to total)" everywhere, the backlog item's instructions now say record full/short and never the number, CLAUDE.md's M3 rules gained that line, and the unpushed ship commit was amended (ba843e7 → 478632e) so no tracked file or message carries it. The old object stays only in the local reflog until it expires.
+- [probes.md:484, backlog.md:14, this WIP, ship commit message] The real password's length (the `HID secret: sent N/N` count) was committed. **[FIXED 2026-12-13]** Scrubbed to "full count (sent equal to total)" everywhere, the backlog item's instructions now say record full/short and never the number, CLAUDE.md's M3 rules gained that line, and the unpushed ship commit was amended (ba843e7 → e57320c) so no tracked file or message carries it. The old object stays only in the local reflog until it expires.
 
 **MINOR**
 - [SecretRun.kt:31, arch.md Unlocker] "A drop shows up as `sendReport` returning false" overstates it: reports sent before the stack notices the drop return true and are lost; `Typed` means handed to the stack, not received. → backlogged

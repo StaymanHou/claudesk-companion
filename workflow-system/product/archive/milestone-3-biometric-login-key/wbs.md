@@ -29,7 +29,7 @@ updated: 2026-12-13
 
 ---
 
-### WP1: Probe — our own app at the FileVault screen ✅ CLOSED 2026-12-13, provisional (with WP5, commit 478632e)
+### WP1: Probe — our own app at the FileVault screen ✅ CLOSED 2026-12-13, provisional (with WP5, commit e57320c)
 **Type:** probe
 **Milestone:** 3
 **Dependencies:** none (M2's release build is already on the phone)
@@ -52,7 +52,7 @@ updated: 2026-12-13
 
 **WP1 → WP2 rationale:** WP1 is the riskiest premise (our app at pre-boot) and costs nothing to start, so it starts first. Its result only gates WP4 (the Unlocker). WP2 and WP3 build the vault and its UI, which are needed whatever the delivery path, so they don't wait for a restart.
 
-### WP2: PasswordVault core (key, blob, rule, state) ✅ SHIPPED 2026-12-12 (commit daab893)
+### WP2: PasswordVault core (key, blob, rule, state) ✅ SHIPPED 2026-12-12 (commit 53c9a3e)
 **Description:** the secret store with no UI. The Keystore key, the blob file, the allowed-character rule and the vault's state machine, all unit-tested apart from the Keystore calls. Covers conditions 1, 3 and 4.
 **Milestone:** 3
 **Dependencies:** none (parallel with WP1)
@@ -81,7 +81,7 @@ updated: 2026-12-13
 
 **WP2 → WP3 rationale:** the prompt and sheet need a working vault to drive. Building the vault headless first puts its maths and state machine under unit tests before any biometric UI exists to test through.
 
-### WP3: Biometric prompt and the Mac password sheet ✅ SHIPPED 2026-12-12 (commit e90ee31)
+### WP3: Biometric prompt and the Mac password sheet ✅ SHIPPED 2026-12-12 (commit b4a9064)
 **Description:** `androidx.biometric` 1.4.0 (+ `biometric-compose`) with the launcher API, and the sheet that sets, replaces and deletes the stored password. Covers condition 2 and demonstrates 1, 3 and 4 in use.
 **Milestone:** 3
 **Dependencies:** WP2
@@ -118,7 +118,7 @@ updated: 2026-12-13
 
 **WP3 → WP4 rationale:** the Unlocker consumes the decrypted password, so the vault and its prompt must exist first. WP4 also waits on WP1: no point wiring the HID path until our app is known to work at the FileVault screen.
 
-### WP4: Unlock key and HidUnlocker ✅ SHIPPED 2026-12-12 (commit e9a21b5)
+### WP4: Unlock key and HidUnlocker ✅ SHIPPED 2026-12-12 (commit fd92357)
 **Description:** the Unlock key in Keyboard & mouse mode, `HidUnlocker`, `UnlockKeys` and the redacted, paced `HidItem.Secret`. Covers condition 5.
 **Milestone:** 3
 **Dependencies:** WP1 (verdict: works), WP3. **Operator, 2026-12-12:** built without waiting for WP1. A lock-screen check stood in for the live test, and the next natural restart covers WP1 and WP5 together.
@@ -156,7 +156,7 @@ updated: 2026-12-13
 
 **WP4 → WP5 rationale:** acceptance needs the whole chain in a release build. Everything before it is checked on the phone alone, so the one Mac-side moment is the real FileVault screen.
 
-### WP5: Acceptance — cold-boot unlock (release build) ✅ SHIPPED 2026-12-13 (commit 478632e)
+### WP5: Acceptance — cold-boot unlock (release build) ✅ SHIPPED 2026-12-13 (commit e57320c)
 **Description:** the M3 exit criterion in the operator's normal use. Release build on the phone, then the next natural restart is unlocked with the Unlock key.
 **Milestone:** 3
 **Dependencies:** WP4

@@ -271,7 +271,7 @@ Action: the stub writes its own PID to `$STUB_DIR/dnssd.pid` before `exec sleep`
 
 ## Code-Quality Review — m5-wp1-link-probe
 
-Ship ee2f77c, base cd89d9a. Reviewer: code-quality-reviewer subagent, 2026-12-18.
+Ship a4dbf4c, base d952e08. Reviewer: code-quality-reviewer subagent, 2026-12-18.
 
 ### Strengths
 - **The probe stays out of the shipped app.** The probe build type (separate app id, `app/src/probe/`, `probeImplementation`) keeps the debug and release APKs free of `INTERNET` and `CAMERA`, so the gate's guard still checks the real product. Removal at WP4 is written into both `build.gradle.kts` and CLAUDE.md.

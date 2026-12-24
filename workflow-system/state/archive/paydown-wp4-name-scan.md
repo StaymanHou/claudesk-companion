@@ -45,7 +45,7 @@ The repo's rule bans real names in docs, notes, code and commits, but the scan r
 **Status:** PASS
 **Date:** 2026-12-24
 **Evidence:** `checked 15 runtime names … OK`; `120 passed, 0 failed in 74s`; gate rc=0.
-**Notes:** the old OnePlus serial in commit df59a1f stays deferred to the first push. The scan reads commit messages, not old file contents.
+**Notes:** the old OnePlus serial in commit 3e96d8c stays deferred to the first push. The scan reads commit messages, not old file contents.
 
 ## Retrospect
 - **What changed in our understanding:** nothing but the account name had leaked, all of it in saved cross-workspace messages.
