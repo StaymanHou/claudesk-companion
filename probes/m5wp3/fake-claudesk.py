@@ -34,6 +34,10 @@ It lets the phone side (WP4–WP8) be verified by the agent with no Claudesk bui
   webview; lines behind it wait, as at Claudesk),
   `scroll-room=N` (M5 WP7: each panel starts at its top with N lines below it; a scroll that moves nothing is answered
   `surface_absent` "Nothing to scroll in that direction.", as Claudesk's `panelScroll.ts` does; default: no end).
+  `remote-session=<on|slow|failed|silent|late|bad-id|waiting>[:<s>]` (M6 WP2): how `run_command remote_session` ends for
+  a workspace whose fixture lists it. `waiting` is refused with `waiting_for_answer`; the others are accepted at once and
+  then push `remote_session` <s> seconds later (`slow` 4, `late` 28: past the phone's 25 s limit), except `silent`.
+  A comma list gives one outcome per request, the last one repeating. Default: `on`, at once. The ID is made up, or the first line of --session-id-file for a real open; it is never logged.
   A malformed request of any shape gets a `result` (`bad_request`, or `internal` for a handler bug), never silence.
 - `--text-out <file>` (M5 WP8; off by default): appends every delivered text to <file> (mode 600), to score a dictated
   fixture. For our own TTS audio only; the logs still carry byte counts alone.
@@ -93,11 +97,16 @@ MAX_TOKEN = 8
 MAX_TEXT = 16 * 1024
 SCROLL_CLAMP = 500
 NAMED_KEYS = {"up", "down", "left", "right", "enter", "esc", "tab", "backspace"}
-COMMANDS = ("clear", "session_restore", "show_docs")  # show_docs: Claudesk 959ca2c; a fixture lists it to have a Docs tab
+# The first two are every workspace's default; a fixture lists the others. show_docs: Claudesk 959ca2c (a Docs tab).
+# remote_session: M6, our proposal of 2026-12-24, provisional until Claudesk's spec.
+COMMANDS = ("clear", "session_restore", "show_docs", "remote_session")
+# --fault remote-session=<outcome>[:<seconds>] → the push's default delay.
+REMOTE_OUTCOMES = {"on": 0.0, "slow": 4.0, "failed": 1.0, "silent": 0.0, "late": 28.0, "bad-id": 0.0, "waiting": 0.0}
+REMOTE_ID = "cse_StandIn0000000001"
 STATES = {"idle", "running", "awaiting_input", "background_work", "unknown"}
 PICKER_ACTIONS = {"up", "down", "enter", "cancel"}
 ERROR_CODES = {"unknown_workspace", "surface_absent", "too_large", "bad_request", "timeout",
-               "pairing_declined", "not_in_pairing_mode", "internal"}
+               "pairing_declined", "not_in_pairing_mode", "internal", "waiting_for_answer"}
 MESSAGES = {
     "unknown_workspace": "That workspace isn't open in Claudesk.",
     "surface_absent": "That isn't available in this workspace right now.",
@@ -105,6 +114,7 @@ MESSAGES = {
     "bad_request": "Claudesk didn't understand that request.",
     "timeout": "Claudesk didn't answer in time.",
     "internal": "Something went wrong in Claudesk.",
+    "waiting_for_answer": "The session is waiting for an answer. Answer it first.",
 }
 
 _out_lock = threading.Lock()
@@ -449,7 +459,11 @@ class Server:
         self.accept_any = None
         self.faults = {"drop_after": None, "no_pong": False, "version": PROTOCOL, "reject": {}, "rotate_key": False,
                        "reset_before_hello": False,
-                       "crash": set(), "slow": 0.0, "scroll_room": None}
+                       "crash": set(), "slow": 0.0, "scroll_room": None, "remote": [("on", 0.0)]}
+        self.session_id = REMOTE_ID
+        if a.session_id_file:
+            with open(a.session_id_file) as f:
+                self.session_id = f.readline().strip()
         self.scroll_at = {}  # (workspace, panel) → lines from the top, with scroll-room
         for f in a.fault:
             if f.startswith("drop-after="):
@@ -473,9 +487,16 @@ class Server:
                 self.faults["slow"] = float(f.split("=", 1)[1])
             elif f.startswith("scroll-room="):
                 self.faults["scroll_room"] = int(f.split("=", 1)[1])
+            elif f.startswith("remote-session="):
+                self.faults["remote"] = []
+                for one in f.split("=", 1)[1].split(","):
+                    how, _, secs = one.partition(":")
+                    if how not in REMOTE_OUTCOMES:
+                        die(f"--fault remote-session: unknown outcome (one of {sorted(REMOTE_OUTCOMES)})")
+                    self.faults["remote"].append((how, float(secs) if secs else REMOTE_OUTCOMES[how]))
             else:
                 die("unknown --fault (drop-after=N, no-pong, version=N, reject=<type>:<code>, rotate-key, reset-before-hello, "
-                    "crash=<type>, slow=<s>, scroll-room=N)")
+                    "crash=<type>, slow=<s>, scroll-room=N, remote-session=<outcome>[:<s>])")
 
     # --- logging ---
     def log_request(self, **rec):
@@ -576,6 +597,33 @@ class Server:
             raise Err("unknown_workspace")
         return w
 
+    def remote_session(self, conn, wid):
+        """Refuses, or returns what runs after the `ok`: the one push, on time, to the connection that asked."""
+        left = self.faults["remote"]
+        how, secs = left.pop(0) if len(left) > 1 else left[0]
+        if how == "waiting":
+            raise Err("waiting_for_answer")
+        m = {"type": "remote_session", "workspace_id": wid}
+        if how == "failed":
+            m.update(state="failed", message="Remote Control didn't connect.")
+        else:
+            m.update(state="on", session_id="not/a session" if how == "bad-id" else self.session_id)
+
+        def push():
+            conn.send(m)
+            say(f"push type=remote_session outcome={how}")
+
+        def after():
+            if how == "silent":
+                say("push type=remote_session outcome=silent (none sent)")
+            elif secs <= 0:
+                push()
+            else:
+                t = threading.Timer(secs, push)
+                t.daemon = True
+                t.start()
+        return after
+
     def dispatch(self, conn, t, msg, rec):
         world = self.world
         changed = []
@@ -619,6 +667,8 @@ class Server:
                     raise Err("bad_request")
                 if cmd not in w["commands"]:
                     raise Err("surface_absent")
+                if cmd == "remote_session":
+                    return self.remote_session(conn, w["workspace_id"])
             elif t == "scroll":
                 w = self.ws_of(msg)
                 panel, lines = msg.get("panel"), msg.get("lines")
@@ -1077,6 +1127,7 @@ def main():
     ap.add_argument("--lan-only", action="store_true")
     ap.add_argument("--one-connection", action="store_true")
     ap.add_argument("--text-out")
+    ap.add_argument("--session-id-file")
     ap.add_argument("--code-ttl", type=float, default=120.0)
     ap.add_argument("--pair-wait", type=float, default=10.0)
     ap.add_argument("--confirm", choices=("stdin", "yes", "no"), default="stdin")

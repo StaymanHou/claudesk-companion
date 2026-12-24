@@ -144,7 +144,7 @@ usage() {
   local m centres line x y n rows _
   sheet_counts "$out/usage-before.txt" || return
   rows="$(wc -l <"$out/usage-before.txt" | tr -d ' ')"
-  if [[ "$rows" -eq 46 ]]; then ok "Usage sheet: 46 rows (every key incl. M5 WP7's clear, restore and phrases, the scroll strip, zeros included)"; else no "Usage sheet: $rows rows, want 46"; fi
+  if [[ "$rows" -eq 47 ]]; then ok "Usage sheet: 47 rows (every key incl. M5 WP7's clear, restore and phrases, M6's rc, the scroll strip, zeros included)"; else no "Usage sheet: $rows rows, want 47"; fi
   start_dry || return
   to_companion || return
   ui

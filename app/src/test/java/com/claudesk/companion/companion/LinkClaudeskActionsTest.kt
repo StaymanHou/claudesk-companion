@@ -620,4 +620,61 @@ class LinkClaudeskActionsTest {
         answer(LinkHub.RequestResult.TimedOut)
         assertTrue(logged.none { "zebra" in it }, logged.toString())
     }
+
+    // ---------------------------------------------------------------- M6: RC
+
+    private fun offerRc() {
+        link.view.value =
+            ClaudeskView(
+                listOf(WorkspaceItem(1, "ws-1", "a", DisplayState.Idle, false, "claude", setOf(Command.RemoteSession))),
+                Inbound.Focus(true, "ws-1", Panel.Terminal),
+            )
+    }
+
+    @Test
+    fun `RC waits its turn behind the keys, one at a time, and its push ends it`() {
+        offerRc()
+        actions.typeToken(Token.One)
+        assertEquals(Press.Sent, actions.runCommand(Command.RemoteSession))
+        assertEquals(1, link.sent.size, "queued behind the key")
+        assertTrue(actions.handoff.waiting.value)
+        assertEquals(Press.Refused, actions.runCommand(Command.RemoteSession))
+        link.pending[0](LinkHub.RequestResult.Ok)
+        assertEquals(Request.RunCommand("ws-1", Command.RemoteSession), link.sent.last())
+        link.pending[1](LinkHub.RequestResult.Ok)
+        assertTrue(actions.handoff.waiting.value)
+        actions.onRemoteSession(Inbound.RemoteSession.Failed("ws-1", "No luck."))
+        assertEquals("No luck.", actions.notice.value?.text)
+        assertTrue(!actions.handoff.waiting.value)
+    }
+
+    @Test
+    fun `an open question refuses RC in Claudesk's words, or the phone's`() {
+        offerRc()
+        actions.runCommand(Command.RemoteSession)
+        link.pending.last()(LinkHub.RequestResult.Error(LinkError(ErrorCode.WaitingForAnswer, "")))
+        assertEquals("Answer the open question first, then tap RC.", actions.notice.value?.text)
+        assertTrue(!actions.handoff.waiting.value)
+        actions.runCommand(Command.RemoteSession)
+        link.pending.last()(LinkHub.RequestResult.Error(LinkError(ErrorCode.WaitingForAnswer, "Answer it.")))
+        assertEquals("Answer it.", actions.notice.value?.text)
+    }
+
+    @Test
+    fun `an RC dropped behind a failed key, or by the link, doesn't stay waiting`() {
+        offerRc()
+        actions.typeToken(Token.One)
+        actions.runCommand(Command.RemoteSession)
+        link.pending[0](LinkHub.RequestResult.TimedOut)
+        assertTrue(!actions.handoff.waiting.value)
+        assertEquals(1, link.sent.size)
+        actions.runCommand(Command.RemoteSession)
+        link.pending.last()(LinkHub.RequestResult.Ok)
+        link.state.value = LinkState.Off
+        actions.onLinkState(LinkState.Off)
+        assertTrue(!actions.handoff.waiting.value)
+        assertEquals(SessionHandoff.LINK_DOWN, actions.notice.value?.text)
+        assertEquals(Press.NotSent, actions.runCommand(Command.RemoteSession))
+        assertTrue(!actions.handoff.waiting.value, "a refused press leaves nothing waiting")
+    }
 }

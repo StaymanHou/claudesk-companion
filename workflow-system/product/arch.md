@@ -225,7 +225,7 @@ Also in the request, with no protocol change: **the filmstrip divider after tile
 Scope: **one key in Companion opens the center-stage workspace's live Claude Code session in the Claude app** (research.md, 2026-12-24). No session content crosses our link, and there is no Session screen or third mode: it is a key.
 
 **Flow**
-1. The operator taps **Session** (beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
+1. The operator taps **RC** (label: operator, 2026-12-24; beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
 2. Claudesk checks the session and answers `result` at once: accepted, or refused with a reason. It doesn't hold the answer while Remote Control connects, because requests run one at a time under a ~7 s deadline and a slow one would block the keys behind it.
 3. Claudesk reads the last `bridge-session` record in the session's transcript. An ID there means Remote Control is on. Otherwise it types `/rc` through the path its Clear button uses and waits for a new record, 20 s at most.
 4. Claudesk pushes `remote_session {workspace_id, state: "on", session_id}` or `remote_session {workspace_id, state: "failed", message}`.
@@ -246,8 +246,8 @@ Scope: **one key in Companion opens the center-stage workspace's live Claude Cod
 - The record is undocumented. A missing or changed format ends in `failed` with a message, never in silence.
 
 **Phone side**
-- `Command.RemoteSession` and `Inbound.RemoteSession` in `LinkProtocol`; `CompanionKey.Session`, off while dictating (leaving Companion stops the mic) and while the picker is open.
-- **`SessionHandoff`** (`companion/`, **pure**): `Idle → Asked(workspace) → Opening | Failed(message)`. One request at a time; the key reads "Opening…" meanwhile. It acts only on a push for the workspace it asked about, on the same connection. A link drop or 25 s without a push ends in a visible failure.
+- `Command.RemoteSession` and `Inbound.RemoteSession` in `LinkProtocol`; `CompanionKey.RemoteControl` (cap "RC"), off while dictating (leaving Companion stops the mic) and while the picker is open.
+- **`SessionHandoff`** (`companion/`, **pure**): `Idle → Asked(workspace) → Opening | Failed(message)`. One request at a time; the key reads "RC…" meanwhile, so its width doesn't jump. It acts only on a push for the workspace it asked about, on the same connection. A link drop or 25 s without a push ends in a visible failure.
 - **`ClaudeAppLauncher`** (adapter): `ACTION_VIEW` with the package set to `com.anthropic.claude`. `ActivityNotFoundException` → "The Claude app isn't installed". No new permission and no `<queries>` entry.
 - **It opens the app only while Companion is in front.** If the operator has left, nothing pops up over what they are doing; the next tap is instant because Remote Control is already on.
 - `session_id` must match `(cse|session)_[A-Za-z0-9]+` before it goes into the link. It is never logged; the log carries the outcome and the duration only.
@@ -332,7 +332,7 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 - **Trusted networks are keyed by gateway MAC + subnet, not SSID** (2026-12-18, arch): macOS 14.4+ hides the SSID without Location Services, and a spoofed gateway still meets mutual TLS.
 - **Companion talks to Claudesk, not the OS** (operator, 2026-12-18, M5 WP2 verify-human; prior `companion-talks-to-claudesk-not-the-os`): every Companion key that acts on Claudesk is a link call (keys via `keys` into whatever is focused inside the workspace, terminal or Prompt; dictation via `deliver_text`; an agent tile also brings Claudesk forward), with a Focus Claudesk key and **no HID fallback**. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) stays HID, the operator's exception. Bluetooth HID otherwise serves Keyboard & mouse, Unlock and Launch Claudesk. This replaces the first arch draft's HID fallback and its focus-aware refusals.
 - **M6 opens the Claude app instead of rendering the session** (operator, 2026-12-24, after a trial; closes D3). Rejected: our own pane renderer (a Claudesk stream plus a terminal view, for something the official app already does well enough).
-- **Remote Control on demand, only when the operator taps Session, not for every session** (operator, 2026-12-24). `remoteControlAtStartup: true` would remove the wait and the open-question limit, but would put every session's content through the service.
+- **Remote Control on demand, only when the operator taps RC, not for every session** (operator, 2026-12-24). `remoteControlAtStartup: true` would remove the wait and the open-question limit, but would put every session's content through the service.
 - **The result is pushed, not held in the request** (2026-12-24, arch): turning it on can outlast Claudesk's request deadline and would block the ordered queue.
 
 ## Open decisions

@@ -71,7 +71,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.companion.ClearArm
 import com.claudesk.companion.companion.CompanionController
@@ -114,7 +116,7 @@ import kotlinx.coroutines.launch
  * - **Claudesk link requests** ([CompanionKey.LINK]), enabled only while the link is up and never sent as keystrokes:
  *   the tiles, New workspace, Focus Claudesk, Clear, Restore, the tokens, ⏎, the short replies, the arrows, Esc, the
  *   scroll strip and Dictate/Send (M5 WP8). Each tile shows its workspace's name and status dot ([CompanionTiles]).
- * - **The Claudesk line** above the tiles holds Focus Claudesk, Clear and Restore (M5 WP7), and the last refusal ([LinkClaudeskActions.notice]:
+ * - **The Claudesk line** above the tiles holds Focus Claudesk, Clear and Restore (M5 WP7), RC (M6), and the last refusal ([LinkClaudeskActions.notice]:
  *   Claudesk's own words, a Reject haptic, cleared by the next link press or after [NOTICE_MS]).
  * - **HID:** only the shortcut row's chords, ready when the HID link is, or in the debug dry run.
  */
@@ -136,11 +138,19 @@ fun CompanionMode(
     val dictating = dictation.active
     // Leaving Companion mode (another mode, or the screen going away) stops listening (WP5 AC 12).
     DisposableEffect(controller) { onDispose { controller.dictation.leave() } }
+    // RC opens the Claude app only while this screen is in front (M6).
+    LifecycleResumeEffect(Unit) {
+        CompanionHub.launcher.companionInFront = true
+        onPauseOrDispose { CompanionHub.launcher.companionInFront = false }
+    }
+    val rcWaiting by link.handoff.waiting.collectAsState()
     val press: (CompanionKey, Boolean) -> Press = { k, repeat -> controller.press(k, repeat) }
     // One rule for every key: its carrier is ready (the link for link keys, HID for the rest), dictation allows it, and
     // Claudesk has something for it to act on.
     val target = KeyTarget.of(claudesk)
-    val keyEnabled: (CompanionKey) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, hidReady, ctx, dictation.workspaceId) }
+    val keyEnabled: (
+        CompanionKey,
+    ) -> Boolean = { k -> controller.enabled(k, dictating, linkUp, hidReady, ctx, dictation.workspaceId, rcWaiting) }
     var more by remember { mutableStateOf(false) }
     if (more) UsageSheet(dryRun) { more = false }
 
@@ -165,7 +175,7 @@ fun CompanionMode(
             // The usage record (Phase 3). Reading it sends nothing, so it works with the link down.
             MoreKey(Modifier.weight(0.7f).fillMaxHeight()) { more = true }
         }
-        ClaudeskLine(keyEnabled, ctx, controller, notice, if (linkUp) target else null, link, press)
+        ClaudeskLine(keyEnabled, ctx, controller, notice, if (linkUp) target else null, link, rcWaiting, press)
         AgentTiles(keyEnabled, ctx.tiles, press)
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ScrollColumn(controller.scrollEnabled(linkUp, ctx), controller, Modifier.width(STRIP_WIDTH).fillMaxHeight())
@@ -182,7 +192,7 @@ fun CompanionMode(
 }
 
 /**
- * The Claudesk line (M5 WP6): Focus Claudesk, Clear and Restore (M5 WP7; each only while the center-stage workspace
+ * The Claudesk line (M5 WP6): Focus Claudesk, Clear, Restore (M5 WP7) and RC (M6; each only while the center-stage workspace
  * offers it, and Clear only on its second tap, [ClearArm]), and beside them the last thing Claudesk (or the link) refused, in its own
  * words, or else where the keys land ([target], Phase 3). A new notice buzzes Reject once; it clears after [NOTICE_MS]
  * unless a newer one replaced it.
@@ -195,6 +205,7 @@ private fun ClaudeskLine(
     notice: CompanionNotice?,
     target: KeyTarget?,
     link: LinkClaudeskActions,
+    rcWaiting: Boolean,
     press: (CompanionKey, Boolean) -> Press,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -225,27 +236,32 @@ private fun ClaudeskLine(
     }
     Row(
         Modifier.fillMaxWidth().height(44.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val focus = CompanionKey.FocusClaudesk
-        Key(focus, enabled(focus), press, Modifier.width(72.dp).fillMaxHeight(), fontSize = LINE_KEY_SP)
+        Key(focus, enabled(focus), press, Modifier.width(56.dp).fillMaxHeight(), fontSize = LINE_KEY_SP, fit = true)
         if (controller.visible(CompanionKey.Clear, ctx)) {
             val k = CompanionKey.Clear
-            Key(k, enabled(k), clear, Modifier.width(68.dp).fillMaxHeight(), LINE_KEY_SP, if (armed) "Clear?" else k.cap, armed)
+            Key(k, enabled(k), clear, Modifier.width(56.dp).fillMaxHeight(), LINE_KEY_SP, if (armed) "Clear?" else k.cap, armed, fit = true)
         }
         if (controller.visible(CompanionKey.Restore, ctx)) {
             val k = CompanionKey.Restore
-            Key(k, enabled(k), press, Modifier.width(80.dp).fillMaxHeight(), fontSize = LINE_KEY_SP)
+            Key(k, enabled(k), press, Modifier.width(64.dp).fillMaxHeight(), fontSize = LINE_KEY_SP, fit = true)
+        }
+        if (controller.visible(CompanionKey.RemoteControl, ctx)) {
+            val k = CompanionKey.RemoteControl
+            Key(k, enabled(k), press, Modifier.width(48.dp).fillMaxHeight(), LINE_KEY_SP, if (rcWaiting) "RC…" else k.cap, fit = true)
         }
         Box(Modifier.weight(1f).fillMaxHeight().testTag("companion-notice"), contentAlignment = Alignment.CenterStart) {
             if (notice != null) {
                 Text(
                     notice.text,
                     color = MaterialTheme.colorScheme.error,
-                    // Claudesk's words can be a full sentence, and Clear and Restore took half the row.
+                    // Claudesk's words can be a full sentence, and the keys take two thirds of the row: shrink before cutting.
                     fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    lineHeight = 1.15.em,
+                    autoSize = TextAutoSize.StepBased(MIN_NOTICE_SP.sp, 11.sp, 0.5.sp),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -861,6 +877,7 @@ private const val TILES_PER_ROW = 5
 private const val LINE_KEY_SP = 13
 private const val PHRASE_SP = 14
 private const val MIN_FIT_SP = 9
+private const val MIN_NOTICE_SP = 8
 
 private val STRIP_WIDTH = 52.dp
 private val STRIP_SHAPE = RoundedCornerShape(28.dp)

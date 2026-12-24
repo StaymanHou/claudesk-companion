@@ -96,6 +96,18 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the operator
 
+## SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST
+- **Source:** feature:verify-self (M6 WP2 Phase 1)
+- **Target level:** product:arch
+- **Type:** gap
+- **Summary:** Claudesk's pushed `remote_session` carries the workspace but not the `req_id` it answers.
+- **Context:** after the phone's 25 s limit, a late push from the first tap would be taken as the answer to a second tap in the same workspace. A late `on` still opens the right session; a late `failed` would end the new wait with a stale message. Rare, since Claudesk gives up at 20 s.
+- **Suggested action:** when Claudesk writes its spec, ask it to echo `req_id` in the push; the phone then matches on it. Raise it with its spec message (WBS WP1.5).
+- **Priority:** low
+- **Status:** pending
+
+---
+
 ## Buried
 
 Not planned; kept for the record.

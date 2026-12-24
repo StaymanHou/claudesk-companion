@@ -54,6 +54,10 @@ internal class LinkEngine(
     @Volatile
     var onState: (LinkState) -> Unit = {}
 
+    /** Each `remote_session` push on the live connection, on the thread that settles results (M6). */
+    @Volatile
+    var onRemoteSession: (Inbound.RemoteSession) -> Unit = {}
+
     private val _view = MutableStateFlow(ClaudeskView())
     val view: StateFlow<ClaudeskView> = _view.asStateFlow()
 
@@ -607,6 +611,10 @@ internal class LinkEngine(
                 log("link: status state=${m.displayState.wire}")
             }
             is Inbound.Result -> onResult(l, m)
+            is Inbound.RemoteSession -> {
+                log("link: remote_session state=${if (m is Inbound.RemoteSession.On) "on" else "failed"}")
+                onRemoteSession(m)
+            }
             is Inbound.Hello -> log("link: hello again ignored")
             is Inbound.Unknown -> log("link: unknown message ignored")
             Inbound.Malformed -> log("link: malformed line ignored bytes=${line.length}")

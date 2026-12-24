@@ -94,7 +94,7 @@ class CompanionControllerTest {
         for (k in CompanionKey.entries) controller.press(k)
         assertEquals(
             (1..9).map { "workspace $it" } +
-                listOf("newWorkspace", "focusClaudesk", "command clear", "command session_restore") +
+                listOf("newWorkspace", "focusClaudesk", "command clear", "command session_restore", "command remote_session") +
                 listOf("1", "2", "3", "4", "5", "A", "B", "C").map { "token $it" } +
                 "enter" + Phrase.entries.map { "phrase ${it.text}" } +
                 listOf("arrow Up", "arrow Down", "arrow Left", "arrow Right", "escape") +
@@ -193,10 +193,10 @@ class CompanionControllerTest {
     }
 
     @Test
-    fun `the focus-moving set is the agent keys, New workspace, Clear, Restore and Esc`() {
+    fun `the focus-moving set is the agent keys, New workspace, Clear, Restore, RC and Esc`() {
         assertEquals(
             CompanionKey.AGENTS.toSet() +
-                setOf(CompanionKey.NewWorkspace, CompanionKey.Clear, CompanionKey.Restore, CompanionKey.Esc),
+                setOf(CompanionKey.NewWorkspace, CompanionKey.Clear, CompanionKey.Restore, CompanionKey.RemoteControl, CompanionKey.Esc),
             CompanionKey.FOCUS_MOVING,
         )
     }

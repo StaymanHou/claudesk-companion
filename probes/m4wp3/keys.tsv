@@ -11,6 +11,7 @@ newWorkspace	Workspace new	link
 focusClaudesk	Focus Claudesk	link
 clear	Command Clear	link
 restore	Command Restore	link
+rc	Command RC	link
 tok1	Type 1	link
 tok2	Type 2	link
 tok3	Type 3	link

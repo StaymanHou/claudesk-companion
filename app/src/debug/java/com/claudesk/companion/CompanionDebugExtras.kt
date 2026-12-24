@@ -38,6 +38,9 @@ import java.io.File
  *   am start … --ei imeOptions N     pinned `EditorFlags` value), so a probe can see what Gboard offers (its mic)
  *                                    under other flags. Logged on the session start line as usual.
  *
+ *   am start … --ez rcRecordOpen true|false  M6 WP2: RC logs `companion rc open recorded` instead of opening the
+ *                                    Claude app, so a driver keeps the phone on Companion. Until reset.
+ *
  * The operator tries values by feel at verify-human; the chosen one goes into `CompanionTuning`'s default.
  *
  * M5 WP4 (the Claudesk link, until WP5's pairing; each is consumed, so a recreated activity doesn't repeat it):
@@ -124,6 +127,10 @@ object CompanionDebugExtras {
         if (intent.hasExtra(SCROLL_FLING_DP)) {
             DebugHooks.flingDpPerSec = intent.getIntExtra(SCROLL_FLING_DP, 0).coerceAtLeast(0)
             Log.i(AppInfo.LOG_TAG, "companion scrollFlingDp=${DebugHooks.flingDpPerSec}")
+        }
+        if (intent.hasExtra(RC_RECORD_OPEN)) {
+            DebugHooks.recordSessionOpen = intent.getBooleanExtra(RC_RECORD_OPEN, false)
+            Log.i(AppInfo.LOG_TAG, "companion rc recordOpen=${DebugHooks.recordSessionOpen}")
         }
         if (intent.hasExtra(IME_INPUT_TYPE)) {
             val v = intent.getIntExtra(IME_INPUT_TYPE, -1)
@@ -303,6 +310,7 @@ object CompanionDebugExtras {
     private const val DICTATION_LANG = "dictationLang"
     private const val SEND_SWIPE_DP = "sendSwipeDp"
     private const val SCROLL_FLING_DP = "scrollFlingDp"
+    private const val RC_RECORD_OPEN = "rcRecordOpen"
     private const val IME_INPUT_TYPE = "imeInputType"
     private const val IME_OPTIONS = "imeOptions"
 }

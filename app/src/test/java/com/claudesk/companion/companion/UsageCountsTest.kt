@@ -26,7 +26,7 @@ class UsageCountsTest {
     fun `the screen order is the shortcut row, tiles, Claudesk line, scroll, typing keys, replies, arrows as laid out, Dictate, sends`() {
         assertEquals(
             listOf("esc", "cmdTab", "cmdSpace", "missionControl", "cmdC", "cmdV", "cmdZ") + (1..9).map { "agent$it" } + "newWorkspace" +
-                listOf("focusClaudesk", "clear", "restore", "scroll") +
+                listOf("focusClaudesk", "clear", "restore", "rc", "scroll") +
                 listOf("tok1", "tok2", "tok3", "tok4", "tok5", "tokA", "tokB", "tokC", "enter") + (1..8).map { "phrase$it" } +
                 listOf("left", "up", "down", "right", "dictate", "send", "dictateSend", "sendShort"),
             UsageNames.all(),
@@ -43,7 +43,7 @@ class UsageCountsTest {
     @Test
     fun `the two sheet columns split the list without losing a name`() {
         assertEquals(UsageNames.all(), UsageNames.top() + UsageNames.bottom())
-        assertEquals(20, UsageNames.top().size) // + clear, restore (M5 WP7)
+        assertEquals(21, UsageNames.top().size) // + clear, restore (M5 WP7), rc (M6)
         assertEquals(26, UsageNames.bottom().size) // + scroll (M5 WP7)
     }
 

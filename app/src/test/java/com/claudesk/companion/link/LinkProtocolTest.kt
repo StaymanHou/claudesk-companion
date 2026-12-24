@@ -93,13 +93,51 @@ class LinkProtocolTest {
 
     @Test
     fun `the remaining error codes and an unknown one`() {
-        for (c in listOf("pairing_declined", "not_in_pairing_mode")) {
+        for (c in listOf("pairing_declined", "not_in_pairing_mode", "waiting_for_answer")) {
             val r = LinkProtocol.decode("""{"type":"result","req_id":"r1","ok":false,"error":{"code":"$c","message":"m"}}""")
             assertEquals(c, assertIs<Inbound.Result>(r).error?.code?.wire)
         }
         val r = LinkProtocol.decode("""{"type":"result","req_id":"r1","ok":false,"error":{"code":"rate_limited","message":"Slow down."}}""")
         assertEquals(LinkError(ErrorCode.Other, "Slow down."), assertIs<Inbound.Result>(r).error)
         assertEquals(ErrorCode.Other, ErrorCode.of("other"), "the wire can't name Other itself")
+    }
+
+    @Test
+    fun `remote_session - on, failed, and without its words or ID`() {
+        val on = LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_A1"}""")
+        assertEquals(Inbound.RemoteSession.On("ws-1", "cse_A1"), on)
+        assertTrue("cse_A1" !in on.toString(), "the ID is never printed")
+        assertEquals(
+            Inbound.RemoteSession.Failed("ws-1", "No."),
+            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"failed","message":"No."}"""),
+        )
+        assertEquals(
+            Inbound.RemoteSession.Failed("ws-1", ""),
+            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"failed"}"""),
+        )
+        assertEquals(
+            Inbound.RemoteSession.On("ws-1", ""),
+            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"on"}"""),
+        )
+    }
+
+    @Test
+    fun `remote_session without a workspace or with an unknown state is malformed`() {
+        for (l in listOf(
+            """{"type":"remote_session","state":"on","session_id":"cse_A1"}""",
+            """{"type":"remote_session","workspace_id":"ws-1","state":"maybe"}""",
+            """{"type":"remote_session","workspace_id":"ws-1"}""",
+        )) {
+            assertEquals(Inbound.Malformed, LinkProtocol.decode(l), l)
+        }
+    }
+
+    @Test
+    fun `a session ID is letters and digits after its prefix, and nothing else`() {
+        for (s in listOf("cse_A1", "session_A1")) assertTrue(LinkProtocol.isSessionId(s), s)
+        for (s in listOf("", "foo_1", "cse_", "cse_a/b", "cse_a\n", " cse_a", "cse_a?x=1", "cse_é", "xcse_a")) {
+            assertTrue(!LinkProtocol.isSessionId(s), s)
+        }
     }
 
     @Test
@@ -187,6 +225,10 @@ class LinkProtocolTest {
         assertEquals(
             """{"type":"run_command","req_id":"r1","workspace_id":"ws-1","command":"session_restore"}""",
             LinkProtocol.encode(Request.RunCommand("ws-1", Command.SessionRestore), "r1"),
+        )
+        assertEquals(
+            """{"type":"run_command","req_id":"r1","workspace_id":"ws-1","command":"remote_session"}""",
+            LinkProtocol.encode(Request.RunCommand("ws-1", Command.RemoteSession), "r1"),
         )
         assertEquals(
             """{"type":"scroll","req_id":"r1","workspace_id":"ws-1","panel":"right","lines":3}""",

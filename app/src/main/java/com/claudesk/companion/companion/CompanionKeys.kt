@@ -1,5 +1,6 @@
 package com.claudesk.companion.companion
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -53,6 +54,9 @@ enum class CompanionKey(
     /** `run_command` on the center-stage workspace (M5 WP7). The screen asks for a second tap on Clear ([ClearArm]). */
     Clear("clear", "Clear", "Command Clear", command = Command.Clear),
     Restore("restore", "Restore", "Command Restore", command = Command.SessionRestore),
+
+    /** Opens the center-stage workspace's session in the Claude app (M6): Remote Control on, then [SessionHandoff]. */
+    RemoteControl("rc", "RC", "Command RC", command = Command.RemoteSession),
     Tok1("tok1", "1", "Type 1"),
     Tok2("tok2", "2", "Type 2"),
     Tok3("tok3", "3", "Type 3"),
@@ -96,6 +100,7 @@ enum class CompanionKey(
 
         /** The tile grid, read left to right in rows of 5: the nine agent keys, then New workspace in the 10th slot (M4 WP8). */
         val TILES: List<CompanionKey> = AGENTS + NewWorkspace
+        val CLAUDESK_LINE: List<CompanionKey> = listOf(FocusClaudesk, Clear, Restore, RemoteControl)
         val TOKEN_ROW_1: List<CompanionKey> = listOf(Tok1, Tok2, Tok3, Tok4, Tok5)
         val TOKEN_ROW_2: List<CompanionKey> = listOf(TokA, TokB, TokC)
 
@@ -110,10 +115,11 @@ enum class CompanionKey(
          * Keys that would take the operator away from the Prompt they dictate into: off while dictation is active (M4
          * WP5 spec AC 8). The words themselves are safe since M5 WP8 (they go to the pinned workspace, whatever has the
          * focus), so the shortcut row stays on: the operator may look at another app while they talk (2026-12-23). Clear and
-         * Restore are off too (M5 WP7): they act on the session the words are meant for.
+         * Restore are off too (M5 WP7): they act on the session the words are meant for. RC is off (M6): it leaves Companion,
+         * which would stop the mic.
          */
         val FOCUS_MOVING: Set<CompanionKey> =
-            AGENTS.toSet() + setOf(NewWorkspace, Clear, Restore, Esc)
+            AGENTS.toSet() + setOf(NewWorkspace, Clear, Restore, RemoteControl, Esc)
 
         /** Keys that type a character at the caret: refused while a segment types or waits (spec AC 7). */
         val TYPING: Set<CompanionKey> = (TOKEN_ROW_1 + TOKEN_ROW_2 + Enter + PHRASE_ROW_1 + PHRASE_ROW_2).toSet()
@@ -128,7 +134,7 @@ enum class CompanionKey(
          * Keys carried by the Claudesk link (M5 WP6): enabled only while it is up, and never sent as keystrokes (prior
          * `companion-talks-to-claudesk-not-the-os`). Only the shortcut row (⌘Tab … ⌘Z) stays HID.
          */
-        val LINK: Set<CompanionKey> = (TILES + FocusClaudesk + Clear + Restore + KEYS).toSet()
+        val LINK: Set<CompanionKey> = (TILES + CLAUDESK_LINE + KEYS).toSet()
     }
 }
 
@@ -196,7 +202,7 @@ class CompanionController(
      * a workspace at center stage. While the project picker is open only [CompanionKey.PICKER] work it, with or without
      * a workspace. While dictating, a `keys` key needs the pinned workspace's **Prompt** as its target ([pinned]; M5
      * WP8): until the first words land, Claudesk may still send keys to the terminal. A link key with the link down is
-     * never enabled, so it can't be sent as a keystroke.
+     * never enabled, so it can't be sent as a keystroke. RC is off while its last tap waits ([rcWaiting]; M6).
      */
     fun enabled(
         key: CompanionKey,
@@ -205,7 +211,9 @@ class CompanionController(
         hidReady: Boolean,
         ctx: KeyContext,
         pinned: String? = null,
+        rcWaiting: Boolean = false,
     ): Boolean {
+        if (key == CompanionKey.RemoteControl && rcWaiting) return false
         val carrier = if (key in CompanionKey.LINK) linkUp else hidReady
         val actsOn =
             when {
@@ -328,6 +336,7 @@ class CompanionController(
             CompanionKey.FocusClaudesk -> actions.focusClaudesk()
             CompanionKey.Clear -> actions.runCommand(Command.Clear, on)
             CompanionKey.Restore -> actions.runCommand(Command.SessionRestore, on)
+            CompanionKey.RemoteControl -> actions.runCommand(Command.RemoteSession, on)
             CompanionKey.Tok1 -> actions.typeToken(Token.One)
             CompanionKey.Tok2 -> actions.typeToken(Token.Two)
             CompanionKey.Tok3 -> actions.typeToken(Token.Three)
@@ -383,13 +392,29 @@ object CompanionHub {
     private val main = Handler(Looper.getMainLooper())
 
     fun attach(context: Context) {
+        launcher.attach(context)
         if (settings == null) settings = CompanionSettings(context.applicationContext)
         DictationHub.attach(context)
     }
 
+    private val mainTimer =
+        HandoffTimer { ms, task ->
+            val r = Runnable { task() }
+            main.postDelayed(r, ms)
+            val cancel: () -> Unit = { main.removeCallbacks(r) }
+            cancel
+        }
+
+    /** Opens the RC key's sessions in the Claude app (M6). */
+    @SuppressLint("StaticFieldLeak") // it only ever holds the APPLICATION context (as AndroidLinkDeps)
+    val launcher = ClaudeAppLauncher()
+
     /** The Claudesk link's half of Companion's keys (M5 WP6): its [LinkClaudeskActions.notice] is shown on the screen. */
     val link: LinkClaudeskActions by lazy {
-        LinkClaudeskActions().also { a -> LinkHub.onState(a::onLinkState) }
+        LinkClaudeskActions(opener = launcher, timer = mainTimer).also { a ->
+            LinkHub.onState(a::onLinkState)
+            LinkHub.onRemoteSession(a::onRemoteSession)
+        }
     }
 
     val controller: CompanionController by lazy {

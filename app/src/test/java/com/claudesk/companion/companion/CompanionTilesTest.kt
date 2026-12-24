@@ -175,6 +175,17 @@ class CompanionGateTest {
     }
 
     @Test
+    fun `RC is shown only where Claudesk offers it, and off while its last tap waits (M6)`() {
+        val today = ctx(commands = setOf(Command.Clear, Command.SessionRestore))
+        assertTrue(!controller.visible(CompanionKey.RemoteControl, today) && !on(CompanionKey.RemoteControl, ctx = today))
+        assertTrue(controller.visible(CompanionKey.RemoteControl, ctx()) && on(CompanionKey.RemoteControl))
+        assertTrue(!on(CompanionKey.RemoteControl, dictating = true))
+        assertTrue(!on(CompanionKey.RemoteControl, ctx = ctx(panel = Panel.Picker)))
+        val waiting = CompanionKey.LINK.filter { controller.enabled(it, false, true, false, ctx(), rcWaiting = true) }.toSet()
+        assertEquals(CompanionKey.LINK.filter { on(it) }.toSet() - CompanionKey.RemoteControl, waiting, "every other key works on")
+    }
+
+    @Test
     fun `the scroll strip needs the link, a workspace and no picker, never HID`() {
         assertTrue(controller.scrollEnabled(linkUp = true, ctx = ctx()))
         assertTrue(!controller.scrollEnabled(linkUp = false, ctx = ctx()))

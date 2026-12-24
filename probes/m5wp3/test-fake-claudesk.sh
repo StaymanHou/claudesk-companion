@@ -12,7 +12,7 @@
 #   6. ping/pong; a silent client dropped after --ping-timeout; an answering one kept;
 #   7. the fixture timeline (open, reorder, rename, close, awaiting_input, Claudesk not in front, Restore leaving
 #      and rejoining, a restart renumbering the ids from ws-1 so a kept id names another workspace);
-#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello, slow (M5 WP6); --one-connection
+#   8. faults: drop-after, no-pong, version, reject, rotate-key, reset-before-hello, slow (M5 WP6), remote-session (M6 WP2); --one-connection
 #      (Claudesk's one live connection per phone, M5 WP6); slot null from
 #      the 10th tile;
 #   9. unpair: answered, closed, the pin removed and the server key replaced;
@@ -391,6 +391,53 @@ printf '%s\n' 'expect hello' "pipeline 5$(sc -1)$(sc 5)$(sc 9)$(sc 1)$(sc -2)" \
 got="$(python3 -I -c 'import json,sys; print(",".join("ok" if json.loads(l)["ok"] else "end" for l in open(sys.argv[1]) if json.loads(l)["type"] == "scroll"))' "$d/f6/requests.jsonl")"
 [[ $rc == 0 && "$got" == "end,ok,ok,end,ok,end" ]] && grep -F 'Nothing to scroll in that direction.' "$d/f6.out" >/dev/null
 check "--fault scroll-room=8 → a scroll that moves nothing is refused in Claudesk's words ($got, exit $rc)" $? "$d/f6.out"
+# remote-session (M6 WP2): the ok comes first, then the one push; waiting is refused; silent pushes nothing. Side by side.
+remote_case() { # <name> <outcome[:s]> <client script lines…>
+  local n="$1" o="$2"; shift 2
+  mkdir -p "$d/$n/pins"; cp "$d/phone.pem" "$d/$n/pins/"
+  start "$n" --fixture "$here/fixtures/companion-rc.json" --fault "remote-session=$o"
+  { printf '%s\n' 'expect hello' 'req run_command {"workspace_id":"ws-1","command":"remote_session"}' "$@" |
+    client "$n" "$n.out" "${phone[@]}"; echo $? >"$d/$n.rc"; } &
+  rpids+=("$!")
+}
+rpids=()
+remote_case rc_on on 'expect remote_session'
+remote_case rc_slow slow:1 'expect remote_session'
+remote_case rc_failed failed:0.2 'expect remote_session'
+remote_case rc_late late:1.5 'expect remote_session'
+remote_case rc_bad bad-id 'expect remote_session'
+remote_case rc_silent silent 'expect remote_session 2'
+remote_case rc_waiting waiting 'expect remote_session 1'
+wait "${rpids[@]}"
+for c in on:cse_StandIn slow:cse_StandIn late:cse_StandIn bad:not/a failed:'"state":"failed"'; do
+  n="rc_${c%%:*}"; want="${c#*:}"
+  [[ "$(cat "$d/$n.rc")" == 0 ]] && grep -E '^result run_command ok=true' "$d/$n.out" >/dev/null &&
+    grep -E '^got remote_session' "$d/$n.out" | grep -F "$want" >/dev/null
+  check "--fault remote-session: ${n#rc_} → ok, then its push" $? "$d/$n.out"
+done
+[[ "$(cat "$d/rc_silent.rc")" == 5 ]] && grep -E '^result run_command ok=true' "$d/rc_silent.out" >/dev/null
+check "--fault remote-session=silent → ok, and no push" $? "$d/rc_silent.out"
+[[ "$(cat "$d/rc_waiting.rc")" == 5 ]] && grep -E '^result run_command ok=false code=waiting_for_answer' "$d/rc_waiting.out" >/dev/null
+check "--fault remote-session=waiting → refused with waiting_for_answer, and no push" $? "$d/rc_waiting.out"
+mkdir -p "$d/rc_list/pins"; cp "$d/phone.pem" "$d/rc_list/pins/"
+start rc_list --fixture "$here/fixtures/companion-rc.json" --fault remote-session=waiting,failed:0,on
+rcreq='req run_command {"workspace_id":"ws-1","command":"remote_session"}'
+printf '%s\n' 'expect hello' "$rcreq" "$rcreq" 'expect remote_session' "$rcreq" 'expect remote_session' "$rcreq" 'expect remote_session' |
+  client rc_list rc_list.out "${phone[@]}"; rc=$?
+got="$(grep -oE 'code=waiting_for_answer|"state":"[a-z]+"' "$d/rc_list.out" | tr '\n' ' ')"
+[[ $rc == 0 && "$got" == 'code=waiting_for_answer "state":"failed" "state":"on" "state":"on" ' ]]
+check "--fault remote-session=<list> → one outcome per request, the last repeats ($got, exit $rc)" $? "$d/rc_list.out"
+echo session_FromFile1 >"$d/session-id"; mkdir -p "$d/rc_file/pins"; cp "$d/phone.pem" "$d/rc_file/pins/"
+start rc_file --fixture "$here/fixtures/companion-rc.json" --session-id-file "$d/session-id"
+printf '%s\n' 'expect hello' 'req run_command {"workspace_id":"ws-2","command":"remote_session"}' 'expect remote_session' |
+  client rc_file rc_file.out "${phone[@]}"; rc=$?
+[[ $rc == 0 ]] && grep -E '^got remote_session' "$d/rc_file.out" | grep -F 'session_FromFile1' | grep -F '"workspace_id":"ws-2"' >/dev/null &&
+  ! grep -F FromFile1 "$d/rc_file/requests.jsonl" "$d/rc_file.server.log" >/dev/null
+check "--session-id-file → that ID is pushed for the workspace asked about, and not logged (exit $rc)" $? "$d/rc_file.out"
+python3 -I "$srv" --bind 127.0.0.1 --port "$(newport)" --dir "$d/refuse" --fault remote-session=maybe >/dev/null 2>&1; rc=$?
+[[ $rc == 2 ]]; check "--fault remote-session=maybe → usage error (exit $rc)" $?
+[[ -s "$d/rc_on/requests.jsonl" ]] && ! grep -hE 'cse_|not/a' "$d"/rc_*/requests.jsonl "$d"/rc_*.server.log >/dev/null
+check "no session ID in the stand-in's logs" $?
 # rotate-key: a phone pinned to the key from before is refused by its own pin check.
 mkdir -p "$d/f3/pins"; cp "$d/phone.pem" "$d/f3/pins/"
 start f3 --fixture "$here/fixtures/static.json"

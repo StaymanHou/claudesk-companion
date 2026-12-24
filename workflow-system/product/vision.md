@@ -26,7 +26,7 @@ One interface with **two modes**, switched in one tap, and a key that opens a fu
    - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), streamed into the focused workspace's Prompt panel as the operator speaks, so they read it on the Mac and correct it by dictating.
    - **Prompt key**: focus the Prompt panel for typed input.
    - **Arrow keys + Enter**: navigate the workspace picker and CC's own option menus (e.g. `AskUserQuestion`).
-3. **Session** (later). One workspace's Claude Code session, readable and typeable on the phone. **Since 2026-12-24 this opens in the official Claude app** through Remote Control, one tap on a Companion key, instead of a view or a mode we build. Not the right panel (editor/diff/docs).
+3. **Session** (later). One workspace's Claude Code session, readable and typeable on the phone. **Since 2026-12-24 this opens in the official Claude app** through Remote Control, one tap on the **RC** key in Companion, instead of a view or a mode we build. Not the right panel (editor/diff/docs).
 
 Two channels sit under them:
 

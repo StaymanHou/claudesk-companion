@@ -5,6 +5,7 @@ import com.claudesk.companion.AppInfo
 import com.claudesk.companion.link.ClaudeskView
 import com.claudesk.companion.link.Command
 import com.claudesk.companion.link.ErrorCode
+import com.claudesk.companion.link.Inbound
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkProtocol
 import com.claudesk.companion.link.LinkState
@@ -69,6 +70,8 @@ data class CompanionNotice(
  *   or the text before it. A failed *key* or command drops the keys and any Send behind it (the prompt would go out
  *   wrong), but not dictated text; a failed *text* drops all of them.
  *
+ * - **M6:** RC → `run_command remote_session`, in the same queue; [handoff] waits for the pushed outcome.
+ *
  * [Press.Sent] means the request was handed to a live link (or queued behind one); its answer comes later, on the
  * link's thread: an `ok` is silent, anything else becomes the [notice]. Pure apart from [link] and [log]
  * (unit-tested with a fake). Logs carry counts only, never a key's text.
@@ -76,7 +79,12 @@ data class CompanionNotice(
 class LinkClaudeskActions(
     private val link: LinkPort = LinkHubPort,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
+    opener: SessionOpener = SessionOpener.None,
+    timer: HandoffTimer = HandoffTimer { _, _ -> {} },
 ) : ClaudeskActions {
+    /** The RC key's wait for its session (M6). */
+    val handoff = SessionHandoff(opener, timer, fail = ::show, log = log)
+
     private val _notice = MutableStateFlow<CompanionNotice?>(null)
 
     /** The latest refusal or failure, until [clearNotice] (the next press, or the screen's timeout). */
@@ -120,7 +128,13 @@ class LinkClaudeskActions(
         val ws = v.workspaces.firstOrNull { it.workspaceId == v.focus?.workspaceId } ?: return Press.NotSent
         if (on != null && ws.workspaceId != on) return Press.NotSent
         if (pickerOpen() || command !in ws.commands) return Press.NotSent
-        return offer(Single(Request.RunCommand(ws.workspaceId, command)))
+        val request = Request.RunCommand(ws.workspaceId, command)
+        return if (command == Command.RemoteSession) remoteControl(request) else offer(Single(request))
+    }
+
+    private fun remoteControl(request: Request.RunCommand): Press {
+        val ticket = handoff.ask(request.workspaceId) ?: return Press.Refused
+        return offer(RemoteControl(request, ticket)).also { if (!it.sent) handoff.notSent(ticket) }
     }
 
     override fun sendPrompt(
@@ -175,6 +189,13 @@ class LinkClaudeskActions(
 
     private class Single(
         val request: Request,
+    ) : Work {
+        override val size get() = 1
+    }
+
+    private class RemoteControl(
+        val request: Request.RunCommand,
+        val ticket: SessionHandoff.Ticket,
     ) : Work {
         override val size get() = 1
     }
@@ -237,6 +258,7 @@ class LinkClaudeskActions(
                     Request.Keys(w.workspaceId, w.keys.toList())
                 }
                 is Single -> w.request
+                is RemoteControl -> w.request
                 is Send -> Request.SendPrompt(w.workspaceId)
                 is Text -> w.request
             }
@@ -270,6 +292,7 @@ class LinkClaudeskActions(
         next?.let { sendWork(it) }
         when (w) {
             is Text -> w.onResult(deliveryOf(r))
+            is RemoteControl -> handoff.onResult(w.ticket, r)
             is Send ->
                 if (r == LinkHub.RequestResult.Ok) {
                     showDocs(w.workspaceId)
@@ -277,7 +300,10 @@ class LinkClaudeskActions(
                 }
             else -> Unit
         }
-        dropped.forEach { (it as? Text)?.onResult?.invoke(Delivery.NotSent) }
+        dropped.forEach {
+            (it as? Text)?.onResult?.invoke(Delivery.NotSent)
+            (it as? RemoteControl)?.let { rc -> handoff.notSent(rc.ticket) }
+        }
     }
 
     /**
@@ -298,12 +324,16 @@ class LinkClaudeskActions(
         // Dictation must hear the end of a text it waits for, or its key would stay "Typing…".
         (lost as? Text)?.onResult?.invoke(Delivery.Unconfirmed)
         unsent.forEach { (it as? Text)?.onResult?.invoke(Delivery.NotSent) }
+        handoff.onLinkDown()
         synchronized(scrollLock) {
             scrollInFlight = null
             scrollPending.clear()
             scrollStuck.clear()
         }
     }
+
+    /** Claudesk's `remote_session` push ([LinkHub.onRemoteSession]). */
+    fun onRemoteSession(m: Inbound.RemoteSession) = handoff.onPush(m)
 
     // ---------------------------------------------------------------- the scroll strip (WP7 Phase 3)
 
@@ -473,6 +503,7 @@ class LinkClaudeskActions(
                         ErrorCode.UnknownWorkspace -> "That workspace is gone from Claudesk."
                         ErrorCode.SurfaceAbsent -> "Claudesk can't do that right now."
                         ErrorCode.Timeout -> "Claudesk didn't finish that in time."
+                        ErrorCode.WaitingForAnswer -> "Answer the open question first, then tap RC."
                         else -> "Claudesk couldn't do that."
                     }
                 is LinkHub.RequestResult.RefusedLocally ->

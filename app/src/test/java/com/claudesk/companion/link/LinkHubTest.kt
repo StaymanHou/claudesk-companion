@@ -207,6 +207,20 @@ class LinkHubTest {
     }
 
     @Test
+    fun `a remote_session push reaches its listener, and its ID never the log`() {
+        val deps = FakeDeps()
+        val e = engine(deps)
+        val got = CopyOnWriteArrayList<Inbound.RemoteSession>()
+        e.onRemoteSession = { got += it }
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        deps.channels.single().deliver("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
+        eventually("pushed") { got.toList() == listOf(Inbound.RemoteSession.On("ws-1", "cse_Secret1")) }
+        assertTrue(logs.contains("link: remote_session state=on"))
+        assertTrue(logs.none { "Secret1" in it })
+    }
+
+    @Test
     fun `a request callback that throws is logged and skipped, the link stays up and the next request still works`() {
         val deps = FakeDeps()
         val e = engine(deps)

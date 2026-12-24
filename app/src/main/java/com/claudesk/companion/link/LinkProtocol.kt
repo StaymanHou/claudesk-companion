@@ -77,6 +77,7 @@ object LinkProtocol {
                                 LinkError(ErrorCode.of(it.str("code")), it.str("message") ?: "")
                             },
                     )
+                "remote_session" -> remoteSession(obj) ?: return Inbound.Malformed
                 "ping" -> Inbound.Ping
                 "pong" -> Inbound.Pong
                 else -> Inbound.Unknown(type)
@@ -85,6 +86,21 @@ object LinkProtocol {
             Inbound.Malformed
         }
     }
+
+    /** Null (malformed) without a workspace, or with a state this phone doesn't know. */
+    private fun remoteSession(o: JsonObject): Inbound.RemoteSession? {
+        val ws = o.str("workspace_id") ?: return null
+        return when (o.str("state")) {
+            "on" -> Inbound.RemoteSession.On(ws, o.str("session_id") ?: "")
+            "failed" -> Inbound.RemoteSession.Failed(ws, o.str("message") ?: "")
+            else -> null
+        }
+    }
+
+    private val SESSION_ID = Regex("(cse|session)_[A-Za-z0-9]+")
+
+    /** Whether [s] is a session ID, all of it: it goes into a link that another app opens. */
+    fun isSessionId(s: String): Boolean = SESSION_ID.matches(s)
 
     private class MalformedItem : Exception()
 
@@ -228,6 +244,25 @@ sealed interface Inbound {
         val error: LinkError?,
     ) : Inbound
 
+    /** A `remote_session` command's outcome (M6), pushed once per accepted request. Provisional until Claudesk's spec. */
+    sealed interface RemoteSession : Inbound {
+        val workspaceId: String
+
+        data class On(
+            override val workspaceId: String,
+            /** Unchecked ([LinkProtocol.isSessionId]). Never logged. */
+            val sessionId: String,
+        ) : RemoteSession {
+            override fun toString() = "On(workspaceId=$workspaceId)" // never the ID
+        }
+
+        data class Failed(
+            override val workspaceId: String,
+            /** Plain words Claudesk wrote, or empty. Never logged. */
+            val message: String,
+        ) : RemoteSession
+    }
+
     data object Ping : Inbound
 
     data object Pong : Inbound
@@ -293,6 +328,9 @@ enum class Command(
 
     /** Front the workspace's Docs tab; listed only while it has one (Claudesk `959ca2c`, M5 WP8). */
     ShowDocs("show_docs"),
+
+    /** Turn Remote Control on if it is off, then push the session's ID ([Inbound.RemoteSession]; M6). */
+    RemoteSession("remote_session"),
     ;
 
     companion object {
@@ -328,6 +366,9 @@ enum class ErrorCode(
     PairingDeclined("pairing_declined"),
     NotInPairingMode("not_in_pairing_mode"),
     Internal("internal"),
+
+    /** `remote_session` while the session has a question open: typing `/rc` would answer it (M6). */
+    WaitingForAnswer("waiting_for_answer"),
     Other("other"),
     ;
 

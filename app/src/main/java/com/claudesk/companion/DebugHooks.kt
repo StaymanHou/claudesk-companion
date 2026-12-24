@@ -51,6 +51,10 @@ object DebugHooks {
 
     fun takeFling(): Int = flingDpPerSec.also { flingDpPerSec = 0 }
 
+    /** `--ez rcRecordOpen true`: the RC key logs that it would open the Claude app, and doesn't. */
+    @Volatile
+    var recordSessionOpen = false
+
     /** `--ei imeInputType N` / `--ei imeOptions N`: what "Type here" reports to the keyboard until reset (null). */
     @Volatile
     var imeInputType: Int? = null

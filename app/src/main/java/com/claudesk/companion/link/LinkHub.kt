@@ -27,6 +27,11 @@ object LinkHub {
         engine.onState = listener
     }
 
+    /** [LinkEngine.onRemoteSession]: one listener, the RC key. */
+    fun onRemoteSession(listener: (Inbound.RemoteSession) -> Unit) {
+        engine.onRemoteSession = listener
+    }
+
     /** The connected Claudesk's `claudesk_version` (the debug request guard sends only to the stand-in). */
     val claudeskVersion: String? get() = engine.claudeskVersion
 

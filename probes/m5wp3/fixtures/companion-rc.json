@@ -1,0 +1,26 @@
+{
+  "workspaces": [
+    {
+      "name": "alpha",
+      "commands": [
+        "clear",
+        "session_restore",
+        "remote_session"
+      ]
+    },
+    {
+      "name": "beta",
+      "commands": [
+        "clear",
+        "session_restore",
+        "remote_session"
+      ]
+    },
+    {
+      "name": "gamma"
+    }
+  ],
+  "focus": {
+    "center": "alpha"
+  }
+}

@@ -4,10 +4,10 @@
 
 **Claudesk Companion** is a personal Android app (device: the operator's Pixel 8a, which is also the development phone; a retired OnePlus 3 can show layout but can't act as a Bluetooth keyboard) that lets the operator travel with **only a Mac mini, a portable monitor and a phone**: no Bluetooth keyboard, mouse or headset. It is a companion to **Claudesk** (the operator's macOS "cockpit for parallel Claude Code sessions", sibling repo `../claudesk`).
 
-**One app, one interface, two modes** (one tap apart) **plus a Session key**:
+**One app, one interface, two modes** (one tap apart) **plus an RC key**:
 1. **Keyboard & mouse**: the phone presents itself to the Mac as a Bluetooth HID keyboard + a laptop-style trackpad (with Left/Right click buttons). It works with no Mac software installed. It includes a **biometric unlock key** that enters the Mac password after a cold boot and a **launch Claudesk** macro.
 2. **Companion** (the core): a control surface inspired by Work Louder's Codex Micro. Agent keys per workspace, plus Prompt, Send, **Dictate** (phone-side speech-to-text), arrows, Enter and Esc. Through Milestone 4 it drives Claudesk purely via its **existing hotkeys** over Bluetooth.
-3. **Session** (Milestone 6, a key in Companion, not a mode): one tap opens a workspace's Claude Code session in the **official Claude app** through Remote Control; we don't build our own session view (operator, 2026-12-24).
+3. **RC** (Remote Control; Milestone 6, a key in Companion, not a mode): one tap opens a workspace's Claude Code session in the **official Claude app** through Remote Control; we don't build our own session view (operator, 2026-12-24).
 
 Remote use from another room over Tailscale is Milestone 7 (re-scope it after M6). Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
 
@@ -139,7 +139,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**Milestone 6, Session handoff to the Claude app** (WBS WP1–WP3; design: `arch.md` → "Milestone 6 design detail"). A **Session** key in Companion: Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). Remote Control only on that tap, never for every session (operator, 2026-12-24). **Never type `/rc` over an open question: it is submitted as the answer.** The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
+**Milestone 6, Session handoff to the Claude app** (WBS WP1–WP3; design: `arch.md` → "Milestone 6 design detail"). An **RC** key in Companion (label: operator, 2026-12-24): Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). Remote Control only on that tap, never for every session (operator, 2026-12-24). **Never type `/rc` over an open question: it is submitted as the answer.** The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
 
 **Milestones 1–5 are closed.** Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
 

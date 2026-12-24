@@ -31,10 +31,8 @@ object UsageNames {
     const val DICTATE_SEND = "dictateSend"
     const val SCROLL = "scroll"
 
-    /** The shortcut row, the agent tiles, New workspace, Focus Claudesk, Clear and Restore: the sheet's first column. */
-    fun top(): List<String> =
-        (CompanionKey.SHORTCUT_ROW_LAYOUT + CompanionKey.TILES + CompanionKey.FocusClaudesk + CompanionKey.Clear + CompanionKey.Restore)
-            .map { it.usageName }
+    /** The shortcut row, the agent tiles, New workspace, the Claudesk line: the sheet's first column. */
+    fun top(): List<String> = (CompanionKey.SHORTCUT_ROW_LAYOUT + CompanionKey.TILES + CompanionKey.CLAUDESK_LINE).map { it.usageName }
 
     /** What the sheet shows for [name]: a short reply's own words, which its number alone wouldn't tell. */
     fun label(name: String): String = CompanionKey.entries.firstOrNull { it in PHRASES && it.usageName == name }?.cap ?: name
