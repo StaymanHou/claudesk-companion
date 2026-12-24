@@ -103,3 +103,21 @@ updated: 2026-12-24
 - **History:**
   - 341s — 2026-12-21
   - 191s — 2026-12-19
+
+## bash probes/m6wp2/drive-rc.sh all <out>
+- **Last:** 206s (2026-12-24), Pixel 8a, Tailscale on. Run it in the background.
+- **Use timeout:** 369000
+- **History:**
+  - 206s — 2026-12-24
+
+## bash probes/m5wp6/drive-companion-link.sh all <out>
+- **Last:** 554s (2026-12-24), Pixel 8a, Tailscale on. Run it in the background.
+- **Use timeout:** 600000
+- **History:**
+  - 554s — 2026-12-24
+
+## bash probes/m5wp8/drive-dictation-link.sh all <out>
+- **Last:** 460s (2026-12-24), Pixel 8a, Tailscale on. Run it in the background.
+- **Use timeout:** 600000
+- **History:**
+  - 460s — 2026-12-24

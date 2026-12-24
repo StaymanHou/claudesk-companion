@@ -799,3 +799,13 @@ Question: can the official Claude app replace our own Session mode? **Verdict: y
 - From the phone, the operator sent a message, got the reply, and had Claude create a file.
 - A plain `https://claude.ai/code/session_…` link resolved to Android's app chooser on this phone, so use the `claude://` form.
 - Second round the same day: a bypass-mode session, `/rc` while busy, `AskUserQuestion` answered on the phone, and the saved ID's behaviour all passed (`research.md`, M6). A question left alone for 10 minutes stayed open. **The link sent from our own app** (M6 WP2, 2026-12-24): one tap on RC in the debug app brought the Claude app to the front in the right session (operator), using the saved `cse_` ID, with no permission and no `<queries>` entry.
+
+## Phone checks after the December paydown (2026-12-24)
+
+Debug build of `af3f142` on the Pixel, in the dry run, Tailscale on for the link drivers only. **All passed**; they had not run since the paydown.
+
+- `check-ime-bridge.sh`; `drive-keyboard.sh dry` (11 checks); the RC key's `all` (37), after the review fixes.
+- Companion over the link `all` (75); dictation over the link `all` (85).
+- Pairing: every mode but `unpair`. Link: every mode but `export` and `strip`. Local-network Allow: `denied`.
+- **The panel after Allow** (new: `drive-allow.sh allowed`): a pairing that failed for lack of the grant reads "Allowed. Scan the code again." once it is given. The grant came from adb, so Android's own dialog was not part of the check.
+- **Not run:** `unpair`, `strip` and `drive-panel.sh`, which delete the link key (the operator would have to pair again), and the unlock driver (needs the operator's biometric).

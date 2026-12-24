@@ -227,21 +227,21 @@ Scope: **one key in Companion opens the center-stage workspace's live Claude Cod
 **Flow**
 1. The operator taps **RC** (label: operator, 2026-12-24; beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
 2. Claudesk checks the session and answers `result` at once: accepted, or refused with a reason. It doesn't hold the answer while Remote Control connects, because requests run one at a time under a ~7 s deadline and a slow one would block the keys behind it.
-3. Claudesk reads the last `bridge-session` record in the session's transcript. An ID there means Remote Control is on. Otherwise it types `/rc` through the path its Clear button uses and waits for a new record, 20 s at most.
+3. Claudesk reads `~/.claude/sessions/<pid>.json` (its spec, approved 2026-12-24; coded, not released yet), which holds the session's status and, with Remote Control on, its ID. If it is off, Claudesk types Ctrl+S, `/rc`, Enter in one write (Ctrl+S sets an unsent draft aside, and Claude Code puts it back) and waits for the ID, 20 s at most.
 4. Claudesk pushes `remote_session {workspace_id, state: "on", session_id}` or `remote_session {workspace_id, state: "failed", message}`.
 5. The phone opens `claude://code/<session_id>` in the Claude app.
 
 **Protocol (still v1; both additions are ignored by an older phone app, which drops unknown commands and message types)**
 | Direction | Message | Meaning |
 |---|---|---|
-| C → P | `commands` may contain `remote_session` | this workspace can do it (a local Claude Code session; not `agy`; SSH workspaces only if Claudesk supports them). The phone hides the key otherwise |
+| C → P | `commands` may contain `remote_session` | this workspace can do it: a local Claude Code workspace with a running session, never `agy` or SSH. The phone hides the key otherwise |
 | P → C | `run_command {workspace_id, command: "remote_session"}` | turn Remote Control on if it is off, then report the ID. Never disconnects it |
-| C → P | `remote_session {workspace_id, state, session_id?, message?}` | the outcome, pushed once per accepted request |
+| C → P | `remote_session {req_id, workspace_id, state, session_id?, message?}` | the outcome, pushed once per accepted request with that request's `req_id` (agreed 2026-12-24), so two taps while connecting get two pushes. The ID arrives as `session_…`; the phone accepts `cse_…` too |
 
-**Rules for Claudesk (they go in the feature request)**
-- **Never type `/rc` while the session shows a question, a permission prompt or any menu.** Tested: it was submitted as the *answer* to an open `AskUserQuestion`. Refuse with a new error code, `waiting_for_answer`. `display_state = awaiting_input` is not precise enough, since a verify-human pause reads the same.
+**Rules for Claudesk** (our request; its spec, in `2026-12-24-claudesk-remote-session-wire-shape.md`, keeps the wire shape as we proposed it)
+- **Never type `/rc` while the session shows a question, a permission prompt or any menu.** Tested: it was submitted as the *answer* to an open `AskUserQuestion`. Refuse with a new error code, `waiting_for_answer`. `display_state = awaiting_input` is not precise enough, since a verify-human pause reads the same; Claudesk uses the session file's `status: "waiting"` instead.
 - **Never type `/rc` when it is already on:** it opens a menu that holds the terminal.
-- **Never type it after an unfinished draft** in the terminal's input: it would be submitted with the draft. Refuse, or use whatever Clear does if that is safe.
+- **Never type it after an unfinished draft** in the terminal's input: it would be submitted with the draft. Claudesk sets it aside with Ctrl+S. If a draft may already be set aside, it refuses with `surface_absent` and a message, which the phone shows as it is.
 - A busy session is fine: `/rc` connected while a command was still running.
 - The record is undocumented. A missing or changed format ends in `failed` with a message, never in silence.
 

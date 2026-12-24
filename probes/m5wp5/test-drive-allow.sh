@@ -61,7 +61,9 @@ untouched; ok "… before any install, permission change or intent" $?
 src="$(grep -vE '^[[:space:]]*#' "$drv")"
 if grep -E '(^|[^_[:alnum:]])input[[:space:]]+(tap|text|keyevent|swipe|motionevent)' >/dev/null <<<"$src"; then false; else true; fi
 ok "static: no bare adb input (the tap is dry_tap's)" $?
-[[ "$(grep -c 'dry_tap "\$pkg"' <<<"$src")" == 1 ]]; ok "static: exactly one dry_tap" $?
+[[ "$(grep -c 'dry_tap "\$pkg"' <<<"$src")" == 1 ]]; ok "static: exactly one dry_tap (tap_tag's)" $?
+grep -F '[[ "$mode" == allowed && "$grant0" != *granted=true* ]]; then ash pm revoke' "$drv" >/dev/null
+ok "static: allowed takes its grant back when there was none before" $?
 addrs="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<<"$src" | sort -u | tr '\n' ' ')"
 [[ "$addrs" == "192.0.2.1 192.0.2.2 " ]]; ok "static: the seed's only addresses are TEST-NET ($addrs)" $?
 restore_fn="$(awk '/^restore\(\)/,/^}/' "$drv")"

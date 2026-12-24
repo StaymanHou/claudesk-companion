@@ -38,7 +38,7 @@ updated: 2026-12-24
 - [x] 1.2 Include the evidence for each rule: `/rc` submitted as the answer to an open question; the menu when it is already on; the `bridge-session` record's values on connect, disconnect, reconnect and `/clear`; Claude Code 2.1.358
 - [x] 1.3 Ask what Claudesk decides for: a draft in the terminal's input, SSH workspaces, and how it tells an open question from a verify-human pause
 - [x] 1.4 Put it in `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/` (`2026-12-24-claudesk-companion-remote-session-command.md`, 2026-12-24)
-- [ ] 1.5 Fold Claudesk's reply into `arch.md` and WP2. **Accepted 2026-12-24, not built, no date** (`2026-12-24-claudesk-remote-session-command-accepted.md`): its spec comes after its current backlog sweep, and the wire shape is provisional until it messages us. Undecided there: a draft in the terminal's input, SSH workspaces (expect them left out), an open question vs. a verify-human pause. When its spec message comes, ask for `req_id` in the push (SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST)
+- [x] 1.5 Fold Claudesk's reply into `arch.md` and WP2: its spec is approved with our wire shape unchanged (`2026-12-24-claudesk-remote-session-wire-shape.md`). A second message will name the build. It added `req_id` to the push at our request (`2026-12-24-claudesk-companion-remote-session-req-id.md`)
 
 ### WP2: The RC key, against the stand-in ✅ SHIPPED 2026-12-24 (commit 6535091)
 **Description:** the whole phone side, built and checked on the Pixel with the stand-in Claudesk.
@@ -59,7 +59,7 @@ updated: 2026-12-24
 **Dependencies:** WP2; Claudesk's half shipped
 **Size:** S
 **Tasks:**
-- [ ] 3.0 Fold in any renamed messages, and fix the four minor review findings (the unguarded push listener first)
+- [ ] 3.0 Claudesk's push carries `req_id` (agreed 2026-12-24): the phone ignores a push whose `req_id` isn't the one it waits for. Nothing was renamed; the four minor review findings were fixed 2026-12-24
 - [ ] 3.1 Agent checks with Claudesk Dev and a scratch workspace: Remote Control off, already on, busy, after `/clear`, after a disconnect, bypass mode, and an open question refused without being answered
 - [ ] 3.2 Operator check: tap RC, answer an `AskUserQuestion` and send a prompt from the phone (the exit criterion)
 - [ ] 3.3 Install the release build; note in `probes.md` which Claude Code version the saved-ID format was checked on

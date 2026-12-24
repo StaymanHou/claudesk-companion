@@ -6,6 +6,8 @@ tmp/
 tests/results/*.json
 # Raw soak captures (M2 WP6): logcat of the operator's real session; only the counts go into probes.md
 probes/m2wp6/run-*/
+# Raw keyboard and Gboard runs (M2 WP4)
+probes/m2wp4/run-*/
 # M4 acceptance capture (WP6): the release app's Companion log on the dogfood day; only counts go into probes.md
 probes/m4wp6/run-*/
 .playwright-mcp/
