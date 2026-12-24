@@ -118,3 +118,6 @@ Not planned; kept for the record.
 - **Suggested action:** a generation counter in the blob header (a v2 format) makes the choice deterministic.
 - **Priority:** low
 - **Status:** buried 2026-12-24 (backlog paydown): the fix changes the stored password's file format, for a crash-recovery case whose worst outcome is that the old password survives
+
+## Session Handoff — 2026-12-24 13:06
+Handed off. See `workflow-system/state/.session.md` to restore.
