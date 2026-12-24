@@ -441,7 +441,8 @@ elif [[ ${#names[@]} -gt 0 ]]; then
     hits=1
   # <placeholder> tokens are removed first: one like <mac-mini> is allowed even when it equals a generic host name.
   # Then the line TEXT is matched, not the path.
-  done < <(suspects | sed -E 's/<[^<>[:space:]]+>//g' | NAMES="$needles" awk '
+  # So is the owner in a GitHub link: it is public by being there.
+  done < <(suspects | sed -E 's/<[^<>[:space:]]+>//g; s#github\.com/[A-Za-z0-9-]+/#github.com/#g' | NAMES="$needles" awk '
     BEGIN { n = split(tolower(ENVIRON["NAMES"]), needle, "\n") }
     {
       i = index($0, ":"); f = substr($0, 1, i - 1); rest = substr($0, i + 1)

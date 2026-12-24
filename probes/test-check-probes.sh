@@ -164,6 +164,10 @@ out="$(run)"; rc=$?; grep -F 'app/build/kept.txt:1' <<<"$out" >/dev/null; expect
 fresh; git -C "$scratch" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "fix" -m "seen on $acct"
 out="$(run)"; rc=$?; grep -E 'appears at commit [0-9a-f]+:3' <<<"$out" >/dev/null; expect "a name in a commit message caught" 1 $rc $?
 grep -qF -- "$acct" <<<"$out"; expect "and the report doesn't print it" 1 $?
+fresh; printf 'https://github.com/%s/x\n' "$acct" >"$scratch/link.md"
+run >/dev/null; expect "the owner in a GitHub link is allowed" 0 $?
+printf 'https://github.com/%s/x by %s\n' "$acct" "$acct" >"$scratch/link.md"
+run >/dev/null; expect "… but not the same name beside it" 1 $?
 # A name that was in one commit only: today's files are clean, but a push would publish it.
 fresh; local g=(git -C "$scratch" -c user.name=t -c user.email=t@t)
 "${g[@]}" commit -q --allow-empty -m base; "${g[@]}" update-ref refs/remotes/origin/main HEAD
