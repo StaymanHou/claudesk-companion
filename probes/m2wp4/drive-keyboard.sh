@@ -107,6 +107,10 @@ dry() {
   dry_tap "$pkg" $(at "$pkg" "⌘ locked"); ui
   has "$pkg" "⌘ off" && ok "a tap on locked ⌘ → off" || no "locked ⌘ didn't turn off"
 
+  # Five quick taps, five keys: a tap used to be lost when the finger lifted before the repeat's coroutine ran.
+  m=$(mark); for _ in 1 2 3 4 5; do dry_tap "$pkg" $(at "$pkg" "Up arrow key"); done; sleep 0.3
+  n=$(grep -cF "HID dry-run: 1 items (keys=1 chords=0" <<<"$(since "$m")")
+  [[ "$n" == 5 ]] && ok "five quick ↑ taps → 5 keys" || no "five quick ↑ taps → $n keys"
   m=$(mark); dry_hold "$pkg" $(at "$pkg" "Left arrow key") 1000; sleep 0.3
   n=$(grep -cF "HID dry-run: 1 items (keys=1 chords=0" <<<"$(since "$m")")
   # 1 at press + one per 50 ms from 400 ms to ~1000 ms ≈ 13; adb timing makes the hold approximate.

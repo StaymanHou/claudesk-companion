@@ -143,6 +143,7 @@ class DictateFaceTest {
         assertEquals(DictateTone.Typing, dictateTone(DictationView(typing = true, waiting = 2)))
         assertEquals(DictateTone.SendArmed, dictateTone(DictationView(finishing = true, sendArmed = true)))
         assertEquals(DictateTone.NotTyped, dictateTone(DictationView(unsent = "there")))
+        assertEquals(DictateTone.Error, dictateTone(DictationView(error = "CLIENT")))
     }
 
     @Test
@@ -150,7 +151,9 @@ class DictateFaceTest {
         assertEquals(DictateTone.Listening, dictateTone(DictationView(listening = true, typing = true, waiting = 1)))
         assertEquals(DictateTone.SendArmed, dictateTone(DictationView(typing = true, waiting = 1, sendArmed = true)))
         assertEquals(DictateTone.NotTyped, dictateTone(DictationView(unsent = "x", sendCancelled = "drop")))
-        assertEquals(DictateTone.Idle, dictateTone(DictationView(error = "NO_MATCH", sendCancelled = "error")), "an error idles")
+        assertEquals(DictateTone.Idle, dictateTone(DictationView(error = "NO_MATCH", sendCancelled = "error")), "silence idles")
+        assertEquals(DictateTone.Idle, dictateTone(DictationView(error = "SPEECH_TIMEOUT")), "silence idles")
+        assertEquals(DictateTone.NotTyped, dictateTone(DictationView(unsent = "x", error = "CLIENT")), "the words matter more")
         assertEquals(DictateTone.Idle, dictateTone(DictationView(sendCancelled = "tap")))
     }
 
@@ -212,10 +215,11 @@ class DictateFaceTest {
     }
 
     @Test
-    fun `red marks errors only - the untyped-words edge, never another state's fill or edge`() {
+    fun `red marks errors only - the untyped-words and recognizer-failure edges, never another state's fill or edge`() {
         assertTrue(isRed(DictatePalette.ERROR_RED))
-        assertEquals(DictatePalette.ERROR_RED, DictatePalette.edge(DictateTone.NotTyped))
-        for (t in DictateTone.entries.filter { it != DictateTone.NotTyped }) {
+        val errors = setOf(DictateTone.NotTyped, DictateTone.Error)
+        for (t in errors) assertEquals(DictatePalette.ERROR_RED, DictatePalette.edge(t))
+        for (t in DictateTone.entries - errors) {
             DictatePalette.fill(t)?.let { assertTrue(!isRed(it or 0xFF000000), "$t fill is red") }
             DictatePalette.edge(t)?.let { assertTrue(!isRed(it), "$t edge is red") }
         }
@@ -246,6 +250,7 @@ class DictateFaceTest {
     @Test
     fun `untyped words show only an edge, idle only the outline`() {
         kotlin.test.assertNull(DictatePalette.fill(DictateTone.NotTyped))
+        kotlin.test.assertNull(DictatePalette.fill(DictateTone.Error))
         kotlin.test.assertNull(DictatePalette.fill(DictateTone.Idle))
         kotlin.test.assertNull(DictatePalette.edge(DictateTone.Idle))
     }

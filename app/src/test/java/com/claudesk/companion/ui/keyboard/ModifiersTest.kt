@@ -139,7 +139,8 @@ class ModifiersTest {
         val release = CancellationException("finger lifted")
         runBlocking {
             try {
-                KeyRepeat.whileHeld(
+                events += "key" // the press itself, which `during` sends
+                KeyRepeat.repeats(
                     send = { events += "key" },
                     wait = { ms ->
                         if (events.count { it.startsWith("wait") } == 4) throw release
@@ -161,11 +162,23 @@ class ModifiersTest {
         val sent = mutableListOf<HidItem>()
         runBlocking {
             try {
-                KeyRepeat.whileHeld(send = { sent += RowKey.Left.item(0) }, wait = { if (sent.size == 3) throw CancellationException() })
+                KeyRepeat.repeats(send = { sent += RowKey.Left.item(0) }, wait = { if (sent.size == 3) throw CancellationException() })
             } catch (_: CancellationException) {
             }
         }
         assertEquals(List<HidItem>(3) { HidItem.Key(Usage.LEFT) }, sent)
+    }
+
+    @Test
+    fun `a tap that lifts at once still sends its key, exactly once`() {
+        var sends = 0
+        var repeats = 0
+        runBlocking {
+            // The release returns before the launched repeat has had any chance to run.
+            KeyRepeat.during(this, send = { sends++ }, repeat = { repeats++ }) { assertEquals(1, sends, "sent on touch-down") }
+            delay(20)
+        }
+        assertEquals(1 to 0, sends to repeats)
     }
 
     @Test

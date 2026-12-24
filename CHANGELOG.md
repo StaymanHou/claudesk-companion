@@ -69,6 +69,15 @@
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-SENDOUTCOME-SENT-TEST-ONLY — the test-only property is gone.
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC — the debug override's comments say it lasts until reset.
 - **Backlog resolved:** SURFACE-2026-12-17-QUALITY-SESSIONSTART-FIXTURE-MIXED-FLAGS — the fixture uses the app's own flags.
+- **Task closed:** Backlog paydown WP7: a quick arrow or delete tap always sends its key, the Claudesk panel moves on once Allow is tapped, and a recognizer failure gives the Dictate key a red edge.
+- **Backlog resolved:** SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS — a repeating key's first press goes out on touch-down, before any coroutine can be cancelled.
+- **Backlog resolved:** SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT — after the grant the panel says "Allowed. Scan the code again." and offers the scan.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME — the notification carries the app's own name, so the debug app's reads "Companion DEBUG".
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-INVALIDATED-COPY-TOO-NARROW — a stored password that can't be read says just that, whatever the cause.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS — a second swipe while a send is already waiting is no longer counted.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH — Reconnect depends on the notice's own flag, not on its wording.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE — when the keyboard service stops partway, the strip says only part was sent.
+- **Backlog resolved:** SURFACE-2026-12-18-QUALITY-NO-ERROR-TONE — a recognizer failure gives the Dictate key a red edge; plain silence still goes back to idle.
 
 ## 2026-12-23
 

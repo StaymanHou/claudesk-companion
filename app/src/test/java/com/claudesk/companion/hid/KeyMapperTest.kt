@@ -172,7 +172,7 @@ class KeyMapperTest {
     @Test
     fun `exports the key map for the layout check`() {
         val out = repo.resolve("app/build/keymap/keymap.tsv")
-        out.parentFile.mkdirs()
+        checkNotNull(out.parentFile).mkdirs()
         val lines =
             KeyMapper.table().entries.sortedBy { it.key }.map { (c, keys) ->
                 "%04x\t".format(c.code) + keys.joinToString(",") { "%02x:%02x".format(it.mods, it.usage) }

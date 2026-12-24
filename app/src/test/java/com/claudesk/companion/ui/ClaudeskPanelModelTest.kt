@@ -44,6 +44,14 @@ class ClaudeskPanelModelTest {
     }
 
     @Test
+    fun `once access is allowed the panel says so and offers the scan, not Allow again`() {
+        val v = view(link = LinkState.NotPaired, pairing = PairingState.Ended.NowAllowed, identity = null)
+        assertEquals("Allowed. Scan the code again.", v.step)
+        assertEquals(listOf(PanelAction.Pair), v.actions)
+        assertEquals(listOf(PanelAction.PairAgain, PanelAction.Unpair), view(pairing = PairingState.Ended.NowAllowed).actions)
+    }
+
+    @Test
     fun `not paired offers Pair and says how to start on the Mac`() {
         val v = view(link = LinkState.NotPaired, identity = null)
         assertEquals("Not paired with Claudesk", v.status)

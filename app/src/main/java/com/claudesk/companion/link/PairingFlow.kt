@@ -184,6 +184,11 @@ sealed interface PairingState {
             override val wire = "address_updated"
         }
 
+        /** The operator allowed local network access after a [PairFailure.LocalNetwork]: the code can be scanned again. */
+        data object NowAllowed : Ended {
+            override val wire = "local_network_allowed"
+        }
+
         data class Failed(
             val failure: PairFailure,
         ) : Ended {

@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
             Log.i(AppInfo.LOG_TAG, "link: local network grant=${if (ok) "yes" else "no"}")
             val rationale = shouldShowRequestPermissionRationale(LinkHub.ACCESS_LOCAL_NETWORK)
             when (LocalNetworkAsk.afterResult(ok, rationale)) {
-                LocalNetworkAsk.Outcome.Reconnect -> LinkHub.restart(this)
+                LocalNetworkAsk.Outcome.Reconnect -> LinkHub.localNetworkGranted(this)
                 LocalNetworkAsk.Outcome.KeepNotice -> Unit
                 LocalNetworkAsk.Outcome.OpenSettings -> {
                     Log.i(AppInfo.LOG_TAG, "link: local network settings opened")

@@ -1,10 +1,5 @@
 # Backlog
 
-## Code-quality findings — m3-wp5-acceptance (2026-12-13)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance`: 2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-
 ## Code-quality findings — m3-wp4-unlock-key (2026-12-12)
 - **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key`: 2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT, 2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE.
 - **Priority:** low
@@ -21,11 +16,9 @@
 - **Status:** deferred — open on purpose until the final milestone closes
 
 ## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
-- **Pointer:** 3 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`. The 2 MAJORs and 3 MINORs (STALE, public cancel, the composition write) were resolved by M3 WP4 Phase 1.
-  - 3 MINOR: `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning.
+- **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet`: 2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC, 2026-12-12-QUALITY-GATE-NO-CRYPTO-DOUBLE-MEANING.
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-- **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
 - **Source:** feature:verify-self (M3 WP3 Phase 2)
@@ -36,11 +29,6 @@
 - **Suggested action:** find what starts `HidService` on a cold launch before `DebugOverrides.handle` runs (check `onCreate`'s order, any process-start path in `HidHub`, and whether `UiPresence`/`onStart` races `onNewIntent`). Make the debug override apply before any connect (e.g. read the `hidDisconnect` extra in `onCreate` before anything can start the service), then pin it with a cold-launch check: install, launch with `hidDisconnect`, and assert no `HID connect requested` line.
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-
-## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode`: 2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
@@ -75,22 +63,9 @@
 - **Pickup shape:** a small task moving debug hooks to `src/debug` (WP4 added `hidDryRun` and `probeClipB64` there too).
 
 ## Code-quality findings — m2-wp3-hidservice (2026-12-11)
-- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CLAUDE.md MAJOR was resolved at WP3 finalize; the single-writer, owner-check, batch-sleep and dropLink MAJORs and the wake-wording, send-after-quit and rebind MINORs by M2 WP4):
-  - 1 MAJOR: Pair a Mac is consumed by the old Mac reconnecting (HostPolicy).
-  - 2 MINOR: the connect-timeout snapshot; the strip's notice string match.
+- **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp3-hidservice`: 2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS, 2026-12-11-QUALITY-LINKCONTROLLER-TIMEOUT-SNAPSHOT.
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-- **Pickup shape:** the HostPolicy pairing gap is a small task with tests before anyone switches Macs; the MINORs fit any later HidService touch.
-
-## SURFACE-2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS
-- **Source:** feature:build (M4 WP3 Phase 1, F9b re-verify)
-- **Target level:** product:wbs (a small fix to Keyboard & mouse mode)
-- **Type:** bug
-- **Summary:** `KeyRepeat.during` sends a repeating key's first press from a coroutine it has just launched. A quick tap can lift the finger, which cancels that coroutine, before it runs, so the press is lost. M4 WP3's Companion arrows hit it on the Pixel (an adb ↑ tap logged nothing) and now send on touch-down. M2's `ModifierRow` (← ↑ ↓ → ⌫) still uses the old shape (`ModifierRow.kt` `RowKeyCap`).
-- **Context:** M2's driver only tests a 1 s hold (`drive-keyboard.sh dry`), never a quick tap, so this was never exercised. On the operator's thumb, an occasional dead arrow / backspace tap would look like a missed touch.
-- **Suggested action:** make `KeyRepeat.during` (or `RowKeyCap`) send the first press synchronously on touch-down and schedule only the repeats; add a quick-tap case to `drive-keyboard.sh dry`; a unit test on the schedule.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
@@ -131,13 +106,6 @@
 - **Suggested action:** read the Usage Copy from SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT, or from SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, and propose the changes.
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the Usage Copy
-
-## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
-- **Pointer:** 2 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
-  - 2 MINOR: no error tone on the Dictate key; `dictateSend` counts arms, not sends. (The other four went with M5 WP8.)
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** two small app touches (`DictateFace`, `DictationSession`/`CompanionKeys`).
 
 ## SURFACE-2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED
 - **Source:** feature:build (M5 WP4 Phase 3, device run)
@@ -187,16 +155,6 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 - **Pickup shape:** one small change in `LinkClaudeskActions` with its test, next time it is edited.
-
-## SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT
-- **Source:** feature:verify-human (M5 WP10 Phase 2, operator)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** After a first scan fails for lack of `ACCESS_LOCAL_NETWORK`, tapping **Allow local network access** in the Claudesk panel appears to do nothing. The grant succeeds (`link: local network grant=yes`, twice), but the panel keeps the old "Tap Allow, then scan again" message and the Allow button.
-- **Context:** Android granted it at once with no dialog, most likely because the app already holds a permission of the same group (Bluetooth, nearby devices). `claudeskPanelView` shows Allow for as long as the pairing's end is `Failed(LocalNetwork)`, and `LinkHub.restart` after a grant doesn't clear that end. It happens once per install.
-- **Suggested action:** on a grant, clear a `LocalNetwork` pairing end (`clearPairingEnd`), so the panel offers Pair with Claudesk, with a line such as "Allowed. Scan the code again." While there, reorder the Pair again text to lead with the case that applies, since no code shows while a phone is paired (WP10 review MINOR; the operator approved the current text). Test it in `ClaudeskPanelModelTest` / `LinkHubTest`.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT
 - **Source:** feature:ship (M5 WP10)

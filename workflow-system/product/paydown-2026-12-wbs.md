@@ -90,14 +90,14 @@ A trial scan (names never printed) found hits in **20 files under `workflow-syst
 
 ### WP7: Fixes the operator can see [high · S · low-medium]
 Each with a unit test.
-- [ ] 2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS: a quick arrow or ⌫ tap can be lost. Send the first press inside `KeyRepeat.during`, and drop the workaround in `CompanionMode.kt:830-838`.
-- [ ] 2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT: `MainActivity.kt:64` restarts the link but never clears the pairing's failed end.
-- [ ] 2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME
-- [ ] 2026-12-12-QUALITY-INVALIDATED-COPY-TOO-NARROW
-- [ ] 2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS: only the second swipe while already armed; no new haptic.
-- [ ] 2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH
-- [ ] 2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE
-- [ ] 2026-12-18-QUALITY-NO-ERROR-TONE: a red edge, no fill, like "not typed", when the recognizer fails.
+- [x] 2026-12-16-KEYREPEAT-QUICK-TAP-CAN-DROP-THE-PRESS: a quick arrow or ⌫ tap can be lost. Send the first press inside `KeyRepeat.during`, and drop the workaround in `CompanionMode.kt:830-838`.
+- [x] 2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT: `MainActivity.kt:64` restarts the link but never clears the pairing's failed end.
+- [x] 2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME
+- [x] 2026-12-12-QUALITY-INVALIDATED-COPY-TOO-NARROW
+- [x] 2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS: only the second swipe while already armed; no new haptic.
+- [x] 2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH
+- [x] 2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE
+- [x] 2026-12-18-QUALITY-NO-ERROR-TONE: a red edge, no fill, like "not typed", when the recognizer fails.
 
 ### WP8: Debug hooks out of the release app [medium · S-M · medium] (`/feature-refactor`)
 `src/debug` + `src/release` already hold `CompanionDebugExtras`; the rest follows that shape. Needs a device run.

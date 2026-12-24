@@ -6,7 +6,6 @@ import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.KeyMapper
 import com.claudesk.companion.hid.Usage
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -137,15 +136,14 @@ object KeyRepeat {
     const val EVERY_MS = 50L
 
     /**
-     * While a key is held: [send] once now, again after [FIRST_MS], then every [EVERY_MS], until the
-     * caller cancels (the finger lifts). Each [send] queues one whole key item, so the HID key is never
-     * held down and the Mac's own auto-repeat never starts. [wait] is `delay` (tests pass their own clock).
+     * The repeats of a held key: [send] after [FIRST_MS], then every [EVERY_MS], until the caller cancels
+     * (the finger lifts). Each [send] queues one whole key item, so the HID key is never held down and the
+     * Mac's own auto-repeat never starts. [wait] is `delay` (tests pass their own clock).
      */
-    suspend fun whileHeld(
+    suspend fun repeats(
         send: () -> Unit,
         wait: suspend (Long) -> Unit = { delay(it) },
     ) {
-        send()
         wait(FIRST_MS)
         while (true) {
             send()
@@ -153,15 +151,10 @@ object KeyRepeat {
         }
     }
 
-    /** Start [whileHeld] in [scope]; the caller cancels the job when the hold ends. */
-    fun start(
-        scope: CoroutineScope,
-        send: () -> Unit,
-        wait: suspend (Long) -> Unit = { delay(it) },
-    ): Job = scope.launch { whileHeld(send, wait) }
-
     /**
-     * One hold of a repeating key: the repeat runs while [release] does, and stops when it returns **or
+     * One hold of a repeating key: [send] goes out **at once, on the caller's thread**, then [repeat] on [repeats]'
+     * schedule. The press must not wait for the coroutine: a quick tap can lift, and cancel it, before it first runs
+     * (M4 WP3 lost an ↑ tap that way). The repeat runs while [release] does, and stops when it returns **or
      * throws**. A gesture is cancelled, not released, when the key is disabled mid-hold (the link dropped,
      * so `pointerInput(enabled)` restarts). Without the `finally`, the orphaned repeat kept sending every
      * [EVERY_MS], and each refused key asked for a reconnect, so once the link came back the keys reached
@@ -171,14 +164,16 @@ object KeyRepeat {
     inline fun <T> during(
         scope: CoroutineScope,
         noinline send: () -> Unit,
+        noinline repeat: () -> Unit = send,
         noinline wait: suspend (Long) -> Unit = { delay(it) },
         release: () -> T,
     ): T {
-        val repeat = start(scope, send, wait)
+        send()
+        val job = scope.launch { repeats(repeat, wait) }
         try {
             return release()
         } finally {
-            repeat.cancel()
+            job.cancel()
         }
     }
 }

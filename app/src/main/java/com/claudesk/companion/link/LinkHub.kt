@@ -40,6 +40,12 @@ object LinkHub {
         engine.restart()
     }
 
+    /** Local network access was just granted (the strip's or the panel's Allow). */
+    fun localNetworkGranted(context: Context) {
+        AndroidLinkDeps.attach(context)
+        engine.localNetworkGranted()
+    }
+
     /** Stop the link (the debug `linkOff`); see [LinkEngine.stop]. */
     fun stop(
         reason: String,

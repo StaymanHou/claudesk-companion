@@ -31,7 +31,7 @@ class PasswordSheetModelTest {
         assertEquals("Not set", PasswordSheetModel.stateLine(VaultState.Empty, utc))
         assertEquals("Stored, StrongBox, 12 Dec 2026", PasswordSheetModel.stateLine(VaultState.Stored(SecurityLevel.STRONGBOX, dec12), utc))
         assertEquals("Stored, TEE, 12 Dec 2026", PasswordSheetModel.stateLine(VaultState.Stored(SecurityLevel.TEE, dec12), utc))
-        assertEquals("Enrollment changed: set again", PasswordSheetModel.stateLine(VaultState.Invalidated, utc))
+        assertEquals("Can't be read any more: set it again", PasswordSheetModel.stateLine(VaultState.Invalidated, utc))
         assertEquals("Reading…", PasswordSheetModel.stateLine(null, utc))
     }
 

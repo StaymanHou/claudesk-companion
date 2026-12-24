@@ -214,6 +214,11 @@ internal class LinkPairing(
         if (state.value is PairingState.Ended) set(PairingState.Idle)
     }
 
+    /** Local network access was granted: a pairing that failed for lack of it stops asking for it. */
+    fun localNetworkGranted() {
+        if (state.value == PairingState.Ended.Failed(PairFailure.LocalNetwork)) set(PairingState.Ended.NowAllowed)
+    }
+
     /** The operator cancelled on the phone. */
     fun cancel() {
         if (!active) return

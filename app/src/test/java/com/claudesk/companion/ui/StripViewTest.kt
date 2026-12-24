@@ -1,16 +1,19 @@
 package com.claudesk.companion.ui
 
 import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.hid.HidNotice
 import com.claudesk.companion.hid.HidState
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class StripViewTest {
+    private val failed = HidNotice(HidHub.CONNECT_FAILED, offersReconnect = true)
+
     @Test
     fun `disconnect shows Off with Connect, whatever the state`() {
         assertEquals(
             StripView(OFF_TEXT, null, StripAction.Connect),
-            stripView(HidState.Unregistered, HidHub.CONNECT_FAILED, userStopped = true),
+            stripView(HidState.Unregistered, failed, userStopped = true),
         )
     }
 
@@ -30,19 +33,19 @@ class StripViewTest {
     fun `a failed connect shows the notice with Reconnect`() {
         assertEquals(
             StripView("Registered — Mac not connected", HidHub.CONNECT_FAILED, StripAction.Reconnect),
-            stripView(HidState.Registered, HidHub.CONNECT_FAILED, false),
+            stripView(HidState.Registered, failed, false),
         )
     }
 
     @Test
     fun `once connected the stale connect notice gets no Reconnect`() {
-        assertEquals(null, stripView(HidState.Connected, HidHub.CONNECT_FAILED, false).action)
+        assertEquals(null, stripView(HidState.Connected, failed, false).action)
     }
 
     @Test
     fun `connected and registered states have no button`() {
         assertEquals(StripView("Connected to the Mac", null, null), stripView(HidState.Connected, null, false))
-        assertEquals(null, stripView(HidState.Registered, HidHub.NO_PAIRED_MAC, false).action)
+        assertEquals(null, stripView(HidState.Registered, HidNotice(HidHub.NO_PAIRED_MAC), false).action)
     }
 
     @Test
@@ -63,11 +66,14 @@ class StripViewTest {
 
     @Test
     fun `with the link on, the strip shows the refusal while the password types`() {
-        assertEquals(HidHub.TYPING_PASSWORD, stripView(HidState.Connected, HidHub.TYPING_PASSWORD, false).notice)
+        assertEquals(HidHub.TYPING_PASSWORD, stripView(HidState.Connected, HidNotice(HidHub.TYPING_PASSWORD), false).notice)
     }
 
     @Test
     fun `Off shows no notice`() {
-        assertEquals(StripView(OFF_TEXT, null, StripAction.Connect), stripView(HidState.Unregistered, HidHub.NOT_READY, userStopped = true))
+        assertEquals(
+            StripView(OFF_TEXT, null, StripAction.Connect),
+            stripView(HidState.Unregistered, HidNotice(HidHub.NOT_READY), userStopped = true),
+        )
     }
 }

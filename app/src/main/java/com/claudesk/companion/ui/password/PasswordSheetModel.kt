@@ -19,7 +19,7 @@ import java.util.Locale
  */
 object PasswordSheetModel {
     const val NOT_SET = "Not set"
-    const val INVALIDATED = "Enrollment changed: set again"
+    const val INVALIDATED = "Can't be read any more: set it again"
     const val LOADING = "Reading…"
     const val SET = "Set"
     const val REPLACE = "Replace"

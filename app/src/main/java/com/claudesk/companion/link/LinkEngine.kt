@@ -718,6 +718,12 @@ internal class LinkEngine(
     /** The Claudesk panel closed: a finished pairing's end stops showing (review MINOR PAIRING-END-STATE-STICKS). */
     fun clearPairingEnd() = post { pairingDriver.clearEnd() }
 
+    /** The operator granted local network access: the pairing panel moves on, and the link connects again, Wi-Fi first. */
+    fun localNetworkGranted() {
+        post { pairingDriver.localNetworkGranted() }
+        restart()
+    }
+
     /** Unpair (D-g): if up, `unpair {}` and its `result`; then the pins and the key go. */
     fun unpair() = post { pairingDriver.unpair() }
 

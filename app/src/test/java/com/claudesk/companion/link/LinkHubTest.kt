@@ -626,9 +626,15 @@ class LinkHubTest {
         assertTrue(legs.isEmpty(), "nothing opened: the code isn't spent")
 
         deps.granted = true
+        e.localNetworkGranted()
+        eventually("the panel moves on") { e.pairing.value == PairingState.Ended.NowAllowed }
         e.pairUri(wifiOnly)
         eventually("up on Wi-Fi") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(listOf(Leg.Wifi), legs.toList())
+        // A later grant (the strip's Allow) leaves another end alone.
+        e.localNetworkGranted()
+        eventually("up again") { e.state.value == LinkState.Up(Leg.Wifi) }
+        assertEquals(PairingState.Ended.Paired, e.pairing.value)
         assertEquals(null, deps.stored.single().tailnet)
     }
 

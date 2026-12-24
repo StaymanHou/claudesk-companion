@@ -505,7 +505,7 @@ private fun DictateSendKey(
             .background(if (enabled) toneFill else Color.Transparent, KEY_SHAPE)
             .border(
                 if (tone == DictateTone.Idle) 1.dp else 2.dp,
-                if (enabled || tone == DictateTone.NotTyped) toneEdge else colors.outline.copy(alpha = 0.38f),
+                if (enabled || tone == DictateTone.NotTyped || tone == DictateTone.Error) toneEdge else colors.outline.copy(alpha = 0.38f),
                 KEY_SHAPE,
             ).testTag(tone.tag)
             .semantics(mergeDescendants = true) {
@@ -827,15 +827,7 @@ private fun Modifier.keyInput(
                 pressed.value = true
                 try {
                     if (repeats) {
-                        // The press goes out on touch-down, here. KeyRepeat's own first send runs in a coroutine it
-                        // has just launched, and a quick tap can lift (cancelling it) before that runs: M4 WP3
-                        // verify-self lost an ↑ tap that way. So its first send is skipped, and only its repeats (from
-                        // FIRST_MS, then every EVERY_MS) go out as `repeat = true`.
-                        onPress(false)
-                        var skipFirst = true
-                        KeyRepeat.during(this@coroutineScope, {
-                            if (skipFirst) skipFirst = false else onPress(true)
-                        }) { waitForUpOrCancellation() }
+                        KeyRepeat.during(this@coroutineScope, { onPress(false) }, { onPress(true) }) { waitForUpOrCancellation() }
                     } else if (waitForUpOrCancellation() != null) {
                         onPress(false)
                     }

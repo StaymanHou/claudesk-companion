@@ -106,9 +106,9 @@ class HidHubPointerSinkTest {
     private class CountingLink : HidLink {
         val sent = mutableListOf<HidItem>()
 
-        override fun enqueue(items: List<HidItem>): Boolean {
+        override fun enqueue(items: List<HidItem>): Int {
             sent += items
-            return true
+            return items.size
         }
 
         override fun stopByUser() = Unit
@@ -146,7 +146,7 @@ class HidHubPointerSinkTest {
         val s = HidHub.openPointerSink()
         repeat(200) { s.send(HidItem.Pointer(dx = 1)) }
         s.close()
-        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value?.text)
         assertEquals(listOf("HID pointer refused (not ready, 199 more reports)"), logged)
     }
 

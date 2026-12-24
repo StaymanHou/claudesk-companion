@@ -22,9 +22,9 @@ class KeyboardBridgeTest {
     private class FakeLink : HidLink {
         val sent = mutableListOf<HidItem>()
 
-        override fun enqueue(items: List<HidItem>): Boolean {
+        override fun enqueue(items: List<HidItem>): Int {
             sent += items
-            return true
+            return items.size
         }
 
         override fun stopByUser() = Unit
@@ -93,7 +93,7 @@ class KeyboardBridgeTest {
     fun `a paste with an emoji types the rest and names the emoji on the strip`() {
         ic.commitText("a🙂b", 1)
         assertEquals(listOf<HidItem>(key(Usage.letter('a')), key(Usage.letter('b'))), link.sent)
-        assertEquals("Not sent: 🙂", HidHub.notice.value)
+        assertEquals("Not sent: 🙂", HidHub.notice.value?.text)
     }
 
     @Test
@@ -168,7 +168,7 @@ class KeyboardBridgeTest {
         val c = HidInputConnection(HidImeSink(log = {}, mods = { mods }, setMods = { mods = it })) {}
         c.commitText("é", 1)
         assertEquals(emptyList(), link.sent)
-        assertEquals("⌘ + é can't be sent — nothing sent", HidHub.notice.value)
+        assertEquals("⌘ + é can't be sent — nothing sent", HidHub.notice.value?.text)
         assertEquals(0, mods.bits)
     }
 

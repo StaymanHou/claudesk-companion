@@ -16,9 +16,13 @@ class HidHubTest {
     ) : HidLink {
         val sent = mutableListOf<HidItem>()
 
-        override fun enqueue(items: List<HidItem>): Boolean {
-            if (accepts) sent += items
-            return accepts
+        /** How many items one [enqueue] takes before the thread "quits". */
+        var takes = Int.MAX_VALUE
+
+        override fun enqueue(items: List<HidItem>): Int {
+            val taken = if (accepts) items.take(takes) else emptyList()
+            sent += taken
+            return taken.size
         }
 
         override fun stopByUser() = Unit
@@ -104,14 +108,23 @@ class HidHubTest {
     @Test
     fun `input with no service running is not sent, and the strip says so`() {
         HidHub.send(HidItem.Key(Usage.A))
-        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value?.text)
     }
 
     @Test
     fun `input after the service's thread has quit is not sent, and the strip says so`() {
         HidHub.attach(quit)
         HidHub.send(HidItem.Key(Usage.A))
-        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value?.text)
+    }
+
+    @Test
+    fun `a service that quits partway through a run says only part was sent`() {
+        HidHub.attach(current)
+        current.takes = 1
+        val outcome = HidHub.send(listOf(HidItem.Key(Usage.A), HidItem.Key(Usage.ENTER)))
+        assertEquals(SendOutcome.NotRunning, outcome)
+        assertEquals(HidHub.STOPPED_PARTWAY, HidHub.notice.value?.text)
     }
 
     @Test
@@ -141,7 +154,7 @@ class HidHubTest {
     fun `untypable characters are named on the strip, each once`() {
         HidHub.attach(current)
         HidHub.sendText("a🙂b🙂日")
-        assertEquals("Not sent: 🙂 日", HidHub.notice.value)
+        assertEquals("Not sent: 🙂 日", HidHub.notice.value?.text)
         assertEquals(listOf("HID text untypable=3"), logged)
     }
 
@@ -153,7 +166,7 @@ class HidHubTest {
         assertNull(HidHub.notice.value)
         HidHub.setNotice(HidHub.NOT_READY)
         HidHub.sendText("ok")
-        assertEquals(HidHub.NOT_READY, HidHub.notice.value)
+        assertEquals(HidHub.NOT_READY, HidHub.notice.value?.text)
     }
 
     @Test
@@ -199,7 +212,7 @@ class HidHubTest {
         HidHub.sendSecret(s)
         assertEquals(SecretResult.NotRunning(3), results.single())
         assertTrue(s.isZeroed)
-        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value)
+        assertEquals(HidHub.NOT_RUNNING, HidHub.notice.value?.text)
         HidHub.attach(quit)
         val t = secret()
         HidHub.sendSecret(t)
@@ -241,7 +254,7 @@ class HidHubTest {
         sink.send(HidItem.Pointer(dx = 3))
         sink.close()
         assertEquals(listOf<HidItem>(s), current.sent, "nothing else reached the service")
-        assertEquals(HidHub.TYPING_PASSWORD, HidHub.notice.value)
+        assertEquals(HidHub.TYPING_PASSWORD, HidHub.notice.value?.text)
         assertTrue(logged.any { it == "HID input refused (typing the password, 1 items)" })
 
         s.finish(SecretResult.Typed(3)) // the HID thread's result

@@ -262,10 +262,12 @@ class CompanionController(
      * A swipe up past the threshold on the Dictate/Send key. Idle: Claudesk sends the center-stage workspace's draft now
      * ([sendNow]). While dictation is active (M4 WP9): stop, and send the pinned workspace's once every segment has been
      * delivered, logged and counted as `dictateSend`; the send that follows counts as `send`. A failed delivery, an
-     * error, the end timeout, a tap or leaving the mode cancels it ([Dictation.stopAndSend]).
+     * error, the end timeout, a tap or leaving the mode cancels it ([Dictation.stopAndSend]). Another swipe while
+     * that send waits changes nothing, so it isn't logged or counted again.
      */
     fun swipeSend(): Press {
         if (!dictation.view.value.active) return sendNow(null)
+        if (dictation.view.value.sendArmed) return Press.Sent
         val r = dictation.stopAndSend { sendNow(it) }
         record(UsageNames.DICTATE_SEND, r)
         return r

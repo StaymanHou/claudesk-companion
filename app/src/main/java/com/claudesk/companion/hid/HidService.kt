@@ -166,18 +166,21 @@ class HidService :
 
     /**
      * Send [items] to the Mac, in order, each as its own HID-thread message; any that arrive while the link
-     * isn't ready are refused, never queued (any thread). False when the HID thread has already quit: nothing
-     * was taken, and the caller shows that.
+     * isn't ready are refused, never queued (any thread). Returns how many the HID thread took: none, or only the
+     * first ones, once it has quit; the caller shows that.
      */
-    override fun enqueue(items: List<HidItem>): Boolean =
-        items.all { item ->
-            handler.post {
-                when (item) {
-                    is HidItem.Secret -> execSecret(item)
-                    else -> exec(link.onInput(item, effectiveMac != null))
+    override fun enqueue(items: List<HidItem>): Int {
+        val refused =
+            items.indexOfFirst { item ->
+                !handler.post {
+                    when (item) {
+                        is HidItem.Secret -> execSecret(item)
+                        else -> exec(link.onInput(item, effectiveMac != null))
+                    }
                 }
             }
-        }
+        return if (refused < 0) items.size else refused
+    }
 
     /** Disconnect (strip, Mac panel, notification): unregister and stop now. */
     override fun stopByUser() {
@@ -291,7 +294,7 @@ class HidService :
             Notification
                 .Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle("Claudesk Companion")
+                .setContentTitle(getString(R.string.app_name)) // "Companion DEBUG" in the debug build
                 .setContentText("Keyboard and pointer for the Mac")
                 .setContentIntent(open)
                 .setOngoing(true)
@@ -542,7 +545,7 @@ class HidService :
                     HidHub.setNotice(if (a.reason == LinkController.Refusal.NoPairedMac) HidHub.NO_PAIRED_MAC else HidHub.NOT_READY)
                 }
                 LinkController.Action.Failed -> {
-                    HidHub.setNotice(HidHub.CONNECT_FAILED)
+                    HidHub.connectFailed()
                     syncState()
                 }
                 LinkController.Action.Ready -> {

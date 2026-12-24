@@ -48,28 +48,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH
-- **Source:** feature:review-quality (ship 6ef70a4)
-- **Severity:** MINOR
-- **Location:** ui/StripView.kt:36; hid/HidHub.kt:18-21,141-145
-- **Summary:** `stripView` chooses Reconnect by comparing the notice text to `HidHub.CONNECT_FAILED`.
-- **Why it matters:** Changing the wording would silently remove the button.
-- **Suggested action:** A typed notice enum, with its text taken from a label (as `HidState.label()` does).
-- **Priority:** low
-- **Status:** pending
-
-# m2-wp4-keyboard-mode — 2026-12-11
-
-## SURFACE-2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** hid/HidService.kt:173
-- **Summary:** `items.all { handler.post {…} }` stops at the first failed post; if the HID thread quits mid-batch, earlier items were taken, but `HidHub.send` shows NOT_RUNNING ("nothing sent").
-- **Why it matters:** A rare inaccurate notice.
-- **Suggested action:** Return how many items were taken, or word the notice for a partial send.
-- **Priority:** low
-- **Status:** pending
-
 # m3-wp3-biometric-prompt-and-sheet — 2026-12-12
 
 ## SURFACE-2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC
@@ -79,16 +57,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `generate` maps every `InvalidAlgorithmParameterException` and `IllegalStateException` to `NO_BIOMETRIC` (or `DEVICE_LOCKED`), bypassing `KeystoreFailures.classify`.
 - **Why it matters:** Other parameter or state failures tell the operator to "Set up a fingerprint or face first", and the classification is split between two places.
 - **Suggested action:** Route these through `classify` with a no-biometric predicate (e.g. `BiometricManager.canAuthenticate`) so `NO_BIOMETRIC` is reported only when it is true.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-INVALIDATED-COPY-TOO-NARROW
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/password/PasswordSheetModel.kt:21,31
-- **Summary:** "Enrollment changed: set again" also shows for a key that is gone (screen lock removed), an unreadable blob, and a partly failed Delete (`clear()` → `refresh()` → `invalidate()`).
-- **Why it matters:** The state line misleads the operator in those cases.
-- **Suggested action:** Use neutral copy ("Can't be read any more: set it again"), or carry a cause on `Invalidated`.
 - **Priority:** low
 - **Status:** pending
 
@@ -124,18 +92,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-# m3-wp5-acceptance — 2026-12-13
-
-## SURFACE-2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME
-- **Source:** feature:review-quality (ship 478632e)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/HidService.kt:291
-- **Summary:** The foreground notification title is hardcoded "Claudesk Companion", so the "Companion DEBUG" label stops at the launcher and both apps look alike in the notification shade (where Disconnect lives).
-- **Why it matters:** The label exists so the operator can tell the apps apart and run one HID service at a time.
-- **Suggested action:** Use `getString(R.string.app_name)` for the title.
-- **Priority:** low
-- **Status:** pending
-
 # m4-wp5-dictation — 2026-12-16
 
 ## SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN
@@ -145,26 +101,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** Two more debug-only switches live as public mutable vars in the main source set (only `src/debug` writes them; release has no writer), following the existing `debugDryRun` / `debugFakePairedMac` pattern.
 - **Why it matters:** each one erodes the "debug extras go in src/debug" rule a little; a release-build writer could appear by accident.
 - **Suggested action:** gather the debug switches into one `internal` debug-hook object whose setters only `src/debug` calls (or a build-config-gated holder), across HidHub and DictationHub at once.
-- **Priority:** low
-
-# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18
-
-## SURFACE-2026-12-18-QUALITY-NO-ERROR-TONE
-- **Source:** feature:review-quality (ship abdf013)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/companion/DictateFace.kt:82-104 (`DictateTone`, `dictateTone`)
-- **Summary:** there's no error tone. A recognizer failure (face "Recognizer error: …") shows the Idle colour, while the plan's D6 named "not typed/error" and the palette doc says "red is for errors".
-- **Why it matters:** adding an error tone later means reworking the precedence and the palette test; today a recognizer error reads as idle at a glance.
-- **Suggested action:** an `Error` tone (red edge, like NotTyped) for `DictationView.error != null`, after NotTyped in the precedence; update the palette test and the driver's tag list. Check with the operator that a recognizer error should be red.
-- **Priority:** low
-
-## SURFACE-2026-12-18-QUALITY-DICTATESEND-COUNTS-ARMS
-- **Source:** feature:review-quality (ship abdf013)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/companion/CompanionKeys.kt:158-163; speech/DictationSession.kt:110 (`armSend` returns true when already armed)
-- **Summary:** `stopAndSend` returns `Press.Sent` for an arm, so `dictateSend` counts arms (not sends) and the swipe gives the Confirm haptic even if the send is later cancelled. A second swipe while already armed is counted and logged again.
-- **Why it matters:** the WP6 usage record slightly over-counts `dictateSend`; `send` is still accurate.
-- **Suggested action:** a distinct result for "already armed" (record nothing), and perhaps a lighter haptic for the arm than for the send.
 - **Priority:** low
 
 # m5-wp8-dictation-over-the-link — 2026-12-23

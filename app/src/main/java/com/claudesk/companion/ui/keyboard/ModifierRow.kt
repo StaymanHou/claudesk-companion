@@ -101,7 +101,7 @@ private fun RowScope.RowKeyCap(
     val scope = rememberCoroutineScope()
     val gesture =
         if (key.repeats) {
-            // One key on press, then KeyRepeat.whileHeld's schedule until the finger lifts.
+            // One key on press, then KeyRepeat's schedule until the finger lifts.
             Modifier
                 .semantics {
                     role = Role.Button

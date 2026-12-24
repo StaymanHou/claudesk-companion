@@ -65,6 +65,7 @@ fun claudeskPanelView(
                     PairingState.Ended.Paired -> STEP_PAIRED
                     PairingState.Ended.AddressUpdated -> STEP_ADDRESS
                     PairingState.Ended.Cancelled -> STEP_CANCELLED
+                    PairingState.Ended.NowAllowed -> STEP_ALLOWED
                     is PairingState.Ended.Failed -> PairingFlow.message(pairing.failure)
                 }
         }
@@ -96,6 +97,7 @@ const val PANEL_SCAN_HINT =
         "click Show address code."
 const val STEP_CONNECTING = "Connecting to Claudesk…"
 const val STEP_CONFIRM = "Click Pair on the Mac to finish."
+const val STEP_ALLOWED = "Allowed. Scan the code again."
 const val STEP_PAIRED = "Paired."
 const val STEP_ADDRESS = "Got the Mac's address. Connecting…"
 const val STEP_CANCELLED = "Pairing cancelled."

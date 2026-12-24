@@ -18,10 +18,10 @@ object HidHub {
     private val _state = MutableStateFlow<HidState>(HidState.Unregistered)
     val state: StateFlow<HidState> = _state.asStateFlow()
 
-    private val _notice = MutableStateFlow<String?>(null)
+    private val _notice = MutableStateFlow<HidNotice?>(null)
 
     /** The last refused-input or failed-connect notice for the connection strip; null when none. */
-    val notice: StateFlow<String?> = _notice.asStateFlow()
+    val notice: StateFlow<HidNotice?> = _notice.asStateFlow()
 
     private val _userStopped = MutableStateFlow(false)
 
@@ -109,20 +109,21 @@ object HidHub {
     private fun refusal(items: Int): SendOutcome? {
         if (busy() == null) return null
         log("HID input refused (typing the password, $items items)")
-        _notice.value = TYPING_PASSWORD
+        setNotice(TYPING_PASSWORD)
         return SendOutcome.Refused
     }
 
     private fun deliver(items: List<HidItem>): SendOutcome {
         if (busy() != null) {
-            _notice.value = TYPING_PASSWORD
+            setNotice(TYPING_PASSWORD)
             return SendOutcome.Refused
         }
         // Nothing reaches the Mac during a dry run, whatever path got here (a trackpad gesture that started before it).
         if (debugDryRun) return SendOutcome.DryRun
         val s = service
-        if (s == null || !s.enqueue(items)) {
-            _notice.value = NOT_RUNNING
+        val taken = s?.enqueue(items) ?: 0
+        if (taken < items.size) {
+            setNotice(if (taken == 0) NOT_RUNNING else STOPPED_PARTWAY)
             return SendOutcome.NotRunning
         }
         return SendOutcome.Queued
@@ -175,8 +176,8 @@ object HidHub {
             return
         }
         val s = service
-        if (s == null || !s.enqueue(listOf(secret))) {
-            _notice.value = NOT_RUNNING
+        if (s == null || s.enqueue(listOf(secret)) == 0) {
+            setNotice(NOT_RUNNING)
             secret.finish(SecretResult.NotRunning(secret.size))
         }
     }
@@ -255,10 +256,10 @@ object HidHub {
                 log("HID text untypable=${r.chars.size}")
                 val n = notSent(r.chars)
                 untypableNotice = n
-                _notice.value = n
+                setNotice(n)
             }
             is TypeResult.Typed ->
-                if (untypableNotice != null && _notice.value == untypableNotice) {
+                if (untypableNotice != null && _notice.value?.text == untypableNotice) {
                     _notice.value = null
                     untypableNotice = null
                 }
@@ -298,7 +299,7 @@ object HidHub {
     /** Connect now if the link is down (Reconnect), sending nothing. */
     fun reconnect() {
         _notice.value = null
-        service?.reconnect() ?: run { _notice.value = NOT_RUNNING }
+        service?.reconnect() ?: run { setNotice(NOT_RUNNING) }
     }
 
     fun uiStarted() {
@@ -337,7 +338,12 @@ object HidHub {
     }
 
     internal fun setNotice(text: String?) {
-        _notice.value = text
+        _notice.value = text?.let { HidNotice(it) }
+    }
+
+    /** The connect attempt gave up: the strip says so and offers Reconnect. */
+    internal fun connectFailed() {
+        _notice.value = HidNotice(CONNECT_FAILED, offersReconnect = true)
     }
 
     internal fun setPaired(p: Boolean) {
@@ -360,12 +366,13 @@ object HidHub {
         return "${items.size} items (keys=$keys chords=$chords waits=$waits pointers=$pointers)"
     }
 
-    // Nothing is ever queued (prior visible-block-over-silent-buffer): every notice says "nothing sent".
+    // Nothing is ever queued (prior visible-block-over-silent-buffer): a notice says what wasn't sent.
 
     /** Shown on screen for the whole dry run; `dry_tap` (scripts/lib-adb-guard.sh) refuses to tap without it. */
     const val DRY_RUN_BANNER = "Dry run — nothing reaches the Mac"
 
     const val NOT_RUNNING = "Keyboard service not running — nothing sent"
+    const val STOPPED_PARTWAY = "Keyboard service stopped — only part of that was sent"
     const val TYPING_PASSWORD = "Typing the password — nothing else sent"
 
     private const val SECRET_MS_PER_KEY = 200L
@@ -384,6 +391,12 @@ object HidHub {
             "on the Mac, System Settings → Bluetooth → ⓘ next to this phone → Forget This Device."
 }
 
+/** One line under the strip's state. [offersReconnect]: the connect gave up, so the strip's button is Reconnect. */
+data class HidNotice(
+    val text: String,
+    val offersReconnect: Boolean = false,
+)
+
 /** What became of one [HidHub.send]. */
 enum class SendOutcome {
     /** Handed to the running service's queue. */
@@ -395,7 +408,7 @@ enum class SendOutcome {
     /** Refused while the stored password types (nothing queued behind it). */
     Refused,
 
-    /** No running service took it; the strip says so. */
+    /** No running service took it, or not all of it; the strip says which. */
     NotRunning,
 }
 
@@ -404,8 +417,8 @@ enum class SendOutcome {
  * hub's ownership and notice rules be tested without an Android service.
  */
 interface HidLink {
-    /** Queue [items] in order (any thread); false when the link's thread has already quit and took nothing. */
-    fun enqueue(items: List<HidItem>): Boolean
+    /** Queue [items] in order (any thread); how many were taken: fewer than all once the link's thread has quit. */
+    fun enqueue(items: List<HidItem>): Int
 
     fun stopByUser()
 

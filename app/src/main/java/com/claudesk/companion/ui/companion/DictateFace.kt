@@ -133,26 +133,31 @@ enum class DictateTone(
     Typing("typing"),
     SendArmed("sending after the last words"),
     NotTyped("not typed"),
+    Error("recognizer error"),
     ;
 
     val tag: String get() = "dictate:" + name.lowercase()
 }
 
-/** Listening first, then an armed send, then the last words typing, then untyped words after a drop. */
+/** Listening first, then an armed send, then the last words typing, then untyped words after a drop, then a recognizer failure. */
 fun dictateTone(v: DictationView): DictateTone =
     when {
         v.listening -> DictateTone.Listening
         v.sendArmed -> DictateTone.SendArmed
         v.active -> DictateTone.Typing
         v.unsent != null -> DictateTone.NotTyped
+        v.error != null && v.error !in NOTHING_HEARD -> DictateTone.Error
         else -> DictateTone.Idle
     }
+
+/** The recognizer's names for plain silence: not a failure, so the key goes back to idle (its detail still says it). */
+private val NOTHING_HEARD = setOf("NO_MATCH", "SPEECH_TIMEOUT")
 
 /**
  * The Dictate key's colours per [DictateTone], as ARGB (dark only; pure, so a JVM test pins the rule). **Red is for
  * errors only** (operator, 2026-12-18): listening, the state seen most, is the strongest fill, blue; amber while the
  * last words type; green while a send waits for them; untyped words after a drop get a red edge and title and no
- * fill. Fills composited on the 0xFF121214 background stay >= 60 apart (summed RGB) pairwise, as the device check's
+ * fill, and a recognizer failure a red edge. Fills composited on the 0xFF121214 background stay >= 60 apart (summed RGB) pairwise, as the device check's
  * screenshot samples measure.
  */
 object DictatePalette {
@@ -160,13 +165,13 @@ object DictatePalette {
     const val TYPING: Long = 0xFFE69A3C
     const val SEND_ARMED: Long = 0xFF4CC23A
 
-    /** The key's one red: untyped words after a drop (an error). */
+    /** The key's one red: untyped words after a drop, or a recognizer failure. */
     const val ERROR_RED: Long = 0xFFE5534B
 
     /** The fill, with its alpha, or null for none (idle; untyped words show only an edge). */
     fun fill(tone: DictateTone): Long? =
         when (tone) {
-            DictateTone.Idle, DictateTone.NotTyped -> null
+            DictateTone.Idle, DictateTone.NotTyped, DictateTone.Error -> null
             DictateTone.Listening -> withAlpha(LISTENING, 0.40f)
             DictateTone.Typing -> withAlpha(TYPING, 0.34f)
             DictateTone.SendArmed -> withAlpha(SEND_ARMED, 0.30f)
@@ -179,7 +184,7 @@ object DictatePalette {
             DictateTone.Listening -> LISTENING
             DictateTone.Typing -> TYPING
             DictateTone.SendArmed -> SEND_ARMED
-            DictateTone.NotTyped -> ERROR_RED
+            DictateTone.NotTyped, DictateTone.Error -> ERROR_RED
         }
 
     fun withAlpha(

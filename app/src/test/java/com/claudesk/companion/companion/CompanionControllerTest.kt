@@ -251,6 +251,13 @@ class CompanionControllerTest {
         assertEquals(emptyList(), calls, "no send until the last words have landed")
         assertEquals(List(4) { "companion key=dictateSend" }, logged)
         assertEquals(List(4) { "dictateSend" }, counted)
+
+        // The send is already waiting: a second swipe is fine, but it is neither a new arm nor a new count.
+        dictating(DictationView(finishing = true, sendArmed = true))
+        dictation.armedSend = null
+        assertEquals(Press.Sent, controller.swipeSend())
+        kotlin.test.assertNull(dictation.armedSend)
+        assertEquals(4, counted.size)
     }
 
     @Test
