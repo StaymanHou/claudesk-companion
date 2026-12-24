@@ -14,9 +14,10 @@ import java.util.concurrent.TimeUnit
  * The link's state machine. It runs while the UI is in front, plus the same idle stop as HID after the UI leaves,
  * inside the app's process (no new foreground-service type).
  *
- * - **Legs:** one leg per attempt ([LegChoice]; operator, 2026-12-21): the last Wi-Fi address Claudesk reported when
- *   `ACCESS_LOCAL_NETWORK` is granted (else that leg is skipped and [wifiPermissionNeeded] says so), and when it fails
- *   the strip asks before the tailnet is tried. Never two at once: Claudesk keeps one connection per phone, the newest.
+ * - **Legs:** one attempt at a time ([LegChoice]; operator, 2026-12-24), on Wi-Fi: the Mac
+ *   looked up by its name ([Mdns]) every time, then the last QR code's address. When a round finds nothing the strip offers the tailnet ([LinkState.AskLeg])
+ *   and Wi-Fi keeps being retried; the tailnet is never used unasked. Without `ACCESS_LOCAL_NETWORK`,
+ *   [wifiPermissionNeeded] says so. Never two at once: Claudesk keeps one connection per phone, the newest.
  * - **Retry (plan D-d):** while the UI is in front, a network failure retries with [Backoff] (1, 2, 4, 8, 16, 30 s;
  *   reset by a UI return, a network change, new pins, or a connection that stayed up 30 s). A refusal (protocol,
  *   pair again, key locked) waits for one of those triggers instead.
@@ -101,13 +102,15 @@ internal class LinkEngine(
 
                 override fun adopt(conn: LinkChannel?) {
                     backoff.reset()
-                    choice.reset() // new pins: Wi-Fi first again
+                    choice.retryWifi() // new pins: Wi-Fi first
                     held = false
                     _paired.value = true
                     if (conn != null) onUp(conn) else connect()
                 }
 
                 override fun reconnect() = reconnectIfAllowed()
+
+                override fun startOverOnWifi() = this@LinkEngine.restart()
 
                 override fun isUp(): Boolean = live != null
 
@@ -137,11 +140,15 @@ internal class LinkEngine(
      */
     val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
-    /** One connect attempt: its leg, and whether the pins have a tailnet address (for [LegChoice.askAfterFailure]). */
+    /** One connect attempt at one address, or the look-up of the Mac's address ([to] null). */
     private class Attempt(
-        val leg: Leg,
-        val hasTailnet: Boolean,
-    )
+        val to: LegChoice.Step.Connect?,
+    ) {
+        val leg get() = to?.leg ?: Leg.Wifi
+    }
+
+    /** This round's Wi-Fi leg met another certificate than the pinned one: "pair again" once the round has found nothing else. */
+    private var wifiMismatch = false
 
     /** One live connection and what belongs to it. */
     private class Live(
@@ -213,8 +220,6 @@ internal class LinkEngine(
             idleStop = null
             if (held) return@post
             backoff.reset()
-            // Waiting for Retry Wi-Fi / Use tailnet: the UI's return doesn't silently try again (WP6 Phase 4).
-            if (_state.value == LinkState.AskLeg) return@post
             if (live == null && attempt == null) {
                 cancelRetry()
                 connect()
@@ -244,30 +249,38 @@ internal class LinkEngine(
         post {
             held = false
             backoff.reset()
-            choice.reset() // new pins or a debug reconnect: Wi-Fi first again
+            choice.retryWifi() // new pins or a debug reconnect: Wi-Fi first
             cancelRetry()
             abandonAttempt()
             closeLive("restart")
             connect()
         }
 
-    /** The strip's Retry Wi-Fi (WP6 Phase 4): try the Wi-Fi leg again now. */
+    /** The strip's Retry Wi-Fi: a new round on Wi-Fi now, dropping a Use tailnet. */
     fun retryWifi() =
         post {
             log("link: leg choice=retry_wifi")
             choice.retryWifi()
-            backoff.reset()
-            if (live == null && attempt == null) connect()
+            startOver()
         }
 
-    /** The strip's Use tailnet (WP6 Phase 4): the tailnet leg until the network changes. */
+    /** The strip's Use tailnet: only the tailnet leg, until the phone's networks change. */
     fun useTailnet() =
         post {
             log("link: leg choice=use_tailnet")
             choice.useTailnet()
-            backoff.reset()
-            if (live == null && attempt == null) connect()
+            startOver()
         }
+
+    /** The operator chose: what is being tried quietly gives way to it. */
+    private fun startOver() {
+        backoff.reset()
+        if (live != null) return
+        cancelRetry()
+        abandonAttempt()
+        setState(LinkState.Connecting)
+        connect()
+    }
 
     /**
      * Stop the link (the debug `linkOff`). Pins stay. With [hold], neither a UI return nor a network change
@@ -310,12 +323,10 @@ internal class LinkEngine(
     private fun onNetworkChange(what: String) {
         log("link: network change what=$what")
         backoff.reset()
-        choice.reset() // a new network: Wi-Fi first again (a "Use tailnet" holds only on the network it was picked on)
-        if (held || !presence.visible) {
-            // The question was about the network that's gone: the UI's return starts over, Wi-Fi first.
-            if (_state.value == LinkState.AskLeg) setState(LinkState.Off)
-            return
-        }
+        // Turning Tailscale on is a change too, right after Use tailnet: the choice falls only with the phone's own
+        // networks ([LegChoice.next]).
+        choice.startRound()
+        if (held || !presence.visible) return
         val l = live
         if (l != null) {
             // Still the same path? One immediate ping; no line within 5 s means it's gone.
@@ -371,38 +382,78 @@ internal class LinkEngine(
         key.generatedMs?.let { log("link: key level=${key.level.wire} gen_ms=$it unlocked_required=${key.unlockedDeviceRequired}") }
         val open = deps.opener(pins)
 
-        // ONE leg per attempt ([LegChoice]): Claudesk keeps one live connection per phone, so two legs that
+        // ONE thing per attempt ([LegChoice]): Claudesk keeps one live connection per phone, so two legs that
         // both authenticate leave the phone with none.
         val granted = deps.wifiGranted()
-        if (pins.lan != null && !granted) log("link: wifi leg skipped reason=permission")
-        _wifiPermissionNeeded.value = pins.lan != null && !granted
-        val leg = choice.legFor(wifiUsable = pins.lan != null && granted, hasTailnet = pins.tailnet != null)
-        val to =
-            when (leg) {
-                Leg.Wifi -> pins.lan
-                Leg.Tailnet -> pins.tailnet
-                null -> null
-            }
-        if (leg == null || to == null) {
+        val known = LegChoice.Known(pins.lan, pins.tailnet, named = pins.macName != null, wifiAllowed = granted)
+        if (known.hasWifi && !granted) log("link: wifi leg skipped reason=permission")
+        _wifiPermissionNeeded.value = known.hasWifi && !granted
+        if (!granted && pins.tailnet == null) {
             // Paired from a Wi-Fi-only code (no `ts=`) without the local-network grant: nothing to try until Allow.
             log("link: no leg reason=permission")
             setState(LinkState.Off)
             return
         }
-        setState(LinkState.Connecting)
-        log("link: connecting leg=${leg.wire}")
-        val a = Attempt(leg, hasTailnet = pins.tailnet != null)
+        val step = choice.next(known, deps.localNetworks())
+        if (step == null) {
+            endRound(known)
+            return
+        }
+        if (_state.value !is LinkState.AskLeg) setState(LinkState.Connecting) // a quiet retry keeps the question up
+        val a = Attempt(step as? LegChoice.Step.Connect)
         attempt = a
-        Thread({
-            // A leg that throws (a bug, not the network's answer) still ends the attempt.
-            val r =
-                try {
-                    open(leg, to)
-                } catch (e: Exception) {
-                    LinkConnection.Opened.Failed(LegFailure.Network, "leg_error:${e.javaClass.simpleName}")
+        if (step is LegChoice.Step.Connect) {
+            log("link: connecting leg=${step.leg.wire}")
+            onLegThread(step.leg.wire) {
+                // A leg that throws (a bug, not the network's answer) still ends the attempt.
+                val r =
+                    try {
+                        open(step.leg, step.to)
+                    } catch (e: Exception) {
+                        LinkConnection.Opened.Failed(LegFailure.Network, "leg_error:${e.javaClass.simpleName}")
+                    }
+                post { onAttemptResult(a, r) }
+            }
+        } else {
+            val name = pins.macName.orEmpty()
+            val port = (pins.lan ?: pins.tailnet)?.port ?: 0 // Claudesk uses one port on every address
+            onLegThread("lookup") {
+                val found =
+                    try {
+                        deps.lookUp(name).mapNotNull { HostPort.parse("$it:$port") }
+                    } catch (e: Exception) {
+                        log("link: look-up error err=${e.javaClass.simpleName}")
+                        emptyList()
+                    }
+                post {
+                    if (attempt !== a) return@post
+                    attempt = null
+                    log("link: look-up found=${found.size}")
+                    choice.found(found)
+                    if (held || !presence.visible) scheduleRetry() else connect()
                 }
-            post { onAttemptResult(a, r) }
-        }, "link-leg-${leg.wire}").apply { isDaemon = true }.start()
+            }
+        }
+    }
+
+    private fun onLegThread(
+        name: String,
+        block: () -> Unit,
+    ) = Thread(block, "link-leg-$name").apply { isDaemon = true }.start()
+
+    /** Nothing left to try: offer the tailnet if there is one, and start the next round after the backoff. */
+    private fun endRound(known: LegChoice.Known) {
+        choice.startRound()
+        val mismatch = wifiMismatch
+        wifiMismatch = false
+        when {
+            mismatch -> setState(LinkState.Refused(RefuseReason.PairAgain))
+            choice.asksAtEnd(known) -> {
+                setState(LinkState.AskLeg(tailnetFailed = choice.tailnetChosen))
+                scheduleRetry(quiet = true)
+            }
+            else -> scheduleRetry()
+        }
     }
 
     private fun onAttemptResult(
@@ -436,30 +487,50 @@ internal class LinkEngine(
         val refusal = failure.refusal
         val needsGrant = failure == LegFailure.LocalNetworkPermission
         if (needsGrant) _wifiPermissionNeeded.value = true
-        when {
-            refusal != null -> setState(LinkState.Refused(refusal))
-            !needsGrant && presence.visible && choice.askAfterFailure(a.leg, a.hasTailnet) -> {
-                // No silent fallback to the tailnet (operator, 2026-12-21): ask, and try nothing until answered.
-                cancelRetry()
-                setState(LinkState.AskLeg)
+        // On Wi-Fi an old address may be some other machine's by now, so another certificate there isn't the verdict yet.
+        val otherMachine = a.leg == Leg.Wifi && failure == LegFailure.PinMismatch
+        if (refusal != null && !otherMachine) {
+            wifiMismatch = false
+            setState(LinkState.Refused(refusal))
+            return
+        }
+        if (otherMachine) wifiMismatch = true
+        a.to?.let(choice::failed)
+        if (held || !presence.visible) scheduleRetry() else connect() // the next address at once, or the round's end
+    }
+
+    /**
+     * Claudesk says it is at [address] and the phone is on that network: ask the network for the machine's name, so it can
+     * be found again at its next address. Off the control thread; no answer changes nothing.
+     */
+    private fun learnMacName(address: String?) {
+        if (address == null || !deps.wifiGranted() || deps.localNetworks().none { it.contains(address) }) return
+        onLegThread("name") {
+            try {
+                val name = deps.nameOf(address)
+                if (name != null) deps.storeMacName(name)
+                log("link: mac name known=${name != null}")
+            } catch (e: Exception) {
+                log("link: mac name error err=${e.javaClass.simpleName}")
             }
-            else -> scheduleRetry()
         }
     }
 
-    private fun scheduleRetry() {
+    /** [quiet]: keep the state (the question on the strip) while waiting. */
+    private fun scheduleRetry(quiet: Boolean = false) {
         if (held || !presence.visible) {
             setOffUnlessPaused()
             return
         }
         val ms = backoff.next()
-        setState(LinkState.Connecting)
+        if (!quiet) setState(LinkState.Connecting)
         log("link: retry backoff_ms=$ms")
         cancelRetry()
         retry =
             later(ms) {
                 retry = null
-                if (live == null && attempt == null && !held && presence.visible) connect()
+                if (live != null || attempt != null) return@later
+                if (!held && presence.visible) connect() else setOffUnlessPaused()
             }
     }
 
@@ -478,6 +549,7 @@ internal class LinkEngine(
     private fun onUp(c: LinkChannel) {
         val l = Live(c, System.currentTimeMillis())
         live = l
+        wifiMismatch = false
         val h = c.hello
         _identity.value = h.identity
         claudeskVersion = h.claudeskVersion
@@ -485,6 +557,7 @@ internal class LinkEngine(
         setState(LinkState.Up(c.leg), " ms=${c.openMs}")
         log("link: hello protocol=${h.protocol} identity=${h.identity} lan=${if (h.lan != null) "yes" else "no"}")
         deps.storeHello(h)
+        learnMacName(HostPort.parse(h.lan)?.host)
         startHeartbeat()
         Thread({
             val why =
@@ -734,7 +807,7 @@ internal class LinkEngine(
                 LinkState.Connecting -> "connecting"
                 is LinkState.Up -> "up leg=${s.leg.wire}"
                 is LinkState.Refused -> "refused reason=${s.reason.wire}"
-                LinkState.AskLeg -> "ask_leg"
+                is LinkState.AskLeg -> "ask_leg" + if (s.tailnetFailed) " tailnet=failed" else ""
             }
         log("link: state=$name$extra")
     }

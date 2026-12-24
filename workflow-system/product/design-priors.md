@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # Design Priors — Claudesk Companion
@@ -102,3 +102,9 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **source:** operator, M5 WP2 verify-human (2026-12-18), rejecting "refuse or warn when Claudesk isn't in front": "I don't want the mobile app to send any keystrokes that pass through the operating system … control the desktop app whether it's focused or not, and maybe add a key to focus it … this whole Bluetooth thing would only be used for the keyboard and mouse mode." Shortcut row: "they can stay … the exception." The operator confirmed recording it with the inferred why as written ("record the design prior").
 - **date:** 2026-12-18
 
+## tailscale-only-by-choice
+- **axis:** how the phone reaches the Mac when Wi-Fi doesn't work: switch to the VPN path automatically vs. leave that to the operator
+- **lean:** never switch to Tailscale automatically. It is a rare, deliberate tap. Normal use must work on Wi-Fi alone, with Tailscale off, including after the Mac's address changes.
+- **inferred-why:** the operator doesn't want a VPN running day to day.
+- **source:** operator, M5 WP9 (2026-12-24), rejecting an automatic fallback: "it should NOT switch to Tailscale by itself … I don't want to keep it on in my day to day use. only in rare situation I'd use it." The operator confirmed recording it ("yes, record the design rule") with the inferred why as shown.
+- **date:** 2026-12-24

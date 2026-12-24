@@ -753,3 +753,19 @@ Both drafts were cleared afterwards. Driver notes: the Diff panel's slot isn't o
 - **The working day:** **not yet run.** The operator closed WP6 before it (2026-12-18).
 
 **M4 verdict: go, provisional** (operator, 2026-12-18). Every M4 deliverable is built, verified on the device and installed in the release app (774ee2c). The exit criterion that needs a real day of use is carried by backlog SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT and closes on the operator's report, as M2's and M3's verdicts did. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS.
+
+## M5 WP9: the real Claudesk (2026-12-24)
+
+Claudesk Dev built from `f15cf1c` (has `show_docs`), the debug app on the Pixel 8a, scratch workspaces. Tools: `probes/m5wp9/`.
+
+**Security exit check: pass** (`check-refusals.sh`)
+- Tailnet and trusted Wi-Fi address: no client certificate, a wrong P-256 certificate and TLS 1.2 are each refused with 0 bytes of application data. No wildcard listener.
+- Trust turned off: nothing listens on the Wi-Fi address; the phone's connect to it is refused while it can ping the Mac; the tailnet address still refuses unpaired clients.
+- Not tried: an unpaired client from a second tailnet device.
+
+**End to end** (`drive-real.sh`): dictation from an audio file, Send and `show_docs` reached the scratch session on Wi-Fi (Tailscale off) and on the tailnet over cellular. Claudesk stayed behind the front app. Pairing by QR over Wi-Fi: ~5 s from scan to paired.
+
+**Finding the Mac**
+- The first run failed: the Mac's Wi-Fi address had changed and the phone knew only the old one.
+- macOS answers a one-shot multicast DNS question for its own `.local` name, and the reverse question for its address, with Claudesk uninvolved. The phone gets the answer in ~0.1 s and is connected ~0.2 s after it starts, with Tailscale off.
+- Not tried: a real move between places (WBS 10.0), and a network that blocks multicast.

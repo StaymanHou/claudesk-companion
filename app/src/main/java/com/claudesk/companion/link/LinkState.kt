@@ -44,8 +44,11 @@ sealed interface LinkState {
     ) : LinkState
 
     /**
-     * The Wi-Fi leg failed and a tailnet leg exists: the phone waits for the operator to pick Retry Wi-Fi or Use tailnet
-     * (WP6 Phase 4, [LegChoice]). Nothing is opened or retried meanwhile; a network change starts over, Wi-Fi first.
+     * Claudesk can't be reached and there is a tailnet address: the strip offers Use tailnet beside Retry Wi-Fi
+     * ([LegChoice]). The leg in use keeps being retried quietly meanwhile, never the other one. [tailnetFailed]: the
+     * operator chose the tailnet and it doesn't answer either (most likely Tailscale is off).
      */
-    data object AskLeg : LinkState
+    data class AskLeg(
+        val tailnetFailed: Boolean = false,
+    ) : LinkState
 }

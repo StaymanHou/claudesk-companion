@@ -17,7 +17,7 @@ object PinsBackup {
         if (pins == null) {
             NONE + "\n"
         } else {
-            "tailnet=${pins.tailnet ?: ""}\nlan=${pins.lan ?: ""}\nfp=${pins.fingerprint}\n"
+            "tailnet=${pins.tailnet ?: ""}\nlan=${pins.lan ?: ""}\nfp=${pins.fingerprint}\nname=${pins.macName ?: ""}\n"
         }
 
     /**
@@ -35,6 +35,14 @@ object PinsBackup {
         file.writeText(format(pins))
         return true
     }
+
+    /** The Mac's `.local` name in the backup, or null; the look-up needs it (M5 WP9). */
+    fun macName(text: String): String? =
+        text
+            .lines()
+            .firstOrNull { it.startsWith("name=") }
+            ?.substringAfter('=')
+            ?.takeIf { it.isNotEmpty() }
 
     /** The pins as a seed payload (no code), or null for "not paired" or an unreadable backup. */
     fun parse(text: String): PairPayload? {

@@ -297,20 +297,21 @@ mode_both() {
 }
 
 mode_lan_learn() {
-  # Seeded without lan=, the hello teaches it; after a reconnect the phone goes Wi-Fi first, one leg at a time (M5 WP6
-  # Phase 4: was "1 leg before, 2 after").
+  # Seeded without lan=: connected on the tailnet, the phone learns the Mac's name from the hello's lan; after a reconnect
+  # it looks the Mac up and goes over Wi-Fi alone (M5 WP9; no address is remembered).
   need_lan; grant
   standin lanlearn --bind "$addr" --bind "$lan" --lan "$lan:$port" --one-connection
   local m m2; m="$(mark)"
   seed "$(uri "$addr:$port")" # no lan: the hello must teach it
   wait_link "$m" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null
+  wait_link "$m" 'link: mac name known=true' 10 >/dev/null; check "lan-learn: the Mac's name is learned" $?
   m2="$(mark)"
   app_am --ez hidDisconnect true --ez linkReconnect true
   wait_link "$m2" 'link: state=up leg=' "$UP_WAIT" >/dev/null
   since "$m" >"$out/lanlearn.logcat"
   since "$m2" >"$out/lanlearn-after.logcat"
   grep -F 'link: hello protocol=1 identity=dev lan=yes' "$out/lanlearn.logcat" >/dev/null; check "lan-learn: the hello carried lan=" $?
-  grep -F 'link: connecting leg=wifi' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: state=up leg=wifi' "$out/lanlearn-after.logcat" >/dev/null &&
+  grep -E 'link: look-up found=[1-9]' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: connecting leg=wifi' "$out/lanlearn-after.logcat" >/dev/null && grep -F 'link: state=up leg=wifi' "$out/lanlearn-after.logcat" >/dev/null &&
     ! grep -F 'link: connecting leg=tailnet' "$out/lanlearn-after.logcat" >/dev/null
   check "lan-learn: after the reconnect, Wi-Fi first and alone" $?
   stop_standin; next_port
@@ -590,14 +591,15 @@ mode_local_network() {
   sleep 1
   m="$(mark)"
   open_mode Companion
-  wait_link "$m" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null; local up=$?
+  wait_link "$m" 'link: state=ask_leg' "$UP_WAIT" >/dev/null; local asks=$?
   note="$(wait_strip strip-link-notice '^Direct Wi-Fi to Claudesk needs local network access$' 20)"; local n=$?
   allow="$(strip_text strip-link-allow)"
   txt="$(strip_text strip-link)"
   adb exec-out screencap -p >"$out/strip-local-network.png" 2>/dev/null </dev/null
   since "$m" >"$out/localnet.logcat"
   grep -F 'link: wifi leg skipped reason=permission' "$out/localnet.logcat" >/dev/null; check "local-network: no grant → the Wi-Fi leg is skipped" $?
-  [[ $up == 0 ]]; check "local-network: the tailnet leg still comes up (\"$txt\")" $?
+  [[ $asks == 0 ]] && ! grep -F 'link: connecting leg=tailnet' "$out/localnet.logcat" >/dev/null
+  st=$?; check "local-network: it asks and never goes to the tailnet by itself (\"$txt\")" $st
   [[ $n == 0 ]]; check "local-network: the strip shows the notice (\"$note\")" $?
   [[ "$allow" == *Allow* ]]; check "local-network: … with Allow (\"$allow\")" $?
   grant

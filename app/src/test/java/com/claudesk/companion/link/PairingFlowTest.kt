@@ -29,23 +29,26 @@ class PairingFlowTest {
     }
 
     @Test
-    fun `the tailnet leg goes first`() {
-        assertEquals(Step.Connect(Leg.Tailnet, ts), flow().start())
+    fun `the Wi-Fi leg goes first (Tailscale is off day to day)`() {
+        assertEquals(Step.Connect(Leg.Wifi, lan), flow().start())
     }
 
     @Test
-    fun `a network failure before pair moves to the Wi-Fi leg, then gives up as unreachable`() {
+    fun `a network failure before pair moves to the tailnet leg, then gives up as unreachable`() {
         val f = flow()
         f.start()
-        assertEquals(Step.Connect(Leg.Wifi, lan), f.onAttempt(Attempt.NetworkBeforePair))
+        assertEquals(Step.Connect(Leg.Tailnet, ts), f.onAttempt(Attempt.NetworkBeforePair))
         assertEquals(failed(PairFailure.Unreachable), f.onAttempt(Attempt.NetworkBeforePair))
     }
 
     @Test
-    fun `no Wi-Fi leg without a lan address or without the local-network grant`() {
-        for (f in listOf(flow(withLan = false), flow(granted = false))) {
-            f.start()
-            assertEquals(failed(PairFailure.Unreachable), f.onAttempt(Attempt.NetworkBeforePair))
+    fun `without a lan address or the grant only the tailnet leg is tried, and a missing grant is named`() {
+        for ((f, end) in listOf(
+            flow(withLan = false) to PairFailure.Unreachable,
+            flow(granted = false) to PairFailure.LocalNetwork,
+        )) {
+            assertEquals(Step.Connect(Leg.Tailnet, ts), f.start())
+            assertEquals(failed(end), f.onAttempt(Attempt.NetworkBeforePair))
         }
     }
 

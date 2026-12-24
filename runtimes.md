@@ -1,6 +1,6 @@
 ---
 shape: runtime-registry
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Runtime Registry
@@ -30,9 +30,11 @@ updated: 2026-12-23
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 112s (2026-12-23), all guard self-tests (104). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
-- **Use timeout:** 281000
+- **Last:** 123s (2026-12-24), all guard self-tests (105). Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
+- **Use timeout:** 245000
 - **History:**
+  - 123s — 2026-12-24 (beside a phone driver)
+  - 116s — 2026-12-24
   - 112s — 2026-12-23
   - 147s — 2026-12-23 (beside the gate and a phone driver)
   - 126s — 2026-12-23

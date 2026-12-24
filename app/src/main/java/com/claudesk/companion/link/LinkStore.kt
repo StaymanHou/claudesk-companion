@@ -14,12 +14,14 @@ private val Context.linkStore: DataStore<Preferences> by preferencesDataStore(na
 data class LinkPins(
     /** The tailnet address; null when paired from a Wi-Fi-only code (no `ts=`, Claudesk M21 WP5). */
     val tailnet: HostPort?,
-    /** The last Wi-Fi address Claudesk reported (the QR's `lan=`, then any `hello.lan`; plan D-a). */
+    /** The Wi-Fi address in the last QR code (`lan=`): the way in on a network that blocks the look-up by name. */
     val lan: HostPort?,
     /** Claudesk's certificate SHA-256, lowercase hex. */
     val fingerprint: String,
     /** The last `hello.identity` (`prod`/`dev`), shown on the strip when `dev`; null until a hello. */
     val identity: String?,
+    /** The Mac's own `.local` name, learned from the network ([Mdns]); never shown or logged. */
+    val macName: String? = null,
 ) {
     override fun toString() = "LinkPins(tailnet=${tailnet != null}, lan=${lan != null}, identity=$identity)" // no addresses or pin
 
@@ -30,28 +32,14 @@ data class LinkPins(
             lan: String?,
             fingerprint: String?,
             identity: String?,
+            macName: String? = null,
         ): LinkPins? {
             val ts = HostPort.parse(tailnet)
             val wifi = HostPort.parse(lan)
             if (fingerprint == null || (ts == null && wifi == null)) return null
-            return LinkPins(ts, wifi, fingerprint, identity)
+            return LinkPins(ts, wifi, fingerprint, identity, macName)
         }
     }
-}
-
-/**
- * The one cached Wi-Fi address (plan D-a, operator-confirmed at WP4 Phase 5): pure, so the rule is unit-tested
- * (`LanCacheTest`); [LinkStore] applies it.
- */
-object LanCache {
-    /** Pairing (or the debug seed) replaces the cache with the QR's `lan=`, or clears it when the QR has none. */
-    fun afterPairing(qrLan: HostPort?): HostPort? = qrLan
-
-    /** A `hello` with a (parsable) `lan` replaces the cache; one without keeps it. */
-    fun afterHello(
-        cached: HostPort?,
-        helloLan: String?,
-    ): HostPort? = HostPort.parse(helloLan) ?: cached
 }
 
 /**
@@ -66,7 +54,7 @@ class LinkStore(
 
     suspend fun pins(): LinkPins? {
         val p = store.data.first()
-        return LinkPins.read(p[TAILNET], p[LAN], p[FINGERPRINT], p[IDENTITY])
+        return LinkPins.read(p[TAILNET], p[LAN], p[FINGERPRINT], p[IDENTITY], p[MAC_NAME])
     }
 
     /** Pairing finished (WP5), or the debug seed (WP4): the payload's addresses and pin replace any older ones. */
@@ -74,24 +62,38 @@ class LinkStore(
         store.edit {
             val ts = payload.tailnet
             if (ts != null) it[TAILNET] = ts.toString() else it.remove(TAILNET)
-            val lan = LanCache.afterPairing(payload.lan)
+            val lan = payload.lan
             if (lan != null) it[LAN] = lan.toString() else it.remove(LAN)
+            it.remove(MAC_NAME) // maybe another Mac
             it[FINGERPRINT] = payload.fingerprint
             it.remove(IDENTITY)
         }
     }
 
-    /**
-     * A `hello` arrived: remember its identity, and its `lan` when it has one. A hello **without** `lan` keeps the
-     * cached address (plan D-a): until Claudesk ships its Wi-Fi listener no hello carries one, and a stale address
-     * costs only one failed parallel attempt.
-     */
+    /** A `hello` arrived: remember its identity. Its `lan` isn't kept: the Mac is looked up by name each time. */
     suspend fun onHello(hello: Inbound.Hello) {
+        store.edit { it[IDENTITY] = hello.identity }
+    }
+
+    /** A code from the Mac this phone is already paired with, scanned for its addresses only: the pin and name stay. */
+    suspend fun setAddresses(payload: PairPayload) {
         store.edit {
-            it[IDENTITY] = hello.identity
-            val lan = LanCache.afterHello(HostPort.parse(it[LAN]), hello.lan)
-            if (lan != null) it[LAN] = lan.toString()
+            if (it[FINGERPRINT] != payload.fingerprint) return@edit
+            payload.tailnet?.let { ts -> it[TAILNET] = ts.toString() }
+            payload.lan?.let { lan -> it[LAN] = lan.toString() }
         }
+    }
+
+    /** The debug `linkStaleLan`: [lan] in place of the last code's Wi-Fi address, as if the Mac had moved; its name and the pin stay. */
+    internal suspend fun setLan(lan: HostPort) {
+        store.edit {
+            if (it[FINGERPRINT] != null) it[LAN] = lan.toString()
+        }
+    }
+
+    /** The Mac's `.local` name, as the network gave it for an address the link is up on. */
+    suspend fun setMacName(name: String) {
+        store.edit { if (it[FINGERPRINT] != null) it[MAC_NAME] = name }
     }
 
     suspend fun clear() {
@@ -101,6 +103,7 @@ class LinkStore(
     private companion object {
         val TAILNET = stringPreferencesKey("tailnet")
         val LAN = stringPreferencesKey("lan")
+        val MAC_NAME = stringPreferencesKey("mac_name")
         val FINGERPRINT = stringPreferencesKey("fingerprint")
         val IDENTITY = stringPreferencesKey("identity")
     }

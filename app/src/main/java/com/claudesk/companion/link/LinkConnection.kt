@@ -186,7 +186,7 @@ class LinkConnection private constructor(
             tls: javax.net.ssl.SSLContext,
             code: String,
             phoneLabel: String,
-            timeoutMs: Int = OPEN_TIMEOUT_MS,
+            timeoutMs: Int = if (leg == Leg.Wifi) WIFI_TIMEOUT_MS else OPEN_TIMEOUT_MS,
             resultWaitMs: Int = PairingFlow.RESULT_WAIT_MS,
             keyUsable: () -> Boolean = { true },
             onSocket: (Socket) -> Unit = {},
@@ -260,6 +260,9 @@ class LinkConnection private constructor(
         /** WP1: an already-up Tailscale goes direct after one 5 s timeout; the plan takes 5 s a leg (D-e). */
         const val OPEN_TIMEOUT_MS = 5_000
 
+        /** The Wi-Fi leg: up in 0.1–0.2 s when Claudesk is there, so 2 s without an answer means it isn't. */
+        const val WIFI_TIMEOUT_MS = 2_000
+
         /**
          * Opens a connection on [leg]. Blocking (up to about 3 × [timeoutMs]); call it off the main thread. A
          * certificate that isn't the pinned one, or Claudesk refusing this phone's certificate (the alert on the
@@ -270,7 +273,7 @@ class LinkConnection private constructor(
             leg: Leg,
             to: HostPort,
             tls: javax.net.ssl.SSLContext,
-            timeoutMs: Int = OPEN_TIMEOUT_MS,
+            timeoutMs: Int = if (leg == Leg.Wifi) WIFI_TIMEOUT_MS else OPEN_TIMEOUT_MS,
             beforeConnect: (Socket) -> Unit = {},
             /** Can the link key sign right now? Asked only after a handshake failure, to tell a locked key apart. */
             keyUsable: () -> Boolean = { true },

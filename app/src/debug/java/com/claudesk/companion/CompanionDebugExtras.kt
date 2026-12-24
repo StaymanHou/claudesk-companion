@@ -7,6 +7,7 @@ import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionTuning
 import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.debugprobe.FileSource
+import com.claudesk.companion.link.HostPort
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkKey
 import com.claudesk.companion.link.LinkStore
@@ -52,6 +53,8 @@ import java.io.File
  *                                    back; linkSeed, linkReconnect (or linkForget) let it connect again.
  *   am start … --ez linkReconnect true  drop the connection and connect again with the stored pins (clears linkOff's
  *                                    hold; e.g. to try Wi-Fi after a hello taught the phone its address).
+ *   am start … --es linkStaleLan <host:port>  M5 WP9: put this in place of the last code's Wi-Fi address, then
+ *                                    reconnect, as if the Mac had moved (its name and the pin stay). Never logged.
  *   am start … --es linkRequest <kind>  send one request and log its result; **only to the WP3 stand-in** (refused
  *                                    unless hello.claudesk_version ends in "-stand-in", so it can never act on a real
  *                                    Claudesk). Kinds: activate | keys-over-limit (65 keys: refused locally, nothing
@@ -143,6 +146,7 @@ object CompanionDebugExtras {
         val forget = intent.getBooleanExtra(LINK_FORGET, false).also { intent.removeExtra(LINK_FORGET) }
         val off = intent.getBooleanExtra(LINK_OFF, false).also { intent.removeExtra(LINK_OFF) }
         val reconnect = intent.getBooleanExtra(LINK_RECONNECT, false).also { intent.removeExtra(LINK_RECONNECT) }
+        val staleLan = HostPort.parse(intent.getStringExtra(LINK_STALE_LAN)).also { intent.removeExtra(LINK_STALE_LAN) }
         val req = intent.getStringExtra(LINK_REQUEST)?.also { intent.removeExtra(LINK_REQUEST) }
         val save = intent.getBooleanExtra(LINK_PINS_SAVE, false).also { intent.removeExtra(LINK_PINS_SAVE) }
         val restore = intent.getBooleanExtra(LINK_PINS_RESTORE, false).also { intent.removeExtra(LINK_PINS_RESTORE) }
@@ -151,13 +155,17 @@ object CompanionDebugExtras {
             LinkHub.pairUri(app, it)
         }
         if (intent.getBooleanExtra(PAIR_CANCEL, false).also { intent.removeExtra(PAIR_CANCEL) }) LinkHub.cancelPairing()
-        if (seed == null && !export && !forget && !off && !reconnect && req == null && !save && !restore) return
+        if (seed == null && !export && !forget && !off && !reconnect && req == null && !save && !restore && staleLan == null) return
         // Keystore and DataStore calls stay off the main thread. A throw (a locked key, a failed write) is logged by
         // class, so a driver sees a refusal instead of a crashed debug app (WP5 Phase 1, review MINOR).
         Thread({
             runCatching {
                 if (save) savePins(app)
-                linkDebug(app, seed, export, forget, off, reconnect, req)
+                if (staleLan != null) {
+                    runBlocking { LinkStore(app).setLan(staleLan) }
+                    Log.i(AppInfo.LOG_TAG, "link: debug stale lan")
+                }
+                linkDebug(app, seed, export, forget, off, reconnect || staleLan != null, req)
                 if (restore) restorePins(app)
             }.onFailure {
                 Log.i(AppInfo.LOG_TAG, "link: debug error err=${it.javaClass.simpleName}")
@@ -194,10 +202,12 @@ object CompanionDebugExtras {
             Log.i(AppInfo.LOG_TAG, "link: debug pins restore skipped reason=no_backup")
             return
         }
-        val payload = PinsBackup.parse(f.readText())
+        val text = f.readText()
+        val payload = PinsBackup.parse(text)
         runBlocking {
             val store = LinkStore(app)
             if (payload != null) store.setPins(payload) else store.clear()
+            PinsBackup.macName(text)?.let { store.setMacName(it) } // after setPins, which forgets it
         }
         f.delete()
         Log.i(AppInfo.LOG_TAG, "link: debug pins restored paired=${if (payload != null) "yes" else "no"}")
@@ -247,6 +257,7 @@ object CompanionDebugExtras {
     }
 
     private const val UI_MODE = "uiMode"
+    private const val LINK_STALE_LAN = "linkStaleLan"
     private const val LINK_SEED = "linkSeed"
     private const val LINK_EXPORT_CERT = "linkExportCert"
     private const val LINK_FORGET = "linkForget"

@@ -63,6 +63,7 @@ fun claudeskPanelView(
                     is PairingState.Connecting -> STEP_CONNECTING
                     PairingState.AwaitingConfirm -> STEP_CONFIRM
                     PairingState.Ended.Paired -> STEP_PAIRED
+                    PairingState.Ended.AddressUpdated -> STEP_ADDRESS
                     PairingState.Ended.Cancelled -> STEP_CANCELLED
                     is PairingState.Ended.Failed -> PairingFlow.message(pairing.failure)
                 }
@@ -75,7 +76,14 @@ fun claudeskPanelView(
             !paired -> listOf(PanelAction.Pair)
             else -> listOf(PanelAction.PairAgain, PanelAction.Unpair)
         }
-    return ClaudeskPanelView(status, step, actions, if (!paired && !busy) PANEL_HINT else null)
+    val hint =
+        when {
+            busy -> null
+            !paired -> PANEL_HINT
+            link is LinkState.AskLeg -> PANEL_SCAN_HINT
+            else -> null
+        }
+    return ClaudeskPanelView(status, step, actions, hint)
 }
 
 const val PANEL_TITLE = "Claudesk"
@@ -83,9 +91,13 @@ const val PANEL_NOT_PAIRED = "Not paired with Claudesk"
 const val PANEL_PAIRED = "Paired with Claudesk"
 const val PANEL_PAIR_AGAIN = "Claudesk no longer accepts this phone: pair again"
 const val PANEL_HINT = "On the Mac, open Pair Phone in Claudesk (⌘⇧M), then tap Pair with Claudesk and scan its code."
+const val PANEL_SCAN_HINT =
+    "To connect with a code: on the Mac, open Pair Phone in Claudesk (⌘⇧M) and scan it. If no code shows there, click Unpair " +
+        "on the Mac first; the new code pairs this phone again."
 const val STEP_CONNECTING = "Connecting to Claudesk…"
 const val STEP_CONFIRM = "Click Pair on the Mac to finish."
 const val STEP_PAIRED = "Paired."
+const val STEP_ADDRESS = "Got the Mac's address. Connecting…"
 const val STEP_CANCELLED = "Pairing cancelled."
 const val UNPAIR_TITLE = "Unpair from Claudesk?"
 const val UNPAIR_BODY =
@@ -93,5 +105,5 @@ const val UNPAIR_BODY =
         "Claudesk forgets this phone too."
 const val PAIR_AGAIN_TITLE = "Pair again?"
 const val PAIR_AGAIN_BODY =
-    "Scan a new code from Pair Phone in Claudesk. The current pairing is replaced once the Mac confirms; " +
-        "until then it stays as it is."
+    "On the Mac, open Pair Phone in Claudesk (⌘⇧M) and click Unpair there; it then shows a new code to scan. " +
+        "The phone keeps its old pairing until the Mac confirms the new one."

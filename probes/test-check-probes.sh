@@ -75,6 +75,8 @@ queue "$here/m5wp5/test-drive-panel.sh" "m5wp5: test-drive-panel.sh passes (usag
 queue "$here/m5wp6/test-drive-companion-link.sh" "m5wp6: test-drive-companion-link.sh passes (usage, ports, two phones, locked phone and release app refused before any intent; nodes.py reads merged tiles, keys' states and the notice, refuses a missing dump; dry_tap only, relaunch only with hidDisconnect + hidDryRun, one tailnet bind, link_up proves the stand-in got the phone)"
 queue "$here/m5wp5/test-drive-allow.sh" "m5wp5: test-drive-allow.sh passes (usage, two phones, locked phone and release app in front refused before any change; one dry_tap, TEST-NET seed, the grant and user-fixed flag restored at exit)"
 queue "$here/m5wp7/test-count-short-replies.sh" "m5wp7: test-count-short-replies.sh passes (only the operator's own turns, folded, once per uuid; single-session phrases never printed; output gitignored)"
+queue "$here/m5wp9/test-check-refusals.sh" "m5wp9: test-check-refusals.sh passes (an unpaired client that gets data or an open connection fails, nothing listening proves nothing, wildcard listeners fail)"
+queue "$here/m5wp9/test-drive-real.sh" "m5wp9: test-drive-real.sh passes (usage, two phones, adb over Wi-Fi, locked phone and release app refused before anything is done; dev build and scratch workspace checked before Dictate)"
 queue "$here/m5wp1/test-manifest-sources.sh" "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)"
 i=0
 while [[ $i -lt $count ]]; do echo "$i"; i=$((i + 1)); done |

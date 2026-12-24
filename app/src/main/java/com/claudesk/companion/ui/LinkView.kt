@@ -10,7 +10,7 @@ data class LinkView(
     val notice: String?,
     /** [StripAction.Allow] (the Wi-Fi leg's local-network grant, plan D-c), [StripAction.PairClaudesk] (not paired), or none. */
     val action: StripAction?,
-    /** A second button: [StripAction.UseTailnet] beside [StripAction.RetryWifi] while the link asks (WP6 Phase 4). */
+    /** A second button: [StripAction.UseTailnet] beside [StripAction.ScanCode] while the link asks. */
     val action2: StripAction? = null,
 )
 
@@ -39,10 +39,16 @@ fun linkView(
                     RefuseReason.PairAgain -> LINK_REFUSED_PAIR_AGAIN
                     RefuseReason.KeyLocked -> LINK_REFUSED_KEY_LOCKED
                 }
-            LinkState.AskLeg -> LINK_ASK_LEG
+            is LinkState.AskLeg -> if (state.tailnetFailed) LINK_ASK_TAILNET_FAILED else LINK_ASK_LEG
         }
-    // WP6 Phase 4: the Wi-Fi leg failed; the operator picks, nothing falls back on its own.
-    if (state == LinkState.AskLeg) return LinkView(text, null, StripAction.RetryWifi, StripAction.UseTailnet)
+    // The operator picks: the tailnet is never used on its own (2026-12-24).
+    if (state is LinkState.AskLeg) {
+        return when {
+            state.tailnetFailed -> LinkView(text, null, StripAction.RetryWifi)
+            wifiPermissionNeeded -> LinkView(text, LINK_WIFI_NEEDS_GRANT, StripAction.Allow, StripAction.UseTailnet)
+            else -> LinkView(text, null, StripAction.ScanCode, StripAction.UseTailnet)
+        }
+    }
     val ask = wifiPermissionNeeded && state != LinkState.NotPaired
     // Not paired (WP5): the line offers Pair, which opens the scanner (D-a).
     val action =
@@ -62,5 +68,6 @@ const val LINK_REFUSED_PAIR_AGAIN = "Link refused: pair again"
 const val LINK_REFUSED_KEY_LOCKED = "Link refused: unlock the phone with your PIN"
 const val LINK_WIFI_NEEDS_GRANT = "Direct Wi-Fi to Claudesk needs local network access"
 const val LINK_ASK_LEG = "Can't reach Claudesk on Wi-Fi"
+const val LINK_ASK_TAILNET_FAILED = "Can't reach Claudesk on the tailnet. Is Tailscale on?"
 const val DEV_IDENTITY = "dev"
 const val DEV_SUFFIX = " (dev build)"

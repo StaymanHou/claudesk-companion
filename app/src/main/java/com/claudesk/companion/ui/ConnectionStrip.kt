@@ -84,7 +84,7 @@ fun ConnectionStrip(actions: StripActions) {
             HidRow(view, actions, onPanel = { panel = true })
             // The Wi-Fi question has three buttons: beside them its text wrapped a word per line at large text sizes and
             // squeezed the keys above (M5 WP7), so it gets a line of its own.
-            if (link.action2 != null) {
+            if (link.action2 != null || link.action == StripAction.RetryWifi) {
                 LinkText(link)
                 Row(Modifier.align(Alignment.End)) { LinkButtons(link, actions, onPanel = { claudeskPanel = true }) }
             } else {
@@ -141,6 +141,11 @@ private fun LinkButtons(
                     onPanel()
                     actions.scanQr()
                 }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
+            StripAction.ScanCode ->
+                TextButton(onClick = {
+                    onPanel()
+                    actions.scanQr()
+                }, Modifier.testTag("strip-link-scan")) { Text(a.label) }
             StripAction.RetryWifi ->
                 TextButton(onClick = { LinkHub.retryWifi() }, Modifier.testTag("strip-link-retry-wifi")) { Text(a.label) }
             else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
@@ -185,7 +190,8 @@ private fun HidRow(
                         actions.pair()
                         onPanel()
                     }
-                    StripAction.PairClaudesk, StripAction.RetryWifi, StripAction.UseTailnet -> Unit // only on the link line
+                    // Only on the link line.
+                    StripAction.PairClaudesk, StripAction.ScanCode, StripAction.RetryWifi, StripAction.UseTailnet -> Unit
                 }
             }) { Text(a.label) }
         }

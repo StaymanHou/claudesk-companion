@@ -39,6 +39,9 @@ internal class LinkPairing(
         /** Connect with what's stored (pairing ended, or unpaired), unless the link is held or the UI is away. */
         fun reconnect()
 
+        /** New addresses for the same Mac: drop what runs and connect, Wi-Fi first. */
+        fun startOverOnWifi()
+
         /** Whether a connection is live. */
         fun isUp(): Boolean
 
@@ -75,13 +78,35 @@ internal class LinkPairing(
     /** Parse [uri] and pair, or end as [PairFailure.Invalid] (only the payload's length is logged). */
     fun pairUri(uri: String) {
         log("pair: payload bytes=${uri.length}")
-        when (val p = PairPayload.parse(uri, requireCode = true)) {
-            is PairPayload.Parsed.Ok -> start(p.payload)
+        when (val p = PairPayload.parse(uri, requireCode = false)) {
+            is PairPayload.Parsed.Ok -> if (p.payload.code != null) start(p.payload) else takeAddresses(p.payload)
             is PairPayload.Parsed.Invalid -> {
                 log("pair: payload refused reason=${p.reason.name}")
                 set(PairingState.Ended.Failed(PairFailure.Invalid))
             }
         }
+    }
+
+    /**
+     * A code with no one-time `code=` only says where Claudesk is (operator, 2026-12-24): for a network that blocks the
+     * look-up by name. Nothing is exchanged: the certificate already pinned must be the one it names.
+     */
+    private fun takeAddresses(payload: PairPayload) {
+        if (active) { // a pairing still running gives way, as to a second pairing
+            gen++
+            active = false
+            closeSocket()
+        }
+        val same = deps.pins()?.fingerprint == payload.fingerprint
+        log("pair: address code known=$same")
+        if (!same) {
+            set(PairingState.Ended.Failed(PairFailure.OtherClaudesk))
+            host.reconnect()
+            return
+        }
+        deps.storeAddresses(payload)
+        set(PairingState.Ended.AddressUpdated)
+        host.startOverOnWifi()
     }
 
     private fun start(payload: PairPayload) {

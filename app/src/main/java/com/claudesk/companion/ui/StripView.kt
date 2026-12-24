@@ -17,7 +17,10 @@ enum class StripAction(
     /** The Claudesk link's line while not paired (WP5): opens the scanner. */
     PairClaudesk("Pair"),
 
-    /** The Claudesk link asks after a failed Wi-Fi leg (WP6 Phase 4): try Wi-Fi again. */
+    /** The Mac isn't found on Wi-Fi: scan its code for the address (or to pair again). Wi-Fi is retried meanwhile. */
+    ScanCode("Scan code"),
+
+    /** The chosen tailnet doesn't answer: back to Wi-Fi. */
     RetryWifi("Retry Wi-Fi"),
 
     /** … or switch to the tailnet until the network changes. */

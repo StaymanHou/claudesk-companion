@@ -7,9 +7,9 @@ package com.claudesk.companion.link
  * `pair {req_id, code, phone_label}` at once (Claudesk closes a pairing connection that sends nothing in 10 s), and
  * waits while Claudesk asks "Pair this phone?". `result ok` → Claudesk has pinned the phone; the phone stores its
  * pins and the **same connection** carries on as the link (`hello` follows). Every attempt spends the code, so:
- * - **one leg at a time (D-c):** the tailnet leg first, the Wi-Fi leg (the QR's `lan=`, with the local-network grant)
- *   only when the tailnet leg failed **before** `pair` was sent. A Wi-Fi-only code (no `ts=`, Claudesk M21 WP5) goes
- *   straight to the Wi-Fi leg; without the grant it ends as [PairFailure.LocalNetwork] with nothing sent;
+ * - **one leg at a time (D-c):** the Wi-Fi leg first (the QR's `lan=`, with the local-network grant; Tailscale is off
+ *   day to day, operator 2026-12-24), the tailnet leg only when that failed **before** `pair` was sent. Without the
+ *   grant a code that has a `lan=` ends as [PairFailure.LocalNetwork] unless the tailnet leg gets in;
  * - every end names why, in words the strip/panel show ([message]).
  *
  * The phone can't check the code's 2-minute expiry (the QR has no timestamp, D-b): an expired code shows up as
@@ -22,12 +22,12 @@ class PairingFlow(
     /** The legs to try, in order. */
     private val legs: List<Pair<Leg, HostPort>> =
         buildList {
-            payload.tailnet?.let { add(Leg.Tailnet to it) }
             if (payload.lan != null && wifiGranted) add(Leg.Wifi to payload.lan)
+            payload.tailnet?.let { add(Leg.Tailnet to it) }
         }
 
-    /** No leg at all only because the grant is missing: a Wi-Fi-only code without `ACCESS_LOCAL_NETWORK`. */
-    private val needsGrant = payload.tailnet == null && payload.lan != null && !wifiGranted
+    /** The code has a Wi-Fi address that can't be tried without `ACCESS_LOCAL_NETWORK`. */
+    private val needsGrant = payload.lan != null && !wifiGranted
     private var next = 0
 
     /** What the pairing layer does next. */
@@ -73,12 +73,12 @@ class PairingFlow(
     }
 
     /** The first step. */
-    fun start(): Step = connectNext() ?: done(if (needsGrant) PairFailure.LocalNetwork else PairFailure.Unreachable)
+    fun start(): Step = connectNext() ?: unreachable()
 
     /** The next step after an attempt on the current leg. */
     fun onAttempt(a: Attempt): Step =
         when (a) {
-            Attempt.NetworkBeforePair -> connectNext() ?: done(PairFailure.Unreachable)
+            Attempt.NetworkBeforePair -> connectNext() ?: unreachable()
             Attempt.KeyMismatch -> done(PairFailure.KeyMismatch)
             Attempt.KeyLocked -> done(PairFailure.KeyLocked)
             Attempt.Refused -> done(PairFailure.NotPairing)
@@ -93,6 +93,8 @@ class PairingFlow(
                     else -> done(PairFailure.Other)
                 }
         }
+
+    private fun unreachable() = done(if (needsGrant) PairFailure.LocalNetwork else PairFailure.Unreachable)
 
     private fun connectNext(): Step.Connect? = legs.getOrNull(next++)?.let { (leg, to) -> Step.Connect(leg, to) }
 
@@ -112,7 +114,9 @@ class PairingFlow(
             when (f) {
                 PairFailure.Invalid -> "That isn't a Claudesk pairing code."
                 PairFailure.Unreachable ->
-                    "Can't reach Claudesk. Is Pair Phone open in Claudesk, and Tailscale on, on the phone and the Mac?"
+                    "Can't reach Claudesk. Is Pair Phone open in Claudesk, and the phone on the same Wi-Fi as the Mac?"
+                PairFailure.OtherClaudesk ->
+                    "This code only gives an address, and not for the Claudesk this phone is paired with. Pair with a pairing code."
                 PairFailure.KeyMismatch -> "This code doesn't match Claudesk's key. Scan a fresh code."
                 PairFailure.NotPairing -> "Claudesk isn't waiting for a phone. Open Pair Phone in Claudesk (⌘⇧M) and scan again."
                 PairFailure.CodeRefused -> "That code was already used or is wrong. Click New code in Claudesk and scan again."
@@ -122,7 +126,7 @@ class PairingFlow(
                 PairFailure.Dropped -> "The connection dropped while pairing. Click New code in Claudesk and scan again."
                 PairFailure.KeyLocked -> "Unlock the phone with your PIN, then scan again."
                 PairFailure.LocalNetwork ->
-                    "This code reaches Claudesk only over Wi-Fi, which needs local network access. Tap Allow, then scan again."
+                    "Reaching Claudesk over Wi-Fi needs local network access. Tap Allow, then scan again."
                 PairFailure.Other -> "Claudesk couldn't pair. Click New code in Claudesk and scan again."
             }
     }
@@ -135,6 +139,9 @@ enum class PairFailure(
     Invalid("invalid"),
     Unreachable("unreachable"),
     KeyMismatch("key_mismatch"),
+
+    /** An address-only code from a Claudesk this phone isn't paired with. */
+    OtherClaudesk("other_claudesk"),
     NotPairing("not_pairing"),
     CodeRefused("code_refused"),
     Declined("declined"),
@@ -170,6 +177,11 @@ sealed interface PairingState {
     sealed interface Ended : PairingState {
         data object Paired : Ended {
             override val wire = "paired"
+        }
+
+        /** An address-only code from the paired Claudesk: nothing exchanged, the link connects again. */
+        data object AddressUpdated : Ended {
+            override val wire = "address_updated"
         }
 
         data class Failed(

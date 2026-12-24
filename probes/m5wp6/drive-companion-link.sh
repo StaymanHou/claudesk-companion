@@ -32,7 +32,7 @@
 #                 deliver_text; logcat names phrase1…phrase8 only
 #     legs        (Phase 4) one stand-in on the tailnet and Wi-Fi addresses, one connection per phone like Claudesk
 #                 (--one-connection); the phone is seeded with a Wi-Fi address nothing answers on → the strip asks
-#                 "Can't reach Claudesk on Wi-Fi" (Retry Wi-Fi / Use tailnet) and no tailnet connection is opened by
+#                 "Can't reach Claudesk on Wi-Fi" (Scan code / Use tailnet) and no tailnet connection is opened by
 #                 itself; dry_tap Use tailnet → up on the tailnet; the stand-in restarted (a drop, same network) → back
 #                 on the tailnet with no question. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
 #     scroll      (M5 WP7) a drag up the strip → scroll left with positive lines, down → negative; after the ◧/◨ toggle
@@ -555,9 +555,10 @@ mode_legs() {
   ! grep -F 'link: connecting leg=tailnet' "$out/legs-ask.logcat" >/dev/null &&
     ! grep -E '^conn open authenticated' "$out/legs.log" >/dev/null
   check "legs: nothing falls back to the tailnet by itself (no tailnet attempt, no stand-in connection)" $?
+  [[ "$(grep -cF 'link: connecting leg=wifi' "$out/legs-ask.logcat")" -ge 2 ]]; check "legs: Wi-Fi is retried quietly while it asks (M5 WP9)" $?
   dump
-  [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk on Wi-Fi" && -n "$(row 'strip-link-retry-wifi')" && -n "$(row 'strip-link-use-tailnet')" ]]
-  st=$?; check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Retry Wi-Fi and Use tailnet" $st
+  [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk on Wi-Fi" && -n "$(row 'strip-link-scan')" && -n "$(row 'strip-link-use-tailnet')" ]]
+  st=$?; check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Scan code and Use tailnet" $st
   shot legs-ask
   mk="$(mark)"
   tap 'strip-link-use-tailnet' || check "legs: Use tailnet was on screen" 1

@@ -28,6 +28,14 @@ class PinsBackupTest {
     }
 
     @Test
+    fun `the Mac's name comes back too, so the look-up still works after a driver's run`() {
+        val pins = LinkPins(null, HostPort("192.0.2.5", 1), fp, null, macName = "test-mac.local")
+        assertEquals("test-mac.local", PinsBackup.macName(PinsBackup.format(pins)))
+        assertNull(PinsBackup.macName(PinsBackup.format(pins.copy(macName = null))))
+        assertNull(PinsBackup.macName(PinsBackup.format(null)))
+    }
+
+    @Test
     fun `a backup that exists is never overwritten (review MAJOR)`(
         @TempDir dir: File,
     ) {

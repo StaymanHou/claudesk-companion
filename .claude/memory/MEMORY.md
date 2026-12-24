@@ -12,3 +12,4 @@
 - [uiautomator: no state-description, use testTag](uiautomator-no-state-description-use-testtag.md) — dump lacks state-description; testTag as resource-id via testTagsAsResourceId on an ancestor; tag sits on a same-bounds wrapper one level up
 - [Tailscale on from adb](tailscale-on-from-adb.md) — `am broadcast -a com.tailscale.ipn.CONNECT_VPN -n com.tailscale.ipn/.IPNReceiver`; check `ni{VPN` in dumpsys connectivity; changes phone routing
 - [Re-point the phone at a real Claudesk without a QR](repoint-phone-at-real-claudesk-without-qr.md) — read its cert fp with openssl s_client (e3b0c442… = no cert), then --es linkSeed; the phone's key and Claudesk's pin survive driver runs
+- [Tailscale off day to day](tailscale-off-day-to-day.md) — never fall back to the tailnet automatically; test with it off; turn it off after a run
