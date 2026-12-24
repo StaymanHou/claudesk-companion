@@ -9,7 +9,8 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 fail=0
 ok() { echo "ok   - $1"; }
 no() { echo "FAIL - $1"; fail=1; }
-L() { printf '12-26 %s  1234  5678 I Companion: %s\n' "$1" "$2"; }
+D=12-26
+L() { printf '%s %s  1234  5678 I Companion: %s\n' "$D" "$1" "$2"; }
 expect() { # <case> <file> <key=value>...
   local name="$1" f="$2" out kv; shift 2
   out="$(bash "$day" count "$f")"
@@ -49,11 +50,31 @@ expect "a day" "$tmp/day.txt" lines=19 minutes=92 up_wifi=2 up_tailnet=1 drops=2
 {
   L 23:59:50.000 "link: state=up leg=tailnet ms=9"
   L 23:59:55.000 "link: drop leg=tailnet reason=eof lines=9 up_ms=5 ui=front"
+  D=12-27
   L 00:01:00.000 "link: control error err=IOException"
   L 00:01:01.000 "link: state=refused reason=pair_again"
 } >"$tmp/bad.txt"
 expect "a bad night: untapped tailnet, a drop never recovered, a refusal, past midnight" "$tmp/bad.txt" minutes=1 \
   tailnet_untapped=1 unrecovered=1 refused=1 control_errors=1 final=refused_reason=pair_again
+
+D=12-26
+{
+  L 09:00:00.000 "link: leg choice=use_tailnet"
+  L 09:00:01.000 "link: state=up leg=tailnet ms=9"
+  L 09:10:00.000 "link: network change what=lost"
+  L 09:10:01.000 "link: state=up leg=tailnet ms=9"
+  L 09:20:00.000 "link: leg choice=retry_wifi"
+  L 09:20:01.000 "link: state=up leg=tailnet ms=9"
+  D=12-28
+  L 09:30:00.000 "link: state=off"
+  L 09:29:59.999 "link: state=connecting"
+} >"$tmp/roam.txt"
+expect "a tap dropped by a Wi-Fi retry or a network change, two days, a line out of order" "$tmp/roam.txt" \
+  minutes=2909 up_tailnet=3 tailnet_taps=1 tailnet_untapped=1 tailnet_after_change=1
+D=12-31
+{ L 23:59:00.000 "link: state=off"; D=01-01; L 00:01:00.000 "link: state=off"; } >"$tmp/newyear.txt"
+expect "past New Year" "$tmp/newyear.txt" minutes=2
+D=12-26
 
 : >"$tmp/empty.txt"
 expect "an empty log" "$tmp/empty.txt" lines=0 minutes=0 drop_reasons=- final=-
@@ -63,6 +84,7 @@ bash "$day" count "$tmp/none.txt" >/dev/null 2>&1; [[ $? == 2 ]] && ok "a missin
 src="$(cat "$root"/app/src/main/java/com/claudesk/companion/link/*.kt "$root"/app/src/main/java/com/claudesk/companion/speech/*.kt)"
 for s in 'log("link: state=$name' '"up leg=${s.leg.wire}"' '"refused reason=${s.reason.wire}"' '"ask_leg"' \
   'link: drop leg=${l.c.leg.wire} reason=' 'ui=$ui' '"front" else "away"' 'link: leg failed leg=' 'link: leg choice=use_tailnet' \
+  'link: leg choice=retry_wifi' 'link: network change what=' \
   'link: status state=' 'link: workspaces n=' 'link: result type=${o.pending.request.type} ok=${m.ok}' \
   'link: request timed out type=' 'link: request refused locally type=' 'dictation: start recognizer=' \
   'link: control error err=' 'link: callback error err='; do

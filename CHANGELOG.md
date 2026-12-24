@@ -6,6 +6,8 @@
 - **Backlog resolved:** SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK — a Send from the phone brings up the workspace's Docs tab in the real Claudesk dev build, with another app in front.
 - **Milestone:** M5 WP9: Integration with the real Claudesk listener
 - **Backlog resolved:** SURFACE-2026-12-24-ADDRESS-ONLY-CODE-AWAITS-CLAUDESK — with a phone paired, Claudesk's dev build shows an address-only code, and the phone reconnected from a scan of it with no new pairing.
+- **Feature shipped:** M5 WP10 acceptance, provisionally passed: the phone's release app is paired with the installed Claudesk 0.12.1 over Wi-Fi for daily use, with a read-only recorder of how the link behaves; the full working day is still to be reported.
+- **Milestone:** M5 WP10: Acceptance — a working day on the link (release build)
 
 ## 2026-12-23
 

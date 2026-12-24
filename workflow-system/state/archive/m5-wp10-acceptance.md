@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP10 — acceptance: a working day on the link (release build)
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-24
 **Created:** 2026-12-24
 
 ## Problem Statement
@@ -82,7 +82,7 @@ M5's exit is a working day in which the phone's agent keys agree with Claudesk's
     Test scope: nearby — the full run is ship's
 
 ## Current Node
-- **Path:** Feature > ship
+- **Path:** Feature > done
 - **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none
@@ -92,3 +92,19 @@ M5's exit is a working day in which the phone's agent keys agree with Claudesk's
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
 [SURFACED-2026-12-24] Phase 2 > P2.2b — SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT: the grant works, the panel doesn't show it
+
+## Code-Quality Review
+Of 38e41a0 (code-quality-reviewer, 2026-12-24): 0 CRITICAL, 1 MAJOR, 3 MINOR.
+- **Strengths:** reuses `soak.sh` and `link_hygiene`; every counted line pinned to its producer; start/stop tested on a stub adb; the verdict says what the short capture can't show.
+- **MAJOR, fixed:** `tailnet_untapped` missed a tailnet up after a Wi-Fi retry or a network change, the case the day is for. A retry now clears the tap; ups after a network change are counted apart (`tailnet_after_change`).
+- **MINOR, fixed:** elapsed time ignored the date, so a capture over several days read short.
+- **MINOR, documented in the header:** `recover_s_max` and `unrecovered` include time with the app's screen away; the app logs nothing when it leaves.
+- **MINOR, backlogged** (in SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT): the Pair again text could lead with the case that applies. The operator approved the current text.
+
+## Retrospect
+- **What changed in our understanding:** the local-network permission is granted with no dialog on this phone, so a panel that only waits for "the answer" looks dead. The new release build must be paired in the same sitting as its install, since Dictate is link-only.
+- **Assumptions that held:** `adb install -r` keeps the release app's data; the look-up by name works against the real Claudesk; the address-only code needs no pairing exchange.
+- **Assumptions that were wrong:** the plan expected the working day inside this WP. The operator closed it provisionally and dogfoods instead, as with M2 to M4.
+- **Approach delta:** Phase 3 became a provisional verdict plus a backlog item. A wording fix in the panel was added after the scan. The agent opened a screenshot on the Mac without asking, against the shared-Mac rule, and told the operator.
+
+**Feature complete:** M5 WP10 has shipped. The release app is paired with the installed Claudesk 0.12.1 for daily use, and `probes/m5wp10/day.sh` records how the link behaves. Requester = operator: closure notice for self-record.

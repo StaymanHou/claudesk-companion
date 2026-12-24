@@ -329,7 +329,7 @@
 - **Type:** bug
 - **Summary:** After a first scan fails for lack of `ACCESS_LOCAL_NETWORK`, tapping **Allow local network access** in the Claudesk panel appears to do nothing. The grant succeeds (`link: local network grant=yes`, twice), but the panel keeps the old "Tap Allow, then scan again" message and the Allow button.
 - **Context:** Android granted it at once with no dialog, most likely because the app already holds a permission of the same group (Bluetooth, nearby devices). `claudeskPanelView` shows Allow for as long as the pairing's end is `Failed(LocalNetwork)`, and `LinkHub.restart` after a grant doesn't clear that end. It happens once per install.
-- **Suggested action:** on a grant, clear a `LocalNetwork` pairing end (`clearPairingEnd`), so the panel offers Pair with Claudesk, with a line such as "Allowed. Scan the code again."; test it in `ClaudeskPanelModelTest` / `LinkHubTest`.
+- **Suggested action:** on a grant, clear a `LocalNetwork` pairing end (`clearPairingEnd`), so the panel offers Pair with Claudesk, with a line such as "Allowed. Scan the code again." While there, reorder the Pair again text to lead with the case that applies, since no code shows while a phone is paired (WP10 review MINOR; the operator approved the current text). Test it in `ClaudeskPanelModelTest` / `LinkHubTest`.
 - **Priority:** medium
 - **Status:** pending
 
@@ -342,7 +342,7 @@
   - any tile whose name, order or dot was wrong, and when;
   - moving between home and office with Tailscale off (Wi-Fi with no tap; the office network needs Trust once); off Wi-Fi, the strip offers Use tailnet and never takes it (WBS 10.0);
   - what was missed or awkward in the button set (for M6), and the Usage view's Copy, which also serves SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT;
-  - the capture: `bash probes/m5wp10/day.sh stop probes/m5wp10/run-day` (started 2026-12-24 10:52; it dies with a Mac restart). A pass has `tailnet_untapped=0`, `refused=0`, `control_errors=0`, and every drop recovered or explained.
+  - the capture: `bash probes/m5wp10/day.sh stop probes/m5wp10/run-day` (started 2026-12-24 10:52; it dies with a Mac restart). A pass has `tailnet_untapped=0` (and any `tailnet_after_change` read by hand), `refused=0`, `control_errors=0`, and every drop recovered or explained.
 - **Suggested action:** record the report in `probes.md` §M5 acceptance and set the verdict to go, final (or name the fix). Stop the capture.
 - **Priority:** medium
 - **Status:** pending: waits for the operator
