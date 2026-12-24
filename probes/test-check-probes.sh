@@ -164,6 +164,17 @@ out="$(run)"; rc=$?; grep -F 'app/build/kept.txt:1' <<<"$out" >/dev/null; expect
 fresh; git -C "$scratch" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "fix" -m "seen on $acct"
 out="$(run)"; rc=$?; grep -E 'appears at commit [0-9a-f]+:3' <<<"$out" >/dev/null; expect "a name in a commit message caught" 1 $rc $?
 grep -qF -- "$acct" <<<"$out"; expect "and the report doesn't print it" 1 $?
+# A name that was in one commit only: today's files are clean, but a push would publish it.
+fresh; local g=(git -C "$scratch" -c user.name=t -c user.email=t@t)
+"${g[@]}" commit -q --allow-empty -m base; "${g[@]}" update-ref refs/remotes/origin/main HEAD
+printf 'one\nseen on %s\n' "$acct" >"$scratch/gone.md"; "${g[@]}" add gone.md; "${g[@]}" commit -q -m "add" -- gone.md
+"${g[@]}" rm -q gone.md; "${g[@]}" commit -q -m "remove" -- gone.md
+run >/dev/null; expect "a name only in an older commit passes the plain check" 0 $?
+out="$(run --pushing HEAD)"; rc=$?
+[[ "$(grep -c 'appears at' <<<"$out")" == 1 ]] && grep -E 'appears at commit [0-9a-f]+ gone\.md:2$' <<<"$out" >/dev/null; expect "… and --pushing catches it, with its commit, file and line" 1 $rc $?
+"${g[@]}" update-ref refs/remotes/origin/main HEAD; run --pushing HEAD >/dev/null; expect "--pushing leaves alone what the remote already has" 0 $?
+"${g[@]}" tag -a t1 -m "from $acct"; run --pushing t1 >/dev/null; expect "a name in a pushed tag's text caught" 1 $?
+run --pushing nosuch >/dev/null; expect "--pushing an unknown revision fails" 1 $?
 fresh; rm -rf "$scratch/.git"; run >/dev/null; expect "no file list (not a git repository) fails" 1 $?
 # 2d. The name sources: the tailnet and an attached phone count, and a source that can't be read fails. The made-up names
 # are built at run time: written out, this file (it is in the scanned copy) would hold them itself.

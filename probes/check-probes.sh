@@ -13,9 +13,13 @@
 #     A hit prints file:line only, never the matched value.
 #     Generic strings that collide with a real name (e.g. a device whose name is
 #     just its model name) can be allowed one per line in probes/.hygiene-allow.
+#     LICENSE is left out: its copyright line names the author on purpose.
 #
 #   probes/check-probes.sh                       # structure + hygiene + every phase in probes/completed-phases
 #   probes/check-probes.sh --complete wp1-p2     # also require a phase not yet listed there
+#   probes/check-probes.sh --pushing <rev>       # also every line added by <rev>'s commits that no remote has yet: a name
+#                                                # added in one commit and removed in the next is published all the same
+#                                                # (scripts/git-hooks/pre-push). May be given more than once.
 #
 # probes/completed-phases lists (one per line) the phases whose evidence is
 # approved; it is appended to at each phase's verify-codify, so evidence once
@@ -30,11 +34,13 @@ notes="$root/workflow-system/product/probes.md"
 allow="$root/probes/.hygiene-allow"
 fail=0
 complete=()
+pushing=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --complete) [[ $# -ge 2 ]] || { echo "--complete needs a phase id" >&2; exit 2; }; complete+=("$2"); shift 2 ;;
-    *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2|m5wp1-p5]..." >&2; exit 2 ;;
+    --pushing) [[ $# -ge 2 ]] || { echo "--pushing needs a revision" >&2; exit 2; }; pushing+=("$2"); shift 2 ;;
+    *) echo "usage: $0 [--pushing <rev>]... [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2|m5wp1-p5]..." >&2; exit 2 ;;
   esac
 done
 
@@ -401,10 +407,29 @@ fi
 # skipped (-I). Prints "file:line:text" for lines that hold a name.
 needles="$(printf '%s\n' "${names[@]+"${names[@]}"}")"
 suspects() {
-  (cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 grep -nHIiF -e "$needles" -- /dev/null 2>/dev/null | grep -v '^probes/\.hygiene-allow:')
+  (cd "$root" && git ls-files -co --exclude-standard -z | xargs -0 grep -nHIiF -e "$needles" -- /dev/null 2>/dev/null | grep -vE '^(probes/\.hygiene-allow|LICENSE):')
   git -C "$root" log --format='%x01%h%n%B' 2>/dev/null |
     awk '/^\001/ { h = substr($0, 2); n = 0; next } { n++; print "commit " h ":" n ":" $0 }' | grep -iF -e "$needles"
+  [[ ${#pushing[@]} -eq 0 ]] || pushed_lines | grep -iF -e "$needles"
 }
+# "commit <id> <file>:<line>:<text>" for each line the commits being pushed add; an annotated tag's own text too.
+pushed_lines() {
+  local r
+  git -C "$root" log -p -m --no-color --no-ext-diff --format='%x01%h' "${pushing[@]}" --not --remotes 2>/dev/null | awk '
+    /^\001/ { h = substr($0, 2); hdr = 1; next }
+    /^diff --git / { hdr = 1; next }
+    hdr && /^\+\+\+ / { f = substr($0, 7); next }
+    /^@@ / { hdr = 0; split($3, a, ","); n = substr(a[1], 2) - 1; next }
+    hdr { next }
+    /^\+/ { n++; if (f != "probes/.hygiene-allow" && f != "LICENSE") print "commit " h " " f ":" n ":" substr($0, 2); next }
+    /^ / { n++ }'
+  for r in "${pushing[@]}"; do
+    [[ "$(git -C "$root" cat-file -t "$r")" == tag ]] && git -C "$root" cat-file tag "$r" | awk -v r="${r:0:7}" '{ print "tag " r ":" NR ":" $0 }'
+  done
+}
+for r in "${pushing[@]+"${pushing[@]}"}"; do
+  git -C "$root" rev-parse -q --verify "$r^{commit}" >/dev/null || err "--pushing: '$r' isn't a commit here, so what it publishes wasn't checked"
+done
 
 hits=0
 if ! git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
@@ -426,6 +451,6 @@ elif [[ ${#names[@]} -gt 0 ]]; then
 fi
 [[ $hits -eq 1 ]] && fail=1
 
-echo "checked ${#names[@]} runtime names against every file git tracks or would track, and the commit messages"
+echo "checked ${#names[@]} runtime names against every file git tracks or would track, and the commit messages${pushing[0]:+, and every line being pushed}"
 [[ $fail -eq 0 ]] && echo "OK" || echo "check-probes: FAILED"
 exit "$fail"

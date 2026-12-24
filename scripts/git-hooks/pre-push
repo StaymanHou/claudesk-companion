@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Every push to this repo is public and can't be taken back, so nothing goes out until the private-names check passes:
+# on the files as they are, the commit messages, and every line in the commits being pushed (probes/check-probes.sh
+# --pushing). The phone's serial can only be checked while it is attached (USB debugging on), so without it the push stops too.
+#
+#   Turn it on, once per clone:   git config core.hooksPath scripts/git-hooks
+#   Push without the phone:       PUSH_WITHOUT_PHONE=1 git push   # the operator's call: the phone's serial isn't checked
+#
+# git gives one line per ref: <local ref> <local id> <remote ref> <remote id>. Self-test: scripts/test-pre-push.sh.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+# git sets these for its hooks; the check runs git on its own terms.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+args=()
+while read -r _ id _ _; do
+  [[ -z "$id" || "$id" =~ ^0+$ ]] && continue # deleting a remote ref publishes nothing
+  args+=(--pushing "$id")
+done
+[[ ${#args[@]} -gt 0 ]] || exit 0
+
+if ! awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }' <<<"$(adb devices 2>/dev/null </dev/null)"; then
+  if [[ "${PUSH_WITHOUT_PHONE:-0}" != 1 ]]; then
+    echo "pre-push: STOPPED. No phone is attached, so its serial can't be checked. Connect it with USB debugging on, or ask the operator about PUSH_WITHOUT_PHONE=1." >&2
+    exit 1
+  fi
+  echo "pre-push: no phone attached; its serial is NOT checked (PUSH_WITHOUT_PHONE=1)" >&2
+fi
+if ! "$root/probes/check-probes.sh" "${args[@]}" >&2; then
+  echo "pre-push: STOPPED, nothing was pushed. Fix what the check names above; a name in an older commit means rewriting that commit." >&2
+  exit 1
+fi
