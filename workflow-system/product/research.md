@@ -36,7 +36,7 @@ The roadmap holds. No new library, permission or protocol leg is needed: one new
 
 ### Risks
 - **Undocumented record format.** A Claude Code update can change it. Fail visibly ("couldn't get the session"), and pin the format in a Claudesk check.
-- **`AskUserQuestion` over Remote Control has a poor history:** reports of missing questions and lost answers (#28508, #33625, #38360, #35637, the last still open), and of a bypass-mode question answering itself with the recommended option after minutes idle (#77603, v2.1.209). It worked here, but a question left waiting for several minutes wasn't tested. The docs say questions stay open until answered.
+- **`AskUserQuestion` over Remote Control has a poor history:** reports of missing questions and lost answers (#28508, #33625, #38360, #35637, the last still open), and of a bypass-mode question answering itself with the recommended option after minutes idle (#77603, v2.1.209). It worked here, and a question left alone for 10 minutes in a bypass session with Remote Control on stayed open and unanswered (one run, no phone attached to it). The docs say questions stay open until answered.
 - **Bypass can't be selected in the Claude app.** If the operator changes the mode there, they can't switch back from the phone (docs; not tried).
 - **An unfinished draft in the terminal:** `/rc` typed after existing text would be sent as part of it. How Claudesk's Clear button handles this is to be checked at arch.
 - **Remote (SSH) and `agy` workspaces:** not tested; treat as unsupported until Claudesk says otherwise.

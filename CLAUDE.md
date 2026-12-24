@@ -139,7 +139,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**No milestone open** (M5 closed 2026-12-24; the backlog paydown after it closed the same day). Next: **Milestone 6, Session handoff to the Claude app**, a new product cycle: Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
+**Milestone 6, Session handoff to the Claude app** (WBS WP1–WP3; design: `arch.md` → "Milestone 6 design detail"). A **Session** key in Companion: Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). Remote Control only on that tap, never for every session (operator, 2026-12-24). **Never type `/rc` over an open question: it is submitted as the answer.** The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
 
 **Milestones 1–5 are closed.** Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
 

@@ -1,0 +1,78 @@
+---
+stage: wbs
+state: complete
+updated: 2026-12-24
+---
+
+# WBS — Milestone 6: Session handoff to the Claude app
+
+**Scope:** Milestone 6 only. M7 is tracked in `roadmap.md` and is re-scoped when M6 closes.
+
+**Output:** a **Session** key in Companion. One tap turns on Remote Control in the center-stage workspace's Claude Code session (if it is off) and opens that session in the Claude app.
+
+**Exit (roadmap M6):** from Companion, one tap opens the chosen workspace's live session in the Claude app; with it on, the operator answers an `AskUserQuestion` and sends a follow-up prompt entirely from the phone.
+
+**Inputs:** `arch.md` → "Milestone 6 design detail" (flow, protocol, rules, phone side); `research.md`; `probes.md` §M6 Remote Control trial.
+
+**Cross-repo dependency (the critical path):** Claudesk builds its half. WP1 asks on day one, WP2 is built against the stand-in meanwhile, and WP3 starts once Claudesk replies that its half has shipped.
+
+**No probe WP:** the trial and research of 2026-12-24 already answered the outside unknowns on the operator's own Mac and Pixel (link formats, bypass mode, busy session, `AskUserQuestion`, the saved ID, `/rc` over an open question). The one left, opening the link from our own app, is WP2's first task.
+
+**Design priors consulted:**
+- `[PRIOR: one-interface-no-app-switching]` (narrowed 2026-12-24) agrees: one tap lands in the exact session.
+- `[PRIOR: visible-block-over-silent-buffer]` agrees: the key shows "Opening…", and every refusal or timeout is shown. Nothing is retried or queued silently.
+- `[PRIOR: companion-talks-to-claudesk-not-the-os]` agrees: the key is a link request, off while the link is down.
+- `[PRIOR: red-means-error-only]` governs the failure text's colour.
+
+**Operator decision (2026-12-24):** Remote Control turns on only when the operator taps Session, never for every session.
+
+---
+
+### WP1: Feature request to Claudesk
+**Description:** one self-contained message to Claudesk's inbox with the protocol additions, the rules and what "done" looks like.
+**Milestone:** 6
+**Dependencies:** none
+**Size:** XS
+**Tasks:**
+- [x] 1.1 Write the request: `remote_session` in `commands`, `run_command remote_session` answered at once, the pushed `remote_session` message, and the `waiting_for_answer` error code
+- [x] 1.2 Include the evidence for each rule: `/rc` submitted as the answer to an open question; the menu when it is already on; the `bridge-session` record's values on connect, disconnect, reconnect and `/clear`; Claude Code 2.1.358
+- [x] 1.3 Ask what Claudesk decides for: a draft in the terminal's input, SSH workspaces, and how it tells an open question from a verify-human pause
+- [x] 1.4 Put it in `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/` (`2026-12-24-claudesk-companion-remote-session-command.md`, 2026-12-24)
+- [ ] 1.5 Have the Claudesk session read its inbox, **only when the operator says so** (held 2026-12-24), then fold its reply into `arch.md` and WP2
+
+### WP2: The Session key, against the stand-in
+**Description:** the whole phone side, built and checked on the Pixel with the stand-in Claudesk.
+**Milestone:** 6
+**Dependencies:** none to start; protocol changes in Claudesk's reply to WP1 are folded in
+**Size:** M
+**Tasks:**
+- [ ] 2.1 Opening a `claude://code/<id>` link from our own app on the Pixel (so far only from adb), and the words when the Claude app is missing
+- [ ] 2.2 `LinkProtocol`: `Command.RemoteSession`, `Inbound.RemoteSession`, the `waiting_for_answer` code, the ID check; fixture tests
+- [ ] 2.3 `SessionHandoff` (pure) and its tests: one at a time, the right workspace and connection only, 25 s limit, link drop, Companion no longer in front
+- [ ] 2.4 `ClaudeAppLauncher` and `CompanionKey.Session` beside Focus, Clear and Restore: hidden without the command, off while dictating or while the picker is open, "Opening…" while waiting
+- [ ] 2.5 Stand-in: scripted outcomes (already on, slow, refused, failed, silent, late); a driver that checks each on the Pixel with the dry run on
+- [ ] 2.6 Safe-area check and a screenshot of the row: one more key must not crowd it or clip a label
+
+### WP3: Real Claudesk, end to end, and release
+**Description:** the two halves together, then the release build.
+**Milestone:** 6
+**Dependencies:** WP2; Claudesk's half shipped
+**Size:** S
+**Tasks:**
+- [ ] 3.1 Agent checks with Claudesk Dev and a scratch workspace: Remote Control off, already on, busy, after `/clear`, after a disconnect, bypass mode, and an open question refused without being answered
+- [ ] 3.2 Operator check: tap Session, answer an `AskUserQuestion` and send a prompt from the phone (the exit criterion)
+- [ ] 3.3 Install the release build; note in `probes.md` which Claude Code version the saved-ID format was checked on
+- [ ] 3.4 Re-scope M7 in `roadmap.md` with the operator
+
+---
+
+## Ordering
+
+**WP1 → WP2 rationale:** Claudesk's work has the longest wait, and its reply can still change the protocol, so asking comes first. WP2 doesn't wait for the reply, because the stand-in covers it.
+
+**WP2 → WP3 rationale:** WP2 proves every failure path, which is hard to provoke on the real Claudesk. WP3 is then only about the two halves agreeing.
+
+**Critical path:** WP1 → Claudesk's build → WP3. **Parallel:** WP2.
+
+## Session Handoff — 2026-12-24 13:55
+Handed off. See `workflow-system/state/.session.md` to restore.
