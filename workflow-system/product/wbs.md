@@ -226,5 +226,5 @@ WP2 (request to Claudesk) ··· Claudesk builds ···············�
 - **Order of work:** WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → (wait for Claudesk) → WP9 → WP10.
 - **Not in M5:** the M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) stays its own item. It can run any day on the installed release build, and its Usage Copy feeds WP7.1 if it lands first.
 
-## Session Handoff — 2026-12-24 10:27
+## Session Handoff — 2026-12-24 10:30
 Handed off. See `workflow-system/state/.session.md` to restore.
