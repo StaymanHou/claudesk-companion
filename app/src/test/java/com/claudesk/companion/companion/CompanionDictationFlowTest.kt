@@ -37,9 +37,11 @@ class CompanionDictationFlowTest {
 
             override fun request(
                 request: Request,
+                onReqId: (String) -> Unit,
                 onResult: (LinkHub.RequestResult) -> Unit,
             ) {
                 sent += request
+                onReqId("r${sent.size}")
                 pending.addLast(onResult)
             }
         }

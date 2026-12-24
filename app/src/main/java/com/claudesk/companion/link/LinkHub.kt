@@ -64,8 +64,9 @@ object LinkHub {
 
     fun request(
         request: Request,
+        onReqId: (String) -> Unit = {},
         onResult: (RequestResult) -> Unit = {},
-    ) = engine.request(request, onResult)
+    ) = engine.request(request, onReqId, onResult)
 
     /** Debug only: one raw line on the live connection (a malformed request the encoder can't make). */
     fun sendRawForDebug(line: String) = engine.sendRawForDebug(line)

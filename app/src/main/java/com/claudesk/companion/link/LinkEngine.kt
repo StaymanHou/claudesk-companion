@@ -129,7 +129,7 @@ internal class LinkEngine(
                 override fun request(
                     request: Request,
                     onResult: (LinkHub.RequestResult) -> Unit,
-                ) = this@LinkEngine.request(request, onResult)
+                ) = this@LinkEngine.request(request, onResult = onResult)
 
                 override fun dropForUnpair() {
                     cancelRetry()
@@ -613,7 +613,7 @@ internal class LinkEngine(
             is Inbound.Result -> onResult(l, m)
             is Inbound.RemoteSession -> {
                 log("link: remote_session state=${if (m is Inbound.RemoteSession.On) "on" else "failed"}")
-                pushRemoteSession(m)
+                shielded("listener") { onRemoteSession(m) }
             }
             is Inbound.Hello -> log("link: hello again ignored")
             is Inbound.Unknown -> log("link: unknown message ignored")
@@ -682,24 +682,21 @@ internal class LinkEngine(
         cbs.forEach { settle(it, r) }
     }
 
-    /** Calls one request's callback; one that throws is logged and skipped, never stopping the others or the link. */
+    /** Calls one request's callback. */
     private fun settle(
         cb: (LinkHub.RequestResult) -> Unit,
         r: LinkHub.RequestResult,
+    ) = shielded("callback") { cb(r) }
+
+    /** Code from outside the link: one that throws is logged and skipped, never stopping the others or the link. */
+    private inline fun shielded(
+        what: String,
+        call: () -> Unit,
     ) {
         try {
-            cb(r)
+            call()
         } catch (e: Exception) {
-            log("link: callback error err=${e.javaClass.simpleName}")
-        }
-    }
-
-    /** [onRemoteSession], guarded as [settle] is: a listener that throws is logged and never costs the link. */
-    private fun pushRemoteSession(m: Inbound.RemoteSession) {
-        try {
-            onRemoteSession(m)
-        } catch (e: Exception) {
-            log("link: listener error err=${e.javaClass.simpleName}")
+            log("link: $what error err=${e.javaClass.simpleName}")
         }
     }
 
@@ -754,9 +751,13 @@ internal class LinkEngine(
 
     // ---------------------------------------------------------------- requests
 
-    /** Sends [request] if the link is up and the limits allow it; [onResult] runs on the control thread. */
+    /**
+     * Sends [request] if the link is up and the limits allow it; [onResult] runs on the control thread. [onReqId] gets its
+     * `req_id` first, on the same thread and before it goes out, so no answer or push can come before the caller knows it.
+     */
     fun request(
         request: Request,
+        onReqId: (String) -> Unit = {},
         onResult: (LinkHub.RequestResult) -> Unit = {},
     ) = post {
         val l = live
@@ -777,6 +778,7 @@ internal class LinkEngine(
         }
         val id = l.requests.register(request)
         l.callbacks[id] = onResult
+        shielded("callback") { onReqId(id) }
         if (!l.c.send(LinkProtocol.encode(request, id))) {
             // The connection is gone: close it, so the reader ends and onDropped settles every request in flight.
             log("link: send failed type=${request.type}")

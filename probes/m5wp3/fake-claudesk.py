@@ -98,11 +98,11 @@ MAX_TEXT = 16 * 1024
 SCROLL_CLAMP = 500
 NAMED_KEYS = {"up", "down", "left", "right", "enter", "esc", "tab", "backspace"}
 # The first two are every workspace's default; a fixture lists the others. show_docs: Claudesk 959ca2c (a Docs tab).
-# remote_session: M6, our proposal of 2026-12-24, provisional until Claudesk's spec.
+# remote_session: M6, Claudesk's spec of 2026-12-24 (its push carries the req_id it answers).
 COMMANDS = ("clear", "session_restore", "show_docs", "remote_session")
 # --fault remote-session=<outcome>[:<seconds>] → the push's default delay.
 REMOTE_OUTCOMES = {"on": 0.0, "slow": 4.0, "failed": 1.0, "silent": 0.0, "late": 28.0, "bad-id": 0.0, "waiting": 0.0}
-REMOTE_ID = "cse_StandIn0000000001"
+REMOTE_ID = "session_StandIn0000000001"
 STATES = {"idle", "running", "awaiting_input", "background_work", "unknown"}
 PICKER_ACTIONS = {"up", "down", "enter", "cancel"}
 ERROR_CODES = {"unknown_workspace", "surface_absent", "too_large", "bad_request", "timeout",
@@ -597,13 +597,13 @@ class Server:
             raise Err("unknown_workspace")
         return w
 
-    def remote_session(self, conn, wid):
+    def remote_session(self, conn, wid, req_id):
         """Refuses, or returns what runs after the `ok`: the one push, on time, to the connection that asked."""
         left = self.faults["remote"]
         how, secs = left.pop(0) if len(left) > 1 else left[0]
         if how == "waiting":
             raise Err("waiting_for_answer")
-        m = {"type": "remote_session", "workspace_id": wid}
+        m = {"type": "remote_session", "req_id": req_id, "workspace_id": wid}
         if how == "failed":
             m.update(state="failed", message="Remote Control didn't connect.")
         else:
@@ -668,7 +668,7 @@ class Server:
                 if cmd not in w["commands"]:
                     raise Err("surface_absent")
                 if cmd == "remote_session":
-                    return self.remote_session(conn, w["workspace_id"])
+                    return self.remote_session(conn, w["workspace_id"], msg.get("req_id"))
             elif t == "scroll":
                 w = self.ws_of(msg)
                 panel, lines = msg.get("panel"), msg.get("lines")

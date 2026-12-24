@@ -44,9 +44,11 @@ class LinkClaudeskActionsTest {
 
         override fun request(
             request: Request,
+            onReqId: (String) -> Unit,
             onResult: (LinkHub.RequestResult) -> Unit,
         ) {
             sent += request
+            onReqId("r${sent.size}")
             pending += onResult
         }
     }
@@ -643,7 +645,9 @@ class LinkClaudeskActionsTest {
         assertEquals(Request.RunCommand("ws-1", Command.RemoteSession), link.sent.last())
         link.pending[1](LinkHub.RequestResult.Ok)
         assertTrue(actions.handoff.waiting.value)
-        actions.onRemoteSession(Inbound.RemoteSession.Failed("ws-1", "No luck."))
+        actions.onRemoteSession(Inbound.RemoteSession.Failed("r1", "ws-1", "Not mine."))
+        assertTrue(actions.handoff.waiting.value, "the key's own id isn't RC's")
+        actions.onRemoteSession(Inbound.RemoteSession.Failed("r2", "ws-1", "No luck."))
         assertEquals("No luck.", actions.notice.value?.text)
         assertTrue(!actions.handoff.waiting.value)
     }

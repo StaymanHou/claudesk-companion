@@ -247,7 +247,7 @@ Scope: **one key in Companion opens the center-stage workspace's live Claude Cod
 
 **Phone side**
 - `Command.RemoteSession` and `Inbound.RemoteSession` in `LinkProtocol`; `CompanionKey.RemoteControl` (cap "RC"), off while dictating (leaving Companion stops the mic) and while the picker is open.
-- **`SessionHandoff`** (`companion/`, **pure**): `Idle → Asked(workspace) → Opening | Failed(message)`. One request at a time; the key reads "RC…" meanwhile, so its width doesn't jump. It acts only on a push for the workspace it asked about, on the same connection. A link drop or 25 s without a push ends in a visible failure.
+- **`SessionHandoff`** (`companion/`, **pure**): `Idle → Asked(workspace) → Opening | Failed(message)`. One request at a time; the key reads "RC…" meanwhile, so its width doesn't jump. It acts only on a push that carries its own request's `req_id` (the engine names the id just before sending), for the workspace it asked about, on the same connection. A link drop or 25 s without a push ends in a visible failure.
 - **`ClaudeAppLauncher`** (adapter): `ACTION_VIEW` with the package set to `com.anthropic.claude`. `ActivityNotFoundException` → "The Claude app isn't installed". No new permission and no `<queries>` entry.
 - **It opens the app only while Companion is in front.** If the operator has left, nothing pops up over what they are doing; the next tap is instant because Remote Control is already on.
 - `session_id` must match `(cse|session)_[A-Za-z0-9]+` before it goes into the link. It is never logged; the log carries the outcome and the duration only.

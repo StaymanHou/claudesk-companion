@@ -63,9 +63,19 @@ class SessionHandoffTest {
     private fun on(
         ws: String = "ws-1",
         id: String = "cse_A1",
-    ) = Inbound.RemoteSession.On(ws, id)
+        req: String = "r1",
+    ) = Inbound.RemoteSession.On(req, ws, id)
 
-    private fun accepted() = handoff.ask("ws-1")!!.also { handoff.onResult(it, ok) }
+    private fun failedPush(
+        ws: String,
+        words: String,
+        req: String = "r1",
+    ) = Inbound.RemoteSession.Failed(req, ws, words)
+
+    /** A tap whose request went out as [req]. */
+    private fun asked(req: String = "r1") = handoff.ask("ws-1")!!.also { handoff.onReqId(it, req) }
+
+    private fun accepted(req: String = "r1") = asked(req).also { handoff.onResult(it, ok) }
 
     private fun assertIdle() {
         assertTrue(!handoff.waiting.value)
@@ -88,7 +98,7 @@ class SessionHandoffTest {
 
     @Test
     fun `a push that beats the ok still opens, and the late ok starts no timer`() {
-        val t = handoff.ask("ws-1")!!
+        val t = asked()
         handoff.onPush(on())
         handoff.onResult(t, ok)
         assertEquals(listOf("cse_A1"), opened)
@@ -100,7 +110,7 @@ class SessionHandoffTest {
         handoff.onPush(on())
         accepted()
         handoff.onPush(on(ws = "ws-2"))
-        handoff.onPush(Inbound.RemoteSession.Failed("ws-2", "x"))
+        handoff.onPush(failedPush("ws-2", "x"))
         assertTrue(opened.isEmpty() && failed.isEmpty())
         assertTrue(handoff.waiting.value)
     }
@@ -122,9 +132,9 @@ class SessionHandoffTest {
     @Test
     fun `failed shows Claudesk's words, or the phone's`() {
         accepted()
-        handoff.onPush(Inbound.RemoteSession.Failed("ws-1", "It didn't connect."))
+        handoff.onPush(failedPush("ws-1", "It didn't connect."))
         accepted()
-        handoff.onPush(Inbound.RemoteSession.Failed("ws-1", " "))
+        handoff.onPush(failedPush("ws-1", " "))
         assertEquals(listOf("It didn't connect.", SessionHandoff.FAILED), failed)
         assertIdle()
     }
@@ -142,7 +152,7 @@ class SessionHandoffTest {
 
     @Test
     fun `25 s from the ok, not from the tap, and a later push is ignored`() {
-        val t = handoff.ask("ws-1")!!
+        val t = asked()
         advance(10_000)
         handoff.onResult(t, ok)
         advance(24_999)
@@ -152,6 +162,29 @@ class SessionHandoffTest {
         handoff.onPush(on())
         assertTrue(opened.isEmpty())
         assertIdle()
+    }
+
+    @Test
+    fun `a push that comes after the limit never answers the next tap, whatever it says`() {
+        accepted("r1")
+        advance(25_000)
+        failed.clear()
+        accepted("r2")
+        handoff.onPush(failedPush("ws-1", "It didn't connect.", req = "r1"))
+        handoff.onPush(on(id = "cse_Old", req = "r1"))
+        assertTrue(opened.isEmpty() && failed.isEmpty())
+        assertTrue(handoff.waiting.value)
+        handoff.onPush(on(id = "cse_New", req = "r2"))
+        assertEquals(listOf("cse_New"), opened)
+        assertIdle()
+    }
+
+    @Test
+    fun `a push while the request still waits in the queue is never its answer`() {
+        handoff.ask("ws-1")
+        handoff.onPush(on())
+        assertTrue(opened.isEmpty())
+        assertTrue(handoff.waiting.value)
     }
 
     @Test

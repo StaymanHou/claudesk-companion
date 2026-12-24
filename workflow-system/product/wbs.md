@@ -59,7 +59,7 @@ updated: 2026-12-24
 **Dependencies:** WP2; Claudesk's half shipped
 **Size:** S
 **Tasks:**
-- [ ] 3.0 Claudesk's push carries `req_id` (agreed 2026-12-24): the phone ignores a push whose `req_id` isn't the one it waits for. Nothing was renamed; the four minor review findings were fixed 2026-12-24
+- [x] 3.0 Claudesk's push carries `req_id` (agreed 2026-12-24): the phone ignores a push whose `req_id` isn't the one it waits for. Nothing was renamed; the four minor review findings were fixed 2026-12-24
 - [ ] 3.1 Agent checks with Claudesk Dev and a scratch workspace: Remote Control off, already on, busy, after `/clear`, after a disconnect, bypass mode, and an open question refused without being answered
 - [ ] 3.2 Operator check: tap RC, answer an `AskUserQuestion` and send a prompt from the phone (the exit criterion)
 - [ ] 3.3 Install the release build; note in `probes.md` which Claude Code version the saved-ID format was checked on

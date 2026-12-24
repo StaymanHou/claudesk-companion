@@ -28,7 +28,8 @@ fun interface HandoffTimer {
  * The RC key's wait (M6 WP2; arch → "Milestone 6 design detail"): asked → accepted by Claudesk → its one pushed
  * `remote_session` → the session opens in the Claude app, or [fail] says why it didn't. Pure apart from its parameters.
  *
- * One request at a time. A push counts only for the workspace asked about; one from an earlier connection never gets
+ * One request at a time. A push counts only when it carries this request's `req_id`, so one that comes after the limit
+ * can't answer the next tap; one from an earlier connection never gets
  * here (the engine drops it, and [onLinkDown] ends the wait). The [LIMIT_MS] start when Claudesk accepts, so requests
  * queued ahead don't use them up. If Companion isn't in front when the push arrives nothing opens, then or later: the
  * next tap is instant, since Remote Control is already on. Logs carry the outcome and the time, never the session's ID.
@@ -45,6 +46,7 @@ class SessionHandoff(
         val workspaceId: String,
         internal val askedAt: Long,
     ) {
+        internal var reqId: String? = null
         internal var accepted = false
         internal var stopTimer: () -> Unit = {}
     }
@@ -68,6 +70,15 @@ class SessionHandoff(
         end(t, "not_sent")
     }
 
+    /** The request is about to go out as [reqId]: the push that answers it names it. */
+    @Synchronized
+    fun onReqId(
+        t: Ticket,
+        reqId: String,
+    ) {
+        t.reqId = reqId
+    }
+
     /** Claudesk's answer. A refusal's words are already on the screen, from the request itself. */
     fun onResult(
         t: Ticket,
@@ -85,7 +96,7 @@ class SessionHandoff(
     }
 
     fun onPush(m: Inbound.RemoteSession) {
-        val t = synchronized(this) { current?.takeIf { it.workspaceId == m.workspaceId } }
+        val t = synchronized(this) { current?.takeIf { it.reqId == m.reqId && it.workspaceId == m.workspaceId } }
         if (t == null) {
             log("companion rc push ignored")
             return

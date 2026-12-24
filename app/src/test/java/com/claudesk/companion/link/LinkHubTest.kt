@@ -214,8 +214,9 @@ class LinkHubTest {
         e.onRemoteSession = { got += it }
         e.uiStarted()
         eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
-        deps.channels.single().deliver("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
-        eventually("pushed") { got.toList() == listOf(Inbound.RemoteSession.On("ws-1", "cse_Secret1")) }
+        val c = deps.channels.single()
+        c.deliver("""{"type":"remote_session","req_id":"r1","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
+        eventually("pushed") { got.toList() == listOf(Inbound.RemoteSession.On("r1", "ws-1", "cse_Secret1")) }
         assertTrue(logs.contains("link: remote_session state=on"))
         assertTrue(logs.none { "Secret1" in it })
     }
@@ -231,12 +232,30 @@ class LinkHubTest {
         var answer: LinkHub.RequestResult? = null
         e.request(Request.Activate) { answer = it }
         eventually("sent") { c.sent.size == 1 }
-        c.deliver("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
+        c.deliver("""{"type":"remote_session","req_id":"r1","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
         eventually("listener error logged") { logs.contains("link: listener error err=IllegalStateException") }
         c.deliver("""{"type":"result","req_id":"r1","ok":true}""")
         eventually("answered") { answer == LinkHub.RequestResult.Ok }
         assertEquals(LinkState.Up(Leg.Tailnet), e.state.value)
         assertEquals(1, deps.channels.size)
+    }
+
+    @Test
+    fun `a request's req_id is named before it goes out, and never when it doesn't`() {
+        val deps = FakeDeps()
+        val e = engine(deps)
+        val named = CopyOnWriteArrayList<String>()
+        var refused: LinkHub.RequestResult? = null
+        e.request(Request.Activate, { named += it }) { refused = it }
+        eventually("refused") { refused == LinkHub.RequestResult.LinkOff }
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        val c = deps.channels.single()
+        e.request(Request.Activate, { named += "$it sent=${c.sent.size}" })
+        e.request(Request.Activate, { throw IllegalStateException("ui bug") })
+        eventually("both sent") { c.sent.size == 2 }
+        assertEquals(listOf("r1 sent=0"), named.toList())
+        assertTrue(logs.contains("link: callback error err=IllegalStateException"))
     }
 
     @Test

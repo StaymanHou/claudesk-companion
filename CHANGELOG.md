@@ -101,6 +101,8 @@
 - **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-TIMER-DEFAULT-NOOP — the RC key's timer and opener are required, so no call site can lose the 25 s limit.
 - **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-ONLINKDOWN-THREE-LOCKS — a link drop reads the wait's state only after ending it, so it can't change underneath.
 - **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-DRIVER-ID-CHECK-SKIPS-LINES — the RC driver takes out only the app's own word before looking for a session ID, never the whole line.
+- **Task closed:** The RC key opens a session only for the push that names its own request, checked on the Pixel with a late push arriving while the next tap waited.
+- **Backlog resolved:** SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST — Claudesk's push carries the `req_id` it answers and the phone ignores any other, so a late one can't end the next tap's wait.
 
 ## 2026-12-23
 

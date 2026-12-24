@@ -286,11 +286,11 @@ object CompanionDebugExtras {
         }
         val done: (LinkHub.RequestResult) -> Unit = { Log.i(AppInfo.LOG_TAG, "link: debug request kind=$kind outcome=${outcome(it)}") }
         when (kind) {
-            "activate" -> LinkHub.request(Request.Activate, done)
-            "keys-over-limit" -> LinkHub.request(Request.Keys("ws-1", List(65) { "up" }), done)
-            "focus-ws1" -> LinkHub.request(Request.FocusWorkspace("ws-1"), done)
+            "activate" -> LinkHub.request(Request.Activate, onResult = done)
+            "keys-over-limit" -> LinkHub.request(Request.Keys("ws-1", List(65) { "up" }), onResult = done)
+            "focus-ws1" -> LinkHub.request(Request.FocusWorkspace("ws-1"), onResult = done)
             // WP6 Phase 1: three back to back, for the head-of-line clock against the stand-in's `--fault slow=4`.
-            "focus-ws1x3" -> repeat(3) { LinkHub.request(Request.FocusWorkspace("ws-1"), done) }
+            "focus-ws1x3" -> repeat(3) { LinkHub.request(Request.FocusWorkspace("ws-1"), onResult = done) }
             "picker-bad" -> LinkHub.sendRawForDebug("""{"type":"picker","req_id":"dbg-1","action":[]}""")
             else -> Log.i(AppInfo.LOG_TAG, "link: debug request refused (unknown kind)")
         }

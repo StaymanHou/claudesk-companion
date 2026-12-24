@@ -4,8 +4,8 @@
 #   bash probes/m6wp2/drive-rc.sh <mode> <out>
 #     outcomes  one stand-in, one tap per outcome (--fault remote-session=<list>): on, slow, failed, bad-id, waiting,
 #               silent, late. Each ends with its log line (`companion rc outcome=…`) and its notice (none for an open),
-#               and RC is enabled again. While slow waits: RC reads "RC…" and is off, and the key 1 still goes out. The push
-#               that comes after the 25 s limit is ignored. The Claude app never opens (`--ez rcRecordOpen true`).
+#               and RC is enabled again. While slow waits: RC reads "RC…" and is off, and the key 1 still goes out. A push
+#               that comes after the 25 s limit, while the next tap waits, is ignored. The Claude app never opens (`--ez rcRecordOpen true`).
 #     look      alpha offers RC, gamma doesn't → no RC key; the safe-area guard passes with "RC" and with "RC…", and
 #               screenshots of both and of the longest notice (rc.png, rc-waiting.png, rc-notice.png) for the clipping look; the stand-in stopped → RC there, off
 #     away      RC tapped, then the phone's home screen before the push (3 s) → nothing opens, the log says
@@ -97,8 +97,9 @@ while_waiting() {
 }
 
 mode_outcomes() {
-  # slow: long enough for a dump and a tap. late: 26 s, one past the limit.
-  standin outcomes companion-rc.json --fault remote-session=on,slow:9,failed,bad-id,waiting,silent,late:26
+  # slow: long enough for a dump and a tap. late: 40 s, so its push comes while the next tap waits
+  # (that tap comes a few seconds after the 25 s limit, and its own push 20 s later).
+  standin outcomes companion-rc.json --fault remote-session=on,slow:9,failed,bad-id,waiting,silent,late:40,slow:20
   link_up outcomes
   local m="$up_mark" mk
   one on opening - 10
@@ -109,10 +110,13 @@ mode_outcomes() {
   one silent timed_out "Claudesk didn't open Remote Control in time." 35
   mk="$(mark)"
   one late timed_out "Claudesk didn't open Remote Control in time." 35
-  wait_line "$mk" 'companion rc push ignored' 10 >/dev/null; check "late: the push after the limit is ignored" $?
+  one again opening - 35
+  since "$mk" >"$out/late.logcat"
+  [[ "$(grep -oE 'outcome=(timed_out|opening)|push ignored' "$out/late.logcat" | tr '\n' ' ')" == "outcome=timed_out push ignored outcome=opening " ]]
+  check "late: its push comes while the next tap waits and is ignored; that tap's own push opens" $?
   since "$m" >"$out/outcomes.logcat"
-  [[ "$(grep -c 'companion rc open recorded' "$out/outcomes.logcat" || true)" == 2 ]]; check "outcomes: two opens recorded (on, slow), no more" $?
-  [[ "$(requests outcomes | grep -c '^run_command ws-1 .*remote_session')" == 7 ]]; check "outcomes: seven taps, seven requests, all for alpha" $?
+  [[ "$(grep -c 'companion rc open recorded' "$out/outcomes.logcat" || true)" == 3 ]]; check "outcomes: three opens recorded (on, slow, again), no more" $?
+  [[ "$(requests outcomes | grep -c '^run_command ws-1 .*remote_session')" == 8 ]]; check "outcomes: eight taps, eight requests, all for alpha" $?
   stop_standin; next_port
 }
 

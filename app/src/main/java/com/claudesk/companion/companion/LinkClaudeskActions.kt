@@ -25,6 +25,7 @@ interface LinkPort {
 
     fun request(
         request: Request,
+        onReqId: (String) -> Unit = {},
         onResult: (LinkHub.RequestResult) -> Unit,
     )
 }
@@ -35,8 +36,9 @@ object LinkHubPort : LinkPort {
 
     override fun request(
         request: Request,
+        onReqId: (String) -> Unit,
         onResult: (LinkHub.RequestResult) -> Unit,
-    ) = LinkHub.request(request, onResult)
+    ) = LinkHub.request(request, onReqId, onResult)
 }
 
 /**
@@ -262,7 +264,8 @@ class LinkClaudeskActions(
                 is Send -> Request.SendPrompt(w.workspaceId)
                 is Text -> w.request
             }
-        link.request(r) { onWorkResult(w, it) }
+        val onReqId: (String) -> Unit = { if (w is RemoteControl) handoff.onReqId(w.ticket, it) }
+        link.request(r, onReqId) { onWorkResult(w, it) }
     }
 
     private fun onWorkResult(

@@ -409,11 +409,11 @@ remote_case rc_bad bad-id 'expect remote_session'
 remote_case rc_silent silent 'expect remote_session 2'
 remote_case rc_waiting waiting 'expect remote_session 1'
 wait "${rpids[@]}"
-for c in on:cse_StandIn slow:cse_StandIn late:cse_StandIn bad:not/a failed:'"state":"failed"'; do
+for c in on:session_StandIn slow:session_StandIn late:session_StandIn bad:not/a failed:'"state":"failed"'; do
   n="rc_${c%%:*}"; want="${c#*:}"
   [[ "$(cat "$d/$n.rc")" == 0 ]] && grep -E '^result run_command ok=true' "$d/$n.out" >/dev/null &&
-    grep -E '^got remote_session' "$d/$n.out" | grep -F "$want" >/dev/null
-  check "--fault remote-session: ${n#rc_} → ok, then its push" $? "$d/$n.out"
+    grep -E '^got remote_session' "$d/$n.out" | grep -F "$want" | grep -E '"req_id": ?"[^"]+"' >/dev/null
+  check "--fault remote-session: ${n#rc_} → ok, then its push, with a req_id" $? "$d/$n.out"
 done
 [[ "$(cat "$d/rc_silent.rc")" == 5 ]] && grep -E '^result run_command ok=true' "$d/rc_silent.out" >/dev/null
 check "--fault remote-session=silent → ok, and no push" $? "$d/rc_silent.out"

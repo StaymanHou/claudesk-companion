@@ -87,12 +87,13 @@ object LinkProtocol {
         }
     }
 
-    /** Null (malformed) without a workspace, or with a state this phone doesn't know. */
+    /** Null (malformed) without a `req_id` or a workspace, or with a state this phone doesn't know. */
     private fun remoteSession(o: JsonObject): Inbound.RemoteSession? {
+        val id = o.str("req_id") ?: return null
         val ws = o.str("workspace_id") ?: return null
         return when (o.str("state")) {
-            "on" -> Inbound.RemoteSession.On(ws, o.str("session_id") ?: "")
-            "failed" -> Inbound.RemoteSession.Failed(ws, o.str("message") ?: "")
+            "on" -> Inbound.RemoteSession.On(id, ws, o.str("session_id") ?: "")
+            "failed" -> Inbound.RemoteSession.Failed(id, ws, o.str("message") ?: "")
             else -> null
         }
     }
@@ -244,19 +245,22 @@ sealed interface Inbound {
         val error: LinkError?,
     ) : Inbound
 
-    /** A `remote_session` command's outcome (M6), pushed once per accepted request. Provisional until Claudesk's spec. */
+    /** A `remote_session` command's outcome (M6), pushed once per accepted request, whose `req_id` it carries. */
     sealed interface RemoteSession : Inbound {
+        val reqId: String
         val workspaceId: String
 
         data class On(
+            override val reqId: String,
             override val workspaceId: String,
             /** Unchecked ([LinkProtocol.isSessionId]). Never logged. */
             val sessionId: String,
         ) : RemoteSession {
-            override fun toString() = "On(workspaceId=$workspaceId)" // never the ID
+            override fun toString() = "On(reqId=$reqId, workspaceId=$workspaceId)" // never the ID
         }
 
         data class Failed(
+            override val reqId: String,
             override val workspaceId: String,
             /** Plain words Claudesk wrote, or empty. Never logged. */
             val message: String,

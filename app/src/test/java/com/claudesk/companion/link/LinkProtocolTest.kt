@@ -104,29 +104,30 @@ class LinkProtocolTest {
 
     @Test
     fun `remote_session - on, failed, and without its words or ID`() {
-        val on = LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_A1"}""")
-        assertEquals(Inbound.RemoteSession.On("ws-1", "cse_A1"), on)
+        val on = LinkProtocol.decode("""{"type":"remote_session","req_id":"r4","workspace_id":"ws-1","state":"on","session_id":"cse_A1"}""")
+        assertEquals(Inbound.RemoteSession.On("r4", "ws-1", "cse_A1"), on)
         assertTrue("cse_A1" !in on.toString(), "the ID is never printed")
         assertEquals(
-            Inbound.RemoteSession.Failed("ws-1", "No."),
-            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"failed","message":"No."}"""),
+            Inbound.RemoteSession.Failed("r4", "ws-1", "No."),
+            LinkProtocol.decode("""{"type":"remote_session","req_id":"r4","workspace_id":"ws-1","state":"failed","message":"No."}"""),
         )
         assertEquals(
-            Inbound.RemoteSession.Failed("ws-1", ""),
-            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"failed"}"""),
+            Inbound.RemoteSession.Failed("r4", "ws-1", ""),
+            LinkProtocol.decode("""{"type":"remote_session","req_id":"r4","workspace_id":"ws-1","state":"failed"}"""),
         )
         assertEquals(
-            Inbound.RemoteSession.On("ws-1", ""),
-            LinkProtocol.decode("""{"type":"remote_session","workspace_id":"ws-1","state":"on"}"""),
+            Inbound.RemoteSession.On("r4", "ws-1", ""),
+            LinkProtocol.decode("""{"type":"remote_session","req_id":"r4","workspace_id":"ws-1","state":"on"}"""),
         )
     }
 
     @Test
-    fun `remote_session without a workspace or with an unknown state is malformed`() {
+    fun `remote_session without a req_id or a workspace, or with an unknown state is malformed`() {
         for (l in listOf(
-            """{"type":"remote_session","state":"on","session_id":"cse_A1"}""",
-            """{"type":"remote_session","workspace_id":"ws-1","state":"maybe"}""",
-            """{"type":"remote_session","workspace_id":"ws-1"}""",
+            """{"type":"remote_session","req_id":"r4","state":"on","session_id":"cse_A1"}""",
+            """{"type":"remote_session","req_id":"r4","workspace_id":"ws-1","state":"maybe"}""",
+            """{"type":"remote_session","req_id":"r4","workspace_id":"ws-1"}""",
+            """{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_A1"}""",
         )) {
             assertEquals(Inbound.Malformed, LinkProtocol.decode(l), l)
         }
