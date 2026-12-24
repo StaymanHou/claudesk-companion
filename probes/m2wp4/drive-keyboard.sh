@@ -70,7 +70,7 @@ keyboard_up() { # <tap-fn>: tap Type here, wait for Gboard's "s" key
     || { no "no typing surface on screen"; return 1; }
   "$1" "$pkg" $xy
   for _ in 1 2 3 4 5 6; do sleep 1; ui; has "$G" s && return 0; done
-  no "Gboard did not come up"; return 1
+  no "Gboard did not come up, or not in English (no s key)"; return 1
 }
 
 # ---------------------------------------------------------------- dry: phone only

@@ -101,10 +101,10 @@ Each with a unit test.
 
 ### WP8: Debug hooks out of the release app [medium · S-M · medium] (`/feature-refactor`)
 `src/debug` + `src/release` already hold `CompanionDebugExtras`; the rest follows that shape. Needs a device run.
-- [ ] 2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN
-- [ ] 2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN
-- [ ] 2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT: `onCreate` handles the extras before `onStart` starts the service, so the likely cause is the phone's bare relaunch after an install (CLAUDE.md, M4 WP1), not our order. **Confirm that on the device before fixing.**
-- [ ] 2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
+- [x] 2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN
+- [x] 2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN
+- [x] 2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT: `onCreate` handles the extras before `onStart` starts the service, so the likely cause is the phone's bare relaunch after an install (CLAUDE.md, M4 WP1), not our order. **Confirm that on the device before fixing.**
+- [x] 2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 
 ### WP9: Bluetooth, link and vault edge cases [medium · M · medium]
 Last, because a mistake here touches the link in daily use. A failing test first for each.

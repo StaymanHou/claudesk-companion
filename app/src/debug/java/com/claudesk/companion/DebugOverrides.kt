@@ -30,11 +30,26 @@ object DebugOverrides {
     const val HID_DISCONNECT = "hidDisconnect"
     const val VAULT_SELF_TEST = "vaultSelfTest"
 
+    /**
+     * A start with neither an action nor extras: Android's own, right after an install over the running app (its system
+     * UI relaunches the activity that was on top, seen on the Pixel 2026-12-24), or a plain `am start -n`. Nobody asked
+     * for the keyboard, and the release app may hold the link, so the debug HID service stays off until Connect,
+     * `--ez hidDisconnect false` or a launch from the icon (which has an action).
+     */
+    fun isBareStart(
+        action: String?,
+        noExtras: Boolean,
+    ): Boolean = action == null && noExtras
+
     fun handle(
         context: Context,
         intent: Intent?,
     ) {
         if (intent == null) return
+        if (isBareStart(intent.action, intent.extras?.isEmpty != false)) {
+            Log.i(AppInfo.LOG_TAG, "debug bare start: HID service left off")
+            HidHub.disconnect()
+        }
         if (intent.hasExtra(IDLE_STOP_SEC)) {
             val sec = intent.getIntExtra(IDLE_STOP_SEC, 0)
             DebugHooks.idleStopMs = if (sec > 0) sec * 1_000L else null

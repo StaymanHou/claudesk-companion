@@ -86,6 +86,11 @@
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT — a prompt that can't open ends the run and zeroes the password copy.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-GATE-NO-CRYPTO-DOUBLE-MEANING — a success without a cipher, an end without a code and a missing prompt have different codes.
 - **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC — "Set up a fingerprint or face first" is said only when none is enrolled.
+- **Task closed:** Backlog paydown WP8: the release app no longer contains the debug hooks, and installing the debug app no longer makes it connect to the Mac by itself.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN — the clipboard hook, the debug extras, the key self-test and the debug typing panel live in `src/debug` only.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN — every debug switch sits in one `DebugHooks` object that `src/main` may only read, which the gate checks.
+- **Backlog resolved:** SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT — Android's own empty relaunch after an install was the cause; the debug app now stays off the Bluetooth link on such a start (`scripts/check-debug-install-quiet.sh`).
+- **Backlog resolved:** SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK — a stand-in Mac drops a live link to the real one at once.
 
 ## 2026-12-23
 

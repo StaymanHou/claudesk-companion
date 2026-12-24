@@ -83,7 +83,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 ./gradlew assembleDebug installDebug     # build + deploy to the connected phone
 adb logcat -s 'Companion:*'               # the app's log tag
 ./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"   # app in front, phone unlocked: no control under a system bar
-./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default: tap "Type here" + Gboard's "a" reach the HID layer as one key, and Gboard's mic key is enabled (M4 WP7); it leaves the debug HID service stopped; in the debug dry run (`--ez hidDryRun true`: nothing reaches the Mac; the script turns it off again on exit)
+./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default **and in English**: tap "Type here" + Gboard's "a" reach the HID layer as one key, and Gboard's mic key is enabled (M4 WP7); it leaves the debug HID service stopped; in the debug dry run (`--ez hidDryRun true`: nothing reaches the Mac; the script turns it off again on exit)
 ./scripts/check-vault-selftest.sh        # phone unlocked, debug build installed: the vault key's flags (StrongBox, per-use biometric, …) and an unauthenticated use refused; no password, no input, the debug HID service never starts
 MAC_GREENLIGHT=1 ./scripts/check-hid-hello.sh com.claudesk.companion.debug   # ONLY with the operator's greenlight: takes the Mac's focus and types "hello" into a scratch TextEdit
 bash probes/test-check-probes.sh          # every guard and driver self-test (the gate runs only the ones in scripts/)
@@ -247,7 +247,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - `hid/SecretRun` types one `HidItem.Secret` (press, 12 ms, release, 12 ms, 40 ms) and stops at the first failed `sendReport`. Other input is refused while it types.
   - After a full run the key reads **"⏎ Log in"** for 60 s (prior `next-step-under-the-thumb`).
 - **Debug checks:**
-  - `scripts/check-vault-selftest.sh` (`--ez vaultSelfTest true` with `--ez hidDisconnect true`; ⚠️ a cold process still connects for ~0.5–0.8 s first: SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT);
+  - `scripts/check-vault-selftest.sh` (`--ez vaultSelfTest true` with `--ez hidDisconnect true`; a debug start with no action and no extras, like Android's own after an install, leaves the HID service off);
   - `probes/m3wp3/drive-sheet.sh sheet com.claudesk.companion.debug <out>`;
   - `probes/m3wp4/drive-unlock.sh keys|empty|capture`: debug app only, banner-gated, refuses the release app.
   - The debug app shows as "Companion DEBUG" on the launcher.
@@ -267,7 +267,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **Debug extras on MainActivity:**
   - `--ez hidConnect true`;
   - `--ei idleStopSec N`;
-  - `--es fakePairedMac 00:00:00:00:00:01` (clear with `"''"`; ⚠️ it doesn't drop a live link: SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK);
+  - `--es fakePairedMac 00:00:00:00:00:01` (clear with `"''"`; it drops a live link to the real Mac);
   - `--ez hidDryRun true|false` (nothing reaches the Mac; each send logs a summary);
   - `--ez hidDisconnect true|false`.
 - **Device checks:**

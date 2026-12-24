@@ -147,7 +147,7 @@ for _ in 1 2 3 4 5; do
   sleep 1
   dump "$work/all.xml" --windows && key="$(find_node "$work/all.xml" "$GBOARD" "a")" && break
 done
-[[ -n "$key" ]] || { echo "FAIL: Gboard did not come up (no 'a' key on screen)"; exit 1; }
+[[ -n "$key" ]] || { echo "FAIL: Gboard did not come up, or not in English (no 'a' key on screen)"; exit 1; }
 # M4 WP7: Gboard offers its mic (voice typing) in this field. The label is exact only when enabled.
 voice_ok=0
 find_node "$work/all.xml" "$GBOARD" "$VOICE_KEY" >/dev/null && voice_ok=1

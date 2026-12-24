@@ -10,26 +10,6 @@
 - **Priority:** medium
 - **Status:** deferred — open on purpose until the final milestone closes
 
-## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
-- **Source:** feature:verify-self (M3 WP3 Phase 2)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** On a cold debug process (right after `installDebug`), a launch with `--ez hidDisconnect true` in the intent still let the debug app's HID service connect to the Mac ("HID connect requested → ready in 1226 ms", "HID state Connected") about 0.5 s **before** "debug hidDisconnect=true" was logged and the service stopped. The same launch on a warm process didn't connect. CLAUDE.md (and `check-vault-selftest.sh`, `drive-sheet.sh`) rely on "launch with `hidDisconnect` in the same intent, so the debug HID service never starts".
-- **Context:** M3 WP3 Phase 2 verify-self, run 1, logcat in the session scratchpad (`sheet-run1/logcat.txt` lines 2–3). Nothing was sent: no taps had happened yet, and the service stopped within ~0.6 s. But for that moment two apps' HID services were up, which "one HID service at a time" (CLAUDE.md, M2 WP6) says was never tested, and the release app's link may have dropped. The connect began ~1.5 s before the overrides were handled, so something starts the service before `MainActivity.onCreate` processes the intent's extras (`relaunch` is a single `am start -W`). Pre-existing M2 code, not WP3. **Reproduced** on the Phase 2 re-run (16:02:12, ~0.8 s, again right after `installDebug`), while the release app had no process at all.
-- **Suggested action:** find what starts `HidService` on a cold launch before `DebugOverrides.handle` runs (check `onCreate`'s order, any process-start path in `HidHub`, and whether `UiPresence`/`onStart` races `onNewIntent`). Make the debug override apply before any connect (e.g. read the `hidDisconnect` extra in `onCreate` before anything can start the service), then pin it with a cold-launch check: install, launch with `hidDisconnect`, and assert no `HID connect requested` line.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-
-## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
-- **Source:** feature:verify-self (M2 WP4 Phase 2)
-- **Target level:** product:wbs
-- **Type:** gap
-- **Summary:** The debug extra `--es fakePairedMac 00:00:00:00:00:01` only changes which Mac a *new* connect targets. When the link to the real Mac is already up, the app stays "Connected to the Mac", so a check that relies on the fake Mac to make input refusable would still type on the shared Mac.
-- **Context:** M2 WP4 Phase 2 verify-self, 2026-12-11. The runner noticed the strip still read Connected after the relaunch and didn't tap. It got a refusing state with Disconnect → Connect (the new service tries the fake Mac and fails after 5 s). From WP4 on, a Gboard tap with a live link types on the Mac.
-- **Suggested action:** Make `fakePairedMac=set` drop a live link to any other host (`dropLink` + disconnect), or have it refuse while connected. Note the caveat next to the extras in CLAUDE.md. Meanwhile, device checks that tap keys use `--ez hidDryRun true`.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-
 ## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
 - **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
 - **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)
@@ -45,19 +25,6 @@
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the serial in df59a1f needs a decision before any first push.
-
-## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): MINOR, probe hooks in `src/main` (ProbeClip, DebugOverrides) rather than a debug source set. The unguarded-taps MAJOR and guard-pin-prefix MINOR were resolved 2026-12-11; the probe-flags MAJOR and edits-header MINOR by M2 WP4.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-- **Pickup shape:** a small task moving debug hooks to `src/debug` (WP4 added `hidDryRun` and `probeClipB64` there too).
-
-## Code-quality findings — m4-wp5-dictation (2026-12-16)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
-  - 1 MINOR: debug-only switches as public vars in main (`DictationHub.audioOverride`, `CompanionTuning.debugFlingDpPerSec`), the `debugDryRun` pattern.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** one small paydown task across HidHub, DictationHub and CompanionTuning (an `internal` debug-hook holder).
 
 ## SURFACE-2026-12-16-CLAUDE-MD-OVER-40K
 - **Source:** feature:finalize (M4 WP5)
