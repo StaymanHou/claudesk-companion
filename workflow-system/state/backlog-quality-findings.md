@@ -80,26 +80,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-## SURFACE-2026-12-08-QUALITY-RUNTIMES-COLD-ENTRY
-- **Source:** feature:review-quality (ship df59a1f)
-- **Severity:** MINOR
-- **Location:** runtimes.md:9
-- **Summary:** The 144s "cold build" came from a first run that failed the AAR-metadata check after downloading everything, and the warm ~20s success isn't in History.
-- **Suggested action:** add the 20s warm observation to History, label the 144s as cold-with-downloads (failed at AAR check), and re-measure a true cold build at M2 setup.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
 # wp4-phone-platform-capabilities — 2026-12-08
-
-## SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED
-- **Source:** feature:review-quality (ship 7720921)
-- **Severity:** MINOR
-- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:111
-- **Summary:** If the 4 s timeout after `next()` fires before the last segment's `onResults`, `finish(r, "none")` logs it exactly like a normal finish, so words lost that way score as recognizer deletions.
-- **Why it matters:** the M3/M4 dictation reruns reuse this probe code (from tag `m1-probe-harness`, or ported into the product), and "dropped words" is the evidence behind never-auto-send.
-- **Suggested action:** log `finishedBy=timeout|result` on the dictate line; carry the distinction into M4's continuous-capture code.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-08-QUALITY-CHECK-PROBES-WER-FORMAT-HELPER
 - **Source:** feature:review-quality (ship 7720921)
@@ -121,16 +102,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Why it matters:** the modality evidence (fingerprint vs face) is checked against text the agent wrote, not tool output. The driver is meant for re-runs (M3), but its output isn't in a form the checker reads.
 - **Suggested action:** have the driver `tee` a machine-readable log (e.g. `probes/wp4b/sitting-<date>.log`: the PROBE lines plus `COUNTERS step=<A|B|C|D|END> fp=<n> face=<n>` lines) and make `wp4b-p2` parse that. The current hand-written transcript can stay as a note, with the counters cross-checked against the live `dumpsys` values recorded in verify-self.
 - **Priority:** medium
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-
-## SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK
-- **Source:** feature:review-quality (ship 2eb97e5)
-- **Severity:** MINOR
-- **Location:** (tag `m1-probe-harness`) probes/harness/app/src/main/java/com/claudesk/companion/probe/SpeechProbe.kt:137,143
-- **Summary:** `rec.destroy()` runs in every `checkRecognitionSupport` callback, including the default recognizer's leading `CANNOT_CHECK_SUPPORT` error, so the recognizer is destroyed before the real `ok` arrives, and then destroyed twice more.
-- **Why it matters:** it's throwaway harness code, but it's the opposite of the lesson probes.md records ("accept the first `ok`, ignore the rest"). Copied into M4's `Dictation`, it would tear the recognizer down on the leading error.
-- **Suggested action:** at M4 (`speech/Dictation`), take the first `ok` result, treat a leading error as provisional, and destroy once. Note it in M4 planning; don't fix the harness.
-- **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
 ## SURFACE-2026-12-09-QUALITY-SPEECH-QUOTE-NOT-VERBATIM
@@ -182,16 +153,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** A node without `bounds` makes `box()` return None and crashes Python (exit 1 = 'layout fail' instead of 2); with several adb devices and no `ANDROID_SERIAL`, stderr is suppressed and it says 'adb: no device'.
 - **Why it matters:** The script's value is a clear diagnosis; several devices is a documented real setup (CLAUDE.md).
 - **Suggested action:** Skip nodes without bounds (or exit 2); check `adb get-state` and report 'more than one device: set ANDROID_SERIAL'.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-09-QUALITY-MODE-FROMNAME-UNUSED
-- **Source:** feature:review-quality (ship 24ed201)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/Mode.kt:17
-- **Summary:** `Mode.fromName` has no production caller; `CompanionApp` saves the enum via `rememberSaveable`, and only `ModeTest` calls it.
-- **Why it matters:** A speculative hook for the DataStore 'last mode' setting, whose fallback may need reshaping when the setting arrives.
-- **Suggested action:** Wire it when the 'last mode' DataStore setting lands (WP3 or later), or drop it until then.
 - **Priority:** low
 - **Status:** pending
 
@@ -334,15 +295,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Status:** pending
 
 # m3-wp2-password-vault-core — 2026-12-12
-
-## SURFACE-2026-12-12-QUALITY-VAULT-NEWER-BY-MTIME
-- **Source:** feature:review-quality (ship 7b897e8)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:68
-- **Summary:** "Newer blob wins" uses file mtimes: equal times keep slot A (maybe the older one), and a phone clock change can flip the order. Crash recovery only; worst case the old password survives.
-- **Suggested action:** a generation counter in the blob header (a v2 format) makes the choice deterministic.
-- **Priority:** low
-- **Status:** pending
 
 ## SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM
 - **Source:** feature:review-quality (ship 7b897e8)

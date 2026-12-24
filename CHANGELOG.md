@@ -9,6 +9,11 @@
 - **Feature shipped:** M5 WP10 acceptance, provisionally passed: the phone's release app is paired with the installed Claudesk 0.12.1 over Wi-Fi for daily use, with a read-only recorder of how the link behaves; the full working day is still to be reported.
 - **Milestone:** M5 WP10: Acceptance — a working day on the link (release build)
 - **Product cycle complete:** Milestone 5, the Claudesk link: Companion talks to Claudesk directly over a paired, encrypted Wi-Fi or Tailscale link, with live names and status dots, dictation in English and 中文, Send, Clear, Restore, short replies and scrolling; closed go, provisional, with the full working day carried in the backlog.
+- **Task closed:** Backlog paydown WP1: four findings the code had already settled were deleted, and the stored-password file-order finding was buried as not worth a format change.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-MODE-FROMNAME-UNUSED — the app restores its last mode through `Mode.fromName`, so it is no longer unused.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK — the language-model check holds an early recognizer error and waits for the real answer; the probe that had the bug is archived.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED — dictation logs its own `end timeout` line, so words lost to the timeout can be told from a normal finish.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-RUNTIMES-COLD-ENTRY — the entry measures the archived probe harness and already says it is only a first estimate.
 
 ## 2026-12-23
 

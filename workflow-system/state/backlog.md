@@ -74,8 +74,8 @@
 - **Pickup shape:** small; fold into any later `secrets/` change.
 
 ## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
-- **Pointer:** 2 open findings from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
-  - 2 MINOR: newer-blob-by-mtime; a test idiom.
+- **Pointer:** 1 open finding from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
+  - 1 MINOR: a test idiom. (Newer-blob-by-mtime is under Buried, below.)
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** small; fold into any later `secrets/` change.
@@ -150,29 +150,29 @@
 - **Pickup shape:** one small task before WP3/WP4 reuse `probes/check-probes.sh` and `diff-corpus.sh`; each finding names its file:line and a suggested fix.
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
-- **Pointer:** 3 open findings: 1 MAJOR (the adb serial is in commit df59a1f) and 2 MINOR (the hygiene exclusion matches names not gitignore; the runtimes cold entry). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
+- **Pointer:** 2 open findings: 1 MAJOR (the adb serial is in commit df59a1f) and 1 MINOR (the hygiene exclusion matches names not gitignore). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the serial in df59a1f needs a decision before any first push.
 
 ## Code-quality findings — wp4b-pixel-8a-catch-up-probes (2026-12-09)
-- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
+- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
   - 1 MAJOR: the biometric sitting's counter lines in the raw log were typed in, so `wp4b-p2` checks the doc against the agent's own transcript.
-  - 3 MINOR: the speech-support probe destroys the recognizer on its first callback (an M4 Dictation warning); a default-recognizer quote isn't verbatim, so the guard skips it; small wp4b-p2 guard gaps.
+  - 2 MINOR: a default-recognizer quote isn't verbatim, so the guard skips it; small wp4b-p2 guard gaps.
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** one small task before M3 re-runs the sitting: driver `tee`s a machine-readable log, `wp4b-p2` parses it, plus the guard gaps and the quote fix. The destroy-once note goes to M4 planning.
+- **Pickup shape:** one small task before M3 re-runs the sitting: driver `tee`s a machine-readable log, `wp4b-p2` parses it, plus the guard gaps and the quote fix.
 
 ## Code-quality findings — wp4-phone-platform-capabilities (2026-12-08)
-- **Pointer:** 2 open MINOR findings (the speech-finish timeout isn't marked in the log; a duplicated WER-to-percent helper in check-probes.sh; the HID thread-confinement finding was resolved by M2 WP3, 2026-12-11) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
+- **Pointer:** 1 open MINOR finding (a duplicated WER-to-percent helper in check-probes.sh; the HID thread-confinement finding was resolved by M2 WP3, 2026-12-11) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** one small task before the M3/M4 dictation reruns.
 
 ## Code-quality findings — m2-wp1-app-scaffold (2026-12-09)
-- **Pointer:** 4 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the docs MAJOR was resolved at WP1 finalize):
+- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the docs MAJOR was resolved at WP1 finalize):
   - 1 MAJOR: the gate doesn't run its guards' self-tests.
-  - 3 MINOR: the safe-area guard ignores side insets; it breaks its exit-code contract on edge inputs; `Mode.fromName` has no production caller.
+  - 2 MINOR: the safe-area guard ignores side insets; it breaks its exit-code contract on edge inputs.
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.
@@ -348,5 +348,15 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the operator
 
-## Session Handoff — 2026-12-24 11:54
-Handed off. See `workflow-system/state/.session.md` to restore.
+## Buried
+
+Not planned; kept for the record.
+
+### SURFACE-2026-12-12-QUALITY-VAULT-NEWER-BY-MTIME
+- **Source:** feature:review-quality (ship 7b897e8)
+- **Severity:** MINOR
+- **Location:** app/src/main/java/com/claudesk/companion/secrets/PasswordVault.kt:68
+- **Summary:** "Newer blob wins" uses file mtimes: equal times keep slot A (maybe the older one), and a phone clock change can flip the order. Crash recovery only; worst case the old password survives.
+- **Suggested action:** a generation counter in the blob header (a v2 format) makes the choice deterministic.
+- **Priority:** low
+- **Status:** buried 2026-12-24 (backlog paydown): the fix changes the stored password's file format, for a crash-recovery case whose worst outcome is that the old password survives
