@@ -33,12 +33,13 @@ complete=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --complete) complete+=("${2:?--complete needs a phase id}"); shift 2 ;;
+    --complete) [[ $# -ge 2 ]] || { echo "--complete needs a phase id" >&2; exit 2; }; complete+=("$2"); shift 2 ;;
     *) echo "usage: $0 [--complete wp1-p1|wp1-p2|wp1-p3|wp3-p1|wp3-p2|wp3-p3|wp4-p1|wp4-p2|wp4-p3|wp4b-p1|wp4b-p2|wp5-p1|wp5-p2|wp5-p3|m2wp2-p2|m4wp2-p2|m5wp1-p5]..." >&2; exit 2 ;;
   esac
 done
 
 err() { echo "FAIL: $*"; fail=1; }
+wer_pct() { awk '/^condition=online / && match($0, /wer=[0-9.]+/) { printf "%.1f\n", 100 * substr($0, RSTART + 4, RLENGTH - 4) }'; }  # scorer output → "14.2"
 
 if [[ -f "$root/probes/completed-phases" ]]; then
   while IFS= read -r c; do
@@ -128,7 +129,7 @@ else
         if [[ -f "$prompts" && -f "$results" ]]; then
           for mode in raw lenient; do
             flag=(); [[ $mode == lenient ]] && flag=(--lenient)
-            wer="$("$root/probes/wp4/score-dictation.sh" "${flag[@]+"${flag[@]}"}" "$prompts" "$results" | sed -nE 's/^condition=online .* wer=0\.([0-9])([0-9])([0-9]).*/\1\2.\3/p' | sed 's/^0//')"
+            wer="$("$root/probes/wp4/score-dictation.sh" "${flag[@]+"${flag[@]}"}" "$prompts" "$results" | wer_pct)"
             row="$(grep -E '^\| Default recognizer, online \|' "$notes")"
             [[ -n "$wer" && "$row" == *"**$wer %**"* ]] || err "probes.md's $mode online WER differs from score-dictation.sh on the saved results (scorer: ${wer:-none} %)"
           done
@@ -148,7 +149,7 @@ else
         # The streaming WER quoted in probes.md must be what the scorer computes from the saved line.
         sres="$root/probes/wp4/results-2026-12-08-streaming.log"
         if [[ -f "$sres" ]]; then
-          swer="$("$root/probes/wp4/score-dictation.sh" --lenient "$root/probes/wp4/assets/dictation-prompts.txt" "$sres" | sed -nE 's/^condition=online .* wer=0\.([0-9])([0-9])([0-9]).*/\1\2.\3/p' | sed 's/^0//')"
+          swer="$("$root/probes/wp4/score-dictation.sh" --lenient "$root/probes/wp4/assets/dictation-prompts.txt" "$sres" | wer_pct)"
           grep -qF "lenient WER $swer %" "$notes" || err "probes.md's streaming WER differs from score-dictation.sh on the saved line (scorer: ${swer:-none} %)"
         else
           err "missing probes/wp4/results-2026-12-08-streaming.log"
@@ -185,13 +186,17 @@ else
         tbl="$(sed -n '/^### WP4 capability table/,/^### /p' "$notes")"
         printf '%s\n' "$tbl" | grep -E '^\| ' | awk -F'|' '$4 ~ /deferred to M3/' | grep . >/dev/null \
           && err "the capability table's Pixel 8a column still says 'deferred to M3'"
-        # The acceptCrypto counters quoted in probes.md must match the sitting's recorded END line.
+        # The acceptCrypto counters quoted in probes.md must match the sitting's END line. That line was typed in from
+        # live `dumpsys` readings (the log says so), so this catches a slip between the two, not a misreading.
         braw="$root/probes/wp4b/results-2026-12-09.log"
+        [[ -f "$braw" ]] || err "missing probes/wp4b/results-2026-12-09.log"
         endl="$(grep -E '^# END fingerprints=' "$braw" 2>/dev/null)"
         fp="$(sed -nE 's/.*fpAcceptCrypto=([0-9]+).*/\1/p' <<<"$endl")" face="$(sed -nE 's/.*faceAcceptCrypto=([0-9]+).*/\1/p' <<<"$endl")"
-        if [[ -n "$fp" && -n "$face" ]]; then
+        if [[ ! -f "$braw" ]]; then
+          :
+        elif [[ -n "$fp" && -n "$face" ]]; then
           grep -qE "acceptCrypto\` [0-9]+ → $fp\)" "$notes" || err "probes.md's final fingerprint acceptCrypto differs from the raw log's END line ($fp)"
-          grep -qE "face \`acceptCrypto\` [0-9]+ → $face" "$notes" || err "probes.md's face acceptCrypto differs from the raw log's END line ($face)"
+          grep -qE "face \`acceptCrypto\` [0-9]+ → $face([^0-9]|\$)" "$notes" || err "probes.md's face acceptCrypto differs from the raw log's END line ($face)"
         else
           err "probes/wp4b/results-2026-12-09.log lacks the sitting's END counters line"
         fi
@@ -272,7 +277,15 @@ else
         [[ -f "$drv" ]] || err "missing probes/m2wp2/drive-gboard.sh"
         safety="$root/scripts/check-adb-input-safety.sh"
         if [[ -x "$safety" ]]; then
-          sout="$("$safety" "$root")" || err "the input-safety pins fail: $(printf '%s' "$sout" | grep -v '^check-adb-input-safety' | tr '\n' ' ')"
+          # A pass is remembered under a hash of every script it reads (names and contents), since this check runs dozens of
+          # times in the self-test; a failure never is.
+          key="$( (cd "$root" && find scripts probes -type f -name '*.sh' -print0 | sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -c1-16)"
+          cache="${TMPDIR:-/tmp}/check-probes-safety-$key.ok"
+          if [[ ! -e "$cache" ]]; then
+            if sout="$("$safety" "$root")"; then : >"$cache"; else
+              err "the input-safety pins fail: $(printf '%s' "$sout" | grep -v '^check-adb-input-safety' | tr '\n' ' ')"
+            fi
+          fi
         else
           err "scripts/check-adb-input-safety.sh is missing or not executable"
         fi
@@ -298,15 +311,31 @@ else
           if [[ -s "$cache" ]]; then
             fresh="$(cat "$cache")"
           else
-            fresh="$(bash "$scorer" "$root/probes/m4wp2/results" 2>/dev/null)" || err "probes/m4wp2/score-all.sh failed"
-            [[ -n "$fresh" ]] && printf '%s\n' "$fresh" >"$cache"
+            # Cached only when the scorer finished: half a table would read as "row doesn't match" on every later run.
+            if fresh="$(bash "$scorer" "$root/probes/m4wp2/results" 2>/dev/null)" && [[ -n "$fresh" ]]; then
+              printf '%s\n' "$fresh" >"$cache"
+            else
+              err "probes/m4wp2/score-all.sh failed"
+            fi
           fi
-          rows="$(printf '%s\n' "$msect" | grep -E '^\| [a-z]+-[a-z-]+ \| ' || true)"
+          rows="$(printf '%s\n' "$msect" | grep -E '^\| [A-Za-z0-9]+-[A-Za-z0-9-]+ \| ' || true)"
           [[ -n "$rows" ]] || err "the M4 WP2 section has no matrix rows"
           while IFS= read -r row; do
             [[ -z "$row" ]] && continue
             grep -qxF -- "$row" <<<"$fresh" || err "M4 WP2 matrix row doesn't match the raw logs: ${row%% |*} |"
           done <<<"$rows"
+          # The prose figures: score-all.sh prints each config's as "PROSE <config> <mean> <first>–<last> <median>".
+          bullet="$(grep -F -- '- **Partials per prompt**' <<<"$msect")"
+          while read -r _ cfg mean range median; do
+            case "$cfg" in
+              ondevice-seg-nobias) want="on-device **$mean**, first at $range ms (median $median ms)" ;;
+              default-seg-nobias) want="default **$mean**, at $range ms (median $median ms)" ;;
+              reed-ondevice-seg-nobias) want="With Reed: on-device $mean at $range ms" ;;
+              reed-default-seg-nobias) want="; default $mean at $range ms" ;;
+              *) continue ;;
+            esac
+            grep -qF -- "$want" <<<"$bullet" || err "M4 WP2's 'Partials per prompt' differs from the raw logs (want: $want)"
+          done < <(grep '^PROSE ' <<<"$fresh")
         else
           err "missing probes/m4wp2/score-all.sh or probes/m4wp2/results/"
         fi

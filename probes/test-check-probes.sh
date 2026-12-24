@@ -149,6 +149,9 @@ sed -i '' 's/no `HidDeviceService`/a HidDeviceService/' "$scratch/workflow-syste
 run --complete wp4-p3 >/dev/null; expect "softened wp4-p3 HID finding caught" 1 $?
 fresh; sed -i '' 's/lenient WER 16\.7 %/lenient WER 6.7 %/' "$scratch/workflow-system/product/probes.md"
 run --complete wp4-p3 >/dev/null; expect "edited wp4-p3 streaming WER caught" 1 $?
+fresh; junk="$(printf 'junk %.0s' $(seq 1 60))"; sed -i '' -E "s/(text=).*/\1$junk/" "$scratch/probes/wp4/results-2026-12-08.log"
+out="$(run --complete wp4-p2)"; rc=$?; grep -E 'online WER differs .*scorer: [1-9][0-9]{2}\.[0-9] %' <<<"$out" >/dev/null
+expect "a WER of 100 % or more is computed, not read as none" 1 $rc $?
 }
 
 cases_names() {
@@ -194,6 +197,14 @@ fresh; sed -i '' 's/\(Crypto.\) 5 → 6/\1 5 → 7/g' "$scratch/workflow-system/
 run --complete wp4b-p2 >/dev/null; expect "edited wp4b-p2 face counter (≠ raw log END) caught" 1 $?
 fresh; sed -i '' '/^| Key invalidated by new enrollment |/d' "$scratch/workflow-system/product/probes.md"
 run --complete wp4b-p2 >/dev/null; expect "dropped wp4b-p2 invalidation row caught" 1 $?
+fresh; sed -i '' '/^# END fingerprints=/d' "$scratch/probes/wp4b/results-2026-12-09.log"
+out="$(run --complete wp4b-p2)"; rc=$?; grep -F 'lacks the sitting' <<<"$out" >/dev/null; expect "wp4b-p2 raw log without its END line caught" 1 $rc $?
+fresh; sed -i '' 's/^# END \(.*\) faceAcceptCrypto=6/# END \1 faceAcceptCrypto=60/' "$scratch/probes/wp4b/results-2026-12-09.log"
+run --complete wp4b-p2 >/dev/null; expect "wp4b-p2 changed END face counter caught" 1 $?
+fresh; sed -i '' 's/\(Crypto.\) 5 → 6/\1 5 → 60/g' "$scratch/workflow-system/product/probes.md"
+run --complete wp4b-p2 >/dev/null; expect "wp4b-p2 a longer number starting with the right digit caught" 1 $?
+fresh; rm "$scratch/probes/wp4b/results-2026-12-09.log"
+out="$(run --complete wp4b-p2)"; rc=$?; grep -F 'missing probes/wp4b/results-2026-12-09.log' <<<"$out" >/dev/null; expect "wp4b-p2 missing raw log is named as missing" 1 $rc $?
 # 4g2. The release-cert pin must exist and be a full SHA-256 (an empty pin used to match anything).
 fresh; : >"$scratch/scripts/release-cert.sha256"
 run --complete wp3-p3 >/dev/null; expect "wp3-p3 empty release-cert pin caught" 1 $?
@@ -273,6 +284,17 @@ run --complete m2wp2-p2 >/dev/null; expect "m2wp2-p2 missing input-safety check 
 cases_e() {
 # 5. Unknown phase id is a usage error.
 fresh; run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage error" 2 $?
+run --complete >/dev/null 2>&1; expect "--complete without a phase id → usage error" 2 $?
+# M4 WP2's scorer and prose figures.
+fresh; sed -i '' 's/on-device \*\*192\*\*/on-device **195**/' "$scratch/workflow-system/product/probes.md"
+out="$(run)"; rc=$?; grep -F "'Partials per prompt' differs" <<<"$out" >/dev/null; expect "an edited partials-per-prompt figure caught" 1 $rc $?
+fresh; printf '%s\n' 'echo "| half | a |"; exit 1' >"$scratch/probes/m4wp2/score-all.sh"
+for i in 1 2; do out="$(run)"; rc=$?; grep -F 'score-all.sh failed' <<<"$out" >/dev/null; expect "a failing scorer says so (run $i: half a table isn't cached)" 1 $rc $?; done
+# bt-snapshot.sh: a bad baseline is a usage error; a device without an address says so and isn't "new".
+stub system_profiler "echo '{\"SPBluetoothDataType\":[{\"device_connected\":[{\"a\":{\"device_minorType\":\"Mouse\"}}]}]}'"
+echo '{}' >"$pool/base.json"; PATH="$pool/stub.system_profiler:$PATH" "$here/wp1/bt-snapshot.sh" "$pool/base.json" >/dev/null 2>&1; expect "bt-snapshot: a malformed baseline → exit 2" 2 $?
+echo '{"SPBluetoothDataType":[{}]}' >"$pool/base.json"; out="$(PATH="$pool/stub.system_profiler:$PATH" "$here/wp1/bt-snapshot.sh" "$pool/base.json")"; rc=$?
+grep -F '(no address)' <<<"$out" >/dev/null && grep -F '(none)' <<<"$out" >/dev/null; expect "bt-snapshot: a device without an address" 0 $rc $?
 
 # 6–10. diff-corpus.sh (WP1.4) on synthetic typed files.
 dc="$here/wp1/diff-corpus.sh"; corpus="$here/wp1/corpus.txt"
@@ -288,6 +310,16 @@ out="$("$dc" "$corpus" "$scratch/typed.txt")"
 grep -q '^digits *FAIL' <<<"$out"; expect "diff: doubled key caught" 0 $?
 grep -q 'symbols-2\] line 4:  substitution?' <<<"$out"; expect "diff: smart quote tagged substitution" 0 $?
 grep -q 'line 8: MISSING' <<<"$out"; expect "diff: missing line reported" 0 $?
+python3 -I - "$corpus" "$scratch/typed2.txt" <<'PY'
+import sys
+l = open(sys.argv[1], encoding="utf-8").read().split("\n")
+l[3] = l[3][0] + l[3].replace("'", "\u2019")    # a smart quote AND a doubled key
+i = next(k for k, c in enumerate(l[4]) if k > 2 and c.islower() and l[4][k - 1].isalpha())
+l[4] = l[4][:i] + l[4][i].upper() + l[4][i + 1:]  # a capital inside a word: not auto-capitalisation
+open(sys.argv[2], "w", encoding="utf-8").write("\n".join(l))
+PY
+out="$("$dc" "$corpus" "$scratch/typed2.txt")"; grep -E 'line [45]:$' <<<"$out" | grep -c . >"$scratch/n"; [[ "$(cat "$scratch/n")" == 2 ]]
+expect "diff: a lost key beside a smart quote, or a stray capital, isn't called a substitution" 0 $?
 "$dc" "$corpus" >/dev/null 2>&1; expect "diff: usage error → exit 2" 2 $?
 
 # 11–14. Merged-manifest permission guard (WP3.3; scripts/ since WP5.4) on synthetic aapt2 dumps.

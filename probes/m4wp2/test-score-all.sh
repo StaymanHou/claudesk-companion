@@ -25,6 +25,7 @@ while IFS= read -r l; do
     "$base" "$(sed -E 's/Claudesk/cloud desk/g; s/FileVault/profile vault/g' <<<"$l" | tr -s ' ' '_')" >>"$d/mangled.log"
 done <"$prompts"
 head -3 "$d/perfect.log" >"$d/short.log"
+{ head -9 "$d/perfect.log"; echo 'PROBE dictate network=perfect idx=10 err=no-audio-file text='; } >"$d/noaudio.log"
 
 out="$(bash "$here/score-all.sh" "$d")"; rc=$?
 expect "exits 0" "$rc"
@@ -32,6 +33,9 @@ grep -qxF '| perfect | 0.0 % | 0.0 % | 15/15 | 2.0 | 5.0 | 0.9 s | 0 |' <<<"$out
 grep -qE '^\| mangled \| 0\.9 % \| 0\.9 % \| 11/15 \|' <<<"$out"; expect "mangled row: worse WER, 11/15 terms" $?
 grep -qF 'claudesk → cloud desk' <<<"$out" && grep -qF 'filevault → profile vault' <<<"$out"; expect "misses listed as reference → output" $?
 ! grep -q '^| short ' <<<"$out"; expect "a log without 10 prompt lines is skipped" $?
+
+grep -qE '^\| noaudio \| .* \| 2\.0 \| 5\.0 \| 0\.9 s \| 1 \|$' <<<"$out"; expect "an error line without figures counts as one error and doesn't stop the scorer" $?
+grep -qxF 'PROSE mangled 40 1,200–1,200 1,200' <<<"$out"; expect "the prose figures: mean partials, first-partial range and median" $?
 
 echo "test-score-all: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

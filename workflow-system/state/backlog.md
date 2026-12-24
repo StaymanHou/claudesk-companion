@@ -1,12 +1,5 @@
 # Backlog
 
-## Code-quality findings — m4-wp2-recognizer-probe (2026-12-13)
-- **Pointer:** 5 open MINOR findings from the WP2 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp2-recognizer-probe — 2026-12-13`. Its CRITICAL (a negated pipe-into-`grep -q` pin that passed when it should fail) and MAJOR (the same pattern in `run-probe.sh`) were fixed in the F40 refactor.
-  - 5 MINOR: `fail()` logs no start line; caps recognizers can leak; `score-all.sh` dies on an error line; the guard caches partial output and its row regex is narrow; prose figures unguarded.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** WP5 didn't touch the WP2 probe or scorer (it has its own driver), so both halves are a small paydown task: the probe/scorer items in `probes/m4wp2/`, the guard items in `check-probes.sh`.
-
 ## Code-quality findings — m3-wp5-acceptance (2026-12-13)
 - **Pointer:** 4 open findings from the WP5 (+ SecretRun task) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance — 2026-12-13`. (Its MAJOR, the real password's length in the committed record, was fixed before finalize.)
   - 4 MINOR: "`sendReport` false = drop" overstates delivery; `secretLink.send`'s null branch is silent; two overlapping SecretRun drop tests; the notification title ignores the debug label.
@@ -88,31 +81,11 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
-## Code-quality findings — wp1-phone-bt-keyboard-probe (2026-12-07)
-- **Pointer:** 3 open findings (3 MINOR: diff-corpus substitution tag, usage exit code, malformed-baseline handling) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** each finding names its file:line and a suggested fix.
-
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
 - **Pointer:** 1 open finding: 1 MAJOR (the adb serial is in commit df59a1f). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the serial in df59a1f needs a decision before any first push.
-
-## Code-quality findings — wp4b-pixel-8a-catch-up-probes (2026-12-09)
-- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md):
-  - 1 MAJOR: the biometric sitting's counter lines in the raw log were typed in, so `wp4b-p2` checks the doc against the agent's own transcript.
-  - 2 MINOR: a default-recognizer quote isn't verbatim, so the guard skips it; small wp4b-p2 guard gaps.
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** one small task before M3 re-runs the sitting: driver `tee`s a machine-readable log, `wp4b-p2` parses it, plus the guard gaps and the quote fix.
-
-## Code-quality findings — wp4-phone-platform-capabilities (2026-12-08)
-- **Pointer:** 1 open MINOR finding (a duplicated WER-to-percent helper in check-probes.sh; the HID thread-confinement finding was resolved by M2 WP3, 2026-12-11) in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md). The MAJOR (CLAUDE.md contradictions) and 3 doc MINORs were fixed before finalize.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
-- **Pickup shape:** one small task before the M3/M4 dictation reruns.
 
 ## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): MINOR, probe hooks in `src/main` (ProbeClip, DebugOverrides) rather than a debug source set. The unguarded-taps MAJOR and guard-pin-prefix MINOR were resolved 2026-12-11; the probe-flags MAJOR and edits-header MINOR by M2 WP4.

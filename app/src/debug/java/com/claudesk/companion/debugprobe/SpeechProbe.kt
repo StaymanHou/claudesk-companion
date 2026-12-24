@@ -107,6 +107,9 @@ class SpeechProbe(
         support(lang)
     }
 
+    /** [support]'s recognizers still waiting for late callbacks; [stop] destroys them if it comes first. */
+    private val supportRecognizers = mutableListOf<SpeechRecognizer>()
+
     private fun support(lang: String) {
         val recognizers =
             buildList {
@@ -116,6 +119,7 @@ class SpeechProbe(
                 add("default" to SpeechRecognizer.createSpeechRecognizer(activity))
             }
         for ((name, rec) in recognizers) {
+            supportRecognizers += rec
             var cb = 0
             var firstOk = true
             val callback =
@@ -145,7 +149,7 @@ class SpeechProbe(
                 }
             rec.checkRecognitionSupport(baseIntent(lang), ContextCompat.getMainExecutor(activity), callback)
             // Later callbacks are counted, never acted on (WP4b: error 14, then `ok` twice); destroy once they've had time.
-            main.postDelayed({ rec.destroy() }, SUPPORT_WAIT_MS)
+            main.postDelayed({ if (supportRecognizers.remove(rec)) rec.destroy() }, SUPPORT_WAIT_MS)
         }
     }
 
@@ -204,14 +208,15 @@ class SpeechProbe(
 
     /** `probe=dictate`. Indices are 1-based and inclusive. */
     fun dictate(config: Config) {
+        // Logged first, so the driver knows the run's intent landed (it aborts fast otherwise) and reads a failed
+        // precondition's `err=` instead of reporting that the probe never started.
+        ProbeLog.result("dictate", "network" to config.label, "start" to "${config.from}-${config.to}")
         when {
             !micGranted() -> fail(config, "no-mic-permission")
             config.recognizer == "ondevice" && !SpeechRecognizer.isOnDeviceRecognitionAvailable(activity) ->
                 fail(config, "ondevice-unavailable")
             else -> {
                 stopped = false
-                // Logged at once, so the driver knows the run's intent landed (it aborts fast otherwise).
-                ProbeLog.result("dictate", "network" to config.label, "start" to "${config.from}-${config.to}")
                 begin(config, config.from)
             }
         }
@@ -220,6 +225,9 @@ class SpeechProbe(
     fun stop() {
         stopped = true
         main.removeCallbacksAndMessages(null)
+        // That also drops [support]'s delayed destroys.
+        supportRecognizers.forEach { it.destroy() }
+        supportRecognizers.clear()
         run?.let { end(it) }
         run = null
         live.value = null

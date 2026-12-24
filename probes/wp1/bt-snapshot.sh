@@ -16,6 +16,11 @@ if [[ -n "$baseline" && ! -r "$baseline" ]]; then
   exit 2
 fi
 
+if [[ -n "$baseline" ]] && ! jq -e '.SPBluetoothDataType[0] | type == "object"' "$baseline" >/dev/null 2>&1; then
+  echo "$0: $baseline is not a saved 'system_profiler SPBluetoothDataType -json'" >&2
+  exit 2
+fi
+
 now="$(system_profiler SPBluetoothDataType -json)"
 
 # One line per device: <state>\t<address>\t<minorType>. Names are never emitted.
@@ -29,14 +34,14 @@ rows() {
     | @tsv'
 }
 
-mask() { awk -F'\t' '{ split($2, o, ":"); printf "%-14s XX:XX:XX:XX:%s:%s  %s\n", $1, o[5], o[6], $3 }'; }
+mask() { awk -F'\t' '{ split($2, o, ":"); printf "%-14s %-17s  %s\n", $1, (o[6] == "" ? "(no address)" : "XX:XX:XX:XX:" o[5] ":" o[6]), $3 }'; }
 
 echo "== devices (names redacted) =="
 printf '%s' "$now" | rows | mask
 
 if [[ -n "$baseline" ]]; then
   echo "== new since baseline =="
-  new="$(comm -13 <(rows <"$baseline" | cut -f2 | sort -u) <(printf '%s' "$now" | rows | cut -f2 | sort -u))"
+  new="$(comm -13 <(rows <"$baseline" | cut -f2 | sort -u) <(printf '%s' "$now" | rows | cut -f2 | grep . | sort -u))"
   if [[ -z "$new" ]]; then
     echo "(none)"
   else

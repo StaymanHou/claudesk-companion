@@ -37,6 +37,19 @@
 - **Backlog resolved:** SURFACE-2026-12-07-QUALITY-HYGIENE-FAIL-OPEN — a name source that can't be read fails the check and says which one.
 - **Backlog resolved:** SURFACE-2026-12-07-QUALITY-HYGIENE-TAILSCALE-NAMES — the tailnet's suffix and its other machines count as real names, and so does an attached phone's serial.
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-HYGIENE-EXCLUDE-BY-NAME — the file list comes from git, so a tracked file under a build folder is scanned.
+- **Task closed:** Backlog paydown WP5: the probe scorers and note checks no longer stop on an error line, mistake a lost key for a text substitution, or leave quoted figures unchecked.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SITTING-LOG-HAND-TRANSCRIBED — the biometric log and its script now say which lines were typed in from live readings; the script needs the archived harness, so it wasn't rebuilt.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-WP4B-P2-GUARD-GAPS — a missing log is named as missing, and a longer number no longer matches a shorter one.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SPEECH-QUOTE-NOT-VERBATIM — the default recognizer's line is quoted in full, so the check compares it with the raw log.
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-DIFF-CORPUS-SUBST-TAG — a line is tagged a substitution only when every difference in it is one.
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-CHECK-PROBES-USAGE-EXIT — `--complete` without a phase is a usage error (exit 2).
+- **Backlog resolved:** SURFACE-2026-12-07-QUALITY-BT-SNAPSHOT-MALFORMED-BASELINE — a malformed baseline is refused, and a device without an address says so.
+- **Backlog resolved:** SURFACE-2026-12-08-QUALITY-CHECK-PROBES-WER-FORMAT-HELPER — one helper turns the scorer's word error rate into a percentage, 100 % and above included.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-PROBE-FAIL-NO-START-LINE — the speech probe logs its start line first, so a missing permission is reported as that.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-CAPS-DESTROY-CANCELLED — the speech probe's stop also releases the recognizers its capability check left waiting.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-SCORE-ALL-KEYERROR — an error line without figures counts as an error instead of stopping the scorer.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-M4WP2-GUARD-CACHE-AND-REGEX — the scorer's table is remembered only when it finished, and labels with digits or capitals are checked.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-M4WP2-PROSE-FIGURES-UNGUARDED — the partials-per-prompt figures in `probes.md` are compared with the raw logs.
 
 ## 2026-12-23
 

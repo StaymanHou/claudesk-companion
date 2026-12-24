@@ -24,6 +24,7 @@ PROBE hid-register appStatus=unregistered plugged=none
 PROBE hid-register proxy=disconnected
 
 # Phase 2 (biometric sitting, operator touches), 2026-12-09 09:49–09:54. Driver: probes/wp4b/biometric-sitting.sh; per-modality acceptCrypto counters from dumpsys fingerprint / dumpsys face (user 0).
+# The "# START", "# after" and "# END" counter lines below are a transcript, typed in from the live readings; the PROBE lines are the app's own.
 # START fingerprints=3 fpAcceptCrypto=0 faceAcceptCrypto=5
 # A fingerprint (front camera covered):
 PROBE crypt-reset result=ok

@@ -46,13 +46,25 @@ def cp(s):
     return " ".join(f"U+{ord(c):04X}({unicodedata.name(c, '?').lower()})" for c in s) or "(nothing)"
 
 def substitution_like(a, b):
-    if a.lower() == b.lower() and a != b:
-        return True                      # auto-capitalisation
-    if a.replace("  ", ". ") == b:
-        return True                      # period on double space
-    pairs = [(x, y) for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes()
-             if op == "replace" for x, y in zip(a[i1:i2], b[j1:j2])]
-    return bool(pairs) and all(p in SUBST for p in pairs)
+    """Every difference is a known substitution; one that isn't (a doubled key beside a smart quote) makes it a loss."""
+    changed = False
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        x, y = a[i1:i2], b[j1:j2]
+        if op != "replace" or not (x == "--" and y in ("–", "—") or len(x) == len(y) and all(
+                known(a, i1 + k, x[k], y[k]) for k in range(len(x)))):
+            return False
+        changed = True
+    return changed
+
+def known(a, i, x, y):
+    if x == y or (x, y) in SUBST:
+        return True
+    if (x, y) == (" ", "."):             # period on double space
+        return a[i + 1:i + 2] == " "
+    before = a[:i].rstrip()              # auto-capitalisation: only where a line or a sentence starts
+    return x != y and x.upper() == y and (not before or before[-1] in ".!?")
 
 verdict, details = {}, []
 for i, cls in enumerate(CLASSES):

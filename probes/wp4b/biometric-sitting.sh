@@ -1,5 +1,7 @@
 #!/bin/bash
-# WP4b Phase 2: the one-sitting biometric run (kept for re-runs, e.g. M3). The agent fires each
+# WP4b Phase 2: the one-sitting biometric run. It drives the M1 probe harness, which left the tree at tag
+# m1-probe-harness, so it runs only against a build from there. It prints to the terminal and saves nothing: the START /
+# after / END counter lines in results-2026-12-09.log were typed in from its output. The agent fires each
 # probe and waits for its result line in the harness's files/probe.log; the operator only touches /
 # enrolls. Which modality unlocked the key comes from the per-modality acceptCrypto counters.
 # Usage: probes/wp4b/biometric-sitting.sh (one phone on adb, debug harness installed, key created).
