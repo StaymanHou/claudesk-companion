@@ -221,6 +221,25 @@ class LinkHubTest {
     }
 
     @Test
+    fun `a remote_session listener that throws is logged and skipped, and the link and its request in flight carry on`() {
+        val deps = FakeDeps()
+        val e = engine(deps)
+        e.onRemoteSession = { throw IllegalStateException("ui bug") }
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        val c = deps.channels.single()
+        var answer: LinkHub.RequestResult? = null
+        e.request(Request.Activate) { answer = it }
+        eventually("sent") { c.sent.size == 1 }
+        c.deliver("""{"type":"remote_session","workspace_id":"ws-1","state":"on","session_id":"cse_Secret1"}""")
+        eventually("listener error logged") { logs.contains("link: listener error err=IllegalStateException") }
+        c.deliver("""{"type":"result","req_id":"r1","ok":true}""")
+        eventually("answered") { answer == LinkHub.RequestResult.Ok }
+        assertEquals(LinkState.Up(Leg.Tailnet), e.state.value)
+        assertEquals(1, deps.channels.size)
+    }
+
+    @Test
     fun `a request callback that throws is logged and skipped, the link stays up and the next request still works`() {
         val deps = FakeDeps()
         val e = engine(deps)

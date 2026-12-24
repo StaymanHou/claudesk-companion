@@ -20,6 +20,7 @@ class SessionHandoffTest {
     private val logged = mutableListOf<String>()
     private var front = true
     private var appThere = true
+    private var openerThrows = false
     private var now = 0L
 
     private inner class Alarm(
@@ -44,6 +45,7 @@ class SessionHandoffTest {
 
                 override fun open(sessionId: String): Boolean {
                     opened += sessionId
+                    if (openerThrows) throw IllegalStateException("cse_A1")
                     return appThere
                 }
             },
@@ -185,6 +187,17 @@ class SessionHandoffTest {
         handoff.onPush(on())
         assertTrue(opened.isEmpty() && failed.isEmpty())
         assertTrue("companion rc outcome=not_in_front ms=0" in logged)
+        assertIdle()
+    }
+
+    @Test
+    fun `an opener that throws ends the wait with a message, and the log has no ID`() {
+        openerThrows = true
+        accepted()
+        handoff.onPush(on())
+        assertEquals(listOf(SessionHandoff.OPEN_FAILED), failed)
+        assertTrue(logged.contains("companion rc open error err=IllegalStateException"))
+        assertTrue(logged.none { "cse_" in it })
         assertIdle()
     }
 

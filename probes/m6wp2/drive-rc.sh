@@ -52,6 +52,10 @@ CL_UP_ARGS=(--ez rcRecordOpen "$record")
 CL_EXIT_ARGS=(--ez rcRecordOpen false)
 cl_preflight
 
+has_id() { # <file>: a session ID in it? Only the app's own word is taken out, never the rest of its line.
+  sed -E 's/session_restore([^A-Za-z0-9_]|$)/\1/g' "$1" | grep -E '(cse|session)_[A-Za-z0-9]+|not/a session' >/dev/null
+}
+
 cap() { # the RC key's caption: the first text inside its bounds (a key's own row carries none)
   python3 -I - "$out/ui.xml" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
@@ -178,6 +182,6 @@ case "$mode" in
   *) "mode_$mode" ;;
 esac
 since "$m0" >"$out/ids.txt"
-if grep -E '(cse|session)_[A-Za-z0-9]+|not/a session' "$out/ids.txt" | grep -vF 'session_restore' >/dev/null; then false; else true; fi
+! has_id "$out/ids.txt"
 check "no session ID in the app's log" $?
 cl_finish drive-rc "$mode"

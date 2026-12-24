@@ -77,10 +77,10 @@ data class CompanionNotice(
  * (unit-tested with a fake). Logs carry counts only, never a key's text.
  */
 class LinkClaudeskActions(
+    opener: SessionOpener,
+    timer: HandoffTimer,
     private val link: LinkPort = LinkHubPort,
     private val log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) },
-    opener: SessionOpener = SessionOpener.None,
-    timer: HandoffTimer = HandoffTimer { _, _ -> {} },
 ) : ClaudeskActions {
     /** The RC key's wait for its session (M6). */
     val handoff = SessionHandoff(opener, timer, fail = ::show, log = log)

@@ -14,13 +14,6 @@ interface SessionOpener {
 
     /** [sessionId] has passed [LinkProtocol.isSessionId]. False when the Claude app isn't there to open it. */
     fun open(sessionId: String): Boolean
-
-    /** Opens nothing. */
-    object None : SessionOpener {
-        override fun inFront() = false
-
-        override fun open(sessionId: String) = false
-    }
 }
 
 /** Runs a task after a delay, unless the returned handle cancels it first. */
@@ -103,16 +96,29 @@ class SessionHandoff(
                 when {
                     !LinkProtocol.isSessionId(m.sessionId) -> if (end(t, "bad_id")) fail(BAD_ID)
                     !opener.inFront() -> end(t, "not_in_front")
-                    end(t, "opening") -> if (!opener.open(m.sessionId)) fail(NO_APP)
+                    end(t, "opening") -> open(m.sessionId)
                 }
         }
+    }
+
+    /** The wait is over by now, so an opener that throws must still say something. */
+    private fun open(sessionId: String) {
+        val opened =
+            try {
+                opener.open(sessionId)
+            } catch (e: Exception) {
+                log("companion rc open error err=${e.javaClass.simpleName}")
+                fail(OPEN_FAILED)
+                return
+            }
+        if (!opened) fail(NO_APP)
     }
 
     /** The link isn't up: no push is coming. Before the acceptance the request's own end has already said so. */
     fun onLinkDown() {
         val t = synchronized(this) { current } ?: return
-        val accepted = synchronized(this) { t.accepted }
-        if (end(t, "link_down") && accepted) fail(LINK_DOWN)
+        // Read after the end: an ended ticket is never accepted any more, so the answer can't change under us.
+        if (end(t, "link_down") && t.accepted) fail(LINK_DOWN)
     }
 
     /** Ends [t]'s wait, once; false when it had already ended. */
@@ -138,6 +144,7 @@ class SessionHandoff(
         const val FAILED = "Claudesk couldn't turn on Remote Control."
         const val BAD_ID = "Claudesk sent a session this phone can't open."
         const val NO_APP = "The Claude app isn't installed."
+        const val OPEN_FAILED = "The Claude app didn't open."
         const val LINK_DOWN = "The link dropped before the session opened."
     }
 }

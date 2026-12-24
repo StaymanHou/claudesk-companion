@@ -613,7 +613,7 @@ internal class LinkEngine(
             is Inbound.Result -> onResult(l, m)
             is Inbound.RemoteSession -> {
                 log("link: remote_session state=${if (m is Inbound.RemoteSession.On) "on" else "failed"}")
-                onRemoteSession(m)
+                pushRemoteSession(m)
             }
             is Inbound.Hello -> log("link: hello again ignored")
             is Inbound.Unknown -> log("link: unknown message ignored")
@@ -691,6 +691,15 @@ internal class LinkEngine(
             cb(r)
         } catch (e: Exception) {
             log("link: callback error err=${e.javaClass.simpleName}")
+        }
+    }
+
+    /** [onRemoteSession], guarded as [settle] is: a listener that throws is logged and never costs the link. */
+    private fun pushRemoteSession(m: Inbound.RemoteSession) {
+        try {
+            onRemoteSession(m)
+        } catch (e: Exception) {
+            log("link: listener error err=${e.javaClass.simpleName}")
         }
     }
 

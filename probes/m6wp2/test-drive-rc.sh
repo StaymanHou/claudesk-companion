@@ -5,7 +5,8 @@
 #   3. (static) `all` never runs `real`; every mode but `real` records the open; every relaunch keeps the HID link off and
 #      the dry run on; the only other start is the home screen; the exit trap turns the recording off;
 #   4. (static) the notices it expects are the app's and the stand-in's own words;
-#   5. the caption reader finds "RC" and "RC…" in the key, not a neighbour's text.
+#   5. the caption reader finds "RC" and "RC…" in the key, not a neighbour's text;
+#   6. the log check finds a session ID, also on a line with the app's own word `session_restore`.
 # The shared library's own cases are in probes/m5wp6/test-drive-companion-link.sh. Exit 0 = all cases pass.
 # shellcheck disable=SC2319
 set -uo pipefail
@@ -89,6 +90,12 @@ XML
   got="$(cap)"; [[ "$got" == "$c" ]]; ok "the caption reads \"$got\"" $?
 done
 echo '<hierarchy/>' >"$d/ui.xml"; [[ -z "$(cap)" ]]; ok "no key → no caption" $?
+
+eval "$(sed -n '/^has_id() {/,/^}/p' "$drv")"
+echo 'I Companion: count key=session_restore n=1' >"$d/log"; has_id "$d/log"; [[ $? == 1 ]]; ok "session_restore alone is no session ID" $?
+for l in 'open cse_A1' 'session_restore cse_A1' 'session_restore session_01X' 'x session_restoreX1' 'not/a session'; do
+  echo "$l" >"$d/log"; has_id "$d/log"; ok "a session ID is found in \"$l\"" $?
+done
 
 echo "test-drive-rc: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

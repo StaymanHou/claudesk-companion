@@ -25,3 +25,13 @@ class FakeModels : LanguageModelPort {
         onDownload = onEvent
     }
 }
+
+/** For tests that never tap RC: opens nothing. */
+object NoSessionOpener : SessionOpener {
+    override fun inFront() = false
+
+    override fun open(sessionId: String) = false
+}
+
+/** For tests that never tap RC: the task never runs. */
+val NoHandoffTimer = HandoffTimer { _, _ -> {} }

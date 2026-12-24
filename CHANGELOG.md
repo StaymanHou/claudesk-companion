@@ -96,6 +96,11 @@
 - **Backlog resolved:** SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL — a trial on the Pixel showed Remote Control plus a `claude://` link opens the exact session in the Claude app, so Milestone 6 uses it instead of building a session view.
 - **Feature shipped:** M6 WP2, the RC key: one tap in Companion turns on Remote Control for the center-stage workspace and opens that session in the Claude app, checked on the Pixel against the stand-in Claudesk; it stays hidden until Claudesk ships its half.
 - **Milestone:** M6 WP2: The RC key, against the stand-in
+- **Task closed:** The four minor review findings on the RC key are fixed, with tests for an app launch that throws.
+- **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-PUSH-LISTENER-UNGUARDED — a listener that throws on a pushed session no longer closes the link, and a failed open shows a notice.
+- **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-TIMER-DEFAULT-NOOP — the RC key's timer and opener are required, so no call site can lose the 25 s limit.
+- **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-ONLINKDOWN-THREE-LOCKS — a link drop reads the wait's state only after ending it, so it can't change underneath.
+- **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-DRIVER-ID-CHECK-SKIPS-LINES — the RC driver takes out only the app's own word before looking for a session ID, never the whole line.
 
 ## 2026-12-23
 

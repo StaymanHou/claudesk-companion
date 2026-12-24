@@ -70,7 +70,7 @@ class CompanionDictationFlowTest {
             fun end() = onEvent?.invoke(RecognizerEvent.End)
         }
 
-    private val actions = LinkClaudeskActions(link, log = { logged += it })
+    private val actions = LinkClaudeskActions(NoSessionOpener, NoHandoffTimer, link, log = { logged += it })
     private val session = DictationSession(port, TextSink { ws, t, r -> actions.deliverText(ws, t, r) }, log = { logged += it })
     private val dictation =
         DictationController(

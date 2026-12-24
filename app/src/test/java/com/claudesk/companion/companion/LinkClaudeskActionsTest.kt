@@ -53,7 +53,7 @@ class LinkClaudeskActionsTest {
 
     private val link = FakeLink()
     private val logged = mutableListOf<String>()
-    private val actions = LinkClaudeskActions(link, log = { logged += it })
+    private val actions = LinkClaudeskActions(NoSessionOpener, NoHandoffTimer, link, log = { logged += it })
 
     @Test
     fun `tile n sends focus_workspace with the id of the workspace in filmstrip slot n`() {

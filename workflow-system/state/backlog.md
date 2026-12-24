@@ -96,14 +96,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the operator
 
-## Code-quality findings — m6-wp2-rc-key (2026-12-24)
-- **Pointer:** 4 MINOR (an unguarded push listener, a no-op timer default, a threading contract left unsaid, a loose ID check in the driver): [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
-- **Priority:** low (all)
-- **Status:** pending
-- **Pickup shape:** one small pass at the start of M6 WP3, the listener first.
-
----
-
 ## SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST
 - **Source:** feature:verify-self (M6 WP2 Phase 1)
 - **Target level:** product:arch
