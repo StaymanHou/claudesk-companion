@@ -87,7 +87,7 @@ for s in 'log("link: state=$name' '"up leg=${s.leg.wire}"' '"refused reason=${s.
   'link: leg choice=retry_wifi' 'link: network change what=' \
   'link: status state=' 'link: workspaces n=' 'link: result type=${o.pending.request.type} ok=${m.ok}' \
   'link: request timed out type=' 'link: request refused locally type=' 'dictation: start recognizer=' \
-  'link: control error err=' 'link: callback error err='; do
+  'link: control error err=' 'link: callback error err=' 'link: listener error err='; do
   grep -F -- "$s" <<<"$src" >/dev/null && ok "producer: $s" || no "no producer in the app for: $s"
 done
 

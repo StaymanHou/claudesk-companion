@@ -56,7 +56,7 @@
 - **Target level:** product:wbs
 - **Type:** tech-debt
 - **Summary:** very rarely, a correct pairing in `probes/m5wp3/test-fake-claudesk.sh` ends with `closed reason=eof (no result)`: the stand-in closed the connection without answering.
-- **Context:** seen three times: once unnamed (2026-12-19), and twice on 2026-12-24, in "neither of those spent the code" and in "a Wi-Fi-only code pairs" (which uses the default 10 s pair wait, so the short wait isn't the cause). Not reproduced in 230 repeats of the exchange under load, nor in three whole copies at once. Only the stand-in and its test client take part, so it isn't the app.
+- **Context:** seen three times: once unnamed (2026-12-19), and twice on 2026-12-24, in "neither of those spent the code" and in "a Wi-Fi-only code pairs" (which uses the default 10 s pair wait, so the short wait isn't the cause). Not reproduced in 230 repeats of the exchange under load, nor in three whole copies at once. Only the stand-in and its test client take part, so it isn't the app. A fourth failure the same day was a different case, "a stdin n declines": the test client died with a Python error at its start (the suite cut the reason off; it now shows 15 lines). That case starts its server without the retry the others have, so a taken port or a slow start is the first thing to check. It passed alone right after.
 - **Suggested action:** a failing case now prints the last lines of the server's log, and an `openssl` failure has its own line. On the next failure, read the reason there and fix that.
 - **Priority:** low
 - **Status:** deferred: waits for the next occurrence

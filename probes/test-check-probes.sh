@@ -48,7 +48,7 @@ queue() { # <script> <name>
 report() { # <index>: its verdict, with its FAIL lines when it failed
   local rc="no exit code"
   [[ -s "$pool/$1.rc" ]] && rc="$(cat "$pool/$1.rc")"
-  [[ "$rc" == 0 ]] || grep -E -A3 '^FAIL' "$pool/$1.out" 2>/dev/null | sed -n 's/^/       /;1,40p'
+  [[ "$rc" == 0 ]] || grep -E -A15 '^FAIL' "$pool/$1.out" 2>/dev/null | sed -n 's/^/       /;1,40p'
   expect "${names[$1]}" 0 "$rc"
 }
 # The two longest first (tls-echo mostly waits out 10 s client timeouts).

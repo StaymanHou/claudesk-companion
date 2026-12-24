@@ -22,7 +22,7 @@
 #     ok, not_ok, timed_out   request results
 #     refused_locally         requests the phone refused itself
 #     dictations, sends       dictations started; send_prompt ok
-#     control_errors          link: control / callback errors
+#     control_errors          link: control / callback / listener errors
 #     final                   the link's state when the log ends
 # A gap in the capture (cable out) is back-filled from the phone's small log buffer only: read `minutes` beside it.
 #
@@ -72,7 +72,7 @@ count() { # <logcat-file>
     /link: request refused locally/ { local_ref++ }
     /dictation: start recognizer=/ { dict++ }
     /link: result type=send_prompt ok=true/ { sends++ }
-    /link: (control|callback) error/ { errs++ }
+    /link: (control|callback|listener) error/ { errs++ }
     /link: state=/ { f = $0; sub(/.*link: state=/, "", f); sub(/ ms=.*/, "", f); gsub(/ /, "_", f); final = f }
     END {
       reasons = ""

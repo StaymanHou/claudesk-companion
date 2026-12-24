@@ -613,7 +613,7 @@ internal class LinkEngine(
             is Inbound.Result -> onResult(l, m)
             is Inbound.RemoteSession -> {
                 log("link: remote_session state=${if (m is Inbound.RemoteSession.On) "on" else "failed"}")
-                shielded("listener") { onRemoteSession(m) }
+                shielded("link: listener error err=") { onRemoteSession(m) }
             }
             is Inbound.Hello -> log("link: hello again ignored")
             is Inbound.Unknown -> log("link: unknown message ignored")
@@ -686,17 +686,17 @@ internal class LinkEngine(
     private fun settle(
         cb: (LinkHub.RequestResult) -> Unit,
         r: LinkHub.RequestResult,
-    ) = shielded("callback") { cb(r) }
+    ) = shielded("link: callback error err=") { cb(r) }
 
     /** Code from outside the link: one that throws is logged and skipped, never stopping the others or the link. */
     private inline fun shielded(
-        what: String,
+        line: String,
         call: () -> Unit,
     ) {
         try {
             call()
         } catch (e: Exception) {
-            log("link: $what error err=${e.javaClass.simpleName}")
+            log(line + e.javaClass.simpleName)
         }
     }
 
@@ -778,7 +778,7 @@ internal class LinkEngine(
         }
         val id = l.requests.register(request)
         l.callbacks[id] = onResult
-        shielded("callback") { onReqId(id) }
+        shielded("link: callback error err=") { onReqId(id) }
         if (!l.c.send(LinkProtocol.encode(request, id))) {
             // The connection is gone: close it, so the reader ends and onDropped settles every request in flight.
             log("link: send failed type=${request.type}")
