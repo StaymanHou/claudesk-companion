@@ -305,15 +305,15 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK
-- **Source:** feature:verify-human (M5 WP8 Phase 2)
-- **Target level:** product:wbs (M5 WP9)
+## SURFACE-2026-12-24-ADDRESS-ONLY-CODE-AWAITS-CLAUDESK
+- **Source:** feature:finalize (M5 WP9)
+- **Target level:** product:wbs (M5 WP10)
 - **Type:** gap
-- **Summary:** The Docs tab after a Send is built on both sides but not yet seen together: Claudesk's running dev build predates its `show_docs` (`959ca2c`).
-- **Context:** the phone sends `run_command show_docs` after `send_prompt`'s `ok` when the workspace lists it (M5 WP8 Phase 4, checked against the stand-in). Not in Claudesk v0.12.0.
-- **Suggested action:** with a Claudesk build from `959ca2c` or later, send a prompt from the phone at WP9.3 and see Docs come to the front with another app active; then close this.
-- **Priority:** medium
-- **Status:** pending: waits for a Claudesk build
+- **Summary:** The phone accepts a QR code without `code=` as "address only, no re-pairing", but Claudesk can't show one: while a phone is paired its sheet offers only Unpair.
+- **Context:** the fallback for a network that blocks the look-up by name. Asked for in `workflow-system/outbox/2026-12-24-claudesk-companion-address-only-code-while-paired.md`. The phone side is unit-tested only. Until then a code means Unpair on the Mac and a full re-pair.
+- **Suggested action:** when Claudesk replies, scan one with the phone against a build that has it, then close this. If Claudesk declines, drop the phone's address-only path.
+- **Priority:** low
+- **Status:** pending: waits for Claudesk
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)

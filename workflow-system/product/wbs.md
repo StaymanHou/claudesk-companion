@@ -185,7 +185,7 @@ updated: 2026-12-23
 
 ---
 
-### WP9: Integration with the real Claudesk listener
+### WP9: Integration with the real Claudesk listener ✅ SHIPPED 2026-12-24 (commit 4079a4e, review fixes eb48516; archive `workflow-system/state/archive/m5-wp9-integration-real-claudesk.md`)
 **Milestone:** 5
 **Dependencies:** WP4–WP8, and **Claudesk's reply that its side has shipped** (external)
 **Size:** M
@@ -204,7 +204,8 @@ updated: 2026-12-23
 **Size:** S
 **Tasks:**
 - [ ] 10.0 Moving between places in real use, with Tailscale off: at home and at the office the link comes up on Wi-Fi with no tap (WP9, operator 2026-12-24). Off Wi-Fi the strip offers Use tailnet, never taken by itself.
-- [ ] 10.1 Release build installed (signing guard), paired for real, the passive capture started (link state changes, refusals, counts; no text, no addresses).
+- [ ] 10.0b Before the day, with Trust on in Claudesk Dev: `drive-real.sh moved` and `wifi` once on the final build (WP9's review fixes were rerun on the stand-in only).
+- [ ] 10.1 Release build installed (signing guard), paired for real, the passive capture started (link state changes, refusals, counts; no text, no addresses). Needs a Claudesk release newer than v0.12.0 for the Docs tab after a Send.
 - [ ] 10.2 The exit day: the agent keys agree with the filmstrip all day (the operator reports any mismatch; the capture counts `status` events and reconnects), plus one offline stretch on the phone's hotspot if the day allows.
 - [ ] 10.3 Record the verdict in `probes.md` §M5 acceptance, and route button-set notes to the backlog for M6.
 

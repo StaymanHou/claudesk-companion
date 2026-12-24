@@ -5,7 +5,7 @@ drive_mode: autopilot
 # Feature: M5 WP9 — Integration with the real Claudesk
 
 **Workflow:** feature
-**State:** ship (complete)
+**State:** Completed 2026-12-24
 **Created:** 2026-12-24
 **WBS:** `workflow-system/product/wbs.md` → WP9 (9.2–9.4)
 
@@ -120,8 +120,8 @@ Every link feature was built against the stand-in listener. Only parts were trie
 - Evidence: `verify-auto.sh` → exit 0; guard suite → 105 passed; on the phone `lan-learn` and `legs` (stand-in) → 0 failed. `drive-real.sh moved|wifi` not rerun on the final build: Trust was still off in Claudesk Dev.
 
 ## Current Node
-- **Path:** Feature > finalize
-- **Active scope:** finalize
+- **Path:** done
+- **Active scope:** none
 - **Blocked:** none
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none
@@ -130,3 +130,14 @@ Every link feature was built against the stand-in listener. Only parts were trie
 <!-- Format: [SURFACED-<date>] <target node> — <summary>
      Each entry is also logged to workflow-system/state/backlog.md -->
 - [SURFACED-2026-12-24] Phase 2 — the Mac's Wi-Fi address had changed since the last connect, so the phone tried the old one, timed out after 5 s and asked; "Use tailnet" fetched the new address → fixed in Phase 1b
+
+## Retrospect
+- **What changed in our understanding:** pairing says who the Mac is, never where it is. The link had treated a stored address as part of the pairing, which only worked while nobody moved. macOS already answers "where is <name>?" on the local network, so no change in Claudesk was needed.
+- **Assumptions that held:** Claudesk's refusals are as strict as its spec says; everything built against the stand-in worked on the real listener unchanged.
+- **Assumptions that were wrong:** that a changed Wi-Fi address was a rare case worth a question; that an automatic switch to Tailscale would be welcome (it is off day to day); that Claudesk shows a new code while a phone is paired. The first proposal to the operator (a fixed address on the router) missed the point: they move between places.
+- **Approach delta:** planned as two phases of checking; a third was added to find the Mac, and it was redesigned three times in a day (fall back to Tailscale → look up by name after remembered addresses → look up first, remember nothing). Asking how the operator uses the link before the first redesign would have saved one.
+
+## Closure
+> **Feature complete:** M5 WP9 has shipped. The phone works against the real Claudesk, finds the Mac by itself on Wi-Fi with Tailscale off, and an unpaired client gets nothing. See it in the "Companion DEBUG" app; `probes/m5wp9/` replays the checks.
+
+Requester = operator — closure notice for self-record.

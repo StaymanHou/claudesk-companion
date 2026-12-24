@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24
+
+- **Feature shipped:** M5 WP9, the real Claudesk — an unpaired client gets nothing from Claudesk on any address, and the phone now finds the Mac on Wi-Fi by its own name wherever it is, using Tailscale only when the operator taps it.
+- **Backlog resolved:** SURFACE-2026-12-23-SHOW-DOCS-AFTER-SEND-AWAITS-CLAUDESK — a Send from the phone brings up the workspace's Docs tab in the real Claudesk dev build, with another app in front.
+- **Milestone:** M5 WP9: Integration with the real Claudesk listener
+
 ## 2026-12-23
 
 - **Feature shipped:** M5 WP7 link-only keys: Companion gets Clear (two taps), Restore, eight short-reply keys counted from the operator's own messages, project picking with the arrows, and a scroll strip with momentum for both of Claudesk's panels, all over the link in a new one-screen layout.
