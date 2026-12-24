@@ -74,3 +74,6 @@ updated: 2026-12-24
 **WP2 → WP3 rationale:** WP2 proves every failure path, which is hard to provoke on the real Claudesk. WP3 is then only about the two halves agreeing.
 
 **Critical path:** WP1 → Claudesk's build → WP3. **Parallel:** WP2.
+
+## Session Handoff — 2026-12-24
+Handed off. See `workflow-system/state/.session.md` to restore.
