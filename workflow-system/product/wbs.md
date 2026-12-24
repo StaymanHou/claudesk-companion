@@ -38,20 +38,20 @@ updated: 2026-12-24
 - [x] 1.2 Include the evidence for each rule: `/rc` submitted as the answer to an open question; the menu when it is already on; the `bridge-session` record's values on connect, disconnect, reconnect and `/clear`; Claude Code 2.1.358
 - [x] 1.3 Ask what Claudesk decides for: a draft in the terminal's input, SSH workspaces, and how it tells an open question from a verify-human pause
 - [x] 1.4 Put it in `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/` (`2026-12-24-claudesk-companion-remote-session-command.md`, 2026-12-24)
-- [ ] 1.5 Fold Claudesk's reply into `arch.md` and WP2. **Accepted 2026-12-24, not built, no date** (`2026-12-24-claudesk-remote-session-command-accepted.md`): its spec comes after its current backlog sweep, and the wire shape is provisional until it messages us. Undecided there: a draft in the terminal's input, SSH workspaces (expect them left out), an open question vs. a verify-human pause
+- [ ] 1.5 Fold Claudesk's reply into `arch.md` and WP2. **Accepted 2026-12-24, not built, no date** (`2026-12-24-claudesk-remote-session-command-accepted.md`): its spec comes after its current backlog sweep, and the wire shape is provisional until it messages us. Undecided there: a draft in the terminal's input, SSH workspaces (expect them left out), an open question vs. a verify-human pause. When its spec message comes, ask for `req_id` in the push (SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST)
 
-### WP2: The RC key, against the stand-in
+### WP2: The RC key, against the stand-in ✅ SHIPPED 2026-12-24 (commit 6535091)
 **Description:** the whole phone side, built and checked on the Pixel with the stand-in Claudesk.
 **Milestone:** 6
 **Dependencies:** none to start; protocol changes in Claudesk's reply to WP1 are folded in
 **Size:** M
 **Tasks:**
-- [ ] 2.1 Opening a `claude://code/<id>` link from our own app on the Pixel (so far only from adb), and the words when the Claude app is missing
-- [ ] 2.2 `LinkProtocol`: `Command.RemoteSession`, `Inbound.RemoteSession`, the `waiting_for_answer` code, the ID check; fixture tests
-- [ ] 2.3 `SessionHandoff` (pure) and its tests: one at a time, the right workspace and connection only, 25 s limit, link drop, Companion no longer in front
-- [ ] 2.4 `ClaudeAppLauncher` and `CompanionKey.RemoteControl` beside Focus, Clear and Restore: hidden without the command, off while dictating or while the picker is open, "RC…" while waiting
-- [ ] 2.5 Stand-in: scripted outcomes (already on, slow, refused, failed, silent, late); a driver that checks each on the Pixel with the dry run on
-- [ ] 2.6 Safe-area check and a screenshot of the row: one more key must not crowd it or clip a label
+- [x] 2.1 Opening a `claude://code/<id>` link from our own app on the Pixel (so far only from adb), and the words when the Claude app is missing
+- [x] 2.2 `LinkProtocol`: `Command.RemoteSession`, `Inbound.RemoteSession`, the `waiting_for_answer` code, the ID check; fixture tests
+- [x] 2.3 `SessionHandoff` (pure) and its tests: one at a time, the right workspace and connection only, 25 s limit, link drop, Companion no longer in front
+- [x] 2.4 `ClaudeAppLauncher` and `CompanionKey.RemoteControl` beside Focus, Clear and Restore: hidden without the command, off while dictating or while the picker is open, "RC…" while waiting
+- [x] 2.5 Stand-in: scripted outcomes (already on, slow, refused, failed, silent, late); a driver that checks each on the Pixel with the dry run on
+- [x] 2.6 Safe-area check and a screenshot of the row: one more key must not crowd it or clip a label
 
 ### WP3: Real Claudesk, end to end, and release
 **Description:** the two halves together, then the release build.
@@ -59,6 +59,7 @@ updated: 2026-12-24
 **Dependencies:** WP2; Claudesk's half shipped
 **Size:** S
 **Tasks:**
+- [ ] 3.0 Fold in any renamed messages, and fix the four minor review findings (the unguarded push listener first)
 - [ ] 3.1 Agent checks with Claudesk Dev and a scratch workspace: Remote Control off, already on, busy, after `/clear`, after a disconnect, bypass mode, and an open question refused without being answered
 - [ ] 3.2 Operator check: tap RC, answer an `AskUserQuestion` and send a prompt from the phone (the exit criterion)
 - [ ] 3.3 Install the release build; note in `probes.md` which Claude Code version the saved-ID format was checked on
