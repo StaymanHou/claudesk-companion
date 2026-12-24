@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # On-device layout guard: every text-bearing or clickable node of the app lies inside the safe area
-# (below the status bar / cutout, above the navigation / gesture bar), and the expected texts are on
+# (below the status bar / cutout, above the navigation / gesture bar, between side cutouts and bars in landscape), and the expected texts are on
 # screen. A modal sheet's full-width "Close sheet" scrim is exempt (it covers the screen by design). Edge-to-edge is enforced from target SDK 36, so a control under a system bar is easy to
-# ship by accident (M2 WP1; reused by the keyboard and trackpoint WPs).
+# ship by accident (M2 WP1).
 #
 #   scripts/check-ui-safe-area.sh <package> [expected-text ...]
 #       live: needs one adb device, unlocked, with <package> in the foreground (start it first)
@@ -23,7 +23,15 @@ else
   work="$(mktemp -d "${TMPDIR:-/tmp}/check-ui-safe-area.XXXXXX")"
   trap 'rm -rf "$work"' EXIT
   ui="$work/ui.xml" win="$work/window.txt"
-  adb shell dumpsys window </dev/null >"$win" 2>/dev/null || { echo "adb: no device" >&2; exit 2; }
+  state="$(adb get-state </dev/null 2>&1)" || {
+    case "$state" in
+      *"more than one"*) echo "adb: more than one device: set ANDROID_SERIAL" >&2 ;;
+      *unauthorized*) echo "adb: the phone hasn't authorized this Mac" >&2 ;;
+      *) echo "adb: no device" >&2 ;;
+    esac
+    exit 2
+  }
+  adb shell dumpsys window </dev/null >"$win" 2>/dev/null || { echo "adb: dumpsys window failed" >&2; exit 2; }
   if grep -q 'isKeyguardShowing=true' "$win"; then
     echo "the phone is locked (secure keyguard): unlock it and bring the app to the foreground" >&2; exit 2
   fi
@@ -60,15 +68,23 @@ if frames:
     width, height = int(frames.group(1)), int(frames.group(2))
 else:
     screen = box(nodes[0].get("bounds"))
+    if not screen:
+        print("no display size: no DisplayFrames, and the first node has no bounds", file=sys.stderr); sys.exit(2)
     width, height = screen[2], screen[3]
 
 # Insets: the deepest top inset (status bar, cutout) and the highest bottom one (navigation bar).
-top, bottom = 0, height
+# In landscape a cutout or a button bar can be a full-height strip on the left or right.
+top, bottom, left, right = 0, height, 0, width
 for kind, frame in re.findall(r"type=(statusBars|displayCutout|navigationBars) frame=(\[[^]]*\]\[[^]]*\])", win_text):
     l, t, r, b = box(frame)
     if r - l <= 0 or b - t <= 0:
         continue  # an empty source: not on screen
-    if t == 0 and b < height / 2:
+    if t == 0 and b == height and r - l < width / 2:
+        if l == 0:
+            left = max(left, r)
+        elif r == width:
+            right = min(right, l)
+    elif t == 0 and b < height / 2:
         top = max(top, b)
     elif b == height and t > height / 2:
         bottom = min(bottom, t)
@@ -85,22 +101,25 @@ SCRIMS = {"Close sheet"}
 checked = 0
 for n in mine:
     label = n.get("text") or n.get("content-desc") or ""
-    if not label and n.get("clickable") != "true":
+    # Compose's selectable and toggleable controls report clickable="false", so checkable counts as a control too.
+    if not label and n.get("clickable") != "true" and n.get("checkable") != "true":
         continue  # containers legitimately span the screen edge-to-edge
     bb = box(n.get("bounds"))
+    if not bb:
+        print(f"malformed dump: {label or n.get('class')!r} has no bounds", file=sys.stderr); sys.exit(2)
     if n.get("content-desc") in SCRIMS and not n.get("text") and bb and bb[0] == 0 and bb[2] == width:
         continue
     checked += 1
-    l, t, r, b = box(n.get("bounds"))
-    if t < top or b > bottom or l < 0 or r > width:
-        print(f"FAIL: {label or n.get('class')!r} at [{l},{t}][{r},{b}] is outside the safe area y {top}-{bottom}")
+    l, t, r, b = bb
+    if t < top or b > bottom or l < left or r > right:
+        print(f"FAIL: {label or n.get('class')!r} at [{l},{t}][{r},{b}] is outside the safe area x {left}-{right} y {top}-{bottom}")
         fail = 1
 texts = [n.get("text") or "" for n in mine] + [n.get("content-desc") or "" for n in mine]
 for want in expected:
     if not any(want in t for t in texts):
         print(f"FAIL: expected text not on screen: {want!r}"); fail = 1
 
-print(f"checked {checked} node(s) of {pkg} against safe area y {top}-{bottom} (screen {width}x{height})")
+print(f"checked {checked} node(s) of {pkg} against safe area x {left}-{right} y {top}-{bottom} (screen {width}x{height})")
 print("OK" if not fail else "check-ui-safe-area: FAILED")
 sys.exit(fail)
 PY

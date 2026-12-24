@@ -31,16 +31,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
-## SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN
-- **Source:** feature:refactor (M4 WP2 review CRITICAL)
-- **Target level:** product:wbs (a small guard task, any milestone)
-- **Type:** tech-debt
-- **Summary:** CLAUDE.md bans piping into `grep -q` / `grep -m` under `pipefail`, but nothing enforces it. M4 WP2 shipped two negated pins in `scripts/test-verify-auto.sh` that falsely passed (8/8 on a 109 KB input), and the pre-existing "dark only" pin had the same shape over all of `src/main`. All were fixed in the F40 refactor. One pre-existing hit remains: `probes/wp4b/biometric-sitting.sh:27` (`printf … | grep -qE`, an M1 driver).
-- **Context:** the reviewer's assessment: "the pattern keeps recurring, so a mechanical pin is worth considering". It recurred in M4 WP3 (`drive-companion.sh`, review CRITICAL, fixed in its refactor 2026-12-16).
-- **Suggested action:** extend `scripts/check-adb-input-safety.sh` (or add `scripts/check-shell-pitfalls.sh`, run by the gate) to flag `| grep -q…` and `| grep -m…` in non-comment lines of `scripts/` and `probes/` `*.sh`, with an allow-list for reviewed exceptions; fix `biometric-sitting.sh:27`; self-test it.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
 - **Target level:** product:finalize (the **final** roadmap milestone's cycle close, currently M7)
@@ -123,16 +113,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
-## SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B
-- **Source:** feature:verify-codify (M2 WP3 Phase 1)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** `probes/test-check-probes.sh` test 2b ("build output / local.properties / binary files skipped") fails about 1 in 4 full runs and passes on retry. The same fixture run alone with `check-probes.sh` passed 6/6, so the flake comes from the sequence (shared scratch state between steps, e.g. `fresh()` uses `rm -rf "$scratch"/*`, which leaves dot-directories such as `.gradle`), not from the scanner.
-- **Context:** M2 WP3 Phase 1 codify, 2026-12-11. The gate doesn't run the self-tests yet (SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS), so this hasn't bitten the gate. It will once it does.
-- **Suggested action:** print the scanner's output when 2b fails, run the suite in a loop until it reproduces, and make `fresh()` clear dot-entries too (or use a new mktemp dir per fixture). **Lead (2026-12-11, WP3 codify):** a pipefail + `| grep -q` SIGPIPE race made the guard pins and the wp5-p1 self-test nondeterministic; it was fixed in check-adb-input-safety.sh and check-probes.sh, after which 2b passed 3/3 full runs. Check whether 2b had the same cause (any remaining early-exit reader in a pipe under pipefail) before closing.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-
 ## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
 - **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
 - **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)
@@ -168,14 +148,6 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** one small task before the M3/M4 dictation reruns.
-
-## Code-quality findings — m2-wp1-app-scaffold (2026-12-09)
-- **Pointer:** 3 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the docs MAJOR was resolved at WP1 finalize):
-  - 1 MAJOR: the gate doesn't run its guards' self-tests.
-  - 2 MINOR: the safe-area guard ignores side insets; it breaks its exit-code contract on edge inputs.
-- **Priority:** medium (MAJOR), low (rest)
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-- **Pickup shape:** the gate self-test MAJOR is a one-line `verify-auto.sh` step plus a CLAUDE.md line; the MINORs are one small task before WP4/WP5 rely on the safe-area guard.
 
 ## Code-quality findings — m2-wp2-ime-bridge-probe (2026-12-09)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md): MINOR, probe hooks in `src/main` (ProbeClip, DebugOverrides) rather than a debug source set. The unguarded-taps MAJOR and guard-pin-prefix MINOR were resolved 2026-12-11; the probe-flags MAJOR and edits-header MINOR by M2 WP4.

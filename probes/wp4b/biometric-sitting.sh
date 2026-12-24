@@ -24,7 +24,7 @@ wait_for() {
   local base=$1 pat=$2 t=$3 i=0 new
   while ((i < t)); do
     new=$(plog | tail -n +$((base + 1)))
-    if printf '%s\n' "$new" | grep -qE "$pat"; then printf '%s\n' "$new"; return 0; fi
+    if grep -qE "$pat" <<<"$new"; then printf '%s\n' "$new"; return 0; fi
     sleep 2; i=$((i + 2))
   done
   log "TIMEOUT waiting for /$pat/"; printf '%s\n' "$new"; return 1

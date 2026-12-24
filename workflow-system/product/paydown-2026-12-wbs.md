@@ -28,11 +28,11 @@ Checked against the code on 2026-12-24.
 - [x] 2026-12-08-QUALITY-RUNTIMES-COLD-ENTRY: it describes the archived harness's build, and the entry already says so.
 
 ### WP2: The gate and its guards [high · S · low]
-- [ ] 2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS (MAJOR): run `scripts/test-*.sh` from `verify-auto.sh`, side by side. Seven take under 1 s each; `test-check-adb-input-safety.sh` takes 57 s, so split its cases into parallel groups first, dropping none.
-- [ ] 2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN: a new check in the gate. Sites today: `biometric-sitting.sh:27` and seven in `test-check-probes.sh`. `grep -m1` reading a here-string into `grep -m1` needs a ruling in the allow-list (5 drivers).
-- [ ] 2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS
-- [ ] 2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT
-- [ ] 2026-12-11-FLAKY-HYGIENE-FIXTURE-2B: `fresh()` still leaves dot-directories behind.
+- [x] 2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS (MAJOR): run `scripts/test-*.sh` from `verify-auto.sh`, side by side. Seven take under 1 s each; `test-check-adb-input-safety.sh` takes 57 s, so split its cases into parallel groups first, dropping none.
+- [x] 2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN: a new check in the gate. Sites today: `biometric-sitting.sh:27` and seven in `test-check-probes.sh`. `grep -m1` reading a here-string into `grep -m1` needs a ruling in the allow-list (5 drivers).
+- [x] 2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS
+- [x] 2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT
+- [x] 2026-12-11-FLAKY-HYGIENE-FIXTURE-2B: `fresh()` still leaves dot-directories behind.
 
 ### WP3: Device drivers and stand-in tests [high · M · low]
 - [ ] 2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER: first, since the phone was found with pop-ups off.

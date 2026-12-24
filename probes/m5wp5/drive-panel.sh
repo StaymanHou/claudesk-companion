@@ -57,7 +57,7 @@ ash() { adb shell "$@" </dev/null; }
 front() {
   local w c
   w="$(ash dumpsys window)"
-  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -m1 -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
   echo "${c:-unknown}"
 }
 mark() { ash "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18; }
@@ -254,7 +254,7 @@ shot panel-unpaired
 m="$(mark)"
 relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --ez linkExportCert true >/dev/null 2>&1
 wait_line "$m" 'link: cert exported' 20
-key="$(since "$m" | grep -m1 -oE 'gen_ms=[a-z0-9]+')" || key=""
+key="$(grep -m1 -oE 'gen_ms=[a-z0-9]+' <<<"$(since "$m")")" || key=""
 [[ "$key" =~ ^gen_ms=[0-9]+$ ]]; check "unpair: the next key is a new one ($key)" $?
 
 since "$m0" >"$out/logcat-all.txt"

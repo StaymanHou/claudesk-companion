@@ -14,6 +14,12 @@
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SPEECH-SUPPORT-DESTROY-ON-FIRST-CALLBACK — the language-model check holds an early recognizer error and waits for the real answer; the probe that had the bug is archived.
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-SPEECH-FINISH-TIMEOUT-UNMARKED — dictation logs its own `end timeout` line, so words lost to the timeout can be told from a normal finish.
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-RUNTIMES-COLD-ENTRY — the entry measures the archived probe harness and already says it is only a first estimate.
+- **Task closed:** Backlog paydown WP2: the verify-auto gate now also runs its own guards' self-tests (about 4 s, from about 60 s), refuses pipes into an early-exit grep, and its layout guard covers landscape side insets.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS — the gate runs every `scripts/test-*.sh` side by side, so a weakened guard fails it.
+- **Backlog resolved:** SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN — `check-early-exit-pipes.sh` runs in the gate; the 17 pipes it found are fixed, one of which could have blanked a permission check.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS — the layout guard keeps controls clear of side cutouts and button bars, and checks unlabelled toggles too.
+- **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT — a node without bounds is reported as a malformed dump, and several attached phones are named as the problem.
+- **Backlog resolved:** SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B — each case of the probe self-test now starts from a truly empty folder, dot-directories included, and nothing in it pipes into an early-exit grep.
 
 ## 2026-12-23
 

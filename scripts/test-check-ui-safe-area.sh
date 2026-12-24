@@ -98,5 +98,37 @@ rooted '[0,1300][1080,2400]' "$(n 'Set' '[63,2200][1017,2300]' true)"
 case_ "a sheet control above the navigation bar passes" 0 "Set"
 cp "$scratch/win-legacy" "$scratch/win"
 
+# Side insets: landscape, a cutout strip on the left and a button bar on the right.
+cp "$scratch/win" "$scratch/win-portrait"
+cat >"$scratch/win" <<'W'
+  DisplayFrames w=2400 h=1080 r=1
+      InsetsSource id=1 type=navigationBars frame=[2274,0][2400,1080] visible=true
+      InsetsSource id=2 type=displayCutout frame=[0,0][121,1080] visible=true
+      InsetsSource id=3 type=statusBars frame=[0,0][2400,63] visible=true
+W
+rooted '[0,0][2400,1080]' "$(n 'Mode' '[130,100][757,200]')"
+case_ "landscape: a node between the side insets passes" 0 "Mode"
+rooted '[0,0][2400,1080]' "$(n 'Mode' '[60,100][757,200]')"
+case_ "landscape: a node under the left cutout fails" 1
+rooted '[0,0][2400,1080]' "$(n 'Mode' '[2000,100][2300,200]')"
+case_ "landscape: a node under a right-hand button bar fails" 1
+cp "$scratch/win-portrait" "$scratch/win"
+
+ui '<node text="" content-desc="" package="com.example.app" clickable="false" checkable="true" bounds="[0,2340][200,2400]" />'
+case_ "an unlabelled checkable control over the navigation bar fails" 1
+ui '<node text="Mode" content-desc="" package="com.example.app" clickable="true" />'
+case_ "a control without bounds is a malformed dump (exit 2), not a layout failure" 2
+
+# The live path's adb diagnosis, with a stub adb.
+mkdir -p "$scratch/bin"
+printf '#!/bin/sh\necho "$STUB_ERR" >&2; exit 1\n' >"$scratch/bin/adb"; chmod +x "$scratch/bin/adb"
+live() { # <name> <adb error> <expected words>
+  local out got
+  out="$(STUB_ERR="$2" PATH="$scratch/bin:$PATH" "$check" "$pkg" 2>&1)"; got=$?
+  if [[ $got == 2 && "$out" == *"$3"* ]]; then echo "ok   - $1"; pass=$((pass + 1)); else echo "FAIL - $1 (exit $got: $out)"; failn=$((failn + 1)); fi
+}
+live "several devices: says to set ANDROID_SERIAL" "error: more than one device/emulator" "set ANDROID_SERIAL"
+live "no device: says so" "error: no devices/emulators found" "no device"
+
 echo "$pass passed, $failn failed"
 [[ $failn -eq 0 ]]

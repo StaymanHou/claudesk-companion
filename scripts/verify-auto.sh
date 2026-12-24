@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The per-phase verify-auto gate (CLAUDE.md: run this one command, not a remembered list).
 #   1. ktlint, Android Lint (warnings are errors), JVM unit tests (JUnit 5), debug APK
-#   2. the merged-manifest permission guard on that APK (INTERNET forbidden through M4)
+#   2. the merged-manifest permission guard on that APK (its allow-list)
 #   3. the input-safety pins on every script that sends `adb shell input` (focus guard, no injection)
-#   4. no check in a driver or self-test that loses its status and so can't fail
+#   4. no check in a driver or self-test that loses its status and so can't fail, and no pipe into an early-exit grep
+#   5. the self-tests of these guards (scripts/test-*.sh), side by side: a weakened guard fails the gate
 # Needs JAVA_HOME / ANDROID_HOME from the login profile: from the agent's shell, run it as
 #   zsh -lc './scripts/verify-auto.sh'
 # Exit code: non-zero on the first failing step.
@@ -23,5 +24,11 @@ echo "== input-safety pins (scripts that send adb input)"
 
 echo "== checks that can't fail (a status lost to a substitution in the message)"
 ./scripts/check-lost-status.sh
+
+echo "== pipes into a grep that exits early"
+./scripts/check-early-exit-pipes.sh
+
+echo "== the guards' self-tests"
+./scripts/run-self-tests.sh
 
 echo "verify-auto: OK"

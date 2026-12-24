@@ -124,38 +124,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 
-# m2-wp1-app-scaffold — 2026-12-09
-
-## SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS
-- **Source:** feature:review-quality (ship 24ed201)
-- **Severity:** MAJOR
-- **Location:** scripts/verify-auto.sh:15-18; probes/test-check-probes.sh:174-175
-- **Summary:** The gate doesn't run the self-tests for its own guards: `test-verify-auto.sh`, `test-check-ui-safe-area.sh` and `test-check-manifest-permissions.sh` run only as cases inside the M1 probe self-test runner, `probes/test-check-probes.sh`.
-- **Why it matters:** CLAUDE.md says `verify-auto.sh` is the gate and is the one command to run, so the checks that would notice the gate being weakened (e.g. the guard call dropped) never run day to day.
-- **Suggested action:** Add a `scripts/` self-test step to `verify-auto.sh` (they are file-only and fast), or give them a documented entry point outside `probes/`.
-- **Priority:** medium
-- **Status:** pending
-
-## SURFACE-2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS
-- **Source:** feature:review-quality (ship 24ed201)
-- **Severity:** MINOR
-- **Location:** scripts/check-ui-safe-area.sh:58-64, :78
-- **Summary:** Only top and bottom insets are kept; left/right insets (a cutout or nav bar on the side in landscape, the side gesture zones) and the dump's `rotation` are ignored, and left/right are checked against the screen edges only.
-- **Why it matters:** In landscape a control under a side cutout passes with OK; the trackpoint WP may use landscape.
-- **Suggested action:** Collect side-hinted frames (`sideHint=LEFT/RIGHT`) for cutout/navigationBars too, and test a landscape fixture. **Also (seen at WP1 verify-self):** Compose's selectable/toggleable controls report `clickable="false"` in a uiautomator dump (the mode switcher's SegmentedButton is a RadioButton with clickable=false), so an unlabelled toggle (e.g. an icon-only sticky modifier key in WP4) would be skipped. Also count `checkable="true"` / `selected` nodes.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT
-- **Source:** feature:review-quality (ship 24ed201)
-- **Severity:** MINOR
-- **Location:** scripts/check-ui-safe-area.sh:26, :53, :78
-- **Summary:** A node without `bounds` makes `box()` return None and crashes Python (exit 1 = 'layout fail' instead of 2); with several adb devices and no `ANDROID_SERIAL`, stderr is suppressed and it says 'adb: no device'.
-- **Why it matters:** The script's value is a clear diagnosis; several devices is a documented real setup (CLAUDE.md).
-- **Suggested action:** Skip nodes without bounds (or exit 2); check `adb get-state` and report 'more than one device: set ANDROID_SERIAL'.
-- **Priority:** low
-- **Status:** pending
-
 # m2-wp2-ime-bridge-probe — 2026-12-09
 
 ## SURFACE-2026-12-09-QUALITY-PROBE-HOOKS-IN-MAIN

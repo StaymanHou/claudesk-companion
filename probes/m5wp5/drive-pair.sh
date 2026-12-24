@@ -68,7 +68,7 @@ ash() { adb shell "$@" </dev/null; }
 front() {
   local w c
   w="$(ash dumpsys window)"
-  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -m1 -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
   echo "${c:-unknown}"
 }
 mark() { ash "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18; }

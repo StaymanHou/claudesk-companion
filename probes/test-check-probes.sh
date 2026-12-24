@@ -15,7 +15,7 @@ pool="" pool_pid=""
 trap 'kill "$pool_pid" 2>/dev/null; rm -rf "$pool"' EXIT
 
 fresh() {
-  rm -rf "${scratch:?}"/*
+  find "${scratch:?}" -mindepth 1 -delete  # dot-directories too: a leftover .gradle leaked into the next case
   mkdir -p "$scratch/workflow-system/product"
   # Without the gitignored bulk data (TTS audio, soak captures): regenerable, and copying it per case
   # more than doubled this test's runtime (M4 WP2).
@@ -52,6 +52,8 @@ queue "$here/../scripts/test-check-adb-input-safety.sh" "input safety: test-chec
 queue "$here/../scripts/test-check-manifest-permissions.sh" "perm: test-check-manifest-permissions.sh passes"
 queue "$here/../scripts/test-verify-auto.sh" "gate: test-verify-auto.sh passes"
 queue "$here/../scripts/test-check-lost-status.sh" "checks: test-check-lost-status.sh passes (a check that loses its status is caught)"
+queue "$here/../scripts/test-check-early-exit-pipes.sh" "checks: test-check-early-exit-pipes.sh passes (a pipe into grep -q / -m is caught)"
+queue "$here/../scripts/test-run-self-tests.sh" "gate: test-run-self-tests.sh passes (a failing self-test fails the run)"
 queue "$here/../scripts/test-check-ui-safe-area.sh" "ui: test-check-ui-safe-area.sh passes"
 queue "$here/../scripts/test-check-ime-bridge.sh" "ime: test-check-ime-bridge.sh passes"
 queue "$here/../scripts/test-check-hid-hello.sh" "hid: test-check-hid-hello.sh passes"
@@ -91,8 +93,8 @@ cases_a() {
 # 2. A planted real name is caught, and the report never prints the name.
 fresh; printf 'leak: %s\n' "$acct" >>"$scratch/probes/wp1/cold-boot-steps.md"
 out="$(run)"; rc=$?
-printf '%s' "$out" | grep -qF -- "$acct"; leaked=$?
-printf '%s' "$out" | grep -q 'probes/wp1/cold-boot-steps.md:'; located=$?
+grep -qF -- "$acct" <<<"$out"; leaked=$?
+grep -q 'probes/wp1/cold-boot-steps.md:' <<<"$out"; located=$?
 expect "planted name caught" 1 $rc
 expect "report names file:line" 0 $located
 expect "report does not print the name" 1 $leaked
@@ -106,7 +108,7 @@ printf 'PK\003\004\000\000binary' >"$scratch/probes/harness/${acct}-wrapper.jar"
 run >/dev/null; expect "build output / local.properties / binary files skipped" 0 $?
 printf '// %s\n' "$acct" >"$scratch/probes/harness/app/src/Main.kt"
 out="$(run)"; rc=$?
-printf '%s' "$out" | grep -q 'probes/harness/app/src/Main.kt:'; expect "name in tracked harness source caught" 1 $rc $?
+grep -q 'probes/harness/app/src/Main.kt:' <<<"$out"; expect "name in tracked harness source caught" 1 $rc $?
 
 # 3. A <placeholder> equal to a real name is allowed.
 fresh; printf 'host: <%s>\n' "$acct" >>"$scratch/workflow-system/product/probes.md"
@@ -241,7 +243,7 @@ fresh; run --complete nope >/dev/null 2>&1; expect "unknown phase id → usage e
 
 # 6–10. diff-corpus.sh (WP1.4) on synthetic typed files.
 dc="$here/wp1/diff-corpus.sh"; corpus="$here/wp1/corpus.txt"
-"$dc" "$corpus" "$corpus" | grep -q '^overall *PASS'; expect "diff: identical → overall PASS" 0 $?
+grep -q '^overall *PASS' <<<"$("$dc" "$corpus" "$corpus")"; expect "diff: identical → overall PASS" 0 $?
 python3 -I - "$corpus" "$scratch/typed.txt" <<'PY'
 import sys
 l = open(sys.argv[1], encoding="utf-8").read().split("\n")
@@ -250,9 +252,9 @@ l[3] = l[3].replace("'", "\u2019")     # smart quote
 open(sys.argv[2], "w", encoding="utf-8").write("\n".join(l[:7]))  # line 8 missing
 PY
 out="$("$dc" "$corpus" "$scratch/typed.txt")"
-printf '%s' "$out" | grep -q '^digits *FAIL'; expect "diff: doubled key caught" 0 $?
-printf '%s' "$out" | grep -q 'symbols-2\] line 4:  substitution?'; expect "diff: smart quote tagged substitution" 0 $?
-printf '%s' "$out" | grep -q 'line 8: MISSING'; expect "diff: missing line reported" 0 $?
+grep -q '^digits *FAIL' <<<"$out"; expect "diff: doubled key caught" 0 $?
+grep -q 'symbols-2\] line 4:  substitution?' <<<"$out"; expect "diff: smart quote tagged substitution" 0 $?
+grep -q 'line 8: MISSING' <<<"$out"; expect "diff: missing line reported" 0 $?
 "$dc" "$corpus" >/dev/null 2>&1; expect "diff: usage error → exit 2" 2 $?
 
 # 11–14. Merged-manifest permission guard (WP3.3; scripts/ since WP5.4) on synthetic aapt2 dumps.
@@ -296,7 +298,7 @@ printf 'Verifies\nV2 Signer: certificate DN: CN=x\nV2 Signer: certificate SHA-25
 "$rs" --from-output "$scratch/good.sig" >/dev/null; expect "sig: pinned key → ok" 0 $?
 printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %064d\n' 0 >"$scratch/other.sig"
 out="$("$rs" --from-output "$scratch/other.sig")"; rc=$?
-printf '%s' "$out" | grep -q 'different key'; expect "sig: other key caught" 1 $rc $?
+grep -q 'different key' <<<"$out"; expect "sig: other key caught" 1 $rc $?
 printf 'DOES NOT VERIFY\n' >"$scratch/bad.sig"
 "$rs" --from-output "$scratch/bad.sig" >/dev/null; expect "sig: unverifiable APK caught" 1 $?
 printf 'Verifies\nV2 Signer: certificate SHA-256 digest: %s\nV2 Signer: certificate SHA-256 digest: %064d\n' "$pin" 1 >"$scratch/two.sig"

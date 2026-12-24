@@ -48,7 +48,7 @@ ash() { adb shell "$@" </dev/null; }
 front() {
   local w c
   w="$(ash dumpsys window)"
-  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -m1 -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
+  c="$(grep -m1 mCurrentFocus <<<"$w" | grep -oE '[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+')" || true
   echo "${c:-unknown}"
 }
 mark() { ash "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18; }
@@ -139,7 +139,7 @@ link_pins_save relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || ex
 # Revoking a runtime permission ends the app's process; the relaunch below brings it back without the grant.
 ash pm revoke "$pkg" "$perm" >/dev/null 2>&1
 ash pm set-permission-flags "$pkg" "$perm" user-fixed >/dev/null 2>&1
-flags="$(ash dumpsys package "$pkg" | grep -m1 -E "$perm: granted=")" || flags=""
+flags="$(grep -m1 -E "$perm: granted=" <<<"$(ash dumpsys package "$pkg")")" || flags=""
 [[ "$flags" == *granted=false* && "$flags" == *USER_FIXED* ]]
 check "the debug app's local-network grant is revoked and user-fixed (${flags##*flags=})" $?
 

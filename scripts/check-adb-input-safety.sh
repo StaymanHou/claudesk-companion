@@ -54,6 +54,8 @@ HID_LABELS+=('Dictate' 'Scroll ')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 
+labels="$(printf '%s\n' "${HID_LABELS[@]}")"
+
 fail=0
 hit() { echo "$1"; fail=1; }
 
@@ -74,7 +76,6 @@ scanned=0
 # Read each script once and grep the text: under pipefail, `code "$f" | grep -q …` races (grep -q exits early,
 # the writer gets SIGPIPE, the pipeline "fails"), which made these pins nondeterministic (M2 WP3, 2026-12-11).
 has() { grep -qE -- "$2" <<<"$1"; }      # <text> <ERE>
-hasF() { grep -qF -- "$2" <<<"$1"; }     # <text> <fixed string>
 
 # A call to the lib's tap helpers sends input too (WP4: dry_tap, hid_tap), so rules 1-4 apply to its caller.
 TAPS='(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(dry_tap2?|dry_hold|dry_drag|hid_tap|hid_move)([[:space:]]|$)'
@@ -119,9 +120,7 @@ while IFS= read -r f; do
   # Only drivers count: a script that sends input or sources a guard lib (a doc checker that merely
   # mentions a label in a regex, like probes/check-probes.sh, is not one).
   has "$c" "$SENDS" || has "$c" 'lib-(adb-guard|mac-focus)\.sh' || has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)(hid_tap|hid_move|dry_tap2?|dry_hold|dry_drag|guard|relaunch)([[:space:]]|$)' || continue
-  named=0
-  for l in "${HID_LABELS[@]}"; do hasF "$c" "$l" && named=1; done
-  [[ $named -eq 1 ]] || continue
+  grep -qF -- "$labels" <<<"$c" || continue  # one pattern per line: any label
   hid_scanned=$((hid_scanned + 1))
   if has "$c" '(^[0-9]+:[[:space:]]*|[;&|{][[:space:]]*|(then|do|else)[[:space:]]+)hid_(tap|move)([[:space:]]|$)'; then
     has "$c" '(^[0-9]+:|[;&|][[:space:]]*)[[:space:]]*(\.|source)[[:space:]]+[^;]*lib-mac-focus\.sh' \
