@@ -203,11 +203,11 @@ updated: 2026-12-23
 **Dependencies:** WP9
 **Size:** S
 **Tasks:**
-- [ ] 10.0 Moving between places in real use, with Tailscale off: at home and at the office the link comes up on Wi-Fi with no tap (WP9, operator 2026-12-24). Off Wi-Fi the strip offers Use tailnet, never taken by itself.
-- [ ] 10.0b Before the day, with Trust on in Claudesk Dev: `drive-real.sh moved` and `wifi` once on the final build (WP9's review fixes were rerun on the stand-in only).
-- [ ] 10.1 Release build installed (signing guard), paired for real, the passive capture started (link state changes, refusals, counts; no text, no addresses). Needs a Claudesk release newer than v0.12.0 for the Docs tab after a Send.
-- [ ] 10.2 The exit day: the agent keys agree with the filmstrip all day (the operator reports any mismatch; the capture counts `status` events and reconnects), plus one offline stretch on the phone's hotspot if the day allows.
-- [ ] 10.3 Record the verdict in `probes.md` §M5 acceptance, and route button-set notes to the backlog for M6.
+- [ ] 10.0 (carried by SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT) Moving between places in real use, with Tailscale off: at home and at the office the link comes up on Wi-Fi with no tap (WP9, operator 2026-12-24). Off Wi-Fi the strip offers Use tailnet, never taken by itself.
+- [x] 10.0b ✅ 2026-12-24, 0 failed each. Before the day, with Trust on in Claudesk Dev: `drive-real.sh moved` and `wifi` once on the final build (WP9's review fixes were rerun on the stand-in only).
+- [x] 10.1 ✅ 2026-12-24, beside Claudesk v0.12.1. Release build installed (signing guard), paired for real, the passive capture started (link state changes, refusals, counts; no text, no addresses). Needs a Claudesk release newer than v0.12.0 for the Docs tab after a Send.
+- [ ] 10.2 (carried by the same item; the operator dogfoods) The exit day: the agent keys agree with the filmstrip all day (the operator reports any mismatch; the capture counts `status` events and reconnects), plus one offline stretch on the phone's hotspot if the day allows.
+- [x] 10.3 ✅ 2026-12-24: go, provisional. Record the verdict in `probes.md` §M5 acceptance, and route button-set notes to the backlog for M6.
 
 ---
 
@@ -225,6 +225,3 @@ WP2 (request to Claudesk) ··· Claudesk builds ···············�
 - **Parallel:** WP2 alongside WP1 (day one); WP5 alongside WP6; WP7 alongside WP8.
 - **Order of work:** WP2 + WP1 → WP3 → WP4 → WP5 → WP6 → WP7 → WP8 → (wait for Claudesk) → WP9 → WP10.
 - **Not in M5:** the M4 dogfood day (SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT) stays its own item. It can run any day on the installed release build, and its Usage Copy feeds WP7.1 if it lands first.
-
-## Session Handoff — 2026-12-24 10:30
-Handed off. See `workflow-system/state/.session.md` to restore.

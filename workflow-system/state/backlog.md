@@ -279,6 +279,7 @@
 - **Type:** tech-debt
 - **Summary:** `probes/m5wp3/test-fake-claudesk.sh` (110 cases) failed once inside the guard suite (`bash probes/test-check-probes.sh`, 475 s) and then passed 6 times: 2 alone, 4 as two concurrent copies. Which case failed is unknown: the suite sent its output to /dev/null.
 - **Context:** A flaky case costs a full re-run of the suite (~2 min since M5 WP7). Likely suspects are the timing cases (ping-timeout drop, the 50-connect hello-first race, a random-port collision).
+- **Named 2026-12-24 (M5 WP10):** failed again in the suite, passed alone (125 of 125): "pairing: neither of those spent the code (the right one still pairs)", where the client got `closed reason=eof (no result)`.
 - **Suggested action:** the suite now keeps this self-test's output and prints its FAIL lines (probes/test-check-probes.sh:237); on the next failure, fix the named case (widen its timing, or retry its port).
 - **Priority:** low
 - **Status:** pending
@@ -305,16 +306,6 @@
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-24-ADDRESS-ONLY-CODE-AWAITS-CLAUDESK
-- **Source:** feature:finalize (M5 WP9)
-- **Target level:** product:wbs (M5 WP10)
-- **Type:** gap
-- **Summary:** The phone accepts a QR code without `code=` as "address only, no re-pairing", but Claudesk can't show one: while a phone is paired its sheet offers only Unpair.
-- **Context:** the fallback for a network that blocks the look-up by name. Asked for in `workflow-system/outbox/2026-12-24-claudesk-companion-address-only-code-while-paired.md`. The phone side is unit-tested only. Until then a code means Unpair on the Mac and a full re-pair.
-- **Suggested action:** when Claudesk replies, scan one with the phone against a build that has it, then close this. If Claudesk declines, drop the phone's address-only path.
-- **Priority:** low
-- **Status:** pending: waits for Claudesk
-
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
 - **Target level:** product:wbs
@@ -331,3 +322,27 @@
 - **Priority:** low (all)
 - **Status:** pending
 - **Pickup shape:** one small change in `LinkClaudeskActions` with its test, next time it is edited.
+
+## SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT
+- **Source:** feature:verify-human (M5 WP10 Phase 2, operator)
+- **Target level:** product:wbs
+- **Type:** bug
+- **Summary:** After a first scan fails for lack of `ACCESS_LOCAL_NETWORK`, tapping **Allow local network access** in the Claudesk panel appears to do nothing. The grant succeeds (`link: local network grant=yes`, twice), but the panel keeps the old "Tap Allow, then scan again" message and the Allow button.
+- **Context:** Android granted it at once with no dialog, most likely because the app already holds a permission of the same group (Bluetooth, nearby devices). `claudeskPanelView` shows Allow for as long as the pairing's end is `Failed(LocalNetwork)`, and `LinkHub.restart` after a grant doesn't clear that end. It happens once per install.
+- **Suggested action:** on a grant, clear a `LocalNetwork` pairing end (`clearPairingEnd`), so the panel offers Pair with Claudesk, with a line such as "Allowed. Scan the code again."; test it in `ClaudeskPanelModelTest` / `LinkHubTest`.
+- **Priority:** medium
+- **Status:** pending
+
+## SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT
+- **Source:** feature:ship (M5 WP10)
+- **Target level:** product:wbs (M5 acceptance)
+- **Type:** gap
+- **Summary:** M5's exit criterion, a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, hadn't been run when WP10 closed. M5 is **go, provisional** (operator, 2026-12-24) until the operator reports.
+- **What to collect:**
+  - any tile whose name, order or dot was wrong, and when;
+  - moving between home and office with Tailscale off (Wi-Fi with no tap; the office network needs Trust once); off Wi-Fi, the strip offers Use tailnet and never takes it (WBS 10.0);
+  - what was missed or awkward in the button set (for M6), and the Usage view's Copy, which also serves SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT;
+  - the capture: `bash probes/m5wp10/day.sh stop probes/m5wp10/run-day` (started 2026-12-24 10:52; it dies with a Mac restart). A pass has `tailnet_untapped=0`, `refused=0`, `control_errors=0`, and every drop recovered or explained.
+- **Suggested action:** record the report in `probes.md` §M5 acceptance and set the verdict to go, final (or name the fix). Stop the capture.
+- **Priority:** medium
+- **Status:** pending: waits for the operator

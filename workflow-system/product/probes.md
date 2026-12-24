@@ -769,3 +769,22 @@ Claudesk Dev built from `f15cf1c` (has `show_docs`), the debug app on the Pixel 
 - The first run failed: the Mac's Wi-Fi address had changed and the phone knew only the old one.
 - macOS answers a one-shot multicast DNS question for its own `.local` name, and the reverse question for its address, with Claudesk uninvolved. The phone gets the answer in ~0.1 s and is connected ~0.2 s after it starts, with Tailscale off.
 - Not tried: a real move between places (WBS 10.0), and a network that blocks multicast.
+
+## M5 acceptance (WP10, 2026-12-24)
+
+**What was run:** the release build of the WP10 tree on the `<pixel>`, paired with the installed Claudesk v0.12.1 (which has `show_docs`, the Docs scroll fix and the address-only code), and a passive capture of its log (`probes/m5wp10/day.sh`, raw runs gitignored).
+
+**Final build against the real Claudesk Dev** (debug app, Trust on, Tailscale off): `drive-real.sh moved` and `wifi` 0 failed each. One wording change in the Claudesk panel came after them.
+
+**Release build**
+- Signed by the pinned key; 11 allow-listed permissions. `adb install -r` over the 2026-12-18 install kept the app's data. The stored password's survival wasn't checked separately.
+- Paired by QR over Wi-Fi on the second scan. The first ended for lack of `ACCESS_LOCAL_NETWORK`: the code's Wi-Fi address is skipped without it. Android then granted it with no dialog, and the panel didn't show that (backlog SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT).
+- `identity=prod`, link on Wi-Fi, 3 workspaces. The operator: "works well".
+
+**Address-only code:** scanned from Claudesk Dev; same Claudesk recognised, back on Wi-Fi in 0.3 s, no pairing exchange. Not tried on a network that blocks multicast.
+
+**Capture so far** (10:52 to 11:41, paired since 11:28): 1 Wi-Fi up, 0 drops, 0 refusals, 0 failed legs, no tailnet. Too short to judge a day, and it holds no dictation or Send.
+
+**The working day: not yet run.** Also open: a real move between home and office, and an off-Wi-Fi stretch.
+
+**M5 verdict: go, provisional** (operator, 2026-12-24: "consider acceptance passed provisionally. I'll dogfood it"). The security exit check passed in WP9. The day is carried by backlog SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT.

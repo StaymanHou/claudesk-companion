@@ -92,8 +92,8 @@ const val PANEL_PAIRED = "Paired with Claudesk"
 const val PANEL_PAIR_AGAIN = "Claudesk no longer accepts this phone: pair again"
 const val PANEL_HINT = "On the Mac, open Pair Phone in Claudesk (⌘⇧M), then tap Pair with Claudesk and scan its code."
 const val PANEL_SCAN_HINT =
-    "To connect with a code: on the Mac, open Pair Phone in Claudesk (⌘⇧M) and scan it. If no code shows there, click Unpair " +
-        "on the Mac first; the new code pairs this phone again."
+    "To connect with a code: on the Mac, open Pair Phone in Claudesk (⌘⇧M) and scan it. If no code shows there, " +
+        "click Show address code."
 const val STEP_CONNECTING = "Connecting to Claudesk…"
 const val STEP_CONFIRM = "Click Pair on the Mac to finish."
 const val STEP_PAIRED = "Paired."
@@ -105,5 +105,6 @@ const val UNPAIR_BODY =
         "Claudesk forgets this phone too."
 const val PAIR_AGAIN_TITLE = "Pair again?"
 const val PAIR_AGAIN_BODY =
-    "On the Mac, open Pair Phone in Claudesk (⌘⇧M) and click Unpair there; it then shows a new code to scan. " +
-        "The phone keeps its old pairing until the Mac confirms the new one."
+    "On the Mac, open Pair Phone in Claudesk (⌘⇧M) and scan its code. Show address code only reconnects " +
+        "this phone. To pair from scratch, click Unpair there first; this phone keeps its old pairing until the Mac " +
+        "confirms the new one."

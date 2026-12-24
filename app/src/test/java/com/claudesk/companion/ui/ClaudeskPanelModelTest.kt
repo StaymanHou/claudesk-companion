@@ -113,4 +113,13 @@ class ClaudeskPanelModelTest {
                 PairFailure.entries.map(PairingFlow::message)
         for (s in all) assertTrue(!Regex("""\d+\.\d+\.\d+\.\d+|[0-9a-f]{16}""").containsMatchIn(s), s)
     }
+
+    @Test
+    fun `a paired phone is sent to the address code, not to Unpair (WP10)`() {
+        // Claudesk shows no QR while a phone is paired until Show address code is clicked.
+        val hint = view(link = LinkState.AskLeg(tailnetFailed = false, canUseTailnet = true)).hint
+        assertEquals(PANEL_SCAN_HINT, hint)
+        assertTrue("Show address code" in PANEL_SCAN_HINT && "Unpair" !in PANEL_SCAN_HINT, PANEL_SCAN_HINT)
+        assertTrue(PAIR_AGAIN_BODY.indexOf("Show address code") in 0..<PAIR_AGAIN_BODY.indexOf("Unpair"), PAIR_AGAIN_BODY)
+    }
 }
