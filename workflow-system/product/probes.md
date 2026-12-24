@@ -788,3 +788,14 @@ Claudesk Dev built from `f15cf1c` (has `show_docs`), the debug app on the Pixel 
 **The working day: not yet run.** Also open: a real move between home and office, and an off-Wi-Fi stretch.
 
 **M5 verdict: go, provisional** (operator, 2026-12-24: "consider acceptance passed provisionally. I'll dogfood it"). The security exit check passed in WP9. The day is carried by backlog SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT.
+
+## M6 Remote Control trial (2026-12-24)
+
+Question: can the official Claude app replace our own Session mode? **Verdict: yes, good enough (operator).** Setup: Claude Code 2.1.358 in a scratch workspace (manual permission mode, Team login), Claude for Android 1.261218.19 on the Pixel, Tailscale off.
+
+- `/rc` typed mid-session connected within 12 s and printed `https://claude.ai/code/session_<id>`.
+- `claude://code/session_<id>` sent from adb opened that session in the Claude app, including messages from before `/rc`. A later reply appeared without a refresh.
+- `claude://code/cse_<id>` (the ID Claude Code saves in the transcript) also works: checked from the app's "New session" screen, so the link did the navigating.
+- From the phone, the operator sent a message, got the reply, and had Claude create a file.
+- A plain `https://claude.ai/code/session_…` link resolved to Android's app chooser on this phone, so use the `claude://` form.
+- **Not tested:** a session in bypass mode (the docs say bypass can't be selected from the app), `AskUserQuestion` in the app, turning Remote Control on while the session is busy, and the link sent from our own app rather than adb.

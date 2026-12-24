@@ -93,6 +93,7 @@
 - **Backlog resolved:** SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK — a stand-in Mac drops a live link to the real one at once.
 - **Task closed:** `CLAUDE.md` was cut from 61k to 29k characters: the rules stay, and the detail moved to `docs/lessons/` and `docs/reference/`.
 - **Backlog resolved:** SURFACE-2026-12-16-CLAUDE-MD-OVER-40K — the file is under the 40k limit, with closed milestones, the code map and the testing gotchas in their own documents.
+- **Backlog resolved:** SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL — a trial on the Pixel showed Remote Control plus a `claude://` link opens the exact session in the Claude app, so Milestone 6 uses it instead of building a session view.
 
 ## 2026-12-23
 

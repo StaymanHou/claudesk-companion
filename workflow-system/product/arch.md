@@ -258,7 +258,7 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 
 ## Forward compatibility (reserved, not built)
 
-- **M6 session mode:** a renderer for one workspace's CC pane (**D3**: xterm.js in a WebView vs. a native terminal view; decided at M6). It needs a Claudesk-side pane stream, which becomes protocol v2 messages on the same link (`pane_subscribe {workspace_id}` → `pane_frame …`). M5's line-JSON framing must not assume small messages: the 16 KB cap is on `deliver_text`, not on the frame.
+- **M6 session handoff (operator, 2026-12-24; replaces the pane renderer, so D3 is moot):** Claudesk turns on Claude Code Remote Control in the chosen workspace's session and returns its ID over the link; the phone opens `claude://code/<id>` in the Claude app. Claude Code records the ID as `bridgeSessionId` (`cse_…`) in a `bridge-session` transcript line keyed by its local `sessionId`: undocumented, so treat it as breakable. The session content goes through Anthropic's servers, not our link.
 - **M7 remote:** the tailnet leg *is* M7's transport. M7 adds Tailscale-at-boot on the Mac, out-of-range behaviour and the "disconnected" state, not a new carrier.
 
 ## Key Decisions

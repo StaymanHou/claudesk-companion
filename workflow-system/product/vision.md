@@ -26,7 +26,7 @@ One interface with **three modes**, switched in one tap:
    - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), streamed into the focused workspace's Prompt panel as the operator speaks, so they read it on the Mac and correct it by dictating.
    - **Prompt key**: focus the Prompt panel for typed input.
    - **Arrow keys + Enter**: navigate the workspace picker and CC's own option menus (e.g. `AskUserQuestion`).
-3. **Session mode** (later). One workspace's Claude Code session, full-screen on the phone, readable and typeable: "the left panel, as is". Not the right panel (editor/diff/docs).
+3. **Session** (later). One workspace's Claude Code session, readable and typeable on the phone. **Since 2026-12-24 this opens in the official Claude app** through Remote Control, one tap from Companion, instead of a view we build. Not the right panel (editor/diff/docs).
 
 Two channels sit under the three modes:
 
@@ -59,7 +59,7 @@ Implications:
 ## Core Principles
 
 1. **An input device first; a condensed output device second — when the Mac's screen is in view.** The Mac's screen stays the primary display. The phone shows only what an input device needs (status, a selection, a mode); the session view is an occasional mode, and the right panel (editor, diff, docs) stays on the Mac. **In remote use** (Mac out of sight) the phone may show content, but still only one workspace's CC session, never the right panel. So **session mode ships before, or with, the remote milestone**: without it a remote operator cannot read an `AskUserQuestion`'s options.
-2. **One app, one interface.** Keyboard & mouse, companion, and session modes live in one app and one tap apart. The operator should never have to switch apps (or pair a different device) to move between them. A rough, clustered first version is fine; the end state is integrated.
+2. **One app, one interface.** Keyboard & mouse, companion, and session modes live in one app and one tap apart. The operator should never have to switch apps (or pair a different device) to move between them. A rough, clustered first version is fine; the end state is integrated. **Exception (operator, 2026-12-24):** reading or answering a full session opens the Claude app.
 3. **Feasibility before features.** Every risky premise is proven on real hardware before anything is built on it: the phone as a Bluetooth keyboard at the FileVault unlock screen, HID typing of dictated text, the trackpad feel. Off-the-shelf apps are acceptable instruments for the first probes.
 4. **Reuse Claudesk before extending it.** If an existing Claudesk hotkey or surface does the job over the HID channel, use it. Ask Claudesk for a new listener or API only where something must flow back to the phone or work out of Bluetooth range.
 5. **The network channel is a remote shell; secure it as one.** Claudesk runs Claude Code in yolo mode, so anything that can inject text into a session can run commands on the Mac. The listener requires explicit pairing and authentication, is never reachable from an open network, and its remote form goes over Tailscale only.
@@ -73,7 +73,7 @@ Implications:
 - A general remote-desktop client (screen streaming of the Mac). Session mode shows one CC session, not the desktop.
 - The phone as an audio device (a mic for the Mac's own dictation). Dictation is recognized on the phone and sent as text.
 - Right-panel surfaces (editor, diff, docs, search) on the phone.
-- Replacing the official Claude mobile app or Claude Code Remote Control wholesale. (Session mode is in scope because the operator wants it inside the one interface; see design prior `one-interface-no-app-switching`.)
+- Replacing the official Claude mobile app or Claude Code Remote Control wholesale. (Revised 2026-12-24: the companion hands a full session to the Claude app rather than rebuilding it; see design prior `one-interface-no-app-switching`.)
 - A copy of the Codex Micro's control set. Its rotary dial (thinking depth) and joystick-to-skills mapping are not adopted; the button set is a starting point, tuned by use.
 
 ## Known feasibility unknowns (feed roadmap + research)

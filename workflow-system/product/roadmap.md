@@ -87,16 +87,18 @@ The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit 
 - **Built beyond the plan:** 中文 dictation, eight short-reply keys, scrolling both panels, picking in the project picker, the Docs tab after a Send, and finding the Mac by its own name on any trusted Wi-Fi.
 - **Transport:** D2 = hybrid; Tailscale only on a tap (operator, WP9). Archive: `archive/milestone-5-claudesk-link-local/`.
 
-### Milestone 6: Session mode (local)
-**Goal:** read and answer one workspace's Claude Code session on the phone: the left panel, as is.
+### Milestone 6: Session handoff to the Claude app
+**Goal:** read and answer one workspace's Claude Code session on the phone, through the official Claude app instead of our own renderer (operator, 2026-12-24).
 **Deliverables:**
-- A Claudesk-side stream of one workspace's CC pane (requested via inbox) and input into it.
-- Session mode in the switcher: one workspace full-screen, readable and typeable (incl. CC's option menus).
-**Exit Criteria:** answer a pending `AskUserQuestion` and send a follow-up prompt entirely from the phone, reading the options on the phone.
+- Claudesk side (requested via inbox): a link request that turns on Remote Control in a chosen workspace's running session (what the operator does by hand with `/rc`) and returns its session ID.
+- Companion side: one control that asks for it, then opens `claude://code/<id>`. Clear states for "turning on", "couldn't turn on" and "Claude app not installed".
+**Check early:** a session running in bypass mode (untested), a session that is busy or already has Remote Control on, and answering an `AskUserQuestion` from the Claude app.
+**Exit Criteria:** from Companion, one tap opens the chosen workspace's live session in the Claude app; the operator answers a pending `AskUserQuestion` and sends a follow-up prompt entirely from the phone.
 
 ## Group C — Beyond the room
 
 ### Milestone 7: Remote over Tailscale
+**Re-scope before planning:** Remote Control runs over the internet without Tailscale, so M6 may already cover reading, prompting and answering from another room. What would remain is Companion itself (status, focus, dictation) out of the room.
 **Goal:** the conference-room case: the Mac in another room, the phone the only screen.
 **Deliverables:**
 - The Claudesk link (M5) and session mode (M6) reachable over Tailscale only; Tailscale on the phone; Tailscale on the Mac starting at boot.
@@ -122,3 +124,7 @@ Every M1 premise has a verdict (`probes.md` §Milestone 1 verdicts): overall **g
 ## Revision 2026-12-18 (M5 arch + WP2 verify-human)
 
 M5's transport is D2 = hybrid (Tailscale always + direct Wi-Fi on trusted networks; operator ruled out Bluetooth). At WP2 verify-human the operator set Companion's shape: it talks to Claudesk directly over the link, never through OS keystrokes (prior `companion-talks-to-claudesk-not-the-os`), so the M5 deliverable's "HID typing as the fallback" is gone. The exit criterion's security check reads "an unpaired device fails the TLS handshake on every leg; on an untrusted network nothing listens on the Mac's Wi-Fi address" (WBS). Milestone order and count are unchanged.
+
+## Revision 2026-12-24 (M6 goes through the Claude app)
+
+A trial on the Pixel (`probes.md` §M6 Remote Control trial) showed that `/rc` in a running session plus a `claude://code/<id>` link opens that exact session in the Claude app. The operator found it good enough, so M6 drops the Claudesk pane stream and our own renderer (arch D3), and becomes "turn on Remote Control and open the session". The prior `one-interface-no-app-switching` is narrowed to match. M7 is to be re-scoped after M6. Milestone order and count are unchanged.

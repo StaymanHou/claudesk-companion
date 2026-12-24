@@ -10,16 +10,6 @@
 - **Priority:** medium
 - **Status:** deferred — open on purpose until the final milestone closes
 
-## SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL
-- **Source:** operator idea, dictated during M2 WP2 (2026-12-09)
-- **Target level:** product:roadmap (Milestone 6: Session mode; possibly M7 remote)
-- **Type:** gap
-- **Summary:** Instead of building Session mode (M6), use the official Claude mobile app. The companion gets a button that turns on Claude Code **Remote Control** for one chosen session, then opens the Claude app, ideally straight to that session. Operator: "could be a good enough solution for me so that we don't have to build it out ourselves."
-- **Context:** M6 as planned needs a Claudesk-side stream of one workspace's CC pane plus input into it (an inbox feature-request), and the phone-side rendering. The idea swaps that for (1) a way to enable Remote Control on a specific session from the phone, which probably needs Claudesk (M5's link, or a hotkey/slash command in that session); (2) launching the Claude app, plus a deep link to the session, whose existence is unverified. **Conflicts with `[PRIOR: one-interface-no-app-switching]`**, which says never "go use the other tool for that", even when it's cheaper to build. The operator's own words now favour build cost for this content mode, so the prior may need narrowing (e.g. "controls stay in one app; a full content view may hand off to the official app"), or this stays a stopgap. Also touches `input-device-first` (session mode is the secondary content mode) and M7 (Remote Control may already cover remote use).
-- **Suggested action:** at M6 planning (or sooner, in a roadmap revision): (a) quick-research whether Claude Code Remote Control can be enabled per session non-interactively and whether the Claude Android app has a session deep link; (b) put the prior conflict to the operator: narrow the prior, or keep M6 native; (c) if adopted, M6 shrinks to "enable + open" and M7 may shrink too.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
 - **Pointer:** 1 open finding: 1 MAJOR (the adb serial is in commit df59a1f). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
 - **Priority:** medium (MAJOR), low (rest)
@@ -119,5 +109,3 @@ Not planned; kept for the record.
 - **Priority:** low
 - **Status:** buried 2026-12-24 (backlog paydown): the fix changes the stored password's file format, for a crash-recovery case whose worst outcome is that the old password survives
 
-## Session Handoff — 2026-12-24 13:06
-Handed off. See `workflow-system/state/.session.md` to restore.

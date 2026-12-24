@@ -19,8 +19,9 @@ Terse, transferable statements of how the operator resolves recurring **product-
 
 ## one-interface-no-app-switching
 - **axis:** where a new capability lives: a mode of the one app vs. a separate app or device
-- **lean:** a mode of the one app, one tap from the others. Never a second app, a second paired device, or a "go use the other tool for that" step, even when that would be cheaper to build. A rough first version may be clustered; the end state is integrated.
+- **lean:** a mode of the one app, one tap from the others. Never a second app, a second paired device, or a "go use the other tool for that" step, even when that would be cheaper to build. A rough first version may be clustered; the end state is integrated. **Scope (narrowed 2026-12-24, operator):** controls stay in the one app; reading or answering a full session may open the Claude app, as long as one tap lands in that exact session.
 - **inferred-why:** juggling devices and apps is exactly the friction the product exists to remove.
+- **source of the narrowing:** operator, after a trial on the Pixel (`probes.md` §M6 Remote Control trial): the official app was "good enough", so building our own session view isn't worth it.
 - **date:** 2026-12-07
 
 ## never-trade-mac-security-for-convenience

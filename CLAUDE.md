@@ -7,9 +7,9 @@
 **One app, one interface, three modes** (one tap apart):
 1. **Keyboard & mouse**: the phone presents itself to the Mac as a Bluetooth HID keyboard + a laptop-style trackpad (with Left/Right click buttons). It works with no Mac software installed. It includes a **biometric unlock key** that enters the Mac password after a cold boot and a **launch Claudesk** macro.
 2. **Companion** (the core): a control surface inspired by Work Louder's Codex Micro. Agent keys per workspace, plus Prompt, Send, **Dictate** (phone-side speech-to-text), arrows, Enter and Esc. Through Milestone 4 it drives Claudesk purely via its **existing hotkeys** over Bluetooth.
-3. **Session** (Milestone 6): one workspace's Claude Code session full-screen on the phone, readable and typeable.
+3. **Session** (Milestone 6): one tap opens a workspace's Claude Code session in the **official Claude app** through Remote Control; we don't build our own session view (operator, 2026-12-24).
 
-Remote use from another room over Tailscale is Milestone 7. Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
+Remote use from another room over Tailscale is Milestone 7 (re-scope it after M6). Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
 
 Audience: the single operator. A personal tool, sideloaded, no Play Store. The repo is **private/local** for now, but kept public-ready (see "Repo hygiene").
 
@@ -139,7 +139,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**No milestone open** (M5 closed 2026-12-24; the backlog paydown after it closed the same day). Next: **Milestone 6, Session mode (local)**, a new product cycle. First settle SURFACE-2026-12-09-M6-SESSION-VIA-CLAUDE-APP-REMOTE-CONTROL: the official Claude app may cover it. The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
+**No milestone open** (M5 closed 2026-12-24; the backlog paydown after it closed the same day). Next: **Milestone 6, Session handoff to the Claude app**, a new product cycle: Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
 
 **Milestones 1–5 are closed.** Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
 
@@ -176,7 +176,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **D1 = Bluetooth HID** (operator, WP5, 2026-12-09): M3's unlock key types the stored password over HID at the FileVault screen, with no Enter. Remote Login stays off, no `INTERNET`, no dongle. SSH pre-boot and the dongle were rejected; their reasons are in arch → Key Decisions.
 - **Product minSdk 31, kept** (operator, WP5, 2026-12-09). The Pixel 8a (API 37) is the only product test phone.
 - **Stored Mac password** is accepted under five conditions (arch → Security model).
-- **Session mode before remote:** remote use needs a readable screen on the phone.
+- **Session before remote:** remote use needs a readable screen on the phone. Since 2026-12-24 that screen is the Claude app (prior `one-interface-no-app-switching`, narrowed).
 - **M2 HID code is our own + Apache-2.0 WearMouse, no GPL** (operator, M2 arch, 2026-12-09). It starts from the M1 harness (`HidProbe.kt` at tag `m1-probe-harness`), copies from Google's WearMouse sample with its notice kept, and only reads GPL-3.0 Bluetooth Remote, so the repo's licence stays open.
 - **The soft keyboard is bridged through our own `InputConnection`, not key events** (M2 arch, confirmed by WP2 2026-12-09): Gboard commits text rather than sending key events. No local text buffer: the Mac's field is the document. The visible-password variation stays (operator): without it Gboard auto-corrects despite `NO_SUGGESTIONS`. **Revised 2026-12-17 (operator): the variation goes, and so does `IME_FLAG_NO_PERSONALIZED_LEARNING`** (WBS WP7; Gboard treats that flag as incognito and turns its mic off, `probes.md` §M4 WP7). Gboard's mic and glide work; auto-correct, the missing number row and Gboard learning typed words are accepted.
 - **Block, don't buffer** (operator, M2 WP3, 2026-12-11; replaces "wake on demand buffers input"): keys flushed at Bluetooth CONNECTED arrived half-typed, because the Mac drops reports for ~60–80 ms after connecting. The link counts as ready 300 ms after CONNECTED, the app connects by itself while its UI is in front, input controls stay disabled until ready, and nothing is ever queued (prior `visible-block-over-silent-buffer`). Destructive actions (Forget this Mac) ask in a dialog first (prior `confirm-destructive-actions`).
