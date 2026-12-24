@@ -227,7 +227,7 @@ Scope: **one key in Companion opens the center-stage workspace's live Claude Cod
 **Flow**
 1. The operator taps **RC** (label: operator, 2026-12-24; beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
 2. Claudesk checks the session and answers `result` at once: accepted, or refused with a reason. It doesn't hold the answer while Remote Control connects, because requests run one at a time under a ~7 s deadline and a slow one would block the keys behind it.
-3. Claudesk reads `~/.claude/sessions/<pid>.json` (its spec, approved 2026-12-24; built in 4596db5, not released yet), which holds the session's status and, with Remote Control on, its ID. If it is off, Claudesk types Ctrl+S, `/rc`, Enter in one write (Ctrl+S sets an unsent draft aside, and Claude Code puts it back) and waits for the ID, 20 s at most.
+3. Claudesk reads `~/.claude/sessions/<pid>.json` (its spec, approved 2026-12-24; released in v0.12.2), which holds the session's status and, with Remote Control on, its ID. If it is off, Claudesk types Ctrl+S, `/rc`, Enter in one write (Ctrl+S sets an unsent draft aside, and Claude Code puts it back) and waits for the ID, 20 s at most.
 4. Claudesk pushes `remote_session {workspace_id, state: "on", session_id}` or `remote_session {workspace_id, state: "failed", message}`.
 5. The phone opens `claude://code/<session_id>` in the Claude app.
 

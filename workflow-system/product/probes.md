@@ -809,3 +809,25 @@ Debug build of `af3f142` on the Pixel, in the dry run, Tailscale on for the link
 - Pairing: every mode but `unpair`. Link: every mode but `export` and `strip`. Local-network Allow: `denied`.
 - **The panel after Allow** (new: `drive-allow.sh allowed`): a pairing that failed for lack of the grant reads "Allowed. Scan the code again." once it is given. The grant came from adb, so Android's own dialog was not part of the check.
 - **Not run:** `unpair`, `strip` and `drive-panel.sh`, which delete the link key (the operator would have to pair again), and the unlock driver (needs the operator's biometric).
+
+## M6 WP3: RC against the real Claudesk (2026-12-24)
+
+Claudesk Dev 0.12.2 (`34f3c69`), Claude Code 2.1.358, debug build of `8513938` on the Pixel. The phone recorded each open instead of doing it, except in the operator's own try. Two scratch workspaces: `scratch-a` in bypass mode, `scratch-b` in manual mode.
+
+| Case | Remote Control before | Result on the phone |
+|---|---|---|
+| idle, bypass mode | off | opening, 580 ms |
+| busy (`sleep 45` running), after a disconnect | off | opening, 588 ms |
+| idle | on | opening, 33 ms |
+| busy | on | opening, 84 ms |
+| after `/clear` | on | opening, 30 ms |
+| manual mode | on | opening, 74 ms |
+| `AskUserQuestion` open | on | opening, 29 ms; the question stayed open |
+| `AskUserQuestion` open | off | refused with `waiting_for_answer`, 71 ms; the question stayed open |
+| first use in a Claude config | off | Claude Code opens its consent dialog; `failed` after 19 s, "Answer it first"; a second tap is refused, 95 ms |
+
+- **The operator's try:** one tap opened the Claude app (`companion rc open sent`, 32 ms); they confirmed the steps: answering the question and sending a prompt from the phone.
+- **Going back and forth:** with the Claude app in front the link dropped after about 5 s (Android's background network cut). Bringing Companion back by adb reconnected in 116 ms.
+- **Not tried:** turning it on from off in manual mode without the consent dialog; a draft set aside in the terminal (`surface_absent`).
+- **Found on the way:** after a dictation, Return goes to the Prompt editor, so answering a question with Companion's keys takes a tap on the workspace's tile first (by design since M5: `deliver_text` moves the focus record to the prompt).
+- The network was a third location: Claudesk listened on the tailnet only until the operator trusted the Wi-Fi, then the phone came up on Wi-Fi by itself.

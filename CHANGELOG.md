@@ -103,6 +103,7 @@
 - **Backlog resolved:** SURFACE-2026-12-24-QUALITY-RC-DRIVER-ID-CHECK-SKIPS-LINES — the RC driver takes out only the app's own word before looking for a session ID, never the whole line.
 - **Task closed:** The RC key opens a session only for the push that names its own request, checked on the Pixel with a late push arriving while the next tap waited.
 - **Backlog resolved:** SURFACE-2026-12-24-RC-PUSH-NAMES-NO-REQUEST — Claudesk's push carries the `req_id` it answers and the phone ignores any other, so a late one can't end the next tap's wait.
+- **Feature shipped:** M6 WP3: the RC key works against the real Claudesk (Remote Control off, on, busy, after `/clear`, after a disconnect, over an open question) and is in the installed release app.
 
 ## 2026-12-23
 
