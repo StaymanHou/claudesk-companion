@@ -115,8 +115,23 @@ class LegChoiceTest {
     }
 
     @Test
-    fun `without a tailnet address there is nothing to offer`() {
-        assertFalse(c.asksAtEnd(known(tailnet = null)))
+    fun `without a tailnet address it still asks, for a new code`() {
+        assertTrue(c.asksAtEnd(known(tailnet = null)))
+    }
+
+    @Test
+    fun `of the Mac's answers, those on the phone's networks come first`() {
+        val far = listOf(HostPort("198.51.100.1", 47824), HostPort("203.0.113.1", 47824))
+        assertEquals(listOf(Step.LookUp, wifi(now), wifi(far[0]), wifi(scanned)), round(known(), onWifi, far + now))
+    }
+
+    @Test
+    fun `another certificate counts for its own round only`() {
+        c.next(known(), onWifi)
+        c.failed(wifi(now), otherCertificate = true)
+        assertTrue(c.mismatch)
+        c.useTailnet()
+        assertFalse(c.mismatch)
     }
 
     @Test

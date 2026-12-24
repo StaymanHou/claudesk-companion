@@ -69,6 +69,10 @@ class LegChoice {
     private var lookedUp = false
     private var found: List<HostPort> = emptyList()
 
+    /** Something in this round answered with another certificate than the pinned one: "pair again" if nothing better. */
+    var mismatch = false
+        private set
+
     fun next(
         known: Known,
         on: Set<Subnet>,
@@ -86,7 +90,9 @@ class LegChoice {
             lookedUp = true
             return Step.LookUp
         }
-        return (found.take(MAX_FOUND) + listOfNotNull(known.qrLan)).firstOrNull { it !in tried }?.let { Step.Connect(Leg.Wifi, it) }
+        // The Mac may also answer with addresses the phone can't reach (another interface): those on its networks first.
+        val answers = found.sortedByDescending { f -> on.any { it.contains(f.host) } }.take(MAX_FOUND)
+        return (answers + listOfNotNull(known.qrLan)).firstOrNull { it !in tried }?.let { Step.Connect(Leg.Wifi, it) }
     }
 
     /** The look-up's answer (empty: nobody answered). */
@@ -94,18 +100,23 @@ class LegChoice {
         found = addresses
     }
 
-    fun failed(c: Step.Connect) {
+    fun failed(
+        c: Step.Connect,
+        otherCertificate: Boolean = false,
+    ) {
         tried += c.to
+        if (otherCertificate) mismatch = true
     }
 
-    /** Whether the end of a round offers the tailnet, rather than only trying again. */
-    fun asksAtEnd(known: Known): Boolean = known.tailnet != null && known.hasWifi
+    /** Whether the end of a round asks (a new code, and the tailnet if there is one) rather than only trying again. */
+    fun asksAtEnd(known: Known): Boolean = known.hasWifi
 
-    /** Everything may be tried again. */
+    /** Everything may be tried again, starting with the question to the network. Also once connected: the Mac may move. */
     fun startRound() {
         tried.clear()
         lookedUp = false
         found = emptyList()
+        mismatch = false
     }
 
     fun useTailnet() {

@@ -84,7 +84,7 @@ fun ConnectionStrip(actions: StripActions) {
             HidRow(view, actions, onPanel = { panel = true })
             // The Wi-Fi question has three buttons: beside them its text wrapped a word per line at large text sizes and
             // squeezed the keys above (M5 WP7), so it gets a line of its own.
-            if (link.action2 != null || link.action == StripAction.RetryWifi) {
+            if (link.action2 != null || link.action == StripAction.RetryWifi || link.action == StripAction.ScanCode) {
                 LinkText(link)
                 Row(Modifier.align(Alignment.End)) { LinkButtons(link, actions, onPanel = { claudeskPanel = true }) }
             } else {

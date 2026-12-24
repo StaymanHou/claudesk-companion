@@ -43,10 +43,11 @@ fun linkView(
         }
     // The operator picks: the tailnet is never used on its own (2026-12-24).
     if (state is LinkState.AskLeg) {
+        val tailnet = StripAction.UseTailnet.takeIf { state.canUseTailnet }
         return when {
             state.tailnetFailed -> LinkView(text, null, StripAction.RetryWifi)
-            wifiPermissionNeeded -> LinkView(text, LINK_WIFI_NEEDS_GRANT, StripAction.Allow, StripAction.UseTailnet)
-            else -> LinkView(text, null, StripAction.ScanCode, StripAction.UseTailnet)
+            wifiPermissionNeeded -> LinkView(text, LINK_WIFI_NEEDS_GRANT, StripAction.Allow, tailnet)
+            else -> LinkView(text, null, StripAction.ScanCode, tailnet)
         }
     }
     val ask = wifiPermissionNeeded && state != LinkState.NotPaired

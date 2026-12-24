@@ -110,9 +110,18 @@ Every link feature was built against the stand-in listener. Only parts were trie
 
 - [x] ship — on `main` (no remote). Full suite: reused the last-phase codify run (`Test scope: full — last phase`, 105 passed); only docs changed since. The release build assembles, signed with the operator's key; not installed.
 
+## Code-Quality Review — m5-wp9-integration-real-claudesk
+
+0 CRITICAL, 2 MAJOR, 5 MINOR (reviewer on 4079a4e, 2026-12-24). **All fixed the same day** instead of backlogged, because WP10 relies on the first.
+- **MAJOR, fixed:** a successful connection didn't start a new round, so after a drop the old address was tried before the network was asked (`LinkEngine.onUp` → `choice.startRound()`).
+- **MAJOR, fixed:** pins with no tailnet address never asked, so Scan code never showed (`asksAtEnd`; `AskLeg.canUseTailnet`).
+- **MINOR, fixed:** the certificate mismatch outlived its round; a late name could be stored for another pairing; the Mac's unreachable addresses could crowd out the right one; stale design text in CLAUDE.md and arch; stale comments on `AskLeg` and `LocalNetwork`.
+- **Found while rechecking, fixed:** new addresses kept the old question on the strip (`restart()`).
+- Evidence: `verify-auto.sh` → exit 0; guard suite → 105 passed; on the phone `lan-learn` and `legs` (stand-in) → 0 failed. `drive-real.sh moved|wifi` not rerun on the final build: Trust was still off in Claudesk Dev.
+
 ## Current Node
-- **Path:** Feature > review-quality
-- **Active scope:** review-quality
+- **Path:** Feature > finalize
+- **Active scope:** finalize
 - **Blocked:** none
 - **Unvisited:** none after Phase 2
 - **Open discoveries:** none

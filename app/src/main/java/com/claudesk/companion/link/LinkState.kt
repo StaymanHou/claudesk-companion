@@ -44,11 +44,12 @@ sealed interface LinkState {
     ) : LinkState
 
     /**
-     * Claudesk can't be reached and there is a tailnet address: the strip offers Use tailnet beside Retry Wi-Fi
-     * ([LegChoice]). The leg in use keeps being retried quietly meanwhile, never the other one. [tailnetFailed]: the
-     * operator chose the tailnet and it doesn't answer either (most likely Tailscale is off).
+     * Claudesk can't be reached: the strip offers Scan code, and Use tailnet when there is a tailnet address
+     * ([canUseTailnet]; [LegChoice]). The leg in use keeps being retried quietly meanwhile, never the other one. [tailnetFailed]: the
+     * operator chose the tailnet and it doesn't answer (most likely Tailscale is off); then the strip offers Retry Wi-Fi.
      */
     data class AskLeg(
         val tailnetFailed: Boolean = false,
+        val canUseTailnet: Boolean = true,
     ) : LinkState
 }

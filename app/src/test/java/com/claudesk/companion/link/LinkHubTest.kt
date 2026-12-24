@@ -788,6 +788,50 @@ class LinkHubTest {
     }
 
     @Test
+    fun `after a drop the network is asked again, so a Mac that moved is found at once (review MAJOR)`() {
+        val deps = FakeDeps()
+        deps.pinsFn = { bothPins.copy(macName = "test-mac.local") }
+        val now =
+            java.util.concurrent.atomic
+                .AtomicReference("192.0.2.200")
+        deps.lookUpFn = { listOf(now.get()) }
+        val tried = CopyOnWriteArrayList<String>()
+        deps.openerFn = {
+            { leg, to ->
+                tried += to.host
+                if (to.host == now.get()) deps.ok(leg) else LinkConnection.Opened.Failed(LegFailure.Network, "test")
+            }
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Wifi) }
+        now.set("192.0.2.201") // same network, new address
+        deps.channels.last().deliver(EOF)
+        eventually("up again") { deps.channels.size == 2 && e.state.value == LinkState.Up(Leg.Wifi) }
+        assertEquals(listOf("192.0.2.200", "192.0.2.201"), tried.toList(), "never the old address again")
+    }
+
+    @Test
+    fun `a name that arrives after the connection is gone is dropped (review MINOR)`() {
+        val deps = FakeDeps()
+        deps.helloLan = "192.0.2.2:40000"
+        val release = java.util.concurrent.CountDownLatch(1)
+        deps.nameFn = {
+            release.await(3, TimeUnit.SECONDS)
+            "old-mac.local"
+        }
+        val e = engine(deps)
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        e.stop("test", hold = true)
+        e.sync()
+        release.countDown()
+        Thread.sleep(100)
+        e.sync()
+        assertTrue(deps.macNames.isEmpty())
+    }
+
+    @Test
     fun `a look-up that throws ends the round like an empty one`() {
         val (e, deps, _) = failingWifi()
         deps.pinsFn = { bothPins.copy(macName = "test-mac.local") }
@@ -829,6 +873,8 @@ class LinkHubTest {
         eventually("stored") { deps.addresses.singleOrNull()?.lan == HostPort("192.0.2.2", 41000) }
         eventually("up") { e.state.value == LinkState.Up(Leg.Wifi) }
         assertEquals(PairingState.Ended.AddressUpdated, e.pairing.value)
+        val after = logs.dropWhile { it != "pair: state=address_updated" }
+        assertTrue("link: state=connecting" in after, "the old question is gone at once: $after")
         assertTrue(deps.stored.isEmpty(), "the pairing is untouched")
         assertTrue(logs.none { "192.0.2" in it || fp in it })
     }
@@ -869,7 +915,7 @@ class LinkHubTest {
         val e2 = engine(deps2)
         e2.uiStarted()
         eventually("retries with backoff") { logs.count { it.startsWith("link: retry backoff_ms=") } >= 3 }
-        assertEquals(LinkState.Connecting, e2.state.value, "nothing to offer")
+        eventually("asks for a code, no tailnet to offer") { e2.state.value == LinkState.AskLeg(canUseTailnet = false) }
     }
 
     @Test

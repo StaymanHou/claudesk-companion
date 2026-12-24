@@ -73,6 +73,9 @@ class LinkViewTest {
         assertEquals(StripAction.UseTailnet, v.action2)
         assertEquals(null, v.notice)
         assertEquals(null, linkView(LinkState.Up(Leg.Wifi), null, wifiPermissionNeeded = false).action2)
+        val wifiOnly = linkView(LinkState.AskLeg(canUseTailnet = false), null, wifiPermissionNeeded = false)
+        assertEquals(StripAction.ScanCode, wifiOnly.action)
+        assertEquals(null, wifiOnly.action2)
     }
 
     @Test

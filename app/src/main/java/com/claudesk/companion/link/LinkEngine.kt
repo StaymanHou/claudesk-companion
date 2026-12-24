@@ -147,9 +147,6 @@ internal class LinkEngine(
         val leg get() = to?.leg ?: Leg.Wifi
     }
 
-    /** This round's Wi-Fi leg met another certificate than the pinned one: "pair again" once the round has found nothing else. */
-    private var wifiMismatch = false
-
     /** One live connection and what belongs to it. */
     private class Live(
         val c: LinkChannel,
@@ -253,6 +250,7 @@ internal class LinkEngine(
             cancelRetry()
             abandonAttempt()
             closeLive("restart")
+            if (_state.value is LinkState.AskLeg) setState(LinkState.Connecting) // the question was about the old pins
             connect()
         }
 
@@ -443,13 +441,12 @@ internal class LinkEngine(
 
     /** Nothing left to try: offer the tailnet if there is one, and start the next round after the backoff. */
     private fun endRound(known: LegChoice.Known) {
+        val mismatch = choice.mismatch
         choice.startRound()
-        val mismatch = wifiMismatch
-        wifiMismatch = false
         when {
             mismatch -> setState(LinkState.Refused(RefuseReason.PairAgain))
             choice.asksAtEnd(known) -> {
-                setState(LinkState.AskLeg(tailnetFailed = choice.tailnetChosen))
+                setState(LinkState.AskLeg(tailnetFailed = choice.tailnetChosen, canUseTailnet = known.tailnet != null))
                 scheduleRetry(quiet = true)
             }
             else -> scheduleRetry()
@@ -490,12 +487,11 @@ internal class LinkEngine(
         // On Wi-Fi an old address may be some other machine's by now, so another certificate there isn't the verdict yet.
         val otherMachine = a.leg == Leg.Wifi && failure == LegFailure.PinMismatch
         if (refusal != null && !otherMachine) {
-            wifiMismatch = false
+            choice.startRound()
             setState(LinkState.Refused(refusal))
             return
         }
-        if (otherMachine) wifiMismatch = true
-        a.to?.let(choice::failed)
+        a.to?.let { choice.failed(it, otherCertificate = otherMachine) }
         if (held || !presence.visible) scheduleRetry() else connect() // the next address at once, or the round's end
     }
 
@@ -503,13 +499,19 @@ internal class LinkEngine(
      * Claudesk says it is at [address] and the phone is on that network: ask the network for the machine's name, so it can
      * be found again at its next address. Off the control thread; no answer changes nothing.
      */
-    private fun learnMacName(address: String?) {
+    private fun learnMacName(
+        l: Live,
+        address: String?,
+    ) {
         if (address == null || !deps.wifiGranted() || deps.localNetworks().none { it.contains(address) }) return
         onLegThread("name") {
             try {
                 val name = deps.nameOf(address)
-                if (name != null) deps.storeMacName(name)
-                log("link: mac name known=${name != null}")
+                post {
+                    if (live !== l) return@post // unpaired or paired with another Mac meanwhile
+                    if (name != null) deps.storeMacName(name)
+                    log("link: mac name known=${name != null}")
+                }
             } catch (e: Exception) {
                 log("link: mac name error err=${e.javaClass.simpleName}")
             }
@@ -549,7 +551,7 @@ internal class LinkEngine(
     private fun onUp(c: LinkChannel) {
         val l = Live(c, System.currentTimeMillis())
         live = l
-        wifiMismatch = false
+        choice.startRound() // the next connect asks the network again: the Mac may have moved by then
         val h = c.hello
         _identity.value = h.identity
         claudeskVersion = h.claudeskVersion
@@ -557,7 +559,7 @@ internal class LinkEngine(
         setState(LinkState.Up(c.leg), " ms=${c.openMs}")
         log("link: hello protocol=${h.protocol} identity=${h.identity} lan=${if (h.lan != null) "yes" else "no"}")
         deps.storeHello(h)
-        learnMacName(HostPort.parse(h.lan)?.host)
+        learnMacName(l, HostPort.parse(h.lan)?.host)
         startHeartbeat()
         Thread({
             val why =
@@ -807,7 +809,15 @@ internal class LinkEngine(
                 LinkState.Connecting -> "connecting"
                 is LinkState.Up -> "up leg=${s.leg.wire}"
                 is LinkState.Refused -> "refused reason=${s.reason.wire}"
-                is LinkState.AskLeg -> "ask_leg" + if (s.tailnetFailed) " tailnet=failed" else ""
+                is LinkState.AskLeg ->
+                    "ask_leg" +
+                        if (s.tailnetFailed) {
+                            " tailnet=failed"
+                        } else if (!s.canUseTailnet) {
+                            " tailnet=none"
+                        } else {
+                            ""
+                        }
             }
         log("link: state=$name$extra")
     }

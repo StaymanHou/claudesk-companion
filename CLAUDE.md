@@ -173,7 +173,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 - **WPs:**
   - **WP1 probe** — ✅ done 2026-12-18, verdicts in `probes.md` §M5 WP1:
     - only the Wi-Fi leg needs `ACCESS_LOCAL_NETWORK` (the tailnet leg doesn't);
-    - ~~Bonjour first~~ **no Bonjour** (Claudesk M21 dropped it): the Wi-Fi address is the last one Claudesk reported, `hello.lan` (accepted, ships with Claudesk's Wi-Fi listener WP) or the QR's `lan=` (operator, 2026-12-18);
+    - ~~Bonjour first~~ **no Bonjour in Claudesk** (its M21 dropped it); since WP9 the phone looks the Mac up by the `.local` name macOS itself announces, never by a stored `hello.lan`;
     - the link key is StrongBox;
     - the code scanner stays (no `CAMERA`; its Google telemetry transport accepted, operator);
     - Mandarin is `cmn-Hans-CN` (both recognizers refuse `zh-CN`), 5.8 % CER = go.

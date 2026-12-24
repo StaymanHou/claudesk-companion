@@ -149,7 +149,7 @@ enum class PairFailure(
     Dropped("dropped"),
     KeyLocked("key_locked"),
 
-    /** A Wi-Fi-only code (no `ts=`) and no `ACCESS_LOCAL_NETWORK`: nothing was sent, the code isn't spent. */
+    /** The code's Wi-Fi address needs `ACCESS_LOCAL_NETWORK`, and no tailnet leg got in: nothing sent, the code isn't spent. */
     LocalNetwork("local_network"),
     Other("other"),
 }
