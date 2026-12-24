@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
-import com.claudesk.companion.hid.HidHub
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.settings.CompanionSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -119,7 +119,7 @@ internal object AndroidLinkDeps : LinkDeps {
     override fun storeMacName(name: String) = runBlocking { LinkStore(ctx()).setMacName(name) }
 
     override fun idleLimitMs(): Long {
-        HidHub.debugIdleStopMs?.let { return it }
+        DebugHooks.idleStopMs?.let { return it }
         val a = app ?: return CompanionSettings.DEFAULT_IDLE_STOP_MINUTES * 60_000L
         return runBlocking { CompanionSettings(a).idleStopMinutes.first() } * 60_000L
     }

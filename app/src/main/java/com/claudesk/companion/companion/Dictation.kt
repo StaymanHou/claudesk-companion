@@ -8,12 +8,12 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.link.LinkHub
 import com.claudesk.companion.link.LinkState
 import com.claudesk.companion.settings.CompanionSettings
 import com.claudesk.companion.speech.AndroidLanguageModels
 import com.claudesk.companion.speech.AndroidRecognizer
-import com.claudesk.companion.speech.AudioSource
 import com.claudesk.companion.speech.DictationLanguage
 import com.claudesk.companion.speech.DictationSession
 import com.claudesk.companion.speech.DictationView
@@ -273,10 +273,6 @@ object DictationHub {
     @Volatile
     private var appContext: Context? = null
 
-    /** Debug builds only (`--es dictationAudio`): the next dictations read this instead of the microphone. */
-    @Volatile
-    var audioOverride: (() -> AudioSource)? = null
-
     /** Opens the microphone permission dialog; set by the activity while it exists. */
     @Volatile
     var askMic: (() -> Unit)? = null
@@ -302,7 +298,7 @@ object DictationHub {
         built = true
         val ctx = checkNotNull(appContext) { "DictationHub.attach first" }
         val recognizer =
-            AndroidRecognizer(ctx, audioSource = { audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
+            AndroidRecognizer(ctx, audioSource = { DebugHooks.audioOverride?.invoke() ?: MicSource(ctx, ::log) }, log = ::log)
         val sink = TextSink { ws, text, onResult -> actions.deliverText(ws, text) { r -> main.post { onResult(r) } } }
         val session = DictationSession(recognizer, sink, log = ::log)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -314,7 +310,7 @@ object DictationHub {
                 pin = { KeyContext.of(LinkHub.view.value).dictateTo.takeIf { LinkHub.state.value is LinkState.Up } },
                 promptTarget = { KeyContext.of(LinkHub.view.value).prompt },
                 micGranted = {
-                    audioOverride != null ||
+                    DebugHooks.audioOverride != null ||
                         ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 },
                 askMic = {

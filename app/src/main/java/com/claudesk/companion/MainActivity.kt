@@ -87,8 +87,6 @@ class MainActivity : ComponentActivity() {
         CompanionHub.attach(this)
         DictationHub.askMic = micHook
         setContent { CompanionTheme { CompanionApp(stripActions) } }
-        ProbeClip.handle(this, intent)
-        DebugOverrides.handle(this, intent)
         CompanionDebugExtras.handle(this, intent)
         if (wanted().any { !granted(it) }) askBluetooth()
     }
@@ -121,8 +119,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        ProbeClip.handle(this, intent)
-        DebugOverrides.handle(this, intent)
         CompanionDebugExtras.handle(this, intent)
     }
 

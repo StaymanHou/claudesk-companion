@@ -3,6 +3,7 @@ package com.claudesk.companion.hid
 import android.content.Context
 import android.util.Log
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.DebugHooks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,29 +51,13 @@ object HidHub {
     val uiVisible: Boolean
         get() = synchronized(presence) { presence.visible }
 
-    /** Debug builds only (MainActivity `--ei idleStopSec N`): overrides the idle stop time. Memory only. */
-    @Volatile
-    var debugIdleStopMs: Long? = null
+    /** The debug dry run ([DebugHooks.dryRun]) for the UI, which shows [DRY_RUN_BANNER] while it is on. */
+    val dryRun: StateFlow<Boolean> get() = DebugHooks.dryRunState
 
-    /** Debug builds only (`--es fakePairedMac <addr>`): stands in for the remembered Mac. Memory only, never stored. */
-    @Volatile
-    var debugFakePairedMac: String? = null
-
-    /**
-     * Debug builds only (`--ez hidDryRun true`): nothing goes to the Mac. Each [send] logs one summary line
-     * instead (item kinds and counts, never usages or text), so a phone-side check can tap Gboard with the
-     * link up and type nothing on the shared Mac. Memory only.
-     */
-    var debugDryRun: Boolean
-        get() = _dryRun.value
-        set(on) {
-            _dryRun.value = on
-        }
-
-    private val _dryRun = MutableStateFlow(false)
-
-    /** [debugDryRun] for the UI, which shows [DRY_RUN_BANNER] while it is on. */
-    val dryRun: StateFlow<Boolean> = _dryRun.asStateFlow()
+    /** Debug builds: the stand-in for the remembered Mac changed, so a link to any other Mac must go. */
+    fun pairedMacOverridden() {
+        service?.onPairedMacOverridden()
+    }
 
     /** Where the hub's log lines go (tag `Companion`); tests swap it. */
     internal var log: (String) -> Unit = { Log.i(AppInfo.LOG_TAG, it) }
@@ -98,7 +83,7 @@ object HidHub {
         _inputSeq.update { it + 1 }
         // Refused, not queued behind the password (prior visible-block-over-silent-buffer).
         refusal(items.size)?.let { return it }
-        if (debugDryRun) {
+        if (DebugHooks.dryRun) {
             log("HID dry-run: ${summary(items)}")
             return SendOutcome.DryRun
         }
@@ -119,7 +104,7 @@ object HidHub {
             return SendOutcome.Refused
         }
         // Nothing reaches the Mac during a dry run, whatever path got here (a trackpad gesture that started before it).
-        if (debugDryRun) return SendOutcome.DryRun
+        if (DebugHooks.dryRun) return SendOutcome.DryRun
         val s = service
         val taken = s?.enqueue(items) ?: 0
         if (taken < items.size) {
@@ -149,7 +134,7 @@ object HidHub {
      * - otherwise queued, and until it reports, every other input is refused with [TYPING_PASSWORD].
      */
     fun sendSecret(secret: HidItem.Secret) {
-        if (debugDryRun) {
+        if (DebugHooks.dryRun) {
             log("HID dry-run: secret: ${secret.size} keys")
             secret.finish(SecretResult.Typed(secret.size))
             return
@@ -228,7 +213,7 @@ object HidHub {
         return HubPointerSink(
             // A gesture that starts while a run types takes the real path, so it is refused like any input,
             // dry run included (M4 WP4). `deliver` still sends nothing in a dry run if the run ends mid-gesture.
-            dryRun = debugDryRun && busy() == null,
+            dryRun = DebugHooks.dryRun && busy() == null,
             linkReady = { _state.value == HidState.Connected && busy() == null },
             deliver = { deliver(listOf(it)) }, // its outcome isn't needed: a gesture logs one summary
             log = { log(it) },
@@ -429,4 +414,6 @@ interface HidLink {
     fun reconnect()
 
     fun onUiVisibility(visible: Boolean)
+
+    fun onPairedMacOverridden()
 }

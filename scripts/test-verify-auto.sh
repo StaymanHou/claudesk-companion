@@ -76,6 +76,12 @@ acts = list(ET.parse(sys.argv[1]).iter("activity"))
 bad = [a.get(A + "name") for a in acts if a.get(A + "exported") == "true" and a.get(A + "permission") != "android.permission.DUMP"]
 sys.exit(0 if acts and not bad else 1)
 PY
+# DebugHooks (WP8 of the 2026-12 paydown): src/main reads the debug switches and never sets one; the hooks aren't in it.
+sets="$(grep -rnE 'DebugHooks\.[A-Za-z]+ *=[^=]' app/src/main || true)"
+[[ -z "$sets" ]]; ok "debug switches: nothing in src/main sets one${sets:+ ($sets)}" $?
+grep -q 'DebugHooks\.dryRun' app/src/main/java/com/claudesk/companion/hid/HidHub.kt; ok "debug switches: the pin above looks at the real names" $?
+left="$(grep -rlE 'FLAG_DEBUGGABLE|ProbeClip|DebugOverrides\b.*handle|VaultSelfTest' app/src/main || true)"
+[[ -z "$left" ]]; ok "debug hooks: none left in src/main${left:+ ($left)}" $?
 ! grep -rq 'debugprobe' app/src/main; ok "debug probe: nothing in src/main references it (release never ships it)" $?
 grep -q 'SpeechProbeActivity' app/src/debug/AndroidManifest.xml && ! grep -q 'SpeechProbe' "$m"; ok "debug probe: declared in the debug manifest only" $?
 queries="$(awk '/<queries>/,/<\/queries>/' "$m")"

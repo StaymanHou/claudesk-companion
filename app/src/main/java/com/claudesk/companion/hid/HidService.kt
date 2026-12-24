@@ -27,6 +27,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.claudesk.companion.AppInfo
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.MainActivity
 import com.claudesk.companion.R
 import com.claudesk.companion.settings.CompanionSettings
@@ -84,13 +85,13 @@ class HidService :
     @Volatile private var idleStopMinutes: Int = CompanionSettings.DEFAULT_IDLE_STOP_MINUTES
 
     /** The Mac reports go to: a debug override (never stored) or the remembered one. */
-    private val effectiveMac: String? get() = HidHub.debugFakePairedMac ?: pairedMac
+    private val effectiveMac: String? get() = DebugHooks.fakePairedMac ?: pairedMac
 
     // Main thread only.
     private val main = Handler(Looper.getMainLooper())
     private val idle =
         IdleStopPolicy(
-            limitMs = { HidHub.debugIdleStopMs ?: (idleStopMinutes * 60_000L) },
+            limitMs = { DebugHooks.idleStopMs ?: (idleStopMinutes * 60_000L) },
             now = { System.currentTimeMillis() },
         )
     private val idleCheck = Runnable { if (idle.shouldStop()) stopFor("idle") else scheduleIdleCheck() }
@@ -242,6 +243,19 @@ class HidService :
             } else {
                 scheduleIdleCheck()
             }
+        }
+    }
+
+    /** The debug `fakePairedMac` extra changed [effectiveMac]: a link to any other Mac is dropped, then connect to that one. */
+    override fun onPairedMacOverridden() {
+        handler.post {
+            host?.takeIf { !isPaired(it) }?.let {
+                log("HID link dropped (another Mac stands in)")
+                hid?.disconnect(it)
+                dropLink()
+                syncState()
+            }
+            connectIfWanted()
         }
     }
 

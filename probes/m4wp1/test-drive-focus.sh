@@ -130,7 +130,7 @@ src = open(sys.argv[1], encoding="utf-8").read()
 on_start = re.search(r"override fun onStart\(\) \{(.*?)\n    \}", src, re.S).group(1)
 ok = ("HidService.start" not in on_start
       and src.count("HidService.start(") == 1
-      and re.search(r"if \(!HidHub\.debugDryRun\) startLink\(\)", src) is not None)
+      and re.search(r"if \(!DebugHooks\.dryRun\) startLink\(\)", src) is not None)
 sys.exit(0 if ok else 1)
 PY
 

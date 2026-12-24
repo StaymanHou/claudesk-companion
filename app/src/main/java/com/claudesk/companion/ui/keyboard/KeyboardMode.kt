@@ -1,6 +1,5 @@
 package com.claudesk.companion.ui.keyboard
 
-import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -36,10 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.claudesk.companion.hid.DebugSequences
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidState
 import com.claudesk.companion.pointer.PointerController
@@ -66,7 +62,6 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeyboardMode(modifier: Modifier = Modifier) {
-    val debuggable = (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val dryRun by HidHub.dryRun.collectAsState()
     val ready = HidHub.state.collectAsState().value == HidState.Connected
     val enabled = controlsEnabled(ready, dryRun)
@@ -139,18 +134,7 @@ fun KeyboardMode(modifier: Modifier = Modifier) {
             )
         }
         if (keyboardUp) {
-            if (debuggable) {
-                // Kinds and lengths only, never the text (ImeCall.logLine).
-                Text(
-                    "Last IME call: $lastCall",
-                    Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                HidDebugButtons()
-            }
+            KeyboardDebugPanel(lastCall)
             ModifierRow(
                 mods = mods.value,
                 onMods = { mods.value = it },
@@ -206,22 +190,3 @@ fun controlsEnabled(
     ready: Boolean,
     dryRun: Boolean,
 ): Boolean = ready || dryRun
-
-/**
- * WP3.7 device check, debug builds only: fixed sequences straight to `HidService` (not companion UI,
- * so not through `ClaudeskActions`). Labels are what the adb drivers look for; they type into
- * whatever window has focus on the Mac, so every driver checks the Mac side first
- * (`scripts/lib-mac-focus.sh`).
- */
-@Composable
-private fun HidDebugButtons() {
-    // Enabled only when the link is ready for keys (prior visible-block-over-silent-buffer).
-    val ready = HidHub.state.collectAsState().value == HidState.Connected
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { HidHub.send(DebugSequences.HELLO) }, enabled = ready) { Text(HELLO_LABEL) }
-        OutlinedButton(onClick = { HidHub.send(DebugSequences.CMD_SHIFT_O) }, enabled = ready) { Text("⌘⇧O") }
-        OutlinedButton(onClick = { HidHub.send(DebugSequences.CMD_ENTER) }, enabled = ready) { Text("⌘↵") }
-    }
-}
-
-private const val HELLO_LABEL = "Type \"hello\""

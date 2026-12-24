@@ -1,5 +1,6 @@
 package com.claudesk.companion.ui.keyboard
 
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.hid.HidDescriptor.MOD_ALT
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidItem
@@ -36,6 +37,8 @@ class KeyboardBridgeTest {
         override fun reconnect() = Unit
 
         override fun onUiVisibility(visible: Boolean) = Unit
+
+        override fun onPairedMacOverridden() = Unit
     }
 
     private val link = FakeLink()
@@ -46,7 +49,7 @@ class KeyboardBridgeTest {
     @BeforeEach
     fun attach() {
         HidHub.log = { logged += it }
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.setNotice(null)
         HidHub.attach(link)
     }
@@ -54,7 +57,7 @@ class KeyboardBridgeTest {
     @AfterEach
     fun detach() {
         HidHub.detach(link)
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.setStateIfNoService(HidState.Unregistered)
         HidHub.setNotice(null)
     }
@@ -143,7 +146,7 @@ class KeyboardBridgeTest {
 
     @Test
     fun `in a dry run the keyboard's input never reaches the link`() {
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         ic.commitText("x", 1)
         assertEquals(emptyList(), link.sent)
         assertNull(HidHub.notice.value)
@@ -201,7 +204,7 @@ class KeyboardBridgeTest {
 
     @Test
     fun `row keys in a dry run never reach the link`() {
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         KeyboardActions.pressRowKey(RowKey.Return, ModifierRowState())
         KeyboardActions.launchClaudesk()
         assertEquals(emptyList(), link.sent)

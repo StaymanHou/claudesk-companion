@@ -1,5 +1,6 @@
 package com.claudesk.companion.hid
 
+import com.claudesk.companion.DebugHooks
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -34,6 +35,8 @@ class HidHubTest {
         override fun reconnect() = Unit
 
         override fun onUiVisibility(visible: Boolean) = Unit
+
+        override fun onPairedMacOverridden() = Unit
     }
 
     private val old = FakeLink()
@@ -52,7 +55,7 @@ class HidHubTest {
     @BeforeEach
     fun reset() {
         HidHub.log = { logged += it }
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.detach(old)
         HidHub.detach(current)
         HidHub.detach(quit)
@@ -172,7 +175,7 @@ class HidHubTest {
     @Test
     fun `a dry run sends nothing and logs kinds and counts only`() {
         HidHub.attach(current)
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         HidHub.sendText("ab🙂")
         HidHub.send(listOf(HidItem.Chord(HidDescriptor.MOD_GUI, Usage.SPACE), HidItem.Wait(300)))
         assertEquals(emptyList(), current.sent)
@@ -188,7 +191,7 @@ class HidHubTest {
 
     @Test
     fun `a dry run with no service running still sends nothing and raises no notice`() {
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         HidHub.send(HidItem.Key(Usage.A))
         assertNull(HidHub.notice.value)
     }
@@ -196,7 +199,7 @@ class HidHubTest {
     @Test
     fun `a dry-run secret sends nothing, logs one count-only line, and is reported typed and zeroed`() {
         HidHub.attach(current)
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         val s = secret(3)
         HidHub.sendSecret(s)
         assertTrue(current.sent.isEmpty())
@@ -229,9 +232,9 @@ class HidHubTest {
         HidHub.detach(quit)
         HidHub.attach(current)
         assertEquals(SendOutcome.Queued, HidHub.send(HidItem.Key(Usage.ENTER)))
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         assertEquals(SendOutcome.DryRun, HidHub.send(HidItem.Key(Usage.ENTER)))
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         val s = secret()
         HidHub.sendSecret(s)
         assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)))
@@ -320,11 +323,11 @@ class HidHubTest {
         HidHub.send(HidItem.Key(Usage.ENTER))
         HidHub.sendText("a")
         HidHub.openPointerSink().close()
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         HidHub.send(HidItem.Key(Usage.ENTER))
         assertEquals(start + 4, HidHub.inputSeq.value)
         HidHub.sendSecret(secret(2))
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.sendSecret(secret(2))
         assertEquals(start + 4, HidHub.inputSeq.value, "the password is not the operator's input")
         (current.sent.last() as HidItem.Secret).finish(SecretResult.Typed(2))

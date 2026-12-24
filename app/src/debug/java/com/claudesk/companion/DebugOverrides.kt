@@ -2,14 +2,13 @@ package com.claudesk.companion
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.secrets.VaultKey
 import com.claudesk.companion.secrets.VaultSelfTest
 
 /**
- * WP3 verify hooks, **debug builds only** (release builds ignore the extras). Memory only: nothing is stored,
+ * WP3 verify hooks, **debug builds only** (src/debug: the release app has no such code). Memory only: nothing is stored,
  * so a process restart clears them.
  *
  *   am start … --ei idleStopSec 20                 idle stop after 20 s instead of the setting (0 clears)
@@ -35,21 +34,21 @@ object DebugOverrides {
         context: Context,
         intent: Intent?,
     ) {
-        val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        if (!debuggable || intent == null) return
+        if (intent == null) return
         if (intent.hasExtra(IDLE_STOP_SEC)) {
             val sec = intent.getIntExtra(IDLE_STOP_SEC, 0)
-            HidHub.debugIdleStopMs = if (sec > 0) sec * 1_000L else null
+            DebugHooks.idleStopMs = if (sec > 0) sec * 1_000L else null
             Log.i(AppInfo.LOG_TAG, "debug override idleStopSec=${if (sec > 0) sec else "cleared"}")
         }
         if (intent.hasExtra(FAKE_PAIRED_MAC)) {
             val fake = intent.getStringExtra(FAKE_PAIRED_MAC)?.takeIf { it.isNotBlank() }
-            HidHub.debugFakePairedMac = fake
+            DebugHooks.fakePairedMac = fake
+            HidHub.pairedMacOverridden()
             Log.i(AppInfo.LOG_TAG, "debug override fakePairedMac=${if (fake != null) "set" else "cleared"}")
         }
         if (intent.hasExtra(HID_DRY_RUN)) {
             val on = intent.getBooleanExtra(HID_DRY_RUN, false)
-            HidHub.debugDryRun = on
+            DebugHooks.dryRun = on
             Log.i(AppInfo.LOG_TAG, "debug override hidDryRun=${if (on) "on" else "off"}")
         }
         if (intent.hasExtra(HID_DISCONNECT)) {

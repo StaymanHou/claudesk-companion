@@ -5,7 +5,6 @@ import android.content.Intent
 import android.util.Log
 import com.claudesk.companion.companion.CompanionHub
 import com.claudesk.companion.companion.CompanionTuning
-import com.claudesk.companion.companion.DictationHub
 import com.claudesk.companion.debugprobe.FileSource
 import com.claudesk.companion.link.HostPort
 import com.claudesk.companion.link.LinkHub
@@ -83,6 +82,8 @@ object CompanionDebugExtras {
         intent: Intent?,
     ) {
         if (intent == null) return
+        ProbeClip.handle(context, intent)
+        DebugOverrides.handle(context, intent)
         handleLink(context, intent)
         intent.getStringExtra(UI_MODE)?.let { name ->
             intent.removeExtra(UI_MODE)
@@ -99,12 +100,12 @@ object CompanionDebugExtras {
             val file = name?.let { File(File(context.filesDir, "speech"), it) }
             when {
                 file == null -> {
-                    DictationHub.audioOverride = null
+                    DebugHooks.audioOverride = null
                     Log.i(AppInfo.LOG_TAG, "dictation: audio=mic")
                 }
                 !file.isFile -> Log.i(AppInfo.LOG_TAG, "dictation: audio file refused (missing)")
                 else -> {
-                    DictationHub.audioOverride = { FileSource(file) { Log.i(AppInfo.LOG_TAG, it) } }
+                    DebugHooks.audioOverride = { FileSource(file) { Log.i(AppInfo.LOG_TAG, it) } }
                     Log.i(AppInfo.LOG_TAG, "dictation: audio=file")
                 }
             }
@@ -117,21 +118,21 @@ object CompanionDebugExtras {
         }
         if (intent.hasExtra(SEND_SWIPE_DP)) {
             val dp = intent.getIntExtra(SEND_SWIPE_DP, 0)
-            CompanionTuning.sendSwipeDp = if (dp > 0) dp else CompanionTuning.DEFAULT_SEND_SWIPE_DP
+            DebugHooks.sendSwipeDp = dp.takeIf { it > 0 }
             Log.i(AppInfo.LOG_TAG, "companion sendSwipeDp=${CompanionTuning.sendSwipeDp}")
         }
         if (intent.hasExtra(SCROLL_FLING_DP)) {
-            CompanionTuning.debugFlingDpPerSec = intent.getIntExtra(SCROLL_FLING_DP, 0).coerceAtLeast(0)
-            Log.i(AppInfo.LOG_TAG, "companion scrollFlingDp=${CompanionTuning.debugFlingDpPerSec}")
+            DebugHooks.flingDpPerSec = intent.getIntExtra(SCROLL_FLING_DP, 0).coerceAtLeast(0)
+            Log.i(AppInfo.LOG_TAG, "companion scrollFlingDp=${DebugHooks.flingDpPerSec}")
         }
         if (intent.hasExtra(IME_INPUT_TYPE)) {
             val v = intent.getIntExtra(IME_INPUT_TYPE, -1)
-            EditorFlags.debugInputType = v.takeIf { it >= 0 }
+            DebugHooks.imeInputType = v.takeIf { it >= 0 }
             Log.i(AppInfo.LOG_TAG, "companion imeInputType=${EditorFlags.inputType().toString(16)}")
         }
         if (intent.hasExtra(IME_OPTIONS)) {
             val v = intent.getIntExtra(IME_OPTIONS, -1)
-            EditorFlags.debugImeOptions = v.takeIf { it >= 0 }
+            DebugHooks.imeOptions = v.takeIf { it >= 0 }
             Log.i(AppInfo.LOG_TAG, "companion imeOptions=${EditorFlags.imeOptions().toString(16)}")
         }
     }

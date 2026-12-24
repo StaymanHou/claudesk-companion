@@ -1,5 +1,6 @@
 package com.claudesk.companion.hid
 
+import com.claudesk.companion.DebugHooks
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -83,19 +84,19 @@ class HidHubPointerSinkTest {
     @BeforeEach
     fun reset() {
         HidHub.log = { logged += it }
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.setNotice(null)
     }
 
     @AfterEach
     fun cleanUp() {
-        HidHub.debugDryRun = false
+        DebugHooks.dryRun = false
         HidHub.setNotice(null)
     }
 
     @Test
     fun `a dry-run pointer gesture logs one line, not one per report`() {
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         val s = HidHub.openPointerSink()
         repeat(200) { s.send(HidItem.Pointer(dx = 1)) }
         s.close()
@@ -120,6 +121,8 @@ class HidHubPointerSinkTest {
         override fun reconnect() = Unit
 
         override fun onUiVisibility(visible: Boolean) = Unit
+
+        override fun onPairedMacOverridden() = Unit
     }
 
     @Test
@@ -152,7 +155,7 @@ class HidHubPointerSinkTest {
 
     @Test
     fun `keys in the dry run still log per send (WP4's line is unchanged)`() {
-        HidHub.debugDryRun = true
+        DebugHooks.dryRun = true
         HidHub.send(HidItem.Key(4))
         assertEquals(listOf("HID dry-run: 1 items (keys=1 chords=0 waits=0 pointers=0)"), logged)
     }

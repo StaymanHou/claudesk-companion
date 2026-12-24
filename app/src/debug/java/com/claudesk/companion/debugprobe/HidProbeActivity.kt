@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.hid.HidHub
 import com.claudesk.companion.hid.HidItem
 import com.claudesk.companion.hid.HidService
@@ -113,9 +114,9 @@ class HidProbeActivity : ComponentActivity() {
     private fun handle(intent: Intent?) {
         if (intent == null) return
         if (intent.hasExtra(EXTRA_DRY_RUN)) {
-            HidHub.debugDryRun = intent.getBooleanExtra(EXTRA_DRY_RUN, false)
-            ProbeLog.result("hiddry", "on" to HidHub.debugDryRun)
-            if (!HidHub.debugDryRun) startLink()
+            DebugHooks.dryRun = intent.getBooleanExtra(EXTRA_DRY_RUN, false)
+            ProbeLog.result("hiddry", "on" to DebugHooks.dryRun)
+            if (!DebugHooks.dryRun) startLink()
         }
         val chords = intent.getStringExtra(EXTRA_CHORDS)
         val marker = intent.getStringExtra(EXTRA_MARKER)
@@ -134,7 +135,7 @@ class HidProbeActivity : ComponentActivity() {
         if (typed is TypeResult.Untypable) return ProbeLog.result("hidtext", "refused" to "untypable", "chars" to typed.chars.size)
 
         scope.launch {
-            if (!HidHub.debugDryRun) {
+            if (!DebugHooks.dryRun) {
                 val ready = withTimeoutOrNull(READY_TIMEOUT_MS) { HidHub.state.first { it == HidState.Connected } }
                 if (ready == null) return@launch ProbeLog.result("hidprobe", "refused" to "link-not-ready", "state" to HidHub.state.value)
             }

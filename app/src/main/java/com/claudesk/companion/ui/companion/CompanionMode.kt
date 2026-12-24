@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.claudesk.companion.DebugHooks
 import com.claudesk.companion.companion.ClearArm
 import com.claudesk.companion.companion.CompanionController
 import com.claudesk.companion.companion.CompanionHub
@@ -419,7 +420,7 @@ private suspend fun PointerInputScope.scrollGestures(
     onRefused: () -> Unit,
 ) = coroutineScope {
     val decay = splineBasedDecay<Float>(this@scrollGestures)
-    val gesture = ScrollGesture(controller::beginScroll, onRefused, CompanionTuning::takeDebugFling)
+    val gesture = ScrollGesture(controller::beginScroll, onRefused, DebugHooks::takeFling)
     var fling: Job? = null
     awaitEachGesture {
         val down = awaitFirstDown()

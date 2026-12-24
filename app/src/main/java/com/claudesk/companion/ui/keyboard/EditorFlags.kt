@@ -2,6 +2,7 @@ package com.claudesk.companion.ui.keyboard
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.claudesk.companion.DebugHooks
 
 /**
  * The `EditorInfo` flags the keyboard bridge reports (arch → "KeyboardMode: the soft-keyboard
@@ -33,16 +34,8 @@ object EditorFlags {
         EditorInfo.IME_ACTION_NONE or
             EditorInfo.IME_FLAG_NO_EXTRACT_UI
 
-    /**
-     * Debug-only overrides (`--ei imeInputType N` / `--ei imeOptions N`, set from src/debug's
-     * `CompanionDebugExtras`; nothing in the release build sets them): every text input session from the next
-     * one on reports these instead, until a negative value resets them or the process restarts, so a device probe can compare what Gboard offers under other flags. Null = the pinned value.
-     */
-    @Volatile var debugInputType: Int? = null
+    /** What the next text input session reports: the pinned value, or a debug probe's ([DebugHooks]). */
+    fun inputType(): Int = DebugHooks.imeInputType ?: INPUT_TYPE
 
-    @Volatile var debugImeOptions: Int? = null
-
-    fun inputType(): Int = debugInputType ?: INPUT_TYPE
-
-    fun imeOptions(): Int = debugImeOptions ?: IME_OPTIONS
+    fun imeOptions(): Int = DebugHooks.imeOptions ?: IME_OPTIONS
 }
