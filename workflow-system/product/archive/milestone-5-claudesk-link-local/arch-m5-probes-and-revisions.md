@@ -1,0 +1,27 @@
+# M5 architecture: probes, verification plan and revision log (archived 2026-12-24)
+
+Moved out of `arch.md` when Milestone 5 closed. The living design of the link stays in `arch.md` → "Milestone 5 design detail".
+
+### Probes first (WBS WP1, M1-style, before building on them)
+**Probed 2026-12-18; verdicts in `probes.md` §M5 WP1:** (1) only the Wi-Fi leg and Bonjour need `ACCESS_LOCAL_NETWORK`; (2) Bonjour works on the hotspot (181 ms; moot since Claudesk M21 dropped Bonjour); (3) Tailscale installed on the Pixel (the operator cleared the always-on VPN slot as part of the install step); (4) no `CAMERA`, the module was already on the phone. Also: StrongBox for the link key, and zh as `cmn-Hans-CN` (go). The bullets above carry the changes.
+1. **The Android 17 local-network permission on both legs:** does a TCP connect to a 100.x tailnet address need `ACCESS_LOCAL_NETWORK` with target SDK 37 (undocumented), and does the Wi-Fi leg time out without it, as documented? A debug probe activity that connects to a `nc -l` on the Mac's tailnet and LAN addresses. No Claudesk needed.
+2. **Discovery on the phone's hotspot:** with the Mac joined to the Pixel's hotspot, does `NsdManager` on the phone see a Bonjour service the Mac advertises (`dns-sd -R`)? If not, the Wi-Fi leg uses the last-known address learned over the tailnet leg.
+3. **Tailscale on the phone:** is it already installed and logged in? Does another VPN app hold the always-on slot? This is a question for the operator, asked in the WBS, not a probe.
+4. **Google code scanner:** its merged-manifest permissions (`CAMERA` must not appear) and the first-use module download.
+
+### M5 verification additions
+- **verify-auto:** `LinkProtocol` (every message in both directions, unknown fields ignored, the version mismatch), `PairingFlow` states, every Companion key mapping to its link call (and to nothing with the link down), the shortcut row still on HID, the dictation link path (pinned workspace, chaining on `result`, a drop ending it), and the merged-manifest guard with M5's allow-list.
+- **verify-self (agent):**
+  - **The phone against a fake listener before Claudesk ships its side:** a tiny local stand-in (`probes/m5wp3/fake-claudesk.py`, built in WP3: Python + `ssl`, pinned certificates, Claudesk's pairing rules) on the Mac's tailnet address, which logs requests and plays scripted `workspaces`/`status`/`focus`. No Mac input, no greenlight needed. Phone side: dry run, `dry_tap` drivers as in M4.
+  - **The security exit check:** from the Mac itself (`openssl s_client` with no client certificate, or the wrong one) and from a second tailnet device if there is one: handshake refused. On an untrusted network, nothing listens on the Wi-Fi address (`nc -z` times out).
+- **verify-human (operator):** the QR pairing ceremony; a day where the agent keys agree with the filmstrip (the exit criterion); dictation into a named workspace with Claudesk behind another app; Clear/Restore in `../claudesk-scratch`; the hotspot offline case.
+
+## Revision 2026-12-18 (M5 arch)
+
+M5 designed ("Milestone 5 design detail"). **D2 = hybrid**: Tailscale always, direct Wi-Fi on trusted networks (operator; Bluetooth ruled out). Pairing is a QR code + a Confirm on the Mac, scanned with Google's code scanner. Authentication is mutual TLS 1.3 with pinned certificates, in place of research's Noise proposal. The M4 design detail is archived to `archive/milestone-4-companion-mode-over-bluetooth/arch-m4-design-detail.md` (size guard). The permission allow-list grows by `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK` in M5.
+
+**Same day, at M5 WP2 verify-human (operator):** Companion talks to Claudesk, not the OS. Every Companion key is a link call that works whether Claudesk is in front or not; there is a Focus Claudesk key (`activate`) and no HID fallback; the shortcut row is the HID exception. The protocol gains `keys` (to the element focused inside the workspace: terminal or Prompt) and `activate`, an agent tile also brings Claudesk forward, and `focus` is narrowed to information. The router and the focus-aware refusals are gone. New prior `companion-talks-to-claudesk-not-the-os` (supersedes `wait-for-the-claudesk-link-over-focus-dependent-workarounds`).
+
+**Same day, after the M5 WP1 probe:** only the Wi-Fi leg and Bonjour need `ACCESS_LOCAL_NETWORK` (asked at first Wi-Fi-leg use); the Wi-Fi address is Bonjour first, else the last one Claudesk reported (operator); the link key is StrongBox; the code scanner stays, Google's telemetry transport accepted (operator); Mandarin is `cmn-Hans-CN`. Evidence: `probes.md` §M5 WP1.
+
+**Same day, Claudesk's M21 reply** (operator read 2026-12-18): protocol v1 adopted with 11 changes, folded into "Protocol v1 (as adopted by Claudesk M21)" and "Pairing": the `error {code, message}` object; `agent` + `commands` per workspace (absent Clear/Restore hidden); per-launch `workspace_id`s; `hello.identity` (dev/prod, ports 47823/47824); `unpair {}`; pairing finishing on the same connection; `backspace` and the size limits; Claudesk's `display_state` wire strings; **no Bonjour**, so the Wi-Fi address comes from Claudesk (`hello.lan`, asked directly at the operator's request and accepted). Claudesk also confirmed requests apply in arrival order, except after a `timeout` error. Pairing details: a wrong code is spent, `pair` within 10 s, ECDSA P-256 + TLS 1.3 only, and Unpair/Reset gives Claudesk a new key ("Pair again"). No ⌘⇧M Pair Phone key (operator). Dot colours confirmed.

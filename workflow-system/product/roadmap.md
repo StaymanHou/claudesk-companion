@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 # Roadmap — Claudesk Companion
@@ -72,7 +72,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 
 The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit day hadn't happened when the operator closed M4, so the verdict is provisional, as M2's and M3's were. The button-set findings for M5 are in SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS. Archive: `archive/milestone-4-companion-mode-over-bluetooth/`.
 
-### Milestone 5: Claudesk link (local)
+### Milestone 5: Claudesk link (local) ✅ go, provisional 2026-12-24 (WBS WP1–WP10; the working day carried by backlog SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT)
 **Goal:** live status on the agent keys and direct prompt delivery, over a paired, authenticated link to Claudesk.
 **Deliverables:**
 - A `feature-request` to Claudesk's inbox for a companion listener: workspace list + live four-state status stream, focus-a-workspace, deliver-text-to-Prompt-panel, all behind explicit pairing and authentication, never on an open network.
@@ -81,6 +81,11 @@ The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit 
 - Phone side: pairing flow; agent keys showing each open workspace's **name + status dot**, matching Claudesk's filmstrip; press to focus; dictation streamed over the link segment by segment. **Companion talks to Claudesk, not the OS** (operator, 2026-12-18): every Companion key that acts on Claudesk goes over the link and works whether Claudesk is in front or not; a Focus Claudesk key brings the window forward; with the link down those keys are disabled (no HID fallback). The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) stays HID, the operator's exception, and Bluetooth HID otherwise serves Keyboard & mouse, Unlock and Launch Claudesk.
 - Transport for the local case (Bluetooth LE alongside HID vs. LAN/hotspot vs. Tailscale-even-locally) is a research/arch decision.
 **Exit Criteria:** a working day in which the phone's agent keys agree with Claudesk's filmstrip at all times, and a security check that an unpaired device on the same network cannot reach the listener.
+**Outcome (2026-12-24):**
+- **Security check: passed** (WP9): an unpaired client is refused in the TLS handshake on both legs, and nothing listens on the Wi-Fi address with Trust off. Not tried from a second tailnet device.
+- **The working day: not yet run.** The release app is paired with the installed Claudesk v0.12.1 and the operator is dogfooding it, so the verdict is provisional, as M2's to M4's were.
+- **Built beyond the plan:** 中文 dictation, eight short-reply keys, scrolling both panels, picking in the project picker, the Docs tab after a Send, and finding the Mac by its own name on any trusted Wi-Fi.
+- **Transport:** D2 = hybrid; Tailscale only on a tap (operator, WP9). Archive: `archive/milestone-5-claudesk-link-local/`.
 
 ### Milestone 6: Session mode (local)
 **Goal:** read and answer one workspace's Claude Code session on the phone: the left panel, as is.

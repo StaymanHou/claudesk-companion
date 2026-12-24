@@ -8,6 +8,7 @@
 - **Backlog resolved:** SURFACE-2026-12-24-ADDRESS-ONLY-CODE-AWAITS-CLAUDESK — with a phone paired, Claudesk's dev build shows an address-only code, and the phone reconnected from a scan of it with no new pairing.
 - **Feature shipped:** M5 WP10 acceptance, provisionally passed: the phone's release app is paired with the installed Claudesk 0.12.1 over Wi-Fi for daily use, with a read-only recorder of how the link behaves; the full working day is still to be reported.
 - **Milestone:** M5 WP10: Acceptance — a working day on the link (release build)
+- **Product cycle complete:** Milestone 5, the Claudesk link: Companion talks to Claudesk directly over a paired, encrypted Wi-Fi or Tailscale link, with live names and status dots, dictation in English and 中文, Send, Clear, Restore, short replies and scrolling; closed go, provisional, with the full working day carried in the backlog.
 
 ## 2026-12-23
 

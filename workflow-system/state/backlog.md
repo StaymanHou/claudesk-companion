@@ -207,6 +207,7 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 - **Pickup shape:** the trap-order item fits the next guard-lib change; each is a few lines with its test.
+- **Seen 2026-12-24:** the phone was found with pop-up notifications off after a day of drivers, possibly this trap-order bug (not confirmed). Turned back on.
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
@@ -219,10 +220,10 @@
 - **Source:** feature:finalize (M4 WP5)
 - **Target level:** product:finalize (M4 cycle close)
 - **Type:** debt
-- **Summary:** the project-root `CLAUDE.md` is ~42.5k characters, over the harness's 40k warning threshold. The bulk is per-WP "Current Milestone" detail (M2–M4 WP lines, driver usage) and long Dev Environment gotchas.
-- **Suggested action:** run `/util-prune-claude-md` at the M4 cycle close: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
+- **Summary:** the project-root `CLAUDE.md` is ~61k characters (2026-12-24; ~42.5k when first logged), over the harness's 40k warning threshold. The bulk is per-WP "Current Milestone" detail (M2–M5 WP lines, driver usage) and long Dev Environment gotchas.
+- **Suggested action:** run `/util-prune-claude-md` before the M6 cycle opens: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
+- **Priority:** medium
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT
 - **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
@@ -244,9 +245,9 @@
 - **Type:** new-work
 - **Summary:** Revisit Companion's key set once real use has been counted: drop or demote the keys nobody touches, and add what was missed.
 - **Context:** The key set is M5 WP7's layout A (arch → "Phone side"). Every key has a usage count (⋯ → Usage → Copy), including the eight short replies. Candidates never tried: Stage (⇧⌘↵) and hold-to-talk on Dictate.
-- **Suggested action:** read the Usage Copy from SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT, or from M5's acceptance day (WBS WP10), and propose the changes.
+- **Suggested action:** read the Usage Copy from SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT, or from SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, and propose the changes.
 - **Priority:** low
-- **Status:** pending: waits for the Usage Copy
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the Usage Copy
 
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
 - **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
@@ -269,9 +270,9 @@
 - **Summary:** The link key's `setUnlockedDeviceRequired(true)` (arch → Pairing and authentication; Claudesk's M21 ask) made every TLS handshake fail with keystore2 `Required super decryption key is not in memory … Error::Rc(LOCKED)` while the phone counted as unlocked (`dumpsys trust`: `deviceLocked=0`, no trust agent trusted), twice after the operator's ordinary unlocks; after a lock + PIN unlock the link came up in 143 ms.
 - **Context:** If the operator's usual unlock (face, fingerprint, Active Unlock) doesn't restore the unlocked-device super key, the link stays down all day until a PIN unlock. The app currently reads the failure as a network error (`SSLHandshakeException`) and would retry with backoff, never saying why. WP1's probe keys didn't set the flag, so this was untested.
 - **Decided 2026-12-19 (operator: "test, then decide", then **A** at Phase 3 verify-human):** PIN, fingerprint and face each unlocked the key in a test; the two failures didn't reproduce. The flag stays; a refused key is now classified `Refused(key_locked)` (no backoff retry), built in M5 WP4 Phase 3 (P3.8).
-- **Suggested action (remaining):** at the M5 dogfood/acceptance day (WP10), count `key_locked` refusals and the `why=` chains, to learn which unlocks leave the key locked. (The strip's words and the arch line shipped in M5 WP4 Phase 5.)
+- **Suggested action (remaining):** in the dogfood capture (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT), count `key_locked` refusals and the `why=` chains, to learn which unlocks leave the key locked. (The strip's words and the arch line shipped in M5 WP4 Phase 5.)
 - **Priority:** medium
-- **Status:** pending (WP10)
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): read with the dogfood capture
 
 ## SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
 - **Source:** feature:build (M5 WP4 Phase 3, F9b re-verify)
@@ -282,7 +283,7 @@
 - **Named 2026-12-24 (M5 WP10):** failed again in the suite, passed alone (125 of 125): "pairing: neither of those spent the code (the right one still pairs)", where the client got `closed reason=eof (no result)`.
 - **Suggested action:** the suite now keeps this self-test's output and prints its FAIL lines (probes/test-check-probes.sh:237); on the next failure, fix the named case (widen its timing, or retry its port).
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 
 ## SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND
@@ -304,7 +305,7 @@
 - **Context:** The case starts the old phone's client in the background and pairs a new one after a fixed `sleep 1`; on a loaded Mac the old client may not be authenticated yet, so nothing is replaced.
 - **Suggested action:** wait for the old client's `got hello` (poll its output) instead of sleeping, as the --one-connection case could too.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
@@ -314,13 +315,13 @@
 - **Context:** The scroll strip moves the document only. The operator, 2026-12-23: "how to interact with the top half can be something we tackle later. I don't need to use it that often. and how to interact with the other tabs can be even much much later." Both need new Claudesk link commands.
 - **Suggested action:** weigh the Docs list at the next milestone's planning; leave the other tabs until asked.
 - **Priority:** low
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## Code-quality findings — m5-wp8-dictation-over-the-link (2026-12-23)
 - **Pointer:** 1 open finding from the M5 WP8 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m5-wp8-dictation-over-the-link — 2026-12-23` (its 2 MAJOR and 4 other MINOR were fixed right after the review).
   - 1 MINOR: the link's state change and its results arrive on different threads, a narrow race.
 - **Priority:** low (all)
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 - **Pickup shape:** one small change in `LinkClaudeskActions` with its test, next time it is edited.
 
 ## SURFACE-2026-12-24-ALLOW-LOCAL-NETWORK-LOOKS-DEAD-AFTER-THE-GRANT
@@ -331,7 +332,7 @@
 - **Context:** Android granted it at once with no dialog, most likely because the app already holds a permission of the same group (Bluetooth, nearby devices). `claudeskPanelView` shows Allow for as long as the pairing's end is `Failed(LocalNetwork)`, and `LinkHub.restart` after a grant doesn't clear that end. It happens once per install.
 - **Suggested action:** on a grant, clear a `LocalNetwork` pairing end (`clearPairingEnd`), so the panel offers Pair with Claudesk, with a line such as "Allowed. Scan the code again." While there, reorder the Pair again text to lead with the case that applies, since no code shows while a phone is paired (WP10 review MINOR; the operator approved the current text). Test it in `ClaudeskPanelModelTest` / `LinkHubTest`.
 - **Priority:** medium
-- **Status:** pending
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT
 - **Source:** feature:ship (M5 WP10)
@@ -345,4 +346,4 @@
   - the capture: `bash probes/m5wp10/day.sh stop probes/m5wp10/run-day` (started 2026-12-24 10:52; it dies with a Mac restart). A pass has `tailnet_untapped=0` (and any `tailnet_after_change` read by hand), `refused=0`, `control_errors=0`, and every drop recovered or explained.
 - **Suggested action:** record the report in `probes.md` §M5 acceptance and set the verdict to go, final (or name the fix). Stop the capture.
 - **Priority:** medium
-- **Status:** pending: waits for the operator
+- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the operator
