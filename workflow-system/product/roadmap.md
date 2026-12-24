@@ -92,8 +92,8 @@ The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit 
 **Deliverables:**
 - Claudesk side (requested via inbox): a link request that turns on Remote Control in a chosen workspace's running session (what the operator does by hand with `/rc`) and returns its session ID.
 - Companion side: one control that asks for it, then opens `claude://code/<id>`. Clear states for "turning on", "couldn't turn on" and "Claude app not installed".
-**Check early:** a session running in bypass mode (untested), a session that is busy or already has Remote Control on, and answering an `AskUserQuestion` from the Claude app.
-**Exit Criteria:** from Companion, one tap opens the chosen workspace's live session in the Claude app; the operator answers a pending `AskUserQuestion` and sends a follow-up prompt entirely from the phone.
+**Limit:** with Remote Control off and a question already open, it can't be turned on (typing `/rc` would answer the question); the phone says so.
+**Exit Criteria:** from Companion, one tap opens the chosen workspace's live session in the Claude app; with it on, the operator answers an `AskUserQuestion` and sends a follow-up prompt entirely from the phone.
 
 ## Group C — Beyond the room
 

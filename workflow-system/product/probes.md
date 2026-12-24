@@ -798,4 +798,4 @@ Question: can the official Claude app replace our own Session mode? **Verdict: y
 - `claude://code/cse_<id>` (the ID Claude Code saves in the transcript) also works: checked from the app's "New session" screen, so the link did the navigating.
 - From the phone, the operator sent a message, got the reply, and had Claude create a file.
 - A plain `https://claude.ai/code/session_…` link resolved to Android's app chooser on this phone, so use the `claude://` form.
-- **Not tested:** a session in bypass mode (the docs say bypass can't be selected from the app), `AskUserQuestion` in the app, turning Remote Control on while the session is busy, and the link sent from our own app rather than adb.
+- Second round the same day: a bypass-mode session, `/rc` while busy, `AskUserQuestion` answered on the phone, and the saved ID's behaviour all passed (`research.md`, M6). **Still not tested:** a question left waiting for minutes, and the link sent from our own app rather than adb.

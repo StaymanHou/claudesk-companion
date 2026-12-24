@@ -6,7 +6,7 @@ updated: 2026-12-24
 
 # Architecture — Claudesk Companion
 
-**Milestone:** none open. M1–M5 are closed: M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT), M5 the Claudesk link (2026-12-24, go, provisional: SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT). Two channels reach the Mac: **Bluetooth HID** (D1) for Keyboard & mouse, Unlock, Launch Claudesk and Companion's shortcut row, and **a mutually authenticated TLS link to Claudesk** (D2) for everything else in Companion (prior `companion-talks-to-claudesk-not-the-os`). M5's design detail stays below, because M6 and M7 build on it; M2–M4's, and each milestone's revision log, are under `archive/<milestone>/`. M6 and M7 are not designed here: only their seams are reserved (see "Forward compatibility").
+**Milestone:** M6, Session handoff to the Claude app (design: "Milestone 6 design detail"). M1–M5 are closed: M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT), M5 the Claudesk link (2026-12-24, go, provisional: SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT). Two channels reach the Mac: **Bluetooth HID** (D1) for Keyboard & mouse, Unlock, Launch Claudesk and Companion's shortcut row, and **a mutually authenticated TLS link to Claudesk** (D2) for everything else in Companion (prior `companion-talks-to-claudesk-not-the-os`). M5's design detail stays below, because M6 and M7 build on it; M2–M4's, and each milestone's revision log, are under `archive/<milestone>/`. M7 is not designed here: only its seam is reserved (see "Forward compatibility").
 
 ## Tech Stack
 
@@ -220,6 +220,42 @@ Also in the request, with no protocol change: **the filmstrip divider after tile
 - **Project picker** (WP7): while `focus.panel` is `picker`, ↑ ↓ ⏎ Esc send `picker` actions, with or without a workspace open; every other Claudesk typing key is off.
 - **The button set** was settled in WP7; SURFACE-2026-12-17-M5-BUTTON-SET-FINDINGS revisits it once a Usage Copy arrives. New keys: **Focus Claudesk**, Clear, Restore (separate keys, operator 2026-12-17), and picker ↑/↓/⏎ reusing the arrows and ⏎ while the picker is open (Claudesk reports it through `focus.panel = picker`). The shortcut row stays as it is (HID).
 
+## Milestone 6 design detail
+
+Scope: **one key in Companion opens the center-stage workspace's live Claude Code session in the Claude app** (research.md, 2026-12-24). No session content crosses our link, and there is no Session screen or third mode: it is a key.
+
+**Flow**
+1. The operator taps **Session** (beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
+2. Claudesk checks the session and answers `result` at once: accepted, or refused with a reason. It doesn't hold the answer while Remote Control connects, because requests run one at a time under a ~7 s deadline and a slow one would block the keys behind it.
+3. Claudesk reads the last `bridge-session` record in the session's transcript. An ID there means Remote Control is on. Otherwise it types `/rc` through the path its Clear button uses and waits for a new record, 20 s at most.
+4. Claudesk pushes `remote_session {workspace_id, state: "on", session_id}` or `remote_session {workspace_id, state: "failed", message}`.
+5. The phone opens `claude://code/<session_id>` in the Claude app.
+
+**Protocol (still v1; both additions are ignored by an older phone app, which drops unknown commands and message types)**
+| Direction | Message | Meaning |
+|---|---|---|
+| C → P | `commands` may contain `remote_session` | this workspace can do it (a local Claude Code session; not `agy`; SSH workspaces only if Claudesk supports them). The phone hides the key otherwise |
+| P → C | `run_command {workspace_id, command: "remote_session"}` | turn Remote Control on if it is off, then report the ID. Never disconnects it |
+| C → P | `remote_session {workspace_id, state, session_id?, message?}` | the outcome, pushed once per accepted request |
+
+**Rules for Claudesk (they go in the feature request)**
+- **Never type `/rc` while the session shows a question, a permission prompt or any menu.** Tested: it was submitted as the *answer* to an open `AskUserQuestion`. Refuse with a new error code, `waiting_for_answer`. `display_state = awaiting_input` is not precise enough, since a verify-human pause reads the same.
+- **Never type `/rc` when it is already on:** it opens a menu that holds the terminal.
+- **Never type it after an unfinished draft** in the terminal's input: it would be submitted with the draft. Refuse, or use whatever Clear does if that is safe.
+- A busy session is fine: `/rc` connected while a command was still running.
+- The record is undocumented. A missing or changed format ends in `failed` with a message, never in silence.
+
+**Phone side**
+- `Command.RemoteSession` and `Inbound.RemoteSession` in `LinkProtocol`; `CompanionKey.Session`, off while dictating (leaving Companion stops the mic) and while the picker is open.
+- **`SessionHandoff`** (`companion/`, **pure**): `Idle → Asked(workspace) → Opening | Failed(message)`. One request at a time; the key reads "Opening…" meanwhile. It acts only on a push for the workspace it asked about, on the same connection. A link drop or 25 s without a push ends in a visible failure.
+- **`ClaudeAppLauncher`** (adapter): `ACTION_VIEW` with the package set to `com.anthropic.claude`. `ActivityNotFoundException` → "The Claude app isn't installed". No new permission and no `<queries>` entry.
+- **It opens the app only while Companion is in front.** If the operator has left, nothing pops up over what they are doing; the next tap is instant because Remote Control is already on.
+- `session_id` must match `(cse|session)_[A-Za-z0-9]+` before it goes into the link. It is never logged; the log carries the outcome and the duration only.
+
+**What "on" means:** Remote Control stays on until the session ends or the operator disconnects it on the Mac. The key never turns it off.
+
+**Known limit:** if Remote Control is off and a question is already open, the key can't help: answer it with Companion's keys first. Once it is on, later questions can be answered in the Claude app.
+
 ## Security model
 
 Prior `never-trade-mac-security-for-convenience` and the five grill conditions (vision principle 5):
@@ -236,6 +272,8 @@ Prior `never-trade-mac-security-for-convenience` and the five grill conditions (
 - `deliver_text` never sends, and `send_prompt` only follows a separate press;
 - pairing needs a code from Claudesk's screen and a Confirm click on the Mac;
 - the phone's key is non-exportable and works only while the phone is unlocked.
+
+**Session handoff (M6):** the session's content goes through Anthropic's Remote Control service, under the operator's own claude.ai login, not through our link. It is on only for sessions the operator picked, never for all of them. The link carries only the session ID, which opens nothing without that login.
 
 The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/check-refusals.sh`; passed 2026-12-24, `probes.md` §M5 WP9).
 
@@ -258,7 +296,6 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 
 ## Forward compatibility (reserved, not built)
 
-- **M6 session handoff (operator, 2026-12-24; replaces the pane renderer, so D3 is moot):** Claudesk turns on Claude Code Remote Control in the chosen workspace's session and returns its ID over the link; the phone opens `claude://code/<id>` in the Claude app. Claude Code records the ID as `bridgeSessionId` (`cse_…`) in a `bridge-session` transcript line keyed by its local `sessionId`: undocumented, so treat it as breakable. The session content goes through Anthropic's servers, not our link.
 - **M7 remote:** the tailnet leg *is* M7's transport. M7 adds Tailscale-at-boot on the Mac, out-of-range behaviour and the "disconnected" state, not a new carrier.
 
 ## Key Decisions
@@ -294,7 +331,10 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 - ~~The Wi-Fi address comes from Claudesk, not discovery~~ **The phone looks the Mac up by its own name on every connect** (operator, 2026-12-24, M5 WP9; replaces the address cached from `hello.lan`, 2026-12-18, which went stale with every move). macOS announces the `.local` name itself, so Claudesk needs no Bonjour and no Local Network permission. Fallback: the last QR code. Still rejected: a phone-side subnet scan (slow and noisy). Detail: D2 above.
 - **Trusted networks are keyed by gateway MAC + subnet, not SSID** (2026-12-18, arch): macOS 14.4+ hides the SSID without Location Services, and a spoofed gateway still meets mutual TLS.
 - **Companion talks to Claudesk, not the OS** (operator, 2026-12-18, M5 WP2 verify-human; prior `companion-talks-to-claudesk-not-the-os`): every Companion key that acts on Claudesk is a link call (keys via `keys` into whatever is focused inside the workspace, terminal or Prompt; dictation via `deliver_text`; an agent tile also brings Claudesk forward), with a Focus Claudesk key and **no HID fallback**. The shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z) stays HID, the operator's exception. Bluetooth HID otherwise serves Keyboard & mouse, Unlock and Launch Claudesk. This replaces the first arch draft's HID fallback and its focus-aware refusals.
+- **M6 opens the Claude app instead of rendering the session** (operator, 2026-12-24, after a trial; closes D3). Rejected: our own pane renderer (a Claudesk stream plus a terminal view, for something the official app already does well enough).
+- **Remote Control on demand, only when the operator taps Session, not for every session** (operator, 2026-12-24). `remoteControlAtStartup: true` would remove the wait and the open-question limit, but would put every session's content through the service.
+- **The result is pushed, not held in the request** (2026-12-24, arch): turning it on can outlast Claudesk's request deadline and would block the ordered queue.
 
 ## Open decisions
 
-- **D3 — M6 renderer** (M6).
+None.

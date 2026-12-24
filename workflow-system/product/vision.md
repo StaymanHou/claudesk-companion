@@ -18,7 +18,7 @@ A second, smaller problem: in a conference room the operator may want to leave t
 
 **One Android app** (first device: the operator's Pixel 8a) that replaces the travel keyboard, mouse and headset, and gives Claudesk a pocket-sized control surface. Inspired by Work Louder's *Codex Micro* hardware controller (agent keys lit by each agent's state, push-to-talk, accept/new-chat command keys, a joystick) and by the official Claude mobile app + Claude Code Remote Control, but borrowing the **concepts**, not copying either.
 
-One interface with **three modes**, switched in one tap:
+One interface with **two modes**, switched in one tap, and a key that opens a full session:
 
 1. **Keyboard & mouse mode.** The phone presents itself to the Mac as a Bluetooth keyboard + pointing device (Android's Bluetooth HID-device API), so it works with **no software on the Mac** and **before login**. Typing uses the phone's own keyboard; pointing uses an on-screen laptop-style trackpad with dedicated Left/Right click buttons. Includes a **biometric password key**: the Mac login password is stored on the phone, encrypted and gated behind a fingerprint/face check, and typed as keystrokes at the login or FileVault screen. Includes a **one-press "launch Claudesk"** macro.
 2. **Companion mode** (the core). A Codex-Micro-style control surface for Claudesk:
@@ -26,9 +26,9 @@ One interface with **three modes**, switched in one tap:
    - **Dictation key**: phone-side speech-to-text (the Pixel's recognizer), streamed into the focused workspace's Prompt panel as the operator speaks, so they read it on the Mac and correct it by dictating.
    - **Prompt key**: focus the Prompt panel for typed input.
    - **Arrow keys + Enter**: navigate the workspace picker and CC's own option menus (e.g. `AskUserQuestion`).
-3. **Session** (later). One workspace's Claude Code session, readable and typeable on the phone. **Since 2026-12-24 this opens in the official Claude app** through Remote Control, one tap from Companion, instead of a view we build. Not the right panel (editor/diff/docs).
+3. **Session** (later). One workspace's Claude Code session, readable and typeable on the phone. **Since 2026-12-24 this opens in the official Claude app** through Remote Control, one tap on a Companion key, instead of a view or a mode we build. Not the right panel (editor/diff/docs).
 
-Two channels sit under the three modes:
+Two channels sit under them:
 
 - **HID channel (Bluetooth)**: one-way keystrokes and pointer moves. Works pre-login and with nothing installed on the Mac. Much of companion mode can ride on Claudesk's **existing hotkeys** (⌘⇧O Prompt panel, ⌘⇧1–9 workspace switch), so a first version needs no Claudesk change.
 - **Claudesk channel (network)**: a two-way link to a new Claudesk-side listener. Required for anything that flows **back** to the phone (status dots, session content) and for anything beyond Bluetooth range. Local network first; **remote over Tailscale is its own later milestone.**
