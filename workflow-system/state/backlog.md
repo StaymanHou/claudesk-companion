@@ -104,3 +104,6 @@ Not planned; kept for the record.
 - **Priority:** low
 - **Status:** buried 2026-12-24 (backlog paydown): the fix changes the stored password's file format, for a crash-recovery case whose worst outcome is that the old password survives
 
+
+## Session Handoff — 2026-12-24 18:34
+Handed off. See `workflow-system/state/.session.md` to restore.
