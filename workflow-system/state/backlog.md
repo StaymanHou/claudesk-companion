@@ -347,3 +347,6 @@
 - **Suggested action:** record the report in `probes.md` §M5 acceptance and set the verdict to go, final (or name the fix). Stop the capture.
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the operator
+
+## Session Handoff — 2026-12-24 11:54
+Handed off. See `workflow-system/state/.session.md` to restore.
