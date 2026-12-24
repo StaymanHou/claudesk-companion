@@ -157,7 +157,7 @@ done
 fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_tap "$pkg" 1 2  # Workspace 3' >"$root/probes/x/comp.sh"; run; rc=$?
 grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Companion driver tapping only through dry_tap passes" 0 $rc $?
 # rule 6 (WP5): the pointer pad's labels send HID input too; dry_drag is an allowed way to drive them
-fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_drag "$pkg" 1 2 3 4 1000  # Trackpad' >"$root/probes/x/nub.sh"; run; rc=$?
+fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'relaunch "$pkg" --ez hidDryRun true' 'dry_drag "$pkg" 1 2 3 4 1000  # Trackpad' >"$root/probes/x/pad.sh"; run; rc=$?
 grep -q ' 1 HID-button script' "$scratch/out"; expect "rule 6: a Trackpad driver dragging only through dry_drag passes" 0 $rc $?
 fresh; printf '%s\n' '. "$(dirname "$0")/../../scripts/lib-adb-guard.sh"' 'x="Left click"' 'guard "$pkg"; adb shell input tap 3 4' >"$root/probes/x/click.sh"; run
 expect "rule 6: a direct tap on Left click caught" 1 $?

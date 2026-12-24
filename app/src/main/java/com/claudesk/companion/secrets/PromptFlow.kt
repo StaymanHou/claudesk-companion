@@ -101,9 +101,8 @@ class PromptFlow<S : Any, R>(
     private class Run<S : Any, R>(
         val steps: PromptSteps<S, R>,
     ) {
-        /** The session whose prompt is open, or null while beginning or completing. */
+        /** The session whose prompt is open, or null while beginning or completing ([dispose] then leaves the release to them). */
         var session: S? = null
-        var completing = false
         private var released = false
 
         fun release() {
@@ -203,7 +202,6 @@ class PromptFlow<S : Any, R>(
         r: Run<S, R>,
         s: S,
     ) {
-        r.completing = true
         threads.background {
             var end: FlowEnd<R>? = null
             try {

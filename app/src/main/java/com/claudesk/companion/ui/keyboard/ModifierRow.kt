@@ -77,7 +77,7 @@ private fun RowScope.ModKey(
     val on = state != ModState.Off
     Cap(
         text = m.cap,
-        description = "${m.cap} ${state.name.lowercase()}",
+        description = "${m.cap} ${state.said}",
         filled = on,
         underlined = state == ModState.Locked,
         enabled = enabled,

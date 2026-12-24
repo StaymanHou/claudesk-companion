@@ -54,6 +54,9 @@ class HidHubTest {
         HidHub.detach(quit)
         HidHub.setStateIfNoService(HidState.Unregistered)
         HidHub.setNotice(null)
+        // A test that failed before finishing its secret must not leave the next ones refused: run its deadline out.
+        HidHub.nowMs = { Long.MAX_VALUE }
+        HidHub.typingSecret()
         clock = 0L
         HidHub.nowMs = { clock }
     }
@@ -220,8 +223,6 @@ class HidHubTest {
         HidHub.sendSecret(s)
         assertEquals(SendOutcome.Refused, HidHub.send(HidItem.Key(Usage.ENTER)))
         s.finish(SecretResult.Typed(3))
-        assertTrue(SendOutcome.Queued.sent && SendOutcome.DryRun.sent)
-        assertFalse(SendOutcome.Refused.sent || SendOutcome.NotRunning.sent)
     }
 
     @Test

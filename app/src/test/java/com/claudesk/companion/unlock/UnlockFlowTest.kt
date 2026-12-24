@@ -18,15 +18,12 @@ import com.claudesk.companion.secrets.Slot
 import com.claudesk.companion.secrets.StoreResult
 import com.claudesk.companion.secrets.VaultFailure
 import com.claudesk.companion.secrets.VaultState
-import com.claudesk.companion.ui.keyboard.UnlockKeyAction
 import com.claudesk.companion.ui.keyboard.UnlockKeyModel
-import com.claudesk.companion.ui.keyboard.UnlockKeyView
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -34,7 +31,7 @@ import kotlin.test.assertTrue
 
 /**
  * The Unlock key's run (M3 WP4 Phase 3): [PromptFlow] + [UnlockSteps] over the real vault on the fake key
- * store, [HidUnlocker] over a captured send, and the key's pure rules ([UnlockKeyModel]).
+ * store, and [HidUnlocker] over a captured send. The key's pure rules are `UnlockKeyModelTest`'s.
  */
 class UnlockFlowTest {
     @TempDir
@@ -212,18 +209,6 @@ class UnlockFlowTest {
     }
 
     @Test
-    fun `the Unlock key - stored and ready unlocks, stored and not ready is disabled, empty or invalidated opens the sheet`() {
-        val stored = VaultState.Stored(com.claudesk.companion.secrets.SecurityLevel.STRONGBOX, 0L)
-        assertEquals(UnlockKeyView(true, UnlockKeyAction.Unlock), UnlockKeyModel.view(stored, linkReady = true, busy = false))
-        assertEquals(UnlockKeyView(false, UnlockKeyAction.Unlock), UnlockKeyModel.view(stored, linkReady = false, busy = false))
-        assertEquals(UnlockKeyView(false, UnlockKeyAction.Unlock), UnlockKeyModel.view(stored, linkReady = true, busy = true))
-        for (s in listOf(VaultState.Empty, VaultState.Invalidated)) {
-            assertEquals(UnlockKeyView(true, UnlockKeyAction.OpenSheet), UnlockKeyModel.view(s, linkReady = false, busy = false))
-        }
-        assertEquals(UnlockKeyView(false, null), UnlockKeyModel.view(null, linkReady = true, busy = false))
-    }
-
-    @Test
     fun `a stored password round-trips through Unlock unchanged`() {
         store("Round-trip 9?")
         var copy: CharArray? = null
@@ -241,31 +226,6 @@ class UnlockFlowTest {
     }
 
     @Test
-    fun `after a fully typed password the key offers Log in for 60 s, until other input or a link drop`() {
-        val t = UnlockKeyModel.Typed(atMs = 1_000L, inputSeq = 7)
-        assertTrue(UnlockKeyModel.loginOffered(t, nowMs = 1_000L, inputSeq = 7, linkReady = true))
-        assertTrue(UnlockKeyModel.loginOffered(t, nowMs = 60_999L, inputSeq = 7, linkReady = true))
-        assertFalse(UnlockKeyModel.loginOffered(t, nowMs = 61_000L, inputSeq = 7, linkReady = true), "the window ends at 60 s")
-        assertFalse(UnlockKeyModel.loginOffered(t, nowMs = 2_000L, inputSeq = 8, linkReady = true), "other input ends it")
-        assertFalse(UnlockKeyModel.loginOffered(t, nowMs = 2_000L, inputSeq = 7, linkReady = false), "a link drop ends it")
-        assertFalse(UnlockKeyModel.loginOffered(null, nowMs = 2_000L, inputSeq = 7, linkReady = true))
-    }
-
-    @Test
-    fun `the offered key reads Log in, otherwise Unlock`() {
-        val stored = VaultState.Stored(com.claudesk.companion.secrets.SecurityLevel.STRONGBOX, 0L)
-        val login = UnlockKeyModel.view(stored, linkReady = true, busy = false, loginOffered = true)
-        assertEquals(UnlockKeyView(true, UnlockKeyAction.LogIn), login)
-        assertEquals("⏎ Log in", UnlockKeyModel.label(login.action))
-        assertEquals("Unlock", UnlockKeyModel.label(UnlockKeyModel.view(stored, linkReady = true, busy = false).action))
-        assertEquals(
-            UnlockKeyView(false, UnlockKeyAction.Unlock),
-            UnlockKeyModel.view(stored, linkReady = true, busy = true, loginOffered = true),
-            "a prompt already open wins",
-        )
-    }
-
-    @Test
     fun `only a fully typed password arms the Log in offer`() {
         var armed = 0
         val u = HidUnlocker(send = { sent += it }, notice = { notices += it }, onTyped = { armed++ })
@@ -277,14 +237,5 @@ class UnlockFlowTest {
         u.unlock("abc".toCharArray())
         sent.last().finish(SecretResult.Typed(3))
         assertEquals(1, armed)
-    }
-
-    @Test
-    fun `the Unlock key's lockout says so`() {
-        assertEquals(
-            com.claudesk.companion.ui.password.PasswordSheetModel.LOCKOUT,
-            UnlockKeyModel.endMessage(FlowEnd.PromptClosed(PromptOutcome.Lockout)),
-        )
-        assertNull(UnlockKeyModel.endMessage(FlowEnd.PromptClosed(PromptOutcome.Cancelled)))
     }
 }

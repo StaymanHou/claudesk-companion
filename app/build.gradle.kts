@@ -62,7 +62,11 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all {
+            it.useJUnitPlatform()
+            // Tests that read repo files or export one resolve them from here, not from Gradle's working directory.
+            it.systemProperty("companion.repoRoot", rootDir.path)
+        }
     }
 }
 

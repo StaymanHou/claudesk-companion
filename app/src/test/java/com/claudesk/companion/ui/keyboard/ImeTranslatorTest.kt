@@ -149,7 +149,7 @@ class ImeTranslatorTest {
 
     @Test
     fun `Gboard's stray finishComposingText with nothing composing sends nothing`() {
-        assertEquals(emptyList(), run(ImeCall.SessionStart(0x80001, 0x11000001), ImeCall.FinishComposingText))
+        assertEquals(emptyList(), run(ImeCall.SessionStart(EditorFlags.INPUT_TYPE, EditorFlags.IME_OPTIONS), ImeCall.FinishComposingText))
     }
 
     @Test

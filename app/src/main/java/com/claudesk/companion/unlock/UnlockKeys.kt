@@ -33,7 +33,7 @@ object UnlockKeys {
         for (i in password.indices) {
             // Unreachable after the rule: kept so a gap between the rule and the mapper refuses, never skips.
             val k = KeyMapper.packedPrintable(password[i])
-            if (k == null) {
+            if (k == KeyMapper.NO_KEY) {
                 keys.fill(0)
                 return UnlockKeysResult.Refused(PasswordRule.Verdict.ControlCharacter(i))
             }

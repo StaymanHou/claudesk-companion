@@ -332,7 +332,7 @@ object HidHub {
      * A state for while no service runs: the activity's "Bluetooth permission missing", or a torn-down
      * service's last word. Ignored while a service is attached, since that service owns the state.
      */
-    fun setStateIfNoService(s: HidState) {
+    internal fun setStateIfNoService(s: HidState) {
         if (service == null) _state.value = s
     }
 
@@ -397,10 +397,6 @@ enum class SendOutcome {
 
     /** No running service took it; the strip says so. */
     NotRunning,
-    ;
-
-    /** Whether the press counts as made: queued, or logged in the dry run. */
-    val sent: Boolean get() = this == Queued || this == DryRun
 }
 
 /**

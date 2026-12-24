@@ -17,7 +17,7 @@ P=com.example.app G=com.google.android.inputmethod.latin
 row() { # <enabled true|false> <height px> [omit-label] → a dump with the 12 keys + Launch Claudesk
   local en="$1" h="$2" skip="${3:-}" l y=0
   { echo "<hierarchy><node package=\"$P\" bounds=\"[0,0][1080,2400]\" clickable=\"false\" enabled=\"true\">"
-    for l in "⌘ off" "⌥ off" "⌃ off" "⇧ off" Esc Tab Left Up Down Right Delete Return "Launch Claudesk"; do
+    for l in "⌘ off" "⌥ off" "⌃ off" "⇧ off" "Esc key" "Tab key" "Left arrow key" "Up arrow key" "Down arrow key" "Right arrow key" "Delete key" "Return key" "Launch Claudesk"; do
       [[ "$l" == "$skip" ]] && continue
       y=$((y + 200))
       echo "  <node package=\"$P\" bounds=\"[0,$y][150,$((y + h))]\" clickable=\"true\" enabled=\"$en\" text=\"\" content-desc=\"\">"

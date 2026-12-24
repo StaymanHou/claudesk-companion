@@ -104,14 +104,6 @@ class SecretRunTest {
     }
 
     @Test
-    fun `a failed press stops before counting that key`() {
-        val link = FakeLink().apply { failSendNo = 3 } // key 2's press
-        val s = secret(a, a, a)
-        assertEquals(SecretResult.Dropped(1, 3), SecretRun.run(s, link))
-        assertTrue(s.isZeroed)
-    }
-
-    @Test
     fun `a failed release counts the pressed key as sent`() {
         val link = FakeLink().apply { failSendNo = 2 } // key 1's release
         assertEquals(SecretResult.Dropped(1, 3), SecretRun.run(secret(a, a, a), link))

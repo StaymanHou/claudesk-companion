@@ -583,7 +583,11 @@ class HidService :
             ): Boolean {
                 val h = hid
                 val d = host
-                if (h == null || d == null) return false
+                if (h == null || d == null) {
+                    // Defensive: unreachable while the run holds this thread (dispatch checked the link).
+                    log("HID send failed (no host)")
+                    return false
+                }
                 if (h.sendReport(d, id, report)) return true
                 log("HID send failed (link down)")
                 dropLink()

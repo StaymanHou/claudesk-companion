@@ -21,7 +21,14 @@ enum class StickyMod(
     Shift(HidDescriptor.MOD_SHIFT, "⇧"),
 }
 
-enum class ModState { Off, Armed, Locked }
+enum class ModState(
+    /** The state as the key's description says it ("⌘ armed"), which the drivers and `check-adb-input-safety.sh` look for. */
+    val said: String,
+) {
+    Off("off"),
+    Armed("armed"),
+    Locked("locked"),
+}
 
 /**
  * The row's sticky modifiers, pure and immutable (the UI keeps one in a Compose state):
@@ -110,14 +117,14 @@ enum class RowKey(
     val usage: Int,
     val repeats: Boolean = false,
 ) {
-    Esc("Esc", "Esc", Usage.ESCAPE),
-    Tab("Tab", "Tab", Usage.TAB),
-    Left("←", "Left", Usage.LEFT, repeats = true),
-    Up("↑", "Up", Usage.UP, repeats = true),
-    Down("↓", "Down", Usage.DOWN, repeats = true),
-    Right("→", "Right", Usage.RIGHT, repeats = true),
-    Delete("⌫", "Delete", Usage.BACKSPACE, repeats = true),
-    Return("⏎", "Return", Usage.ENTER),
+    Esc("Esc", "Esc key", Usage.ESCAPE),
+    Tab("Tab", "Tab key", Usage.TAB),
+    Left("←", "Left arrow key", Usage.LEFT, repeats = true),
+    Up("↑", "Up arrow key", Usage.UP, repeats = true),
+    Down("↓", "Down arrow key", Usage.DOWN, repeats = true),
+    Right("→", "Right arrow key", Usage.RIGHT, repeats = true),
+    Delete("⌫", "Delete key", Usage.BACKSPACE, repeats = true),
+    Return("⏎", "Return key", Usage.ENTER),
     ;
 
     /** The item one press sends: a plain key, or a chord when modifiers are armed (⌘ + ← = ⌘←). */
@@ -178,7 +185,8 @@ object KeyRepeat {
 
 /**
  * Launch Claudesk (arch → "Launch Claudesk"): ⌘Space (Spotlight) → wait → "Claudesk" → wait → Return,
- * as one run of queue items, so nothing else interleaves. The 300 ms waits are tunable after real use.
+ * queued together, so no other key or tap lands between them. It isn't atomic: each item is its own HID-thread
+ * message, so a link drop can fall in between, and the rest is then refused. The 300 ms waits are tunable after real use.
  */
 object LaunchClaudesk {
     const val LABEL = "Launch Claudesk"

@@ -107,7 +107,7 @@ dry() {
   dry_tap "$pkg" $(at "$pkg" "⌘ locked"); ui
   has "$pkg" "⌘ off" && ok "a tap on locked ⌘ → off" || no "locked ⌘ didn't turn off"
 
-  m=$(mark); dry_hold "$pkg" $(at "$pkg" "Left") 1000; sleep 0.3
+  m=$(mark); dry_hold "$pkg" $(at "$pkg" "Left arrow key") 1000; sleep 0.3
   n=$(grep -cF "HID dry-run: 1 items (keys=1 chords=0" <<<"$(since "$m")")
   # 1 at press + one per 50 ms from 400 ms to ~1000 ms ≈ 13; adb timing makes the hold approximate.
   if [[ "$n" -ge 8 && "$n" -le 18 ]]; then ok "hold ← 1 s → $n keys (≈ 13 expected)"; else no "hold ← 1 s → $n keys (want ≈ 13)"; fi

@@ -280,7 +280,8 @@ class PasswordVaultTest {
         assertIs<VaultState.Stored>(v.state.value)
         assertContentEquals(dummy("keep-me"), v.read())
         // The cancelled slot's key is a leftover, removed on the next open.
-        assertEquals(setOf(Slot.A.alias), vault().let { keys.aliases() })
+        vault() // reopening runs the clean-up
+        assertEquals(setOf(Slot.A.alias), keys.aliases())
     }
 
     @Test

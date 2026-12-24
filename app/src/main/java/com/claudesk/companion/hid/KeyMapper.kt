@@ -44,15 +44,15 @@ object KeyMapper {
     }
 
     /**
-     * One **printable ASCII** character (U+0020–U+007E) as a packed key, `usage | mods << 8`, or null for
+     * One **printable ASCII** character (U+0020–U+007E) as a packed key, `usage | mods << 8`, or [NO_KEY] for
      * anything else (control characters such as `\n` and `\t` included, so no Return or Tab can come out).
-     * The unlock path's lookup (`unlock.UnlockKeys`): it builds no `List<HidItem.Key>` of the password.
+     * The unlock path's lookup (`unlock.UnlockKeys`): it allocates nothing, so no object holds a password key
+     * that can't be zeroed.
      */
-    fun packedPrintable(c: Char): Int? {
-        if (c !in ' '..'~') return null
-        val k = ascii(c) ?: return null
-        return k.usage or (k.mods shl 8)
-    }
+    fun packedPrintable(c: Char): Int = if (c in ' '..'~') packedAscii(c) else NO_KEY
+
+    /** [packedPrintable]'s "no such key": never a packed key, since those are positive. */
+    const val NO_KEY = -1
 
     /** Every printable character [keys] can type (no control characters): what the layout check verifies. */
     fun table(): Map<Char, List<HidItem.Key>> =
@@ -61,22 +61,29 @@ object KeyMapper {
             putAll(OPTION)
         }
 
-    private fun ascii(c: Char): HidItem.Key? =
+    private fun ascii(c: Char): HidItem.Key? {
+        val packed = packedAscii(c)
+        return if (packed == NO_KEY) null else HidItem.Key(packed and 0xFF, packed shr 8)
+    }
+
+    private fun packedAscii(c: Char): Int =
         when (c) {
-            in 'a'..'z' -> HidItem.Key(Usage.letter(c))
-            in 'A'..'Z' -> HidItem.Key(Usage.letter(c.lowercaseChar()), HidDescriptor.MOD_SHIFT)
-            '\n' -> HidItem.Key(Usage.ENTER)
-            '\t' -> HidItem.Key(Usage.TAB)
+            in 'a'..'z' -> Usage.letter(c)
+            in 'A'..'Z' -> Usage.letter(c.lowercaseChar()) or SHIFT
+            '\n' -> Usage.ENTER
+            '\t' -> Usage.TAB
             else -> {
                 val plain = PLAIN.indexOf(c)
                 val shifted = SHIFTED.indexOf(c)
                 when {
-                    plain >= 0 -> HidItem.Key(OTHER_KEYS[plain])
-                    shifted >= 0 -> HidItem.Key(OTHER_KEYS[shifted], HidDescriptor.MOD_SHIFT)
-                    else -> null
+                    plain >= 0 -> OTHER_KEYS[plain]
+                    shifted >= 0 -> OTHER_KEYS[shifted] or SHIFT
+                    else -> NO_KEY
                 }
             }
         }
+
+    private const val SHIFT = HidDescriptor.MOD_SHIFT shl 8
 
     // The U.S. layout's non-letter keys: what each types plain and with Shift (same index), and its usage.
     private const val PLAIN = "1234567890 -=[]\\;'`,./"

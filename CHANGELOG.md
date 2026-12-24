@@ -50,6 +50,25 @@
 - **Backlog resolved:** SURFACE-2026-12-13-QUALITY-SCORE-ALL-KEYERROR — an error line without figures counts as an error instead of stopping the scorer.
 - **Backlog resolved:** SURFACE-2026-12-13-QUALITY-M4WP2-GUARD-CACHE-AND-REGEX — the scorer's table is remembered only when it finished, and labels with digits or capitals are checked.
 - **Backlog resolved:** SURFACE-2026-12-13-QUALITY-M4WP2-PROSE-FIGURES-UNGUARDED — the partials-per-prompt figures in `probes.md` are compared with the raw logs.
+- **Task closed:** Backlog paydown WP6: eighteen review leftovers in the app are tidied, with no change in what it does: comments match the code, dead code is gone, and the Unlock key's rules have their own file and test.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-LAUNCH-KDOC-INTERLEAVE — the Launch Claudesk comment says what the queue really guarantees.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-IMETRANSLATOR-LIFETIME-KDOC — the comment gives the translator's real lifetime.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-SETSTATEIFNOSERVICE-PUBLIC — it is `internal`, like the hub's other state changes.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-MOD-DESCRIPTION-CONSTANTS — modifier states and row keys have explicit descriptions ("Left arrow key"), and a unit test pins the safety check's list to them.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-KEYMAPPERTEST-RELATIVE-PATHS — tests find repo files through a root set in the build file.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TRACKPOINT-NAMES-REMAIN — the trackpad's code and fixtures no longer speak of a trackpoint or nub.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM — the test says that reopening the vault runs the clean-up.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-PROMPTFLOW-DEAD-COMPLETING-FIELD — the unread field is gone.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-PACKEDPRINTABLE-ALLOCATES-KEY — the password lookup allocates nothing per character.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-UNLOCKKEYMODEL-FILE-AND-TEST-PLACEMENT — `UnlockKeyModel` has its own file, with its own test.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-PROMPTFLOW-WIRING-DUPLICATED — both screens use one `rememberPromptFlow`.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-HIDHUBTEST-RESET-LEAVES-SECRET-IN-FLIGHT — the test reset runs out any secret a failed test left typing.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-SENDREPORT-FALSE-OVERSTATES-DROP — the comment says "typed" means handed to the Bluetooth stack, not received by the Mac.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-SECRETLINK-NULL-BRANCH-SILENT — the unreachable branch says so and logs if it is ever reached.
+- **Backlog resolved:** SURFACE-2026-12-13-QUALITY-SECRETRUN-DROP-TESTS-OVERLAP — one test covers a drop at a key's press.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-SENDOUTCOME-SENT-TEST-ONLY — the test-only property is gone.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC — the debug override's comments say it lasts until reset.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-SESSIONSTART-FIXTURE-MIXED-FLAGS — the fixture uses the app's own flags.
 
 ## 2026-12-23
 

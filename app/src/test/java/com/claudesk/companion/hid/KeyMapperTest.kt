@@ -12,6 +12,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KeyMapperTest {
+    /** The repository root, set in app/build.gradle.kts. */
+    private val repo = File(requireNotNull(System.getProperty("companion.repoRoot")))
+
     private fun key(
         usage: Int,
         mods: Int = 0,
@@ -100,7 +103,8 @@ class KeyMapperTest {
      * gives j + a combining accent), and dead key + Space (a spacing accent) is left out.
      */
     private val macLayer: Map<Char, List<String>> by lazy {
-        File("../probes/m2wp4/us-option-layer.tsv")
+        repo
+            .resolve("probes/m2wp4/us-option-layer.tsv")
             .readLines()
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }
@@ -167,7 +171,7 @@ class KeyMapperTest {
      */
     @Test
     fun `exports the key map for the layout check`() {
-        val out = File("build/keymap/keymap.tsv")
+        val out = repo.resolve("app/build/keymap/keymap.tsv")
         out.parentFile.mkdirs()
         val lines =
             KeyMapper.table().entries.sortedBy { it.key }.map { (c, keys) ->

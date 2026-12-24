@@ -7,7 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The trackpoint's gestures, out of Compose so the stop rules are unit-tested. It owns the mouse
+ * The trackpad's gestures, out of Compose so the stop rules are unit-tested. It owns the mouse
  * buttons (spec Assumed 7): every motion report carries the buttons held right now, so moving a finger
  * on the trackpad while Left is held is a drag.
  *
@@ -58,7 +58,7 @@ class PointerController(
      * [position] to [motion], and sends a report when one is due. The loop is cancelled and the sink closed
      * in the `finally`, so a cancelled touch sends nothing more.
      */
-    inline fun <T> push(
+    inline fun <T> track(
         scope: CoroutineScope,
         motion: PointerMotion,
         noinline frame: suspend () -> Long,

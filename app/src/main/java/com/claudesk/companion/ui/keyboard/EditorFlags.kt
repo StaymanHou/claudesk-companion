@@ -35,8 +35,8 @@ object EditorFlags {
 
     /**
      * Debug-only overrides (`--ei imeInputType N` / `--ei imeOptions N`, set from src/debug's
-     * `CompanionDebugExtras`; nothing in the release build sets them): the next text input session reports
-     * these instead, so a device probe can compare what Gboard offers under other flags. Null = the pinned value.
+     * `CompanionDebugExtras`; nothing in the release build sets them): every text input session from the next
+     * one on reports these instead, until a negative value resets them or the process restarts, so a device probe can compare what Gboard offers under other flags. Null = the pinned value.
      */
     @Volatile var debugInputType: Int? = null
 

@@ -64,8 +64,22 @@ class ModifiersTest {
     @Test
     fun `the row has the twelve keys, and arrows and Delete repeat`() {
         assertEquals(listOf("⌘", "⌥", "⌃", "⇧"), StickyMod.entries.map { it.cap })
-        assertEquals(listOf("Esc", "Tab", "Left", "Up", "Down", "Right", "Delete", "Return"), RowKey.entries.map { it.label })
+        assertEquals(
+            listOf("Esc", "Tab", "Left arrow", "Up arrow", "Down arrow", "Right arrow", "Delete", "Return").map { "$it key" },
+            RowKey.entries.map { it.label },
+        )
         assertEquals(setOf(RowKey.Left, RowKey.Up, RowKey.Down, RowKey.Right, RowKey.Delete), RowKey.entries.filter { it.repeats }.toSet())
+    }
+
+    @Test
+    fun `the input-safety pin knows every row key and modifier state by its description`() {
+        val script = java.io.File(System.getProperty("companion.repoRoot"), "scripts/check-adb-input-safety.sh").readText()
+        assertTrue("for st in ${ModState.entries.joinToString(" ") { it.said }}; do" in script, "the modifier states")
+        val labels =
+            Regex("(?m)^HID_LABELS.*").findAll(script).flatMap { l ->
+                Regex("'([^']*)'").findAll(l.value).map { it.groupValues[1] }
+            }
+        for (k in RowKey.entries) assertTrue(labels.any { it in k.label }, k.label)
     }
 
     @Test

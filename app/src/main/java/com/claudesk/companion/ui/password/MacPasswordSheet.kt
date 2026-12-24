@@ -1,6 +1,5 @@
 package com.claudesk.companion.ui.password
 
-import android.util.Log
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +25,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +36,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import com.claudesk.companion.AppInfo
 import com.claudesk.companion.hid.HidHub
-import com.claudesk.companion.secrets.GatePort
 import com.claudesk.companion.secrets.PasswordRule
 import com.claudesk.companion.secrets.PasswordVault
-import com.claudesk.companion.secrets.PromptFlow
 import com.claudesk.companion.secrets.SetSteps
 import com.claudesk.companion.secrets.StoreResult
 import com.claudesk.companion.secrets.VaultHub
-import com.claudesk.companion.secrets.VaultThreads
-import com.claudesk.companion.secrets.rememberBiometricGate
+import com.claudesk.companion.secrets.rememberPromptFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,33 +80,20 @@ fun MacPasswordSheet(
     var confirmDelete by remember { mutableStateOf(false) }
 
     // The Set/Replace sequence lives in PromptFlow (unit-tested); the sheet only shows it.
-    val port = remember { GatePort() }
     val flow =
-        remember {
-            PromptFlow<PasswordVault.StoreSession, StoreResult>(
-                prompt = port,
-                threads = VaultThreads,
-                log = { Log.i(AppInfo.LOG_TAG, it) },
-                onEnd = { end ->
-                    message = PasswordSheetModel.endMessage(end)
-                    if (PasswordSheetModel.clearsField(end)) {
-                        field.clearText()
-                        reveal = false
-                    }
-                },
-            )
+        rememberPromptFlow<PasswordVault.StoreSession, StoreResult> { end ->
+            message = PasswordSheetModel.endMessage(end)
+            if (PasswordSheetModel.clearsField(end)) {
+                field.clearText()
+                reveal = false
+            }
         }
     val busy by flow.busy.collectAsState()
-    val gate = rememberBiometricGate { flow.onOutcome(it) }
-    SideEffect { port.gate = gate }
 
     SecureWindow()
     DisposableEffect(Unit) {
-        onDispose {
-            // Leaving the sheet: clear the field; the flow closes a prompt still open and zeroes the copy.
-            field.clearText()
-            flow.dispose()
-        }
+        // Leaving the sheet clears the field; the flow closes a prompt still open and zeroes its copy.
+        onDispose { field.clearText() }
     }
 
     if (confirmDelete) {

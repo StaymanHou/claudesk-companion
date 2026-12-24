@@ -35,7 +35,7 @@ import java.io.File
  *   am start … --es dictationLang <tag>  M5 WP8: save the Dictate language (`en-US` | `cmn-Hans-CN`), if it isn't the
  *                                    current one (a driver sets it up and puts the operator's back without a tap).
  *
- *   am start … --ei imeInputType N   M4 WP7: the next "Type here" session reports inputType N (negative: the
+ *   am start … --ei imeInputType N   M4 WP7: "Type here" sessions report inputType N until reset (negative: the
  *   am start … --ei imeOptions N     pinned `EditorFlags` value), so a probe can see what Gboard offers (its mic)
  *                                    under other flags. Logged on the session start line as usual.
  *

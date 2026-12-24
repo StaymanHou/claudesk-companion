@@ -34,7 +34,7 @@ sealed interface ImeAction {
  * - an editor action is Return;
  * - everything else (corrections, completions, selection, batches, getters) sends nothing.
  *
- * One instance per text input session; not thread-safe (the main thread drives it).
+ * One instance serves the screen: `SessionStart` and `SessionEnd` clear what was composing. Not thread-safe (the main thread drives it).
  */
 class ImeTranslator {
     private var composing = ""

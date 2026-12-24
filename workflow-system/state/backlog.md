@@ -1,18 +1,14 @@
 # Backlog
 
 ## Code-quality findings — m3-wp5-acceptance (2026-12-13)
-- **Pointer:** 4 open findings from the WP5 (+ SecretRun task) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance — 2026-12-13`. (Its MAJOR, the real password's length in the committed record, was fixed before finalize.)
-  - 4 MINOR: "`sendReport` false = drop" overstates delivery; `secretLink.send`'s null branch is silent; two overlapping SecretRun drop tests; the notification title ignores the debug label.
+- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp5-acceptance`: 2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-- **Pickup shape:** fold into the next `hid/` touch; the notification title is a one-liner.
 
 ## Code-quality findings — m3-wp4-unlock-key (2026-12-12)
-- **Pointer:** 7 open findings from the WP4 (Unlock key + HidUnlocker) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key — 2026-12-12`. (Its MAJOR, the per-key link check, was fixed 2026-12-13.)
-  - 7 MINOR: a dead `completing` field; `GatePort` silent on a null gate; the deadline message if the thread is only late; `packedPrintable` allocates a Key per character; `UnlockKeyModel` file/test placement; duplicated PromptFlow wiring; HidHubTest reset leaves a secret in flight.
+- **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp4-unlock-key`: 2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT, 2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE.
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-- **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
@@ -31,13 +27,6 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** small; fold into any later `secrets/` change.
 
-## Code-quality findings — m3-wp2-password-vault-core (2026-12-12)
-- **Pointer:** 1 open finding from the WP2 (PasswordVault core) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp2-password-vault-core — 2026-12-12`. The 4 MAJORs and 2 MINORs were resolved by M3 WP3; the arch-drift MINOR by WP2's finalize.
-  - 1 MINOR: a test idiom. (Newer-blob-by-mtime is under Buried, below.)
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-- **Pickup shape:** small; fold into any later `secrets/` change.
-
 ## SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT
 - **Source:** feature:verify-self (M3 WP3 Phase 2)
 - **Target level:** product:wbs
@@ -48,18 +37,10 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 
-## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
-- **Pointer:** 1 open finding from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
-  - 1 MINOR: leftover trackpoint/nub names.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-- **Pickup shape:** the MINORs fit any later pointer touch.
-
 ## Code-quality findings — m2-wp4-keyboard-mode (2026-12-11)
-- **Pointer:** 6 MINOR findings from the WP4 code-quality review (KDoc accuracy ×2, a partial-batch notice, an API visibility, the enum-name ↔ shell-pin coupling, KeyMapperTest's relative paths). See [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode — 2026-12-11`. The CRITICAL and 2 MAJORs were fixed in WP4's refactor.
+- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp4-keyboard-mode`: 2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
-- **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
 
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
@@ -111,13 +92,6 @@
 - **Priority:** medium
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
-## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
-- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
-  - 1 MINOR: `SendOutcome.sent` used only by a test.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** a few lines.
-
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
   - 1 MINOR: debug-only switches as public vars in main (`DictationHub.audioOverride`, `CompanionTuning.debugFlingDpPerSec`), the `debugDryRun` pattern.
@@ -157,13 +131,6 @@
 - **Suggested action:** read the Usage Copy from SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT, or from SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, and propose the changes.
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the Usage Copy
-
-## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
-- **Pointer:** 2 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
-  - 2 MINOR: the IME override's lifetime doc; a mixed-flags test fixture.
-- **Priority:** low (all)
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** both are one-liners. (The arch-line finding was fixed at WP7 finalize.)
 
 ## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
 - **Pointer:** 2 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.

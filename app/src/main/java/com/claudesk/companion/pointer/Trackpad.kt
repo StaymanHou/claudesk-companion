@@ -96,7 +96,7 @@ private fun Pad(
                     var finger = down.position
                     var twoFingers = false
                     // One finger: move the pointer until it lifts, or until a second finger lands.
-                    controller.push(
+                    controller.track(
                         scope,
                         newMotion(),
                         frame = { withFrameNanos { it } },

@@ -11,7 +11,9 @@ package com.claudesk.companion.hid
  * once, before the run ([dispatch]). It isn't re-checked per key, because it can't change mid-run: the
  * profile callbacks and every host or link change (Pair, Forget, Disconnect) are posted to the HID thread
  * this run is blocking. The Bluetooth stack tracks the connection on its own threads, so a drop shows up
- * as `sendReport` returning false.
+ * as `sendReport` returning false, but only once the stack has noticed it: reports sent before that return true
+ * and are lost. So [SecretResult.Typed] means handed to the stack, not received by the Mac. The operator's own
+ * count of the dots is the check for that.
  */
 object SecretRun {
     /**

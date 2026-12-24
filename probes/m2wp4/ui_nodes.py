@@ -39,7 +39,8 @@ if mode in ("exact", "prefix"):
         sys.exit(1)
     print(best[1], best[2])
 elif mode == "check-row":  # label = min height in px; prints one line per expected control, exit 1 if any is off
-    want = ["⌘ off", "⌥ off", "⌃ off", "⇧ off", "Esc", "Tab", "Left", "Up", "Down", "Right", "Delete", "Return", "Launch Claudesk"]
+    want = ["⌘ off", "⌥ off", "⌃ off", "⇧ off", "Esc key", "Tab key", "Left arrow key", "Up arrow key",
+            "Down arrow key", "Right arrow key", "Delete key", "Return key", "Launch Claudesk"]
     fail = 0
     for w in want:
         n = next((n for n in ours if w in names(n)), None)

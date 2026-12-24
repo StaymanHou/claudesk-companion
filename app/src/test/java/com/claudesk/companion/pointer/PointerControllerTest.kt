@@ -60,7 +60,7 @@ class PointerControllerTest {
         runBlocking {
             var t = 0L
             var frames = 0
-            controller.push(this, motion(), frame = {
+            controller.track(this, motion(), frame = {
                 yield()
                 frames++
                 t += frameNs
@@ -84,7 +84,7 @@ class PointerControllerTest {
             var t = 0L
             val gesture =
                 launch(start = CoroutineStart.UNDISPATCHED) {
-                    controller.push(outer, motion(), frame = {
+                    controller.track(outer, motion(), frame = {
                         yield()
                         t += frameNs
                         t
@@ -107,7 +107,7 @@ class PointerControllerTest {
             var t = 0L
             var frames = 0
             controller.holdButton(left) {
-                controller.push(this, motion(), frame = {
+                controller.track(this, motion(), frame = {
                     yield()
                     frames++
                     t += frameNs

@@ -51,6 +51,8 @@ HID_LABELS+=('Command ' 'Phrase ')
 # The Dictate/Send key (a swipe sends ⌘↵ then ⌘⇧K) and the scroll strip with its
 # panel toggle (link requests since M5 WP7).
 HID_LABELS+=('Dictate' 'Scroll ')
+# The modifier row's own keys (ModifierRow.kt; `ModifiersTest` pins that these and the states below match the app).
+HID_LABELS+=('Tab key' 'arrow key' 'Delete key' 'Return key')
 # The modifier row: each sticky modifier's description in each state (ModifierRow.kt: "<cap> <state>").
 for m in '⌘' '⌥' '⌃' '⇧'; do for st in off armed locked; do HID_LABELS+=("$m $st"); done; done
 

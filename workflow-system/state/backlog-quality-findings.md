@@ -60,16 +60,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m2-wp4-keyboard-mode — 2026-12-11
 
-## SURFACE-2026-12-11-QUALITY-LAUNCH-KDOC-INTERLEAVE
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** ui/keyboard/Modifiers.kt:149
-- **Summary:** The `LaunchClaudesk` KDoc says "one run of queue items, so nothing else interleaves", but since WP4 P1.1 each item is its own HID-thread message: Bluetooth callbacks or a link drop can run between ⌘Space, the letters and Return.
-- **Why it matters:** A reader may rely on stronger atomicity than the queue gives.
-- **Suggested action:** Reword the KDoc (main-thread sends don't interleave; a link drop mid-run refuses the rest).
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE
 - **Source:** feature:review-quality (ship 35d909d)
 - **Severity:** MINOR
@@ -77,69 +67,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `items.all { handler.post {…} }` stops at the first failed post; if the HID thread quits mid-batch, earlier items were taken, but `HidHub.send` shows NOT_RUNNING ("nothing sent").
 - **Why it matters:** A rare inaccurate notice.
 - **Suggested action:** Return how many items were taken, or word the notice for a partial send.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-IMETRANSLATOR-LIFETIME-KDOC
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** ui/keyboard/ImeTranslator.kt:34
-- **Summary:** The KDoc says "one instance per text input session", but `HidImeSink` keeps one translator for the screen's lifetime; it's correct only because SessionStart/SessionEnd reset `composing`.
-- **Why it matters:** The documented lifetime doesn't match the real one.
-- **Suggested action:** Say it is reset at session boundaries.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-SETSTATEIFNOSERVICE-PUBLIC
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** hid/HidHub.kt:183
-- **Summary:** `setStateIfNoService` is public while the hub's other state mutators are `internal`.
-- **Why it matters:** A wider API than needed.
-- **Suggested action:** Make it `internal` (MainActivity is in the same module).
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-MOD-DESCRIPTION-CONSTANTS
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** ui/keyboard/ModifierRow.kt:81
-- **Summary:** Content descriptions come from `state.name.lowercase()` ("⌘ off/armed/locked"), and `check-adb-input-safety.sh` HID_LABELS and `drive-keyboard.sh` match those exact strings; renaming an enum constant would silently break both.
-- **Why it matters:** Hidden coupling between Kotlin enum names and shell pins.
-- **Suggested action:** Explicit description constants, like `DRY_RUN_BANNER`, and one source for `check-adb-input-safety.sh`'s HID_LABELS. While there, give the row keys unambiguous descriptions (e.g. "Esc key", "Left arrow key") and add them to HID_LABELS. The WP4 refactor added all four modifiers × three states, but left the bare row-key words out because they would match unrelated scripts (the remainder of review MAJOR "HID_LABELS coverage").
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-11-QUALITY-KEYMAPPERTEST-RELATIVE-PATHS
-- **Source:** feature:review-quality (ship 35d909d)
-- **Severity:** MINOR
-- **Location:** test KeyMapperTest.kt:103,170
-- **Summary:** The unit test reads `../probes/m2wp4/us-option-layer.tsv` and writes `build/keymap/keymap.tsv` relative to Gradle's working directory.
-- **Why it matters:** Implicit coupling to the working directory, and a side-effect artifact.
-- **Suggested action:** A system property set in app/build.gradle.kts, or a comment stating the contract.
-- **Priority:** low
-- **Status:** pending
-
-# m2-wp5-trackpoint — 2026-12-12
-
-## SURFACE-2026-12-12-QUALITY-TRACKPOINT-NAMES-REMAIN
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MINOR
-- **Location:** pointer/PointerController.kt:10, hid/PointerSink.kt:6, scripts/test-check-adb-input-safety.sh:108, scripts/check-ui-safe-area.sh:5
-- **Summary:** Names and comments from the rejected trackpoint remain: "The trackpoint's gestures", the method `push`, "a nub push", the fixture `probes/x/nub.sh`, "trackpoint WPs".
-- **Why it matters:** Readers will look for a nub that no longer exists.
-- **Suggested action:** Rename (`push` → `track` or `move`) and fix the comments.
-- **Priority:** low
-- **Status:** pending
-
-# m3-wp2-password-vault-core — 2026-12-12
-
-## SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM
-- **Source:** feature:review-quality (ship 7b897e8)
-- **Severity:** MINOR
-- **Location:** app/src/test/java/com/claudesk/companion/secrets/PasswordVaultTest.kt:198
-- **Summary:** `vault().let { keys.aliases() }` hides that building a new vault runs the cleanup.
-- **Suggested action:** a named local, e.g. `vault() // reopen runs refresh`.
 - **Priority:** low
 - **Status:** pending
 
@@ -177,16 +104,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m3-wp4-unlock-key — 2026-12-12
 
-## SURFACE-2026-12-12-QUALITY-PROMPTFLOW-DEAD-COMPLETING-FIELD
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/secrets/PromptFlow.kt:106
-- **Summary:** `Run.completing` is set in `complete()` and never read; `dispose()` relies on `run !== r`.
-- **Why it matters:** A reader looks for the branch that uses it.
-- **Suggested action:** Delete the field (keep the comment's reasoning).
-- **Priority:** low
-- **Status:** pending
-
 ## SURFACE-2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT
 - **Source:** feature:review-quality (ship 694c032)
 - **Severity:** MINOR
@@ -207,77 +124,7 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-12-QUALITY-PACKEDPRINTABLE-ALLOCATES-KEY
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/KeyMapper.kt:51
-- **Summary:** `packedPrintable` goes through `ascii(c)`, allocating an un-zeroable `HidItem.Key` per password character.
-- **Why it matters:** Small next to the JVM's own copies, but inconsistent with the zeroing care elsewhere.
-- **Suggested action:** A non-allocating lookup straight to the packed Int.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-UNLOCKKEYMODEL-FILE-AND-TEST-PLACEMENT
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/keyboard/UnlockKey.kt:49
-- **Summary:** The pure `UnlockKeyModel` lives in the composable's file and is tested from `unlock/UnlockFlowTest.kt`, unlike WP3's `PasswordSheetModel.kt` + its own test.
-- **Why it matters:** Harder to find; the test layout no longer mirrors the source.
-- **Suggested action:** Move it to `ui/keyboard/UnlockKeyModel.kt` with `UnlockKeyModelTest` beside it.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-PROMPTFLOW-WIRING-DUPLICATED
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MINOR
-- **Location:** UnlockKey.kt:161; MacPasswordSheet.kt:89
-- **Summary:** `GatePort` + `PromptFlow` + `rememberBiometricGate` + `SideEffect { port.gate = gate }` + dispose on leave is copied in both composables.
-- **Why it matters:** The ordering and the dispose are easy to get wrong on a third screen.
-- **Suggested action:** A `rememberPromptFlow(...)` helper.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-HIDHUBTEST-RESET-LEAVES-SECRET-IN-FLIGHT
-- **Source:** feature:review-quality (ship 694c032)
-- **Severity:** MINOR
-- **Location:** app/src/test/java/com/claudesk/companion/hid/HidHubTest.kt:41
-- **Summary:** `reset()` doesn't clear `secretInFlight`; each secret test finishes its own secret.
-- **Why it matters:** If one fails before that, later tests see refused input and fail confusingly (the clock never expires it).
-- **Suggested action:** An internal reset hook for tests (or advance the clock past the deadline in `reset()`).
-- **Priority:** low
-- **Status:** pending
-
 # m3-wp5-acceptance — 2026-12-13
-
-## SURFACE-2026-12-13-QUALITY-SENDREPORT-FALSE-OVERSTATES-DROP
-- **Source:** feature:review-quality (ship 478632e)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/SecretRun.kt:31; workflow-system/product/arch.md (Unlocker → "What stops a dropped run")
-- **Summary:** "A drop shows up as `sendReport` returning false" overstates it: `sendReport` returns false only once the stack has marked the device disconnected, so reports sent during the supervision window return true and are lost. `Typed(N)` means handed to the stack, not received by the Mac.
-- **Why it matters:** The real backstop for a silent mid-run loss is the operator's dot count; a reader may treat `Typed` as delivery proof.
-- **Suggested action:** Add "once the stack has noticed the drop" and a note that `Typed` isn't delivery proof.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-13-QUALITY-SECRETLINK-NULL-BRANCH-SILENT
-- **Source:** feature:review-quality (ship 478632e)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/HidService.kt:583
-- **Summary:** `secretLink.send` returns false on a null `hid`/`host` with no log, `dropLink()` or notice, unlike the `sendReport`-failure path below it and `sendItem`'s commented defensive branch.
-- **Why it matters:** Unreachable under the dispatch invariant, but nothing says so; a broken invariant would be invisible.
-- **Suggested action:** A "Defensive: unreachable" comment, or route it through the same drop handling.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-13-QUALITY-SECRETRUN-DROP-TESTS-OVERLAP
-- **Source:** feature:review-quality (ship 478632e)
-- **Severity:** MINOR
-- **Location:** app/src/test/java/com/claudesk/companion/hid/SecretRunTest.kt:94
-- **Summary:** The new drop test and `a failed press stops before counting that key` cover the same branch; only the event-sequence assertion differs.
-- **Why it matters:** Two tests for one branch.
-- **Suggested action:** Fold the event-sequence assertion into one test, or rename to show the distinction.
-- **Priority:** low
-- **Status:** pending
 
 ## SURFACE-2026-12-13-QUALITY-NOTIFICATION-TITLE-NOT-APP-NAME
 - **Source:** feature:review-quality (ship 478632e)
@@ -289,17 +136,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-# m4-wp3-companion-keys — 2026-12-16
-
-## SURFACE-2026-12-16-QUALITY-SENDOUTCOME-SENT-TEST-ONLY
-- **Source:** feature:review-quality (ship 246a76d)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/hid/HidHub.kt:379
-- **Summary:** `SendOutcome.sent` is used only by `HidHubTest`; production (`HidShortcuts.shortcut`) maps each outcome explicitly.
-- **Why it matters:** a second definition of "sent" that can drift from `Press.sent`.
-- **Suggested action:** drop it and assert the outcome directly in `HidHubTest`, or use it there.
-- **Priority:** low
-
 # m4-wp5-dictation — 2026-12-16
 
 ## SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN
@@ -309,26 +145,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** Two more debug-only switches live as public mutable vars in the main source set (only `src/debug` writes them; release has no writer), following the existing `debugDryRun` / `debugFakePairedMac` pattern.
 - **Why it matters:** each one erodes the "debug extras go in src/debug" rule a little; a release-build writer could appear by accident.
 - **Suggested action:** gather the debug switches into one `internal` debug-hook object whose setters only `src/debug` calls (or a build-config-gated holder), across HidHub and DictationHub at once.
-- **Priority:** low
-
-# m4-wp7-plain-text-field — 2026-12-17
-
-## SURFACE-2026-12-17-QUALITY-IME-OVERRIDE-LIFETIME-DOC
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** app/src/main/java/com/claudesk/companion/ui/keyboard/EditorFlags.kt:36-43, app/src/debug/java/com/claudesk/companion/CompanionDebugExtras.kt:30-32
-- **Summary:** The KDocs say the `imeInputType`/`imeOptions` override applies to "the next text input session"; it persists for every session until the process dies or a negative value resets it (`relaunch` keeps the process).
-- **Why it matters:** a forgotten probe override silently changes the debug app's flags (check-ime-bridge would at least name it).
-- **Suggested action:** say "until reset with a negative value or the process restarts".
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-SESSIONSTART-FIXTURE-MIXED-FLAGS
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** app/src/test/java/com/claudesk/companion/ui/keyboard/ImeTranslatorTest.kt:152
-- **Summary:** `SessionStart(0x80001, 0x11000001)` pairs the new inputType with the old, now-rejected imeOptions.
-- **Why it matters:** harmless to the translator, but reads as a typo against the pinned pair.
-- **Suggested action:** use `EditorFlags.INPUT_TYPE` / `EditorFlags.IME_OPTIONS`.
 - **Priority:** low
 
 # m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18
