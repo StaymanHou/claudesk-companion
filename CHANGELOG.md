@@ -91,6 +91,8 @@
 - **Backlog resolved:** SURFACE-2026-12-16-QUALITY-DEBUG-HOOKS-IN-MAIN — every debug switch sits in one `DebugHooks` object that `src/main` may only read, which the gate checks.
 - **Backlog resolved:** SURFACE-2026-12-12-DEBUG-HID-CONNECTS-BEFORE-HIDDISCONNECT — Android's own empty relaunch after an install was the cause; the debug app now stays off the Bluetooth link on such a start (`scripts/check-debug-install-quiet.sh`).
 - **Backlog resolved:** SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK — a stand-in Mac drops a live link to the real one at once.
+- **Task closed:** `CLAUDE.md` was cut from 61k to 29k characters: the rules stay, and the detail moved to `docs/lessons/` and `docs/reference/`.
+- **Backlog resolved:** SURFACE-2026-12-16-CLAUDE-MD-OVER-40K — the file is under the 40k limit, with closed milestones, the code map and the testing gotchas in their own documents.
 
 ## 2026-12-23
 

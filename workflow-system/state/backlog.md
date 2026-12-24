@@ -26,15 +26,6 @@
 - **Status:** deferred — carry to next cycle (M1 closed 2026-12-09)
 - **Pickup shape:** the serial in df59a1f needs a decision before any first push.
 
-## SURFACE-2026-12-16-CLAUDE-MD-OVER-40K
-- **Source:** feature:finalize (M4 WP5)
-- **Target level:** product:finalize (M4 cycle close)
-- **Type:** debt
-- **Summary:** the project-root `CLAUDE.md` is ~61k characters (2026-12-24; ~42.5k when first logged), over the harness's 40k warning threshold. The bulk is per-WP "Current Milestone" detail (M2–M5 WP lines, driver usage) and long Dev Environment gotchas.
-- **Suggested action:** run `/util-prune-claude-md` before the M6 cycle opens: move closed milestones' WP detail and driver usage into `docs/lessons/` or `arch.md`, keep the rules and pointers.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
-
 ## SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT
 - **Source:** feature:build (M4 WP6 Phase 2, 2026-12-17)
 - **Target level:** product:wbs (M4 acceptance; read at M5 planning)

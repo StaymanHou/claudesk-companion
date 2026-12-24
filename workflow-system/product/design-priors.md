@@ -108,3 +108,10 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** the operator doesn't want a VPN running day to day.
 - **source:** operator, M5 WP9 (2026-12-24), rejecting an automatic fallback: "it should NOT switch to Tailscale by itself … I don't want to keep it on in my day to day use. only in rare situation I'd use it." The operator confirmed recording it ("yes, record the design rule") with the inferred why as shown.
 - **date:** 2026-12-24
+
+## scroll-like-the-phone
+- **axis:** how a touch surface that scrolls something on the Mac should feel: like the phone's own scrolling vs. like the laptop trackpad or a mouse wheel
+- **lean:** like the phone's own. The content follows the finger, a flick keeps going with momentum, a press stops it at once, it moves fast enough to cross a long document, and reaching the end is silent (no notice).
+- **inferred-why:** the thumb already knows how a phone scrolls; a strip on the phone that behaves differently has to be relearned each time.
+- **source:** operator, M5 WP7 Phase 3 verify-human (2026-12-23), on the scroll strip that used the trackpad's steps: 2–3× faster, momentum after release, and a press stops it at once; after the change, "all good". Proposed at the M5 close; the operator confirmed recording it (2026-12-24, "record the prior"). It governs scrolling only: the pointer stays laptop-like (arch → "Trackpad, not trackpoint").
+- **date:** 2026-12-24
