@@ -258,6 +258,32 @@ class LinkHubTest {
     }
 
     @Test
+    fun `a request made while the link drops hears link off before the listener hears the drop`() {
+        val deps = FakeDeps()
+        val e = engine(deps)
+        val events = CopyOnWriteArrayList<String>()
+        e.uiStarted()
+        eventually("up") { e.state.value == LinkState.Up(Leg.Tailnet) }
+        e.onState = { events += "state $it" }
+        // Dictated text waiting behind a key: the key's drop asks for the text at once.
+        e.request(Request.Activate) { first ->
+            events += "first $first"
+            e.request(Request.Activate) { events += "second $it" }
+        }
+        eventually("sent") {
+            deps.channels
+                .single()
+                .sent.size == 1
+        }
+        deps.channels.single().deliver(EOF)
+        eventually("the drop is heard") { events.any { it.startsWith("state") } }
+        assertEquals(
+            listOf("first ${LinkHub.RequestResult.Dropped}", "second ${LinkHub.RequestResult.LinkOff}", "state ${LinkState.Off}"),
+            events.take(3),
+        )
+    }
+
+    @Test
     fun `no pins reads not paired and never opens a leg`() {
         val deps = FakeDeps()
         deps.pinsFn = { null }

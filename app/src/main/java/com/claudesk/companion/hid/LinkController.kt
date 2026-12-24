@@ -61,6 +61,9 @@ class LinkController(
         private set
 
     private var connectStartedAt: Long? = null
+
+    // This attempt's own limit: the setting can change while it runs, and the last tick is scheduled from it.
+    private var connectTimeoutMs = 0L
     private var settleStartedAt: Long? = null
     private var retried = false
 
@@ -80,6 +83,7 @@ class LinkController(
         connectStartedAt = now()
         retried = false
         val timeout = timeoutMs()
+        connectTimeoutMs = timeout
         return buildList {
             add(Action.Connect)
             if (retryAtMs < timeout) add(Action.Schedule(retryAtMs))
@@ -118,7 +122,7 @@ class LinkController(
             Phase.Connecting -> {
                 val started = connectStartedAt ?: return emptyList()
                 val elapsed = t - started
-                if (elapsed >= timeoutMs()) {
+                if (elapsed >= connectTimeoutMs) {
                     phase = Phase.Down
                     connectStartedAt = null
                     return listOf(Action.Log("HID connect failed after $elapsed ms"), Action.Failed)

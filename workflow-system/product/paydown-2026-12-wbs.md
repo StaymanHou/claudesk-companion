@@ -108,13 +108,13 @@ Each with a unit test.
 
 ### WP9: Bluetooth, link and vault edge cases [medium · M · medium]
 Last, because a mistake here touches the link in daily use. A failing test first for each.
-- [ ] 2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS (MAJOR): `HostPolicy.kt:28` tests the pairing window before the remembered address.
-- [ ] 2026-12-23-QUALITY-LINK-STATE-RACES-RESULTS
-- [ ] 2026-12-11-QUALITY-LINKCONTROLLER-TIMEOUT-SNAPSHOT
-- [ ] 2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE
-- [ ] 2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT
-- [ ] 2026-12-12-QUALITY-GATE-NO-CRYPTO-DOUBLE-MEANING
-- [ ] 2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC
+- [x] 2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS (MAJOR): `HostPolicy.kt:28` tests the pairing window before the remembered address.
+- [x] 2026-12-23-QUALITY-LINK-STATE-RACES-RESULTS
+- [x] 2026-12-11-QUALITY-LINKCONTROLLER-TIMEOUT-SNAPSHOT
+- [x] 2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE
+- [x] 2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT
+- [x] 2026-12-12-QUALITY-GATE-NO-CRYPTO-DOUBLE-MEANING
+- [x] 2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC
 
 ### WP10: Release build to the phone [high · XS · low]
 WP6-WP9 reach the operator only through `assembleRelease` + `check-release-signing.sh` + `adb install -r`. **Pause for the operator's go and a good moment.** No finding of its own.

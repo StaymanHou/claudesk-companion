@@ -185,9 +185,9 @@ object HidHub {
 
     /**
      * Finish a secret whose result never came. Its keys are zeroed too: a HID thread that quit without running it
-     * never will, and if it is somehow still typing, the rest of the keys go out as nothing.
+     * never will, and one that is only late stops at the next key ([SecretRun]).
      */
-    private fun finishExpired(run: HidItem.Secret) = run.finish(SecretResult.NotRunning(run.size))
+    private fun finishExpired(run: HidItem.Secret) = run.finish(SecretResult.TimedOut(run.size))
 
     /**
      * Safety net: a result that never comes (the HID thread gone without running it) must not block the
@@ -371,6 +371,7 @@ object HidHub {
             "then confirm the same code on both. If Keyboard Setup Assistant opens, choose ANSI."
     const val PAIRED = "Paired with the Mac."
     const val PAIRING_TIMED_OUT = "Not paired: the phone is no longer visible. Tap Pair a Mac to try again."
+    const val PAIRING_KEPT = "No new Mac connected. This phone is still paired with the Mac it had."
     const val FORGET_STEPS =
         "Forgotten. To remove the pairing completely: on this phone, Settings → Connected devices → the Mac → Forget; " +
             "on the Mac, System Settings → Bluetooth → ⓘ next to this phone → Forget This Device."

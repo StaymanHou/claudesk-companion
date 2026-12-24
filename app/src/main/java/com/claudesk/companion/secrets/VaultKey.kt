@@ -29,6 +29,8 @@ import javax.crypto.spec.GCMParameterSpec
  * by a locked phone from the rest; the Keystore's own exceptions don't say so reliably.
  */
 class VaultKey(
+    /** Whether a strong biometric is enrolled; asked only to explain a refused new key. */
+    private val hasBiometric: () -> Boolean = { false },
     private val isDeviceLocked: () -> Boolean = { false },
 ) : VaultKeyStore {
     private val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -43,9 +45,9 @@ class VaultKey(
             }
         } catch (e: InvalidAlgorithmParameterException) {
             // "At least one biometric must be enrolled to create keys requiring user authentication".
-            throw VaultKeystoreError(if (isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.NO_BIOMETRIC, e)
+            throw KeystoreFailures.creation(e, isDeviceLocked(), hasBiometric())
         } catch (e: IllegalStateException) {
-            throw VaultKeystoreError(if (isDeviceLocked()) VaultFailure.DEVICE_LOCKED else VaultFailure.NO_BIOMETRIC, e)
+            throw KeystoreFailures.creation(e, isDeviceLocked(), hasBiometric())
         } catch (e: GeneralSecurityException) {
             throw refusal(e)
         } catch (e: ProviderException) {

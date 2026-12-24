@@ -30,9 +30,10 @@ updated: 2026-12-24
   - 23s — 2026-12-12
 
 ## bash probes/test-check-probes.sh
-- **Last:** 78s (2026-12-24, beside the gate), all guard self-tests (132). It prints its slowest parts. Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
-- **Use timeout:** 254000
+- **Last:** 62s (2026-12-24, beside the gate), all guard self-tests (132). It prints its slowest parts. Since M5 WP7 it runs the drivers' self-tests in a pool of 4 (`POOL=`) beside five groups of numbered cases, then the three timing-sensitive ones side by side; before that it was 568s in series. Never start a second copy.
+- **Use timeout:** 180000
 - **History:**
+  - 62s — 2026-12-24 (paydown WP8 and WP9)
   - 78s — 2026-12-24 (paydown WP5, beside the gate)
   - 74s — 2026-12-24 (paydown WP4: test-tls-echo from 64s to 12s)
   - 84s — 2026-12-24 (paydown WP3: the stand-in test split into groups)

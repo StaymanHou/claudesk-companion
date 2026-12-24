@@ -57,6 +57,7 @@ class HidUnlocker(
 
 /** The strip's words for an unlock (arch → Unlocker): counts only, never a character. Pure. */
 object UnlockMessages {
+    const val TIMED_OUT = "Typing the password took too long and was stopped. Clear the field on the Mac."
     const val NOT_CONNECTED = "Not connected — password not typed"
 
     fun result(r: SecretResult): String =
@@ -64,6 +65,7 @@ object UnlockMessages {
             is SecretResult.Typed -> "Password typed (${characters(r.total)}). Press ⏎ to log in."
             is SecretResult.Dropped -> "Link dropped after ${r.sent} of ${characters(r.total)}. Clear the field on the Mac."
             is SecretResult.Refused -> NOT_CONNECTED
+            is SecretResult.TimedOut -> TIMED_OUT
             is SecretResult.NotRunning -> HidHub.NOT_RUNNING
         }
 

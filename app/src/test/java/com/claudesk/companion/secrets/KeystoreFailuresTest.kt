@@ -60,4 +60,15 @@ class KeystoreFailuresTest {
         a.initCause(b)
         assertEquals(VaultFailure.KEYSTORE, assertIs<VaultKeystoreError>(classify(a)).failure)
     }
+
+    @Test
+    fun `a refused new key names a missing biometric only when there is none`() {
+        fun why(
+            locked: Boolean,
+            hasBiometric: Boolean,
+        ) = KeystoreFailures.creation(IllegalStateException("x"), locked, hasBiometric).failure
+        assertEquals(VaultFailure.NO_BIOMETRIC, why(locked = false, hasBiometric = false))
+        assertEquals(VaultFailure.KEYSTORE, why(locked = false, hasBiometric = true))
+        assertEquals(VaultFailure.DEVICE_LOCKED, why(locked = true, hasBiometric = false))
+    }
 }

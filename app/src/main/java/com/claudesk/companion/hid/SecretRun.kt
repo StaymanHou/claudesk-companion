@@ -7,7 +7,8 @@ package com.claudesk.companion.hid
  * link throws. Runs on the HID thread, blocking it for the whole password (about 1.5 s for 20 characters).
  *
  * **What stops a dropped run: the first failed send**, and nothing else. It ends the run as
- * [SecretResult.Dropped] with how far it got, and sends nothing after it. The link's readiness is checked
+ * [SecretResult.Dropped] with how far it got, and sends nothing after it. (A run so late that the hub's safety
+ * deadline already finished the secret, zeroing its keys, also stops, at the next key.) The link's readiness is checked
  * once, before the run ([dispatch]). It isn't re-checked per key, because it can't change mid-run: the
  * profile callbacks and every host or link change (Pair, Forget, Disconnect) are posted to the HID thread
  * this run is blocking. The Bluetooth stack tracks the connection on its own threads, so a drop shows up
@@ -67,7 +68,7 @@ object SecretRun {
     ): SecretResult {
         val total = secret.size
         val packed = { i: Int -> secret.usage(i) or (secret.mods(i) shl 8) }
-        return when (val o = KeyRun.type(total, packed, KEY_PACE_MS, link, progress = { progress[0] = it })) {
+        return when (val o = KeyRun.type(total, packed, KEY_PACE_MS, link, stop = { secret.isFinished }, progress = { progress[0] = it })) {
             is KeyRun.Outcome.Completed -> SecretResult.Typed(total)
             is KeyRun.Outcome.Dropped -> SecretResult.Dropped(o.sent, total)
         }

@@ -66,13 +66,18 @@ class PromptFlowTest {
     class FakePrompt : PromptPort {
         val launched = mutableListOf<Pair<Cipher, PromptCopy>>()
         var cancels = 0
+
+        /** No gate: nothing opens. */
+        var missing = false
         val open get() = launched.size > cancels
 
         override fun launch(
             cipher: Cipher,
             copy: PromptCopy,
-        ) {
+        ): Boolean {
+            if (missing) return false
             launched += cipher to copy
+            return true
         }
 
         override fun cancel() {
@@ -137,6 +142,17 @@ class PromptFlowTest {
             assertEquals(VaultState.Empty, vault.state.value)
             assertFalse(flow.busy.value)
         }
+    }
+
+    @Test
+    fun `a prompt that can't open ends the run instead of leaving it busy with the password`() {
+        prompt.missing = true
+        val pw = startSet(dummy())
+        threads.runAll()
+        assertEquals(FlowEnd.PromptClosed(PromptOutcome.Error(PromptOutcome.NO_GATE)), ends.last())
+        assertTrue(zeroed(pw))
+        assertTrue(keys.aliases().isEmpty())
+        assertFalse(flow.busy.value)
     }
 
     @Test

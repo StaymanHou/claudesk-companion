@@ -104,6 +104,30 @@ class SecretRunTest {
     }
 
     @Test
+    fun `a secret finished elsewhere mid-run (the safety deadline) stops at the next key, its last one released`() {
+        val s = secret(a, a, a)
+        val link =
+            object : SecretLink {
+                val sent = mutableListOf<List<Byte>>()
+
+                override fun send(
+                    id: Int,
+                    report: ByteArray,
+                ): Boolean {
+                    sent += report.toList()
+                    if (sent.size == 1) s.finish(SecretResult.TimedOut(3))
+                    return true
+                }
+
+                override fun sleep(ms: Long) = Unit
+            }
+        SecretRun.run(s, link)
+        assertEquals(2, link.sent.size, "the first key's press and release, then nothing")
+        assertTrue(link.sent.last().all { it == 0.toByte() }, "released")
+        assertEquals(listOf<SecretResult>(SecretResult.TimedOut(3)), results, "one result")
+    }
+
+    @Test
     fun `a failed release counts the pressed key as sent`() {
         val link = FakeLink().apply { failSendNo = 2 } // key 1's release
         assertEquals(SecretResult.Dropped(1, 3), SecretRun.run(secret(a, a, a), link))

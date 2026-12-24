@@ -7,10 +7,11 @@ import javax.crypto.Cipher
 
 /** Opens and closes the biometric prompt: [BiometricGate] in the app, a fake in tests. */
 interface PromptPort {
+    /** False when there is no prompt to open: no outcome will follow, so the run must end here. */
     fun launch(
         cipher: Cipher,
         copy: PromptCopy,
-    )
+    ): Boolean
 
     fun cancel()
 }
@@ -191,7 +192,10 @@ class PromptFlow<S : Any, R>(
         when (b) {
             is Begun.Ready -> {
                 r.session = b.session
-                prompt.launch(r.steps.cipher(b.session), r.steps.copy)
+                if (!prompt.launch(r.steps.cipher(b.session), r.steps.copy)) {
+                    log("prompt not opened (no gate)")
+                    onOutcome(PromptOutcome.Error(PromptOutcome.NO_GATE))
+                }
             }
             is Begun.Stopped -> finish(r, FlowEnd.Done(b.result))
             null -> finish(r, null)

@@ -22,6 +22,11 @@ object LinkHub {
     /** A Wi-Fi address is known but `ACCESS_LOCAL_NETWORK` isn't granted, so that leg is skipped (plan D-c). */
     val wifiPermissionNeeded: StateFlow<Boolean> get() = engine.wifiPermissionNeeded
 
+    /** [LinkEngine.onState]: one listener, Companion's keys. */
+    fun onState(listener: (LinkState) -> Unit) {
+        engine.onState = listener
+    }
+
     /** The connected Claudesk's `claudesk_version` (the debug request guard sends only to the stand-in). */
     val claudeskVersion: String? get() = engine.claudeskVersion
 

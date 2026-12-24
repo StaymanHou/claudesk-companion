@@ -292,7 +292,7 @@ class HidHubTest {
         assertFalse(HidHub.typingSecret())
         assertTrue(logged.contains("HID secret: no result in time, input unblocked"))
         assertTrue(s.isZeroed, "a secret its HID thread never ran is zeroed at the deadline")
-        assertEquals(listOf<SecretResult>(SecretResult.NotRunning(3)), results)
+        assertEquals(listOf<SecretResult>(SecretResult.TimedOut(3)), results)
     }
 
     /** True when another thread can take the hub's lock now (it calls typingSecret, which takes it). */

@@ -281,8 +281,9 @@ class LinkClaudeskActions(
     }
 
     /**
-     * The link's state changed: once it isn't up, no answer is coming, so nothing stays in flight. The engine settles
-     * every request before it leaves `Up`, so this only matters if a callback was ever lost (the keys would stick).
+     * The link's state changed ([LinkHub.onState], on the thread that settles results): once it isn't up, no answer is
+     * coming, so nothing stays in flight. The engine settles every request before this runs, one made while it dropped
+     * included, so it only matters if a callback was ever lost (the keys would stick).
      */
     fun onLinkState(s: LinkState) {
         if (s is LinkState.Up) return

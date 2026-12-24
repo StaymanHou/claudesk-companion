@@ -101,6 +101,24 @@ class VaultKeystoreError(
 object KeystoreFailures {
     private const val MAX_CAUSES = 8
 
+    /**
+     * Why a new key was refused with Android's "illegal parameter or state" exceptions. They are what it throws with no
+     * biometric enrolled, but not only then, so [NO_BIOMETRIC][VaultFailure.NO_BIOMETRIC] is said only when that is so.
+     */
+    fun creation(
+        e: Throwable,
+        locked: Boolean,
+        hasBiometric: Boolean,
+    ): VaultKeystoreError =
+        VaultKeystoreError(
+            when {
+                locked -> VaultFailure.DEVICE_LOCKED
+                !hasBiometric -> VaultFailure.NO_BIOMETRIC
+                else -> VaultFailure.KEYSTORE
+            },
+            e,
+        )
+
     fun classify(
         e: Throwable,
         locked: Boolean,

@@ -78,6 +78,14 @@
 - **Backlog resolved:** SURFACE-2026-12-11-QUALITY-STRIPVIEW-NOTICE-STRING-MATCH — Reconnect depends on the notice's own flag, not on its wording.
 - **Backlog resolved:** SURFACE-2026-12-11-QUALITY-ENQUEUE-PARTIAL-NOTICE — when the keyboard service stops partway, the strip says only part was sent.
 - **Backlog resolved:** SURFACE-2026-12-18-QUALITY-NO-ERROR-TONE — a recognizer failure gives the Dictate key a red edge; plain silence still goes back to idle.
+- **Task closed:** Backlog paydown WP9: pairing a second Mac works even if the old one reconnects first, dictated text caught by a dropped link is reported correctly, and a password run that is too late stops and says so.
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-HOSTPOLICY-PAIRING-REMEMBERED-ADDRESS — the remembered Mac reconnecting no longer uses up the pairing window, and adopting a new Mac disconnects the old one.
+- **Backlog resolved:** SURFACE-2026-12-23-QUALITY-LINK-STATE-RACES-RESULTS — Companion hears a link drop after the answers to everything it asked for, so words that never left aren't shown as "May have arrived".
+- **Backlog resolved:** SURFACE-2026-12-11-QUALITY-LINKCONTROLLER-TIMEOUT-SNAPSHOT — a connect attempt keeps the timeout it started with.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-DEADLINE-MESSAGE-WRONG-IF-LATE — a password run past its deadline stops at the next key and says it took too long.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-GATEPORT-NULL-GATE-SILENT — a prompt that can't open ends the run and zeroes the password copy.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-GATE-NO-CRYPTO-DOUBLE-MEANING — a success without a cipher, an end without a code and a missing prompt have different codes.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-VAULTKEY-GENERATE-BROAD-NO-BIOMETRIC — "Set up a fingerprint or face first" is said only when none is enrolled.
 
 ## 2026-12-23
 

@@ -34,9 +34,6 @@ class BiometricGate internal constructor(
     fun cancel() = launcher.cancel()
 
     companion object {
-        /** No cipher came back with a success: never seen, but not a crash. */
-        const val NO_CRYPTO = -1
-
         fun request(
             cipher: Cipher,
             copy: PromptCopy,
@@ -57,10 +54,10 @@ class BiometricGate internal constructor(
                         .success()
                         ?.crypto
                         ?.cipher
-                        ?.let { PromptOutcome.Authenticated(it) } ?: PromptOutcome.Error(NO_CRYPTO)
+                        ?.let { PromptOutcome.Authenticated(it) } ?: PromptOutcome.Error(PromptOutcome.NO_CIPHER)
                 result.isCustomFallbackSelected() ->
                     PromptOptions.outcome(result.customFallbackSelected()?.fallback?.text)
-                else -> PromptOutcome.fromError(result.error()?.errorCode ?: NO_CRYPTO)
+                else -> PromptOutcome.fromError(result.error()?.errorCode ?: PromptOutcome.NO_CODE)
             }
     }
 }
@@ -94,8 +91,10 @@ class GatePort : PromptPort {
     override fun launch(
         cipher: Cipher,
         copy: PromptCopy,
-    ) {
-        gate?.launch(cipher, copy)
+    ): Boolean {
+        val g = gate ?: return false
+        g.launch(cipher, copy)
+        return true
     }
 
     override fun cancel() {

@@ -45,6 +45,12 @@ class HostPolicyTest {
     }
 
     @Test
+    fun `the remembered Mac reconnecting in a pairing window is accepted, so the window stays open for the new one`() {
+        assertEquals(Decision.Accept, HostPolicy.decide(mac, mac.lowercase(), isComputer = true, pairing = true))
+        assertEquals(Decision.Adopt, HostPolicy.decide(mac, other, isComputer = true, pairing = true))
+    }
+
+    @Test
     fun `a pairing window never adopts a non-computer or a merely plugged host`() {
         assertEquals(Decision.Reject, HostPolicy.decide(mac, other, isComputer = false, pairing = true))
         assertEquals(Decision.Ignore, HostPolicy.decide(mac, other, isComputer = true, connected = false, pairing = true))

@@ -28,7 +28,7 @@ typealias SecretLink = KeyLink
  *
  * It ends at the first of:
  * - the last key: [Outcome.Completed];
- * - a failed send: [Outcome.Dropped] with how far it got, and nothing is sent after it.
+ * - a failed send, or the caller's stop before a key: [Outcome.Dropped] with how far it got, and nothing is sent after it.
  */
 object KeyRun {
     sealed interface Outcome {
@@ -47,16 +47,19 @@ object KeyRun {
     /**
      * Type [size] keys, key `i` packed as `usage | mods << 8` ([packed]). [progress] gets the count of keys
      * whose press reached the link, after each one. Exceptions from [link] propagate: the caller finishes its
-     * item from a `finally` with the last [progress] it saw.
+     * item from a `finally` with the last [progress] it saw. [stop] is asked before each key, never between a press
+     * and its release.
      */
     fun type(
         size: Int,
         packed: (Int) -> Int,
         paceMs: Long,
         link: KeyLink,
+        stop: () -> Boolean = { false },
         progress: (Int) -> Unit = {},
     ): Outcome {
         for (i in 0 until size) {
+            if (stop()) return Outcome.Dropped(i)
             val key = packed(i)
             val press = HidDescriptor.keyboardReport((key shr 8) and 0xFF, listOf(key and 0xFF))
             val pressed =

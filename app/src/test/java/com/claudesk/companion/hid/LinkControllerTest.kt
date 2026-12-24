@@ -83,6 +83,15 @@ class LinkControllerTest {
     }
 
     @Test
+    fun `raising the timeout setting mid-connect doesn't leave the attempt stuck`() {
+        link.requestConnect(true)
+        timeout = 60_000L
+        t += 3_000
+        assertEquals(listOf(Action.Log("HID connect failed after 3000 ms"), Action.Failed), link.onTick())
+        assertEquals(Phase.Down, link.phase)
+    }
+
+    @Test
     fun `the retry fires once at the retry time`() {
         link.requestConnect(true)
         t += 1_499

@@ -111,7 +111,7 @@ Toolchain installed by WBS WP3 (2026-12-08): OpenJDK 21 (Homebrew `openjdk@21`) 
 ## Development Conventions
 
 - **Workflow system.** This project follows the workflow system in `~/.claude/CLAUDE.md` (Product → Feature/Task/Incident). Use `/session-start` to be routed; WIP files go in `workflow-system/state/wip/` (Work Tree format); discoveries go in `workflow-system/state/backlog.md`; closes append to `CHANGELOG.md`; long-command timeouts live in `runtimes.md`.
-- **After a product skill rewords `arch.md`, `roadmap.md` or `CLAUDE.md` (D1, minSdk, `INTERNET`), run `bash probes/test-check-probes.sh`** (~2.5 min): `check-probes.sh wp5-p2` pins that living wording, and the gate doesn't run the self-tests yet. The M5 arch rewording broke one of them unnoticed until WP2's codify (2026-12-18).
+- **After a product skill rewords `arch.md`, `roadmap.md` or `CLAUDE.md` (D1, minSdk, `INTERNET`), run `bash probes/test-check-probes.sh`** (~1 min): `check-probes.sh wp5-p2` pins that living wording, and the gate doesn't run the self-tests yet. The M5 arch rewording broke one of them unnoticed until WP2's codify (2026-12-18).
 - **⚠️ `./scripts/verify-auto.sh` IS the verify-auto gate.** Run that one command, not a remembered list. It runs `./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug` (lint warnings are errors; three version-nag checks are off so a library release can't turn the gate red overnight) and then the **merged-manifest permission guard** the **input-safety pins** (`scripts/check-adb-input-safety.sh`), the lost-status and early-exit-pipe checks, and every `scripts/test-*.sh` self-test side by side (`run-self-tests.sh`, ~4 s).
 - **On-device layout is checked, not eyeballed.** Screens are edge-to-edge (enforced from target SDK 36), so after any UI change run `scripts/check-ui-safe-area.sh <package> "<expected text>"` with the app in front: every text-bearing or clickable node must sit inside the safe area read from `dumpsys window`.
 - **⚠️ Permission minimalism is enforced, not hoped for.** The merged manifest may request only `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, `RECORD_AUDIO`, `USE_BIOMETRIC`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `POST_NOTIFICATIONS`, and (since M5 WP4, for the Claudesk link) `INTERNET`, `ACCESS_NETWORK_STATE` and `ACCESS_LOCAL_NETWORK`: `scripts/check-manifest-permissions.sh`'s allow-list. **`ACCESS_LOCAL_NETWORK` is asked only from the strip's Allow** (the Wi-Fi leg skips itself without it; the tailnet leg needs none). **`CAMERA` stays forbidden** (the QR scanner runs in Play services). Check the *merged* manifest, because libraries inject permissions.
@@ -221,7 +221,7 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
   - An agent key focuses that workspace's **CC terminal**, so the nav keys answer `AskUserQuestion` directly.
   - Return in the Prompt editor is a newline.
   - **No dictated or typed text in logcat:** key names and counts only (`companion key=agent3`, `text: N keys`).
-  - New debug extras go in `src/debug`.
+  - New debug extras go in `src/debug`, their switches in `DebugHooks` (`src/main` only reads them; the gate checks).
   - The mic runs only while Companion is in front (no microphone FGS).
   - `RECORD_AUDIO` is asked at the first Dictate tap.
   - While dictating, the tiles, New, Clear, Restore and Esc are off; the shortcut row stays on (M5 WP8).

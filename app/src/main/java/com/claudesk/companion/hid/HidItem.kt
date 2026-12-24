@@ -103,6 +103,13 @@ sealed interface SecretResult {
         override val sent get() = 0
     }
 
+    /** No result came by the safety deadline: some of it may have been typed, and nothing more will be. */
+    data class TimedOut(
+        override val total: Int,
+    ) : SecretResult {
+        override val sent get() = 0
+    }
+
     /** No keyboard service was running to take it: nothing sent. */
     data class NotRunning(
         override val total: Int,

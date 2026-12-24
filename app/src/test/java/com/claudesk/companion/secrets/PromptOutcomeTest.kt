@@ -30,6 +30,8 @@ class PromptOutcomeTest {
         assertEquals("lockout", PromptOutcome.Lockout.logName)
         assertEquals("fallback", PromptOutcome.TryAgain.logName)
         assertEquals("error-8", PromptOutcome.Error(8).logName)
+        val own = listOf(PromptOutcome.NO_CIPHER, PromptOutcome.NO_CODE, PromptOutcome.NO_GATE)
+        assertEquals(3, own.map { PromptOutcome.Error(it).logName }.toSet().size, "our own causes read differently")
     }
 
     @Test

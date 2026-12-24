@@ -389,7 +389,7 @@ object CompanionHub {
 
     /** The Claudesk link's half of Companion's keys (M5 WP6): its [LinkClaudeskActions.notice] is shown on the screen. */
     val link: LinkClaudeskActions by lazy {
-        LinkClaudeskActions().also { a -> scope.launch { LinkHub.state.collect { a.onLinkState(it) } } }
+        LinkClaudeskActions().also { a -> LinkHub.onState(a::onLinkState) }
     }
 
     val controller: CompanionController by lazy {

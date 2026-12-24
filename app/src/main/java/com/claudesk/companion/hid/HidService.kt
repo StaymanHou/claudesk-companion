@@ -202,8 +202,8 @@ class HidService :
         Runnable {
             if (pairingUntil != 0L && System.currentTimeMillis() >= pairingUntil) {
                 pairingUntil = 0L
-                log("HID pairing window closed (no Mac paired)")
-                HidHub.setPairingMessage(HidHub.PAIRING_TIMED_OUT)
+                log("HID pairing window closed (no new Mac paired)")
+                HidHub.setPairingMessage(if (pairedMac == null) HidHub.PAIRING_TIMED_OUT else HidHub.PAIRING_KEPT)
             }
         }
 
@@ -496,6 +496,11 @@ class HidService :
         val pairing = pairingUntil != 0L && System.currentTimeMillis() < pairingUntil
         when (HostPolicy.decide(effectiveMac, device.address, isComputer(device), pairing = pairing, autoAdopt = autoAdopt)) {
             HostPolicy.Decision.Adopt -> {
+                // One Mac at a time: the one connected until now goes, and the new link settles from the start.
+                host?.takeIf { it.address != device.address }?.let {
+                    hid?.disconnect(it)
+                    dropLink()
+                }
                 adopt(device, if (pairing) "pairing" else "connected")
                 if (pairing) {
                     pairingUntil = 0L

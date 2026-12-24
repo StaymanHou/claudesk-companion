@@ -46,6 +46,14 @@ internal class LinkEngine(
     private val _state = MutableStateFlow<LinkState>(LinkState.Off)
     val state: StateFlow<LinkState> = _state.asStateFlow()
 
+    /**
+     * Hears every state change on the control thread, **behind every request made before it**: a callback that asks for
+     * something as the link drops gets its own answer (link off) first. A collector of [state] runs on its own thread
+     * and can overtake those answers.
+     */
+    @Volatile
+    var onState: (LinkState) -> Unit = {}
+
     private val _view = MutableStateFlow(ClaudeskView())
     val view: StateFlow<ClaudeskView> = _view.asStateFlow()
 
@@ -806,6 +814,7 @@ internal class LinkEngine(
     ) {
         if (_state.value == s && extra.isEmpty()) return
         _state.value = s
+        post { onState(s) }
         // A refusal makes any old pairing end ("Paired.", a failure) stale beside "pair again" (review MINOR).
         if (s is LinkState.Refused) pairingDriver.clearEnd()
         val name =

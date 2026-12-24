@@ -47,6 +47,17 @@ sealed interface PromptOutcome {
             }
 
     companion object {
+        // Our own codes for [Error], below any of the library's, so each cause reads differently in the log.
+
+        /** The prompt succeeded without handing back its cipher: never seen, but not a crash. */
+        const val NO_CIPHER = -1
+
+        /** The prompt ended with neither a success nor an error code. */
+        const val NO_CODE = -2
+
+        /** There was no prompt to open. */
+        const val NO_GATE = -3
+
         fun fromError(code: Int): PromptOutcome =
             when (code) {
                 BiometricPrompt.ERROR_USER_CANCELED,

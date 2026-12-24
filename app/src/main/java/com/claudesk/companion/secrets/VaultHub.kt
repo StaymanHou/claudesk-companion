@@ -3,6 +3,7 @@ package com.claudesk.companion.secrets
 import android.app.KeyguardManager
 import android.content.Context
 import android.util.Log
+import androidx.biometric.BiometricManager
 import com.claudesk.companion.AppInfo
 
 /**
@@ -24,7 +25,14 @@ object VaultHub {
 
     private fun open(app: Context): PasswordVault {
         val keyguard = app.getSystemService(KeyguardManager::class.java)
-        val key = VaultKey { keyguard?.isDeviceLocked == true }
+        val key =
+            VaultKey(
+                hasBiometric = {
+                    BiometricManager.from(app).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) !=
+                        BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED
+                },
+                isDeviceLocked = { keyguard?.isDeviceLocked == true },
+            )
         return PasswordVault(LoggingKeyStore(key), FileBlobStore(app.noBackupFilesDir))
     }
 

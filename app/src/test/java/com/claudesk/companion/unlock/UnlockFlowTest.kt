@@ -205,6 +205,7 @@ class UnlockFlowTest {
             UnlockMessages.result(SecretResult.Dropped(3, 12)),
         )
         assertEquals(UnlockMessages.NOT_CONNECTED, UnlockMessages.result(SecretResult.Refused(12)))
+        assertEquals(UnlockMessages.TIMED_OUT, UnlockMessages.result(SecretResult.TimedOut(12)))
         assertEquals(HidHub.NOT_RUNNING, UnlockMessages.result(SecretResult.NotRunning(12)))
     }
 
