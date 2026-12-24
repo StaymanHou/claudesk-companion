@@ -242,26 +242,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Priority:** low
 - **Status:** pending
 
-## SURFACE-2026-12-12-QUALITY-SPEED-MODE-RESTORE
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MINOR
-- **Location:** probes/m2wp5/drive-pointer.sh:22 (speedrun)
-- **Summary:** The `speed` mode says the pointer speed is "restored at the end", but it resets to 1.00× rather than the previous value, and only on the success path; an early `return` leaves 0.25× or 4× saved (the EXIT trap only turns the dry run off).
-- **Why it matters:** A failed check quietly leaves the operator's trackpad at an extreme speed.
-- **Suggested action:** Read the panel's value first and restore it from the EXIT trap, or correct the comment.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-TOUCH-STREAM-DUPLICATION
-- **Source:** feature:review-quality (ship 219ba33)
-- **Severity:** MINOR
-- **Location:** scripts/lib-adb-guard.sh:103 (dry_drag), scripts/lib-mac-focus.sh:87 (hid_move); drive-pointer.sh dp offsets ×3
-- **Summary:** `dry_drag` and `hid_move` repeat the argument check, pause calculation and interpolated MOVE loop; drive-pointer.sh computes the density offset in three places.
-- **Why it matters:** A later fix to the touch stream (e.g. adb per-call latency) has to be made twice.
-- **Suggested action:** A shared post-guard helper, with the rule-5 pin taught about it; one `dp()` helper in the driver.
-- **Priority:** low
-- **Status:** pending
-
 # m3-wp2-password-vault-core — 2026-12-12
 
 ## SURFACE-2026-12-12-QUALITY-VAULT-TEST-REOPEN-IDIOM
@@ -302,16 +282,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `NO_CRYPTO = -1` stands for both a success with no cipher and an error with no code, and both show as "error -1".
 - **Why it matters:** The two causes can't be told apart in logcat.
 - **Suggested action:** Use two distinct sentinels, or a distinct `PromptOutcome`.
-- **Priority:** low
-- **Status:** pending
-
-## SURFACE-2026-12-12-QUALITY-DRIVE-SHEET-RUNAS-FAILURE-PASSES
-- **Source:** feature:review-quality (ship e90ee31)
-- **Severity:** MINOR
-- **Location:** probes/m3wp3/drive-sheet.sh:208-209
-- **Summary:** The no-blob check reports `ok` whenever the `run-as … ls` output lacks `vault-`, including when `run-as` itself fails.
-- **Why it matters:** An environment failure reads as a pass.
-- **Suggested action:** Check `run-as`'s exit code, or that `no_backup/` is listed.
 - **Priority:** low
 - **Status:** pending
 
@@ -483,15 +453,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 
 # m4-wp3-companion-keys — 2026-12-16
 
-## SURFACE-2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER
-- **Source:** feature:review-quality (ship 246a76d)
-- **Severity:** MINOR
-- **Location:** scripts/lib-adb-guard.sh:54-80 (`_popups_hold` / `_popups_release`)
-- **Summary:** The heads-up pop-up restore is chained by `eval`-ing `trap -p EXIT`, and re-chained only on the next `guard` call. A driver that sets its own EXIT trap after its last `guard` overwrites the restore. Latent: every current driver sets its trap first.
-- **Why it matters:** the failure is silent and changes a global phone setting (heads-up notifications stay off); the self-test doesn't cover "trap set after the final guard".
-- **Suggested action:** restore from the lib's own trap helper that drivers call instead of `trap … EXIT`, or have the self-test pin "trap set after the last guard" as a refused shape.
-- **Priority:** low
-
 ## SURFACE-2026-12-16-QUALITY-SENDOUTCOME-SENT-TEST-ONLY
 - **Source:** feature:review-quality (ship 246a76d)
 - **Severity:** MINOR
@@ -530,33 +491,6 @@ Full bodies of findings auto-backlogged by `feature-review-quality`. Each featur
 - **Summary:** `SessionStart(0x80001, 0x11000001)` pairs the new inputType with the old, now-rejected imeOptions.
 - **Why it matters:** harmless to the translator, but reads as a typo against the pinned pair.
 - **Suggested action:** use `EditorFlags.INPUT_TYPE` / `EditorFlags.IME_OPTIONS`.
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-VOICE-KEY-MATCH-UNPINNED
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** scripts/test-check-ime-bridge.sh:51-52
-- **Summary:** No offline case for the voice-key match; the disabled label starts with the enabled one, so the check relies on `find_node`'s exact match. The incognito fixture also lacks the "names what it saw" assertion its siblings have.
-- **Why it matters:** a future switch to substring matching would let a disabled mic pass silently.
-- **Suggested action:** a one-node dump fixture with the disabled label expecting `--find` exit 1; add the "saw instead" assertion to the incognito case.
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** scripts/check-ime-bridge.sh:131-134
-- **Summary:** The new "Keyboard & mouse" tab tap sits inside the retry loop, but `dry_tap` exits the script with 3 when the dry-run banner isn't seen yet, so a cold start or a blank dump aborts with "another window had focus" instead of retrying.
-- **Why it matters:** misleading exit code; the retry loop is defeated on exactly the case it exists for.
-- **Suggested action:** wait for the banner (as `drive-*` drivers do) before the tab tap, or run the tap in a subshell and retry on 3.
-- **Priority:** low
-
-## SURFACE-2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE
-- **Source:** feature:review-quality (ship 04aedea)
-- **Severity:** MINOR
-- **Location:** scripts/check-ime-bridge.sh:126 (exit trap)
-- **Summary:** The exit trap relaunches the debug app with the dry run off, so its HID service is live afterwards; CLAUDE.md says one HID service at a time. Pre-existing, hit twice in WP7's runbook.
-- **Why it matters:** the next device check (or the release app) inherits a live debug HID service unknowingly.
-- **Suggested action:** end with `--ez hidDisconnect true` (or restore the previous link state) instead of a live relaunch.
 - **Priority:** low
 
 # m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18

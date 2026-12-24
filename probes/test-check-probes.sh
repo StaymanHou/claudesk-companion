@@ -83,7 +83,7 @@ queue "$here/m5wp10/test-day.sh" "m5wp10: test-day.sh passes (the day's link cou
 queue "$here/m5wp1/test-manifest-sources.sh" "m5wp1: test-manifest-sources.sh passes (who adds each permission; stripped ones marked; CAMERA printed)"
 i=0
 while [[ $i -lt $count ]]; do echo "$i"; i=$((i + 1)); done |
-  POOL_DIR="$pool" xargs -P "$POOL" -n 1 bash -c '"$(cat "$POOL_DIR/$0.script")" >"$POOL_DIR/$0.out" 2>&1 </dev/null; echo $? >"$POOL_DIR/$0.rc"' &
+  POOL_DIR="$pool" xargs -P "$POOL" -n 1 bash -c '"$(cat "$POOL_DIR/$0.script")" >"$POOL_DIR/$0.out" 2>&1 </dev/null; echo $? >"$POOL_DIR/$0.rc"; echo "${SECONDS}s $(basename "$(cat "$POOL_DIR/$0.script")")" >"$POOL_DIR/$0.took"' &
 pool_pid=$!
 
 cases_a() {
@@ -310,8 +310,9 @@ group() { # <function>
   (
     scratch="$(mktemp -d "${TMPDIR:-/tmp}/check-probes-test.XXXXXX")"
     trap 'rm -rf "$scratch"' EXIT
-    pass=0 failn=0
+    pass=0 failn=0 SECONDS=0
     "$1"
+    echo "${SECONDS}s $1" >"$pool/$1.took"
     echo "$pass $failn" >"$pool/$1.count"
   ) >"$pool/$1.txt" 2>&1
 }
@@ -328,7 +329,7 @@ for g in cases_a cases_b cases_c cases_d cases_e; do
 done
 
 wait "$pool_pid"
-echo "pool and groups done at ${SECONDS}s"
+echo "pool and groups done at ${SECONDS}s; slowest: $(cat "$pool"/*.took | sort -rn | sed -n 1,8p | tr '\n' ',')"
 i=0
 while [[ $i -lt $count ]]; do report "$i"; i=$((i + 1)); done
 # These three time real processes and sockets, so they start only once everything above is done (test-fake-claudesk.sh

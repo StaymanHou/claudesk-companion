@@ -83,7 +83,7 @@ Commands run directly on the host. Standard setup and tooling apply.
 ./gradlew assembleDebug installDebug     # build + deploy to the connected phone
 adb logcat -s 'Companion:*'               # the app's log tag
 ./scripts/check-ui-safe-area.sh com.claudesk.companion.debug "Keyboard & mouse"   # app in front, phone unlocked: no control under a system bar
-./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default: tap "Type here" + Gboard's "a" reach the HID layer as one key, and Gboard's mic key is enabled (M4 WP7); ⚠️ it exits with the debug HID service live, so disconnect it after (`--ez hidDisconnect true`); in the debug dry run (`--ez hidDryRun true`: nothing reaches the Mac; the script turns it off again on exit)
+./scripts/check-ime-bridge.sh com.claudesk.companion.debug   # phone unlocked, Gboard default: tap "Type here" + Gboard's "a" reach the HID layer as one key, and Gboard's mic key is enabled (M4 WP7); it leaves the debug HID service stopped; in the debug dry run (`--ez hidDryRun true`: nothing reaches the Mac; the script turns it off again on exit)
 ./scripts/check-vault-selftest.sh        # phone unlocked, debug build installed: the vault key's flags (StrongBox, per-use biometric, …) and an unauthenticated use refused; no password, no input, the debug HID service never starts
 MAC_GREENLIGHT=1 ./scripts/check-hid-hello.sh com.claudesk.companion.debug   # ONLY with the operator's greenlight: takes the Mac's focus and types "hello" into a scratch TextEdit
 bash probes/test-check-probes.sh          # every guard and driver self-test (the gate runs only the ones in scripts/)

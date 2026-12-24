@@ -35,18 +35,17 @@ Checked against the code on 2026-12-24.
 - [x] 2026-12-11-FLAKY-HYGIENE-FIXTURE-2B: `fresh()` still leaves dot-directories behind.
 
 ### WP3: Device drivers and stand-in tests [high · M · low]
-- [ ] 2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER: first, since the phone was found with pop-ups off.
-- [ ] 2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT: `drive-keyboard.sh:119` and `:173`.
-- [ ] 2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS: `drive-unlock.sh:103`.
-- [ ] 2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE: still mid-run in `drive-keyboard.sh:59-60` and `drive-pointer.sh:91-92`; `drive-dictation.sh` is gone. Leave `soak.sh`'s audit until the capture stops.
-- [ ] 2026-12-12-QUALITY-DRIVE-SHEET-RUNAS-FAILURE-PASSES
-- [ ] 2026-12-12-QUALITY-SPEED-MODE-RESTORE
-- [ ] 2026-12-12-QUALITY-TOUCH-STREAM-DUPLICATION
-- [ ] 2026-12-17-QUALITY-VOICE-KEY-MATCH-UNPINNED
-- [ ] 2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP
-- [ ] 2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE
-- [ ] 2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE: the case is named (`test-fake-claudesk.sh:479`); suspect `--pair-wait 1`.
-- [ ] 2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY: the `sleep 1` at `:519`; wait for `got hello`.
+- [x] 2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER: first, since the phone was found with pop-ups off.
+- [x] 2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT: `drive-keyboard.sh:119` and `:173`.
+- [x] 2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS: `drive-unlock.sh:103`.
+- [x] 2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE: still mid-run in `drive-keyboard.sh:59-60` and `drive-pointer.sh:91-92`; `drive-dictation.sh` is gone. Leave `soak.sh`'s audit until the capture stops.
+- [x] 2026-12-12-QUALITY-DRIVE-SHEET-RUNAS-FAILURE-PASSES
+- [x] 2026-12-12-QUALITY-SPEED-MODE-RESTORE
+- [x] 2026-12-12-QUALITY-TOUCH-STREAM-DUPLICATION
+- [x] 2026-12-17-QUALITY-VOICE-KEY-MATCH-UNPINNED
+- [x] 2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP
+- [x] 2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE
+- [x] 2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY: the `sleep 1` at `:519`; wait for `got hello`.
 
 ### WP4: The name scan covers what the rule covers [medium · S · low]
 A trial scan (names never printed) found hits in **20 files under `workflow-system/`**, none elsewhere and none in commit messages. Find what they are, then scrub or allow-list them.
@@ -127,6 +126,7 @@ WP6-WP9 reach the operator only through `assembleRelease` + `check-release-signi
 ## Scope: what's NOT swept (anchors intact)
 - 2026-12-24-M5-DOGFOOD-DAY-VERDICT: waits for the operator's report.
 - 2026-12-17-M4-DOGFOOD-DAY-VERDICT: waits for the operator's report and the Usage Copy.
+- 2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE: moved here from WP3; not reproducible on demand, so its failure now prints the server's side.
 - 2026-12-17-M5-BUTTON-SET-FINDINGS: waits for the Usage Copy.
 - 2026-12-19-LINK-KEY-UNLOCKED-DEVICE-REQUIRED: read with the dogfood capture.
 - 2026-12-16-CLAUDE-MD-OVER-40K: `/util-prune-claude-md`, right after this paydown.

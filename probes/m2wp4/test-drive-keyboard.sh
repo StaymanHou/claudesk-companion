@@ -44,5 +44,15 @@ out="$(nodes "$scratch/ui.xml" $G prefix "the quick brown")"; expect "prefix: Gb
 nodes "$scratch/ui.xml" $G prefix "quick" >/dev/null; expect "prefix: only a real prefix matches" 1 $?
 nodes "$scratch/ui.xml" $P "Launch Claudesk" exact >/dev/null 2>&1; expect "arguments in the wrong order (the Phase 3 bug) fail loudly" 2 $?
 
+# mac / launch without the greenlight: refused before any Mac or phone call (their EXIT trap could start TextEdit).
+bin="$scratch/bin"; mkdir -p "$bin"
+for t in adb osascript open; do printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$t" >"$bin/$t"; chmod +x "$bin/$t"; done
+export STUB_LOG="$scratch/calls.log"
+for m in mac launch; do
+  : >"$STUB_LOG"; env -u MAC_GREENLIGHT PATH="$bin:/usr/bin:/bin" bash "$here/drive-keyboard.sh" $m com.example.app "$scratch/o" >"$scratch/out" 2>&1
+  expect "$m without MAC_GREENLIGHT exits 4" 4 $?
+  [[ ! -s "$STUB_LOG" ]]; expect "$m without MAC_GREENLIGHT: no adb / osascript / open call at all" 0 $?
+done
+
 echo "test-drive-keyboard: $pass passed, $failn failed"
 [[ $failn -eq 0 ]]

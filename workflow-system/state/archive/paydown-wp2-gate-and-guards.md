@@ -51,7 +51,7 @@ drive_mode: autopilot
 ## Retrospect
 - **What changed in our understanding:** 40 of the slow self-test's 57 s were real sleeps against a fake phone.
 - **Assumptions that held:** the self-tests are independent enough to run at once.
-- **Assumptions that were wrong:** the backlog counted 8 early-exit pipes; there were 17.
+- **Assumptions that were wrong:** the backlog counted 8 early-exit pipes; there were 18.
 - **Approach delta:** no allow-list was needed; every site had a plain fix.
 
 **Closure notice:** Paydown WP2 is complete: the gate checks its own guards. Requester = operator, closure notice for self-record.

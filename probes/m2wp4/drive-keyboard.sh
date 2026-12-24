@@ -56,8 +56,8 @@ has() { at "$@" >/dev/null; }                                 # <package> <label
 
 log_start() { adb logcat -c </dev/null; adb logcat -s 'Companion:*' >"$out/logcat.txt" 2>/dev/null & LOGCAT=$!; sleep 0.5; }
 log_stop() { kill "$LOGCAT" 2>/dev/null; wait "$LOGCAT" 2>/dev/null; }
-mark() { wc -l <"$out/logcat.txt" | tr -d ' '; }
-since() { tail -n "+$(( $1 + 1 ))" "$out/logcat.txt"; }        # <mark>
+mark() { log_mark; }
+since() { log_since "$1"; }  # <mark>
 wait_for() { # <mark> <fixed text> <secs>
   local _
   for _ in $(seq 1 $(( $3 * 4 ))); do grep -qF -- "$2" <<<"$(since "$1")" && return 0; sleep 0.25; done
@@ -116,6 +116,7 @@ dry() {
 # ---------------------------------------------------------------- mac: types on the Mac (greenlight)
 macrun() {
   local corpus="$out/corpus-m2wp4.txt" typed="$out/typed.txt" first xy _ copy
+  _mac_greenlit  # first: a trap set before the refusal would start TextEdit on the shared Mac
   trap 'log_stop; osascript -e "tell application \"TextEdit\" to close (every document whose name starts with \"m2wp4-\") saving no" >/dev/null 2>&1' EXIT
   # The WP1 corpus without its emoji (untypable by design), then the whole Option layer on one line,
   # led by a digit so macOS's auto-capitalisation has no first letter to touch.
@@ -152,7 +153,7 @@ macrun() {
   subst=$(grep -cE '^\[[a-z0-9-]+\] line [0-9]+:.*substitution\?' "$out/diff.txt")
   if [[ "$diffs" -eq "$subst" ]]; then ok "WP1 corpus: no HID loss ($subst line(s) differ only by a macOS substitution)"; else no "corpus diff: $((diffs - subst)) line(s) differ beyond substitutions (see $out/diff.txt)"; fi
   if [[ "$(sed -n 9p "$corpus")" == "$(sed -n 9p "$typed")" ]]; then ok "Option layer line: all $(( $(sed -n 9p "$corpus" | wc -m) - 2 )) characters exact"; else no "Option layer line differs (see $typed)"; fi
-  grep -q 'HID input refused\|HID send failed' "$out/logcat.txt" && no "logcat shows refused or failed input"
+  grep -q 'HID input refused\|HID send failed' <<<"$(adb logcat -d -s 'Companion:*' </dev/null)" && no "logcat shows refused or failed input"
 
   # ⌘A, ⌘C with sticky ⌘ + Gboard keys, then ⌘V into a second scratch document.
   copy="$(mac_scratch_text)"
@@ -170,6 +171,7 @@ macrun() {
 
 launchrun() {
   local front
+  _mac_greenlit  # first: a trap set before the refusal would start TextEdit on the shared Mac
   trap 'osascript -e "tell application \"TextEdit\" to close (every document whose name starts with \"m2wp4-\") saving no" >/dev/null 2>&1' EXIT
   relaunch "$pkg" --ez hidDryRun false || { echo "cannot start $pkg" >&2; exit 2; }
   sleep 1.5; ui

@@ -11,7 +11,7 @@
 #   scripts/check-ime-bridge.sh <package>
 #       live: one adb device, unlocked, Gboard as the keyboard, a debug build. Relaunches <package>
 #       fresh in dry run (clear-task, never force-stop), taps "Type here", then Gboard's "a" key, and
-#       checks logcat (tag Companion). On exit it relaunches with the dry run off again. Every tap is a
+#       checks logcat (tag Companion). On exit it leaves the dry run off and the debug HID service stopped (one HID service at a time). Every tap is a
 #       `dry_tap` (scripts/lib-adb-guard.sh): it taps only while the app shows its dry-run banner and
 #       holds focus; otherwise the run aborts with exit 3 and sends no input.
 #   scripts/check-ime-bridge.sh --find <ui.xml> <package> <label>
@@ -122,13 +122,17 @@ grep -q "^$GBOARD/" <<<"$ime" \
   || { echo "Gboard is not the default keyboard" >&2; exit 2; }
 
 relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
-# Leave the app typing for real again however the run ends (the dry run lives in the app's memory).
-trap 'relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1; rm -rf "$work"' EXIT
+# However the run ends: the dry run off (it lives in the app's memory) and the debug app's HID service stopped, so the
+# release app's is the only one (CLAUDE.md: one HID service at a time).
+trap 'relaunch "$pkg" --ez hidDryRun false --ez hidDisconnect true >/dev/null 2>&1; rm -rf "$work"' EXIT
 adb logcat -c </dev/null
 
 target=""
-for _ in 1 2 3 4 5; do
-  dump "$work/app.xml" && target="$(find_node "$work/app.xml" "$pkg" "Type here")" && break
+for _ in 1 2 3 4 5 6 7 8; do
+  # Tap nothing until the banner shows: dry_tap aborts the run without it, and a cold start or a blank dump only
+  # needs another try.
+  dump "$work/app.xml" && find_node "$work/app.xml" "$pkg" "$DRY_RUN_BANNER" >/dev/null || { sleep 1; continue; }
+  target="$(find_node "$work/app.xml" "$pkg" "Type here")" && break
   # The app reopens in the mode it was last left in (M4): switch to Keyboard & mouse first.
   if tab="$(find_node "$work/app.xml" "$pkg" "Keyboard & mouse")"; then
     dry_tap "$pkg" $tab  # taps only while the dry-run banner shows: nothing reaches the Mac

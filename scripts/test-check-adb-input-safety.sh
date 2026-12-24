@@ -230,6 +230,16 @@ win $P false; lib "trap 'echo mytrap' EXIT; guard $P"; grep -q mytrap "$scratch/
 expect "guard: the script's own EXIT trap still runs, and the restore too" 0 $((r1 + r2))
 win $P false; lib "guard $P; trap 'echo late' EXIT; guard $P"; grep -q late "$scratch/out"; r1=$?; grep -q "$H 1" "$STUB_LOG"; r2=$?
 expect "guard: a trap set after the first guard is re-chained (restore + the late trap)" 0 $((r1 + r2))
+win $P false; lib "guard $P; trap 'echo late' EXIT"; grep -q late "$scratch/out"; r1=$?; grep -q "$H 1" "$STUB_LOG"; r2=$?
+expect "guard: a trap set after the LAST guard keeps the restore (pop-ups were left off this way)" 0 $((r1 + r2))
+win $P false; lib "trap 'guard $P' EXIT; guard $P"; [[ "$(grep "settings put global" "$STUB_LOG" | tail -1)" == *"$H 1" ]]
+expect "guard: a cleanup that calls guard still ends with the pop-ups restored" 0 $?
+win $P false; lib "guard $P; x=\"\$(trap 'true' EXIT; guard $P)\"; echo sub >>\"\$STUB_LOG\""; n=$(sed '/^sub$/q' "$STUB_LOG" | grep -c "$H 1"); [[ $n -eq 0 ]]
+expect "guard: a subshell doesn't restore the pop-ups early" 0 $?
+win $P false; lib "log_since ''"; rc=$?; ! grep -q reached "$scratch/out" && ! grep -q logcat "$STUB_LOG"
+expect "log_since: no usable mark stops the script (an absence check can't pass on nothing)" 143 $rc $?
+win $P false; lib "log_since '12-24 10:00:00.123'"; grep -q -- "logcat -d -s Companion:\* -T 12-24 10:00:00.123" "$STUB_LOG"
+expect "log_since: reads the phone's buffer from the mark" 0 $?
 win $P false; lib "guard $P; guard $P"; n=$(grep -c "settings put global $H 0" "$STUB_LOG"); [[ $n -eq 1 ]]
 expect "guard: pop-ups paused once per script" 0 $?
 win $P false; STUB_HUN=0 lib "guard $P"; grep -q "settings put" "$STUB_LOG"; r=$?

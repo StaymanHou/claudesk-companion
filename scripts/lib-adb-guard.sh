@@ -56,12 +56,23 @@ _adb_guard_focus() { # <pkg>
 _ADB_HUN_KEY=heads_up_notifications_enabled
 _popups_hold() {
   if [[ -z "${_ADB_HUN_PREV:-}" ]]; then
+    _ADB_HUN_LEVEL=$BASH_SUBSHELL
     _ADB_HUN_PREV="$(adb shell settings get global "$_ADB_HUN_KEY" </dev/null 2>/dev/null | tr -d '\r')"
     [[ -n "$_ADB_HUN_PREV" ]] || _ADB_HUN_PREV=null
-    [[ "$_ADB_HUN_PREV" == 0 ]] || adb shell settings put global "$_ADB_HUN_KEY" 0 </dev/null >/dev/null 2>&1
+    if [[ "$_ADB_HUN_PREV" == 0 ]]; then
+      echo "note: the phone's pop-up notifications were already off (a killed run can leave them off); left as they are" >&2
+    else
+      adb shell settings put global "$_ADB_HUN_KEY" 0 </dev/null >/dev/null 2>&1
+    fi
   fi
+  _popups_chain
+}
+# Puts the restore in front of whatever EXIT trap is set now. Only in the shell level that paused the pop-ups: a
+# subshell (`$(…)`) must not restore them while the script is still running.
+_popups_chain() {
+  [[ -n "${_ADB_HUN_PREV:-}" && "$BASH_SUBSHELL" == "${_ADB_HUN_LEVEL:-0}" ]] || return 0
   local t rest
-  t="$(trap -p EXIT)"
+  t="$(builtin trap -p EXIT)"
   [[ "$t" == *_popups_release* ]] && return 0
   _ADB_PREV_TRAP=""
   if [[ -n "$t" ]]; then
@@ -69,7 +80,14 @@ _popups_hold() {
     rest="${rest% EXIT}"
     eval "_ADB_PREV_TRAP=$rest"
   fi
-  trap '_popups_release; eval "$_ADB_PREV_TRAP"' EXIT
+  # Twice: the script's own cleanup may call guard, which pauses the pop-ups again.
+  builtin trap '_popups_release; eval "$_ADB_PREV_TRAP"; _popups_release' EXIT
+}
+# A script that sets its EXIT trap after its last guard would drop the restore and leave the phone's pop-ups off for
+# good, so `trap` itself re-chains it (SURFACE-2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER).
+trap() {
+  builtin trap "$@" || return
+  [[ "${1:-}" == -* ]] || _popups_chain
 }
 _popups_release() {
   [[ -n "${_ADB_HUN_PREV:-}" ]] || return 0
@@ -121,6 +139,22 @@ relaunch() { # <pkg> [extra start args…]
   done
   echo "relaunch: $pkg's MainActivity did not take focus" >&2
   return 1
+}
+
+# The app's log since a moment, for a driver's mid-run checks: from the phone's buffer, by the phone's clock. Never by
+# line count (the buffer wraps, and the count then skips new lines), and never from the file `adb logcat >file` streams
+# to (it can hold the newest lines back): either way an absence check can pass on nothing.
+log_mark() { # prints "MM-DD hh:mm:ss.mmm"
+  local m
+  m="$(adb shell "date +'%m-%d %H:%M:%S.%N'" </dev/null 2>/dev/null | tr -d '\r' | cut -c1-18)"
+  printf '%s\n' "$m"
+}
+log_since() { # <mark>; a mark that isn't a time stops the whole script (callers run this in `$(…)`)
+  if [[ ! "${1:-}" =~ ^[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}$ ]]; then
+    echo "ABORT: no usable log mark ('${1:-}'): is the phone still connected?" >&2
+    kill -TERM $$; return 1
+  fi
+  adb logcat -d -s 'Companion:*' -T "$1" </dev/null 2>/dev/null
 }
 
 DRY_RUN_BANNER='Dry run — nothing reaches the Mac'  # HidHub.DRY_RUN_BANNER
@@ -199,14 +233,19 @@ dry_hold() { # <pkg> <x> <y> <ms>
 dry_drag() { # <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
   [[ $# -eq 6 || $# -eq 7 ]] || { echo "dry_drag: usage: dry_drag <pkg> <x1> <y1> <x2> <y2> <ms> [steps]" >&2; exit 2; }
   _dry_gate drag "$1" "$2" "$3"
-  local steps="${7:-8}" i x y pause
-  pause="$(awk -v ms="$6" -v n="$steps" 'BEGIN { printf "%.3f", ms / 1000 / n }')"
   guard "$1"
   adb shell input motionevent DOWN "$2" "$3" </dev/null
+  _touch_moves "${@:2}"
+}
+
+# The rest of a touch stream whose guarded DOWN was just sent (dry_drag, and hid_move in lib-mac-focus.sh).
+_touch_moves() { # <x1> <y1> <x2> <y2> <ms> [steps]
+  local steps="${6:-8}" i x y pause
+  pause="$(awk -v ms="$5" -v n="$steps" 'BEGIN { printf "%.3f", ms / 1000 / n }')"
   for i in $(seq 1 "$steps"); do
-    x=$(( $2 + ($4 - $2) * i / steps )); y=$(( $3 + ($5 - $3) * i / steps ))
+    x=$(( $1 + ($3 - $1) * i / steps )); y=$(( $2 + ($4 - $2) * i / steps ))
     adb shell input motionevent MOVE "$x" "$y" </dev/null
     sleep "$pause"
   done
-  adb shell input motionevent UP "$4" "$5" </dev/null
+  adb shell input motionevent UP "$3" "$4" </dev/null
 }

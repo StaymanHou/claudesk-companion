@@ -35,6 +35,12 @@ out="$("$check" --find "$scratch/ui.xml" com.example.app a)"; expect "find: a la
 out="$("$check" --find "$scratch/ui.xml" $G z)"; expect "find: missing label exits 1" 1 $? "" "$out"
 "$check" --find "$scratch/nope.xml" $G a >/dev/null 2>&1; expect "find: unreadable dump exits 2" 2 $?
 
+# The mic key: a disabled one's label starts with the enabled one's, so only an exact match tells them apart.
+voice() { printf '<hierarchy><node text="" content-desc="%s" package="%s" bounds="[0,0][10,10]" /></hierarchy>\n' "$1" $G >"$scratch/voice.xml"; }
+voice "Use voice typing"; "$check" --find "$scratch/voice.xml" $G "Use voice typing" >/dev/null; expect "find: Gboard's enabled mic key" 0 $?
+voice "Use voice typing, Voice input not supported here"; "$check" --find "$scratch/voice.xml" $G "Use voice typing" >/dev/null
+expect "find: a disabled mic key is not the enabled one" 1 $?
+
 log() { printf '12-09 13:17:10.536 27550 27550 D Companion: %s\n' "$@" >"$scratch/log.txt"; }
 run_log() { "$check" --check-log "$scratch/log.txt" >"$scratch/out" 2>&1; }
 S="IME session start inputType=0x80001 imeOptions=0x10000001"
@@ -50,6 +56,7 @@ run_log; expect "log: the old visible-password flags (pre M4 WP7) fail" 1 $?
 grep -q "saw instead: .*inputType=0x80091" "$scratch/out"; expect "log: the old-flags failure names them" 0 $?
 log "IME session start inputType=0x80001 imeOptions=0x11000001" 'IME commitText(len=1, 1)' "$D"
 run_log; expect "log: incognito imeOptions (Gboard's mic off) fail" 1 $?
+grep -q "saw instead: .*imeOptions=0x11000001" "$scratch/out"; expect "log: the incognito failure names what it saw" 0 $?
 log "$S" 'IME setComposingText(len=1, 1)' "$D"
 run_log; expect "log: composing instead of commit fails" 1 $?
 log 'IME commitText(len=1, 1)' "$D" "$S"

@@ -50,7 +50,10 @@ cleanup() { for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null; 
 trap cleanup EXIT; [[ -n "${KEEP:-}" ]] && trap - EXIT
 pass=0 failn=0
 ok() { echo "ok   - $1"; pass=$((pass + 1)); }
-bad() { echo "FAIL - $1"; [[ -n "${2:-}" && -f "$2" ]] && sed -n 's/^/       /;1,30p' "$2"; failn=$((failn + 1)); }
+bad() { echo "FAIL - $1"; [[ -n "${2:-}" && -f "$2" ]] && sed -n 's/^/       /;1,30p' "$2"
+  # The server's side too: a client that only saw `closed reason=eof` can't say why (the pairing flake, 2026-12-24).
+  [[ -n "${last_srv:-}" && -f "$d/$last_srv.server.log" ]] && tail -6 "$d/$last_srv.server.log" | sed "s/^/       server $last_srv: /"
+  failn=$((failn + 1)); }
 check() { if [[ "$2" == 0 ]]; then ok "$1"; else bad "$1" "${3:-}"; fi; }
 
 mkcert() { openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$d/$1.key" -out "$d/$1.pem" -days 1 -subj "/CN=$1" >/dev/null 2>&1; }
@@ -58,7 +61,9 @@ mkcert phone
 mkcert stranger
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$d/rsa.key" -out "$d/rsa.pem" -days 1 -subj "/CN=rsa" >/dev/null 2>&1
 
-newport() { echo $((20000 + RANDOM % 20000)); }
+# Each group has its own range, so groups never meet. Not $RANDOM: its seed in a $(…) can repeat.
+newport() { echo $((port_base + $(od -An -N2 -tu2 /dev/urandom) % 4000)); }
+port_base=20000
 # start <name> <args…>: starts a server with its run dir $d/<name> on 127.0.0.1, waits until ready; sets $port,
 # pid_<name>, port_<name>. If the server dies or isn't ready in 4 s (a taken port, most likely) it retries once on
 # another port; if that fails too it records a FAIL ("server never became ready") and returns 1, so a broken start
@@ -66,6 +71,7 @@ newport() { echo $((20000 + RANDOM % 20000)); }
 start() {
   local name="$1"; shift
   local try pid ready
+  last_srv="$name"
   mkdir -p "$d/$name/pins"
   for try in 1 2; do
     if [[ $try == 1 && -n "${force_port:-}" ]]; then port="$force_port"; else port="$(newport)"; fi
@@ -99,8 +105,11 @@ client() {
   local pf="$d/$name/server.sha256"
   python3 -I "$cli" --port "$p" --pin-file "$pf" "$@" >"$d/$out" 2>&1
 }
+# until_out <file> <text>: wait (up to 10 s) for a background client's line, instead of guessing with a sleep.
+until_out() { local _; for _ in $(seq 1 200); do grep -F "$2" "$d/$1" >/dev/null 2>&1 && return 0; sleep 0.05; done; return 1; }
 phone=(--cert "$d/phone.pem" --key "$d/phone.key")
 
+group_core() {
 # ---------- 1. bind refusals ----------
 p="$(newport)"
 for b in 0.0.0.0 :: "" "*" localhost; do
@@ -258,6 +267,18 @@ printf 'expect hello\nsendbytes 70000\nexpect-close 5\n' | client a long.out "${
 [[ $rc == 0 ]] && grep -F 'conn closed reason=line_too_long' "$d/a.server.log" >/dev/null
 check "a line over 64 KiB closes the connection (exit $rc)" $? "$d/long.out"
 
+# ---------- 9. unpair ----------
+old_pin="$(cat "$d/a/server.sha256")"
+cp "$d/a/server.sha256" "$d/a-old.sha256"
+printf 'expect hello\nreq unpair\nexpect-close 3\n' | client a unpair.out "${phone[@]}"; rc=$?
+[[ $rc == 0 ]] && grep -F 'result unpair ok=true' "$d/unpair.out" >/dev/null; check "unpair → result ok, then closed (exit $rc)" $? "$d/unpair.out"
+sleep 0.3
+[[ ! -f "$d/a/pins/phone.pem" && "$(cat "$d/a/server.sha256")" != "$old_pin" ]]; check "unpair removed the pin and replaced the server key" $?
+echo "expect hello" | client a after-unpair.out "${phone[@]}"; rc=$?
+[[ $rc == 3 ]]; check "the unpaired phone is refused on the next connect (exit $rc)" $? "$d/after-unpair.out"
+}
+
+group_time() {
 # ---------- 6. heartbeat ----------
 mkdir -p "$d/hb/pins"; cp "$d/phone.pem" "$d/hb/pins/"
 start hb --fixture "$here/fixtures/static.json" --ping-interval 1 --ping-timeout 2
@@ -310,7 +331,9 @@ grep -F 'conn closed reason=claudesk_restart' "$d/day.server.log" >/dev/null
 check "the restart dropped the connection" $?
 [[ "$(grep -E '^result focus_workspace' "$d/day.out")" == "$(printf 'result focus_workspace ok=false code=unknown_workspace\nresult focus_workspace ok=true')" ]]
 check "after the restart the kept id ws-4 → unknown_workspace, and ws-1 (now another workspace) is accepted" $? "$d/day.out"
+}
 
+group_faults() {
 # ---------- 8. faults ----------
 mkdir -p "$d/f1/pins"; cp "$d/phone.pem" "$d/f1/pins/"
 start f1 --fixture "$here/fixtures/static.json" --fault drop-after=2 --fault version=2 --fault reject=keys:timeout --lan 192.0.2.7:47830
@@ -335,7 +358,7 @@ mkdir -p "$d/o1/pins"; cp "$d/phone.pem" "$d/o1/pins/"
 start o1 --fixture "$here/fixtures/static.json" --one-connection
 printf 'expect hello\nexpect-close 8\n' | client o1 o1-first.out "${phone[@]}" &
 o1pid=$!
-sleep 1.5
+until_out o1-first.out 'got hello'
 printf 'expect hello\nwait 1\n' | client o1 o1-second.out "${phone[@]}"; rc=$?
 wait "$o1pid"; rc1=$?
 [[ $rc == 0 && $rc1 == 0 ]] && grep -F 'closed after=' "$d/o1-first.out" >/dev/null &&
@@ -399,17 +422,9 @@ start many --fixture "$here/fixtures/many.json"
 printf 'expect hello\nexpect workspaces\n' | client many many.out "${phone[@]}"; rc=$?
 slots="$(sed -n 's/^got workspaces //p' "$d/many.out" | python3 -I -c 'import json,sys; print(",".join(str(i["slot"]) for i in json.load(sys.stdin)["items"]))')"
 [[ $rc == 0 && "$slots" == "1,2,3,4,5,6,7,8,9,None,None" ]]; check "workspaces slots 1–9 then null (got $slots)" $? "$d/many.out"
+}
 
-# ---------- 9. unpair ----------
-old_pin="$(cat "$d/a/server.sha256")"
-cp "$d/a/server.sha256" "$d/a-old.sha256"
-printf 'expect hello\nreq unpair\nexpect-close 3\n' | client a unpair.out "${phone[@]}"; rc=$?
-[[ $rc == 0 ]] && grep -F 'result unpair ok=true' "$d/unpair.out" >/dev/null; check "unpair → result ok, then closed (exit $rc)" $? "$d/unpair.out"
-sleep 0.3
-[[ ! -f "$d/a/pins/phone.pem" && "$(cat "$d/a/server.sha256")" != "$old_pin" ]]; check "unpair removed the pin and replaced the server key" $?
-echo "expect hello" | client a after-unpair.out "${phone[@]}"; rc=$?
-[[ $rc == 3 ]]; check "the unpaired phone is refused on the next connect (exit $rc)" $? "$d/after-unpair.out"
-
+group_pairing() {
 # ---------- 11. pairing ----------
 qrs="$here/qr.swift"
 mkcert phone2
@@ -468,10 +483,10 @@ printf 'pair\n' | pclient p2 pair-after-wrong.out
 grep -E '^closed reason=TLSV1_ALERT_UNKNOWN_CA \(no result\)' "$d/pair-after-wrong.out" >/dev/null && grep -F 'conn refused reason=CERTIFICATE_VERIFY_FAILED' "$d/p2.server.log" >/dev/null
 check "pairing: the wrong attempt spent the code (the right one is refused at the handshake)" $? "$d/pair-after-wrong.out"
 
-start p3 --fixture "$here/fixtures/static.json" --pair --confirm yes --pair-wait 1
+start p3 --fixture "$here/fixtures/static.json" --pair --confirm yes --pair-wait 3  # 1 s was too short for the honest client on a busy Mac
 printf 'send {"type":"activate","req_id":"a1"}\nexpect-close 3\n' | pclient p3 pair-notpair.out; rc=$?
 [[ $rc == 0 ]] && grep -F 'reason=pairing_not_pair' "$d/p3.server.log" >/dev/null; check "pairing: a first message other than pair closes" $? "$d/pair-notpair.out"
-printf 'expect-close 4\n' | pclient p3 pair-silent.out; rc=$?
+printf 'expect-close 10\n' | pclient p3 pair-silent.out; rc=$?
 [[ $rc == 0 ]] && grep -F 'reason=pairing_no_pair' "$d/p3.server.log" >/dev/null; check "pairing: no pair within --pair-wait closes" $? "$d/pair-silent.out"
 printf 'pair\n' | python3 -I "$cli" --payload "$d/p3/payload.uri" --pairing --cert "$d/rsa.pem" --key "$d/rsa.key" >"$d/pair-rsa.out" 2>&1
 grep -F 'conn refused reason=not_p256_certificate' "$d/p3.server.log" >/dev/null; check "pairing: an RSA certificate is refused in pairing mode (code still live)" $? "$d/pair-rsa.out"
@@ -514,9 +529,9 @@ check "pairing: a stdin n declines (pairing_declined, nothing pinned)" $? "$d/pa
 # A new pairing replaces the old pin and drops the old phone.
 mkdir -p "$d/p7/pins"; cp "$d/phone.pem" "$d/p7/pins/phone.pem"
 start p7 --fixture "$here/fixtures/static.json" --pair --confirm yes
-printf 'expect hello\nwait 3\n' | client p7 old-phone.out "${phone[@]}" &
+printf 'expect hello\nexpect-close 10\n' | client p7 old-phone.out "${phone[@]}" &
 oldc=$!
-sleep 1
+until_out old-phone.out 'got hello'
 printf 'pair\nexpect hello\n' | pclient p7 new-phone.out phone3
 wait "$oldc"
 grep -F 'result pair ok=true' "$d/new-phone.out" >/dev/null && grep -F 'reason=replaced_by_new_pairing' "$d/p7.server.log" >/dev/null && \
@@ -529,7 +544,9 @@ start p8 --fixture "$here/fixtures/static.json" --pair --confirm yes --qr-termin
 c8="$(sed -nE 's/.*[?&]code=([0-9A-Z]+).*/\1/p' "$d/p8/payload.uri")"
 [[ "$(grep -c '█' "$d/p8.server.log")" -ge 15 ]] && ! grep -F "$c8" "$d/p8.server.log" >/dev/null
 check "pairing: --qr-terminal draws the QR as blocks, never the code as text" $? "$d/p8.server.log"
+}
 
+group_robust() {
 # ---------- 12. robustness (M5 WP4 Phase 1: the WP3 review's findings) + a second listener ----------
 # A malformed picker action of any shape gets bad_request at once, and the connection carries on. (A fresh server:
 # section 9's unpair removed the phone's pin from server a.)
@@ -643,18 +660,42 @@ ngold="$(grep -vc '^#' "$gold" || true)"
 nok="$(grep -c '^got result .*"ok":true' "$d/gold.out" || true)"
 [[ "$ngold" -ge 11 && "$nok" == "$ngold" ]] && ! grep -F '"ok":false' "$d/gold.out" >/dev/null
 check "the app's golden request lines ($ngold) are each answered ok:true by the stand-in ($nok)" $? "$d/gold.out"
+}
+
+# ---------- run the groups ----------
+# They share only the certificates. Each runs in a subshell with its own folder and port range, stops its own servers,
+# and leaves a tally and its ports; one that doesn't get that far fails the run. In series they took 54 s (2026-12-24).
+run_group() { # <name> <index>
+  local top="$d" p n
+  d="$top/$1"; mkdir -p "$d"; cp "$top"/*.pem "$top"/*.key "$d/"
+  port_base=$((20000 + $2 * 4000));
+  pids=() pass=0 failn=0
+  "group_$1"
+  # kill + wait with stderr off: bash would otherwise print a "Terminated: 15" job notice for each helper it reaps
+  for p in "${pids[@]}"; do { kill "$p" && wait "$p"; } 2>/dev/null; done
+  for n in $(compgen -v port_ | grep -v '^port_base$'); do echo "${!n}"; done >"$top/$1.ports"
+  echo "$pass $failn" >"$top/$1.tally"
+}
+GROUPS_ALL=(core time faults pairing robust)
+i=0; gpids=()
+for g in "${GROUPS_ALL[@]}"; do (run_group "$g" $i) >"$d/$g.txt" 2>&1 & gpids+=($!); i=$((i + 1)); done
+wait "${gpids[@]}"
+for g in "${GROUPS_ALL[@]}"; do
+  cat "$d/$g.txt"
+  if [[ -s "$d/$g.tally" ]]; then read -r p f <"$d/$g.tally"; pass=$((pass + p)) failn=$((failn + f)); else bad "group $g ran to its end"; fi
+done
 
 # ---------- 10. log hygiene ----------
 printf 'expect hello\nreq deliver_text {"workspace_id":"ws-1","text":"10.1.2.3 fe80::1 host.local %s"}\n' \
   "$(printf 'ab%.0s' $(seq 1 32))" | client hb leak.out "${phone[@]}"
-link_hygiene "$d"/{a,hb,day,f1,f2,f3,f4,many,p1,p2,p3,p4,p5,p6,p7,crash,race,two,busy,rb,gold}.server.log "$d/a/requests.jsonl" \
-  "$d/hb/requests.jsonl" "$d/p1/requests.jsonl" "$d/two/requests.jsonl" "$d/crash/requests.jsonl"
+link_hygiene "$d/core/a.server.log" "$d/time/hb.server.log" "$d/time/day.server.log" "$d/faults/f1.server.log" "$d/faults/f2.server.log" "$d/faults/f3.server.log" "$d/faults/f4.server.log" "$d/faults/many.server.log" "$d/pairing/p1.server.log" "$d/pairing/p2.server.log" "$d/pairing/p3.server.log" "$d/pairing/p4.server.log" "$d/pairing/p5.server.log" "$d/pairing/p6.server.log" "$d/pairing/p7.server.log" "$d/robust/crash.server.log" "$d/robust/race.server.log" "$d/robust/two.server.log" "$d/robust/busy.server.log" "$d/robust/rb.server.log" "$d/robust/gold.server.log" \
+  "$d/core/a/requests.jsonl" "$d/time/hb/requests.jsonl" "$d/pairing/p1/requests.jsonl" "$d/robust/two/requests.jsonl" "$d/robust/crash/requests.jsonl"
 check "no address, .local name, fingerprint or delivered text in the stand-in's logs (incl. --lan and a leaky text)" $?
 
-# kill + wait with stderr off: bash would otherwise print a "Terminated: 15" job notice for each helper it reaps
-for p in "${pids[@]}"; do { kill "$p" && wait "$p"; } 2>/dev/null; done
 sleep 0.3
-left=0; for n in a hb day f1 f2 f3 f4 many p1 p2 p3 p4 p5 p6 p7 p8 p9 crash race two busy rb gold; do eval "pp=\$port_$n"; [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+left=0 ports=0
+for pp in $(cat "$d"/*.ports); do ports=$((ports + 1)); [[ -n "$(lsof -nP -iTCP:"$pp" -sTCP:LISTEN 2>/dev/null || true)" ]] && left=1; done
+[[ $ports -ge 23 ]] || left="only $ports ports recorded"
 [[ $left == 0 ]]; check "nothing left listening" $?
 
 echo "test-fake-claudesk: $pass passed, $failn failed"

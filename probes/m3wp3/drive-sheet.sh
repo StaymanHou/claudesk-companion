@@ -195,18 +195,19 @@ for opt in "Save the Mac password" "Verify another way"; do
   grep -F "text=\"$opt\"" "$out/prompt.xml" >/dev/null && ok "the prompt shows '$opt'" || no "the prompt doesn't show '$opt'"
 done
 grep -E '(text|content-desc)="Cancel"' "$out/prompt.xml" >/dev/null && ok "the prompt offers Cancel" || no "the prompt offers no Cancel"
-grep -F 'vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true' "$out/logcat.txt" >/dev/null \
+grep -F 'vault key security=STRONGBOX perUse=true authType=BIOMETRIC_STRONG invalidateOnEnroll=true unlockedDeviceRequired=true' <<<"$(adb logcat -d -s 'Companion:*' </dev/null)" >/dev/null \
   && ok "logcat: the new key's line (StrongBox, per-use, strong biometric, invalidate-on-enroll, unlocked-device)" \
   || no "no 'vault key security=STRONGBOX …' line"
 
 # Close the prompt by recreating the app (clear-task): the sheet goes away and cancels its prompt.
 relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true || no "the app did not take focus back after the prompt"
 sleep 1
-grep -F 'prompt result=dropped (closed)' "$out/logcat.txt" >/dev/null && ok "logcat: prompt result=dropped (closed)" || no "no 'prompt result=dropped (closed)' line"
+grep -F 'prompt result=dropped (closed)' <<<"$(adb logcat -d -s 'Companion:*' </dev/null)" >/dev/null && ok "logcat: prompt result=dropped (closed)" || no "no 'prompt result=dropped (closed)' line"
 [[ "$(secure_windows)" == 0 ]] && ok "no window of $pkg keeps FLAG_SECURE after the sheet closed" || no "FLAG_SECURE left on $(secure_windows) window(s)"
 open_sheet && { has "Not set" && ok "after the cancelled Set the sheet still reads 'Not set'" || no "the sheet doesn't read 'Not set' after a cancelled Set"; }
-blobs="$(adb shell run-as "$pkg" ls no_backup/ </dev/null 2>&1)"
-grep -q 'vault-' <<<"$blobs" && no "a vault blob exists after a cancelled Set: $blobs" || ok "no vault-*.bin in no_backup/"
+blobs="$(adb shell run-as "$pkg" ls no_backup/ </dev/null 2>&1)"; rc=$?
+if [[ $rc != 0 || "$blobs" == run-as:* ]]; then no "can't list no_backup/ (run-as: ${blobs:-exit $rc})"
+else grep -q 'vault-' <<<"$blobs" && no "a vault blob exists after a cancelled Set: $blobs" || ok "no vault-*.bin in no_backup/"; fi
 log_stop
 if grep -E 'aaa|length|len=' "$out/logcat.txt" >/dev/null; then no "logcat carries the dummy or a length:"; grep -E 'aaa|length|len=' "$out/logcat.txt"; else ok "logcat carries no dummy characters or length"; fi
 LOGCAT=""

@@ -22,8 +22,8 @@
 #       Right click are enabled=false. Then `--ez hidDisconnect false` (Connect) and it waits for
 #       "Connected to the Mac" again.
 #   probes/m2wp5/drive-pointer.sh speed <package> <out-dir>
-#       PHONE ONLY, dry run. STATE-CHANGING on the app's own DataStore (the pointer speed), restored at
-#       the end. Opens the Speed panel, sets the slider to its minimum and then its maximum (a dry_drag
+#       PHONE ONLY, dry run. STATE-CHANGING on the app's own DataStore (the pointer speed): it
+#       ends at the default, 1.00×, whatever it was before, also when the run stops early. Opens the Speed panel, sets the slider to its minimum and then its maximum (a dry_drag
 #       to each end of the slider), repeats the same 80 dp move after each, and checks the maximum
 #       moves more. Relaunches the app and checks the panel still reads the maximum (persisted), then
 #       taps "Default speed" and checks "1.00×".
@@ -88,8 +88,8 @@ PY
 
 log_start() { adb logcat -c </dev/null; adb logcat -s 'Companion:*' >"$out/logcat.txt" 2>/dev/null & LOGCAT=$!; sleep 0.5; }
 log_stop() { kill "$LOGCAT" 2>/dev/null; wait "$LOGCAT" 2>/dev/null; }
-mark() { wc -l <"$out/logcat.txt" | tr -d ' '; }
-since() { tail -n "+$(( $1 + 1 ))" "$out/logcat.txt"; }
+mark() { log_mark; }
+since() { log_since "$1"; }
 gesture_line() { # <mark> <secs>: the first pointer-gesture summary since <mark>
   local _ l
   for _ in $(seq 1 $(( $2 * 4 ))); do
@@ -99,13 +99,18 @@ gesture_line() { # <mark> <secs>: the first pointer-gesture summary since <mark>
   done
   return 1
 }
+dp() { # <dp> → px on this phone
+  local dpi
+  dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
+  echo $(( $1 * dpi / 160 ))
+}
 field() { sed -nE "s/.*$1=([0-9]+).*/\\1/p" <<<"$2"; }  # <name> <summary>
 
 dry() {
   trap 'log_stop; relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
   log_start
   relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
-  local _ l n b x1 y1 x2 y2 cx cy dpi dx m motion
+  local _ l n b x1 y1 x2 y2 cx cy dx m motion
   for _ in $(seq 1 16); do sleep 0.5; ui; has "Dry run — nothing reaches the Mac" && break; done
   has "Dry run — nothing reaches the Mac" || { no "no dry-run banner within 8 s of the relaunch"; return; }
   local missing=""
@@ -114,8 +119,7 @@ dry() {
   has Trackpoint && no "the old Trackpoint is still on screen"
   has Scroll && no "the old scroll strip is still on screen"
 
-  dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
-  dx=$(( 80 * dpi / 160 ))  # an 80 dp finger move
+  dx="$(dp 80)"  # an 80 dp finger move
   b="$(box Trackpad)" || { no "no Trackpad bounds in the dump"; return; }
   read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   m=$(mark); dry_drag "$pkg" $(( cx - dx / 2 )) "$cy" $(( cx + dx / 2 )) "$cy" 800 12
@@ -141,7 +145,7 @@ dry() {
     fi
   done
   slide_off "$cy"
-  grep -q 'HID input refused\|HID pointer refused' "$out/logcat.txt" && no "logcat shows refused input in the dry run"
+  grep -q 'HID input refused\|HID pointer refused' <<<"$(adb logcat -d -s 'Companion:*' </dev/null)" && no "logcat shows refused input in the dry run"
 }
 
 slide_off() { # <pad-centre-y>: a Left hold that slides off the button onto the pad keeps the press until the lift
@@ -188,9 +192,8 @@ disabled() {
 }
 
 move80() { # <mark-var>: an 80 dp move across the trackpad's centre (dry run); prints the gesture's motion
-  local dpi dx x1 y1 x2 y2 cx cy m l b
-  dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
-  dx=$(( 80 * dpi / 160 ))
+  local dx x1 y1 x2 y2 cx cy m l b
+  dx="$(dp 80)"
   ui; b="$(box Trackpad)" || return 1
   read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   m=$(mark); dry_drag "$pkg" $(( cx - dx / 2 )) "$cy" $(( cx + dx / 2 )) "$cy" 800 12
@@ -214,13 +217,22 @@ speed_to() { # <min|max>: open the Speed panel and tap that end of the slider
   sleep 0.8
 }
 
+speed_default() { # the EXIT trap's: a run that stopped early must not leave the trackpad at 0.25× or 4×
+  [[ "${speed_dirty:-0}" == 1 ]] || return 0
+  relaunch "$pkg" --ez hidDryRun true >/dev/null; sleep 2; ui
+  has "Pointer speed slider" || { dry_tap "$pkg" $(at Speed); sleep 1; ui; }
+  dry_tap "$pkg" $(at "Default speed"); sleep 0.8; ui
+  has "1.00×" || echo "WARNING: the debug app's pointer speed was not put back to 1.00× (Speed → Default speed)" >&2
+}
+
 speedrun() {
-  trap 'log_stop; relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
+  trap '(speed_default); log_stop; relaunch "$pkg" --ez hidDryRun false >/dev/null 2>&1' EXIT
   log_start
   local slow fast _ want
   relaunch "$pkg" --ez hidDryRun true || { echo "cannot start $pkg" >&2; exit 2; }
   for _ in $(seq 1 16); do sleep 0.5; ui; has "Dry run — nothing reaches the Mac" && break; done
   has "Dry run — nothing reaches the Mac" || { no "no dry-run banner"; return; }
+  speed_dirty=1
   speed_to min || return; ui
   has "0.25×" && ok "slider minimum → 0.25×" || no "slider minimum doesn't read 0.25×"
   relaunch "$pkg" --ez hidDryRun true >/dev/null; sleep 2
@@ -236,7 +248,8 @@ speedrun() {
   for _ in 1 2 3 4 5 6; do sleep 0.5; ui; has "Pointer speed slider" && break; done
   has "$want" && ok "after a relaunch the panel still reads $want (saved)" || no "the speed wasn't saved across a relaunch"
   dry_tap "$pkg" $(at "Default speed"); sleep 0.8; ui
-  has "1.00×" && ok "Default speed → 1.00×" || no "Default speed didn't reset to 1.00×"
+  has "1.00×" && speed_dirty=0
+  [[ $speed_dirty == 0 ]] && ok "Default speed → 1.00×" || no "Default speed didn't reset to 1.00×"
 }
 
 mouse_at() { osascript -l JavaScript -e 'ObjC.import("AppKit"); var p = $.NSEvent.mouseLocation; Math.round(p.x) + " " + Math.round(p.y)' 2>/dev/null; }
@@ -244,7 +257,7 @@ mouse_at() { osascript -l JavaScript -e 'ObjC.import("AppKit"); var p = $.NSEven
 screen_w() { osascript -l JavaScript -e 'ObjC.import("AppKit"); Math.round($.NSScreen.mainScreen.frame.size.width)' 2>/dev/null; }
 
 macrun() {
-  local before after dpi dx x1 y1 x2 y2 cx cy probe from to sw b
+  local before after dx x1 y1 x2 y2 cx cy probe from to sw b
   # The greenlight first, before any trap or Mac/phone call: without it nothing at all happens
   # (a trap set earlier would run `tell application "TextEdit"` on exit and start TextEdit).
   _mac_greenlit
@@ -253,8 +266,7 @@ macrun() {
   sleep 1.5; ui
   has "Connected to the Mac" || { no "the link isn't up (strip doesn't read 'Connected to the Mac')"; return; }
   has Trackpad || { no "no Trackpad on screen (is the keyboard up?)"; return; }
-  dpi="$(adb shell wm density </dev/null | awk -F': ' '/density/ { d = $2 } END { print d + 0 }')"
-  dx=$(( 120 * dpi / 160 ))
+  dx="$(dp 120)"
   b="$(box Trackpad)" || { no "no Trackpad bounds in the dump"; return; }
   read -r x1 y1 x2 y2 <<<"$b"; cx=$(( (x1 + x2) / 2 )); cy=$(( (y1 + y2) / 2 ))
   mac_focus_scratch "$root/tmp/m2wp5-pointer.txt" || { no "scratch TextEdit document didn't come to the front"; return; }

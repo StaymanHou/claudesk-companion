@@ -198,6 +198,8 @@ def one_address(s):
 def is_p256(pem_or_der, der=False):
     args = ["openssl", "x509", "-noout", "-text"] + (["-inform", "der"] if der else [])
     r = subprocess.run(args, input=pem_or_der, capture_output=True)
+    if r.returncode != 0:  # not a verdict on the key: name it, or it reads as "not a P-256 certificate"
+        say(f"openssl x509 failed rc={r.returncode}")
     return r.returncode == 0 and b"prime256v1" in r.stdout and b"id-ecPublicKey" in r.stdout
 
 

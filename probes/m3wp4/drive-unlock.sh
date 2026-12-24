@@ -99,9 +99,8 @@ log_stop() { [[ -n "${LOGCAT:-}" ]] && { kill "$LOGCAT" 2>/dev/null; wait "$LOGC
 # Waits read the phone's buffer (`logcat -d`), not the streamed file: `adb logcat >file` can hold a few quiet
 # lines unflushed until it is stopped (M3 WP4 verify-human: a capture missed its one secret line that way).
 # log_start clears the buffer, and these runs last minutes, well inside it. The streamed file is the record.
-dump() { adb logcat -d -s 'Companion:*' </dev/null 2>/dev/null; }
-mark() { dump | wc -l | tr -d ' '; }
-since() { dump | tail -n "+$(( $1 + 1 ))"; }
+mark() { log_mark; }
+since() { log_since "$1"; }
 
 case "$pkg" in *.debug) ;; *) echo "drive-unlock runs on the debug app only (the release app holds the real password)" >&2; exit 2 ;; esac
 release_had_focus=0

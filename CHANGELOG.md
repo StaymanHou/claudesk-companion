@@ -16,10 +16,22 @@
 - **Backlog resolved:** SURFACE-2026-12-08-QUALITY-RUNTIMES-COLD-ENTRY — the entry measures the archived probe harness and already says it is only a first estimate.
 - **Task closed:** Backlog paydown WP2: the verify-auto gate now also runs its own guards' self-tests (about 4 s, from about 60 s), refuses pipes into an early-exit grep, and its layout guard covers landscape side insets.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-GATE-SKIPS-GUARD-SELFTESTS — the gate runs every `scripts/test-*.sh` side by side, so a weakened guard fails it.
-- **Backlog resolved:** SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN — `check-early-exit-pipes.sh` runs in the gate; the 17 pipes it found are fixed, one of which could have blanked a permission check.
+- **Backlog resolved:** SURFACE-2026-12-13-PIPE-INTO-GREP-Q-NEEDS-A-PIN — `check-early-exit-pipes.sh` runs in the gate; the 18 pipes it found are fixed, one of which could have blanked a permission check.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SAFE-AREA-SIDE-INSETS — the layout guard keeps controls clear of side cutouts and button bars, and checks unlabelled toggles too.
 - **Backlog resolved:** SURFACE-2026-12-09-QUALITY-SAFE-AREA-EXIT-CONTRACT — a node without bounds is reported as a malformed dump, and several attached phones are named as the problem.
 - **Backlog resolved:** SURFACE-2026-12-11-FLAKY-HYGIENE-FIXTURE-2B — each case of the probe self-test now starts from a truly empty folder, dot-directories included, and nothing in it pipes into an early-exit grep.
+- **Task closed:** Backlog paydown WP3: the phone test scripts always put the phone's pop-ups back, never touch the Mac without a go-ahead, and read their log checks from the phone itself, so a check can't pass on nothing.
+- **Backlog resolved:** SURFACE-2026-12-16-QUALITY-POPUPS-RESTORE-TRAP-ORDER — a script that sets its own exit trap late, or calls the guard while cleaning up, no longer leaves the phone's pop-ups off.
+- **Backlog resolved:** SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT — `drive-keyboard.sh` asks for the greenlight before anything else, so a refused run can't start TextEdit.
+- **Backlog resolved:** SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS — log marks use the phone's clock through the shared `log_mark` / `log_since`, and an unusable mark stops the run.
+- **Backlog resolved:** SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE — every mid-run check in the keyboard, pointer and password-sheet drivers reads the phone's own log buffer.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-DRIVE-SHEET-RUNAS-FAILURE-PASSES — a failed `run-as` is a failed check, not a pass.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-SPEED-MODE-RESTORE — a pointer-speed run that stops early puts the debug app back to 1.00×.
+- **Backlog resolved:** SURFACE-2026-12-12-QUALITY-TOUCH-STREAM-DUPLICATION — `dry_drag` and `hid_move` share one touch stream, and the pointer driver has one `dp` helper.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-VOICE-KEY-MATCH-UNPINNED — a self-test pins that a disabled Gboard mic key doesn't pass as the enabled one.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-TAB-TAP-ABORTS-RETRY-LOOP — `check-ime-bridge.sh` waits for the dry-run banner before it taps, so a cold start retries.
+- **Backlog resolved:** SURFACE-2026-12-17-QUALITY-IME-CHECK-LEAVES-DEBUG-HID-LIVE — `check-ime-bridge.sh` ends with the debug app's Bluetooth service stopped.
+- **Backlog resolved:** SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY — the case waits for the old phone's `hello` instead of sleeping a second.
 
 ## 2026-12-23
 

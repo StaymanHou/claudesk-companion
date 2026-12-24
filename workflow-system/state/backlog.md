@@ -21,16 +21,6 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** the MINORs fold into any later `secrets/` / `hid/` touch.
 
-## SURFACE-2026-12-15-DRIVE-UNLOCK-LINE-COUNT-LOG-MARKS
-- **Source:** feature:build (M4 WP1 Phase 1)
-- **Target level:** product:wbs (a small paydown task)
-- **Type:** bug
-- **Summary:** `probes/m3wp4/drive-unlock.sh` marks the phone's log by line count (`mark() { dump | wc -l; }`, `since() { dump | tail -n +N; }` over `adb logcat -d`). Once a busy phone's ring buffer wraps (minutes), old lines drop, the count shrinks, and `since` skips the new lines, so a wait times out or an absence check passes vacuously.
-- **Context:** M4 WP1's driver had the same shape and failed every wait on its first dry run (2026-12-15); it now marks by the phone's clock: `adb shell "date +'%m-%d %H:%M:%S.%N'" | cut -c1-18`, then `adb logcat -d -s 'Companion:*' -T "$mark"`.
-- **Suggested action:** switch drive-unlock.sh's `mark`/`since` to the clock form (copy from `probes/m4wp1/drive-focus.sh`), and pin it in its self-test. Consider amending CLAUDE.md's "mid-run log assertions read the phone's buffer" rule with "mark by time (`-T`), not line count".
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
 - **Target level:** product:finalize (the **final** roadmap milestone's cycle close, currently M7)
@@ -41,24 +31,9 @@
 - **Priority:** medium
 - **Status:** deferred — open on purpose until the final milestone closes
 
-## SURFACE-2026-12-12-DRIVERS-READ-UNFLUSHED-LOGCAT-FILE
-- **Source:** feature:verify-human (M3 WP4 Phase 3)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** Device drivers stream `adb logcat -s 'Companion:*' >"$out/logcat.txt" &` and then grep that file mid-run. `adb logcat` can hold a few quiet lines unflushed until the stream is stopped.
-- **Context:**
-  - `drive-unlock.sh capture` missed its one `HID dry-run: secret: 6 keys` line this way: it was in the phone's buffer, and in the file only after the stream was killed.
-  - A positive check then fails noisily, but an **absence** check ("no prompt line", "no secret line") can pass **vacuously**.
-  - drive-unlock.sh is fixed: its waits and `since` read `adb logcat -d`.
-  - `probes/m3wp3/drive-sheet.sh` (its end-of-run greps run after `log_stop`, so they are probably safe) and `probes/m2wp4/drive-keyboard.sh` (its `wait_for` / `since` read the streamed file mid-run) use the same pattern.
-  - **Seen again 2026-12-17 (M4 WP8 verify-self):** `probes/m4wp5/drive-dictation.sh dry` failed once on `logcheck: no 'dictation: start recognizer=' line`: its streamed `all.log` began at `dictation: segment 1`, though the same run's live `adb logcat -d` check had seen `dictation: start recognizer=ondevice`. The re-run passed. So `logcheck.py` reading the streamed file is flaky at its start as well as its end.
-- **Suggested action:** move every mid-run read to `adb logcat -d` (keep the streamed file as the record), or stop the stream before each assertion; then audit the other drivers' absence checks (m2wp5 drive-pointer, m2wp6 soak).
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
-
 ## Code-quality findings — m3-wp3-biometric-prompt-and-sheet (2026-12-12)
-- **Pointer:** 4 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`. The 2 MAJORs and 3 MINORs (STALE, public cancel, the composition write) were resolved by M3 WP4 Phase 1.
-  - 4 MINOR: `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning; a `run-as` failure that reads as a pass in drive-sheet.sh.
+- **Pointer:** 3 open findings from the WP3 (biometric prompt + Mac password sheet) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m3-wp3-biometric-prompt-and-sheet — 2026-12-12`. The 2 MAJORs and 3 MINORs (STALE, public cancel, the composition write) were resolved by M3 WP4 Phase 1.
+  - 3 MINOR: `generate`'s broad NO_BIOMETRIC mapping; narrow Invalidated copy; `NO_CRYPTO` double meaning.
 - **Priority:** low
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 - **Pickup shape:** small; fold into any later `secrets/` change.
@@ -81,8 +56,8 @@
 - **Status:** deferred — carry to next cycle (M3 closed 2026-12-13)
 
 ## Code-quality findings — m2-wp5-trackpoint (2026-12-12)
-- **Pointer:** 3 open findings from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
-  - 3 MINOR: leftover trackpoint/nub names; the speed mode's restore; the dry_drag/hid_move duplication.
+- **Pointer:** 1 open finding from the WP5 (trackpad) code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m2-wp5-trackpoint — 2026-12-12`. Both MAJORs (the vision.md wording, the button hold ending on slide-off) and the driver usage-range MINOR were resolved by M2 WP6.
+  - 1 MINOR: leftover trackpoint/nub names.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** the MINORs fit any later pointer touch.
@@ -92,16 +67,6 @@
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 - **Pickup shape:** one small paydown task, or folded into WP5 when it touches the same files.
-
-## SURFACE-2026-12-12-DRIVE-KEYBOARD-TRAP-BEFORE-GREENLIGHT
-- **Source:** session-reflect (after M2 WP5)
-- **Target level:** product:wbs
-- **Type:** bug
-- **Summary:** `probes/m2wp4/drive-keyboard.sh` `macrun` (line ~141) and `launchrun` (~195) set their `tell application "TextEdit" to close …` EXIT trap before `mac_focus_scratch` checks MAC_GREENLIGHT, so a run without the greenlight exits 4 and the trap can start TextEdit on the shared Mac. This is the same bug M2 WP5 verify-self found and fixed in `probes/m2wp5/drive-pointer.sh`.
-- **Context:** found at WP5 reflect by grepping for the pattern. Not triggered so far, because every WP4 Mac run had the greenlight.
-- **Suggested action:** call `_mac_greenlit` first in both functions (as `drive-pointer.sh macrun` now does), and add a stub-binary self-test like `probes/m2wp5/test-drive-pointer.sh` to `probes/m2wp4/test-drive-keyboard.sh`. A one-file task.
-- **Priority:** medium
-- **Status:** deferred — carry to next cycle (M2 closed 2026-12-12)
 
 ## SURFACE-2026-12-11-FAKE-PAIRED-MAC-KEEPS-LIVE-LINK
 - **Source:** feature:verify-self (M2 WP4 Phase 2)
@@ -174,12 +139,11 @@
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
 
 ## Code-quality findings — m4-wp3-companion-keys (2026-12-16)
-- **Pointer:** 2 open findings in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
-  - 2 MINOR: the pop-up restore's trap order (lib-adb-guard.sh); `SendOutcome.sent` used only by a test.
+- **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL `| grep -q`, the 3 MAJORs and the `Mode.Lookup` comment MINOR were fixed in WP3's refactor; the enum-ordinal MINOR in WP9):
+  - 1 MINOR: `SendOutcome.sent` used only by a test.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** the trap-order item fits the next guard-lib change; each is a few lines with its test.
-- **Seen 2026-12-24:** the phone was found with pop-up notifications off after a day of drivers, possibly this trap-order bug (not confirmed). Turned back on.
+- **Pickup shape:** a few lines.
 
 ## Code-quality findings — m4-wp5-dictation (2026-12-16)
 - **Pointer:** 1 open finding in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) (the CRITICAL and 5 MINORs were fixed in the refactor):
@@ -222,11 +186,11 @@
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): waits for the Usage Copy
 
 ## Code-quality findings — m4-wp7-plain-text-field (2026-12-17)
-- **Pointer:** 5 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
-  - 5 MINOR: the IME override's lifetime doc; a mixed-flags test fixture; the voice-key exact match unpinned offline; the tab tap aborts check-ime-bridge's retry loop; check-ime-bridge leaves the debug HID service live.
+- **Pointer:** 2 open MINOR findings from the WP7 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp7-plain-text-field — 2026-12-17`.
+  - 2 MINOR: the IME override's lifetime doc; a mixed-flags test fixture.
 - **Priority:** low (all)
 - **Status:** deferred — carry to next cycle (M4 closed 2026-12-18)
-- **Pickup shape:** the four script/test items are one small `check-ime-bridge` touch; the KDoc is a one-liner. (The arch-line finding was fixed at WP7 finalize.)
+- **Pickup shape:** both are one-liners. (The arch-line finding was fixed at WP7 finalize.)
 
 ## Code-quality findings — m4-wp9-dictate-colour-swipe-send-punctuation (2026-12-18)
 - **Pointer:** 2 open MINOR findings from the WP9 code-quality review, see [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md) → `# m4-wp9-dictate-colour-swipe-send-punctuation — 2026-12-18`.
@@ -247,16 +211,14 @@
 - **Status:** deferred — carry to next cycle (M5 closed 2026-12-24): read with the dogfood capture
 
 ## SURFACE-2026-12-19-FAKE-CLAUDESK-SELFTEST-FLAKY-IN-SUITE
-- **Source:** feature:build (M5 WP4 Phase 3, F9b re-verify)
+- **Source:** feature:build (M5 WP4 Phase 3); reworded 2026-12-24 (paydown WP3)
 - **Target level:** product:wbs
 - **Type:** tech-debt
-- **Summary:** `probes/m5wp3/test-fake-claudesk.sh` (110 cases) failed once inside the guard suite (`bash probes/test-check-probes.sh`, 475 s) and then passed 6 times: 2 alone, 4 as two concurrent copies. Which case failed is unknown: the suite sent its output to /dev/null.
-- **Context:** A flaky case costs a full re-run of the suite (~2 min since M5 WP7). Likely suspects are the timing cases (ping-timeout drop, the 50-connect hello-first race, a random-port collision).
-- **Named 2026-12-24 (M5 WP10):** failed again in the suite, passed alone (125 of 125): "pairing: neither of those spent the code (the right one still pairs)", where the client got `closed reason=eof (no result)`.
-- **Suggested action:** the suite now keeps this self-test's output and prints its FAIL lines (probes/test-check-probes.sh:237); on the next failure, fix the named case (widen its timing, or retry its port).
+- **Summary:** very rarely, a correct pairing in `probes/m5wp3/test-fake-claudesk.sh` ends with `closed reason=eof (no result)`: the stand-in closed the connection without answering.
+- **Context:** seen three times: once unnamed (2026-12-19), and twice on 2026-12-24, in "neither of those spent the code" and in "a Wi-Fi-only code pairs" (which uses the default 10 s pair wait, so the short wait isn't the cause). Not reproduced in 230 repeats of the exchange under load, nor in three whole copies at once. Only the stand-in and its test client take part, so it isn't the app.
+- **Suggested action:** a failing case now prints the last lines of the server's log, and an `openssl` failure has its own line. On the next failure, read the reason there and fix that.
 - **Priority:** low
-- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
-
+- **Status:** deferred: waits for the next occurrence
 
 ## SURFACE-2026-12-19-LINK-NEEDS-HID-FGS-IN-BACKGROUND
 - **Source:** feature:verify-self → build (M5 WP4 Phase 4, F9b)
@@ -268,16 +230,6 @@
 - **Priority:** low
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
 - **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
-
-## SURFACE-2026-12-21-QUALITY-STANDIN-PAIR-REPLACE-FLAKY
-- **Source:** feature:build (M5 WP6 Phase 4)
-- **Target level:** product:wbs
-- **Type:** tech-debt
-- **Summary:** `probes/m5wp3/test-fake-claudesk.sh`'s "a new pairing replaces the old pin and drops the old phone's connection" (and its follow-up) failed once in three runs on 2026-12-21; the next two passed.
-- **Context:** The case starts the old phone's client in the background and pairs a new one after a fixed `sleep 1`; on a loaded Mac the old client may not be authenticated yet, so nothing is replaced.
-- **Suggested action:** wait for the old client's `got hello` (poll its output) instead of sleeping, as the --one-connection case could too.
-- **Priority:** low
-- **Status:** deferred — carry to next cycle (M5 closed 2026-12-24)
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)

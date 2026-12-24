@@ -129,14 +129,7 @@ hid_tap() { # <pkg> <x> <y>
 hid_move() { # <pkg> <x1> <y1> <x2> <y2> <ms> [steps]
   [[ $# -eq 6 || $# -eq 7 ]] || { echo "hid_move: usage: hid_move <pkg> <x1> <y1> <x2> <y2> <ms> [steps]" >&2; exit 2; }
   _mac_greenlit
-  local steps="${7:-8}" i x y pause
-  pause="$(awk -v ms="$6" -v n="$steps" 'BEGIN { printf "%.3f", ms / 1000 / n }')"
   mac_guard
   guard "$1"; adb shell input motionevent DOWN "$2" "$3" </dev/null
-  for i in $(seq 1 "$steps"); do
-    x=$(( $2 + ($4 - $2) * i / steps )); y=$(( $3 + ($5 - $3) * i / steps ))
-    adb shell input motionevent MOVE "$x" "$y" </dev/null
-    sleep "$pause"
-  done
-  adb shell input motionevent UP "$4" "$5" </dev/null
+  _touch_moves "${@:2}"
 }
