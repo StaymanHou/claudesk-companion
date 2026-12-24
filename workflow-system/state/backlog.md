@@ -2,13 +2,13 @@
 
 ## SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS
 - **Source:** feature:build (M4 WP2 Phase 2), operator request
-- **Target level:** product:finalize (the **final** roadmap milestone's cycle close, currently M7)
+- **Target level:** product:finalize (the **final** roadmap milestone's cycle close; that came on 2026-12-24, when M7 closed with M6)
 - **Type:** gap
 - **Summary:** For development, the operator turned **off** Developer options → *Verify apps over USB* on the Pixel 8a (2026-12-13), after Play Protect's "Send app for a security check?" dialog silently blocked a driver's `adb install` for ~30 min. USB debugging is on as well. Both are loosened only while development lasts.
 - **Context:** the Pixel is the operator's main phone too. Operator: "when we reach the final milestone, remind me to turn it back on and disable the usb debugging". Memory `restore-pixel-security-at-final-milestone`.
 - **Suggested action:** at the final milestone's `/product-finalize`, remind the operator to (1) turn *Verify apps over USB* back on and (2) turn USB debugging off (and Wireless debugging, if on). The operator changes both settings; the agent never does.
 - **Priority:** medium
-- **Status:** deferred — open on purpose until the final milestone closes
+- **Status:** deferred — reminded the operator 2026-12-24; open until they say both are changed (or that development goes on)
 
 ## Code-quality findings — wp3-android-toolchain-and-harness (2026-12-08)
 - **Pointer:** 1 open finding: 1 MAJOR (the adb serial is in commit df59a1f). Two more MINORs (stale WIP lines, the open adb tcpip port) were resolved at WP3 finalize, the sdk-23 MAJOR by WP4, the empty-pin MINOR by WP5, and the `*.p12` MAJOR by M2 WP1. Details in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md).
@@ -67,10 +67,10 @@
 - **Type:** gap
 - **Summary:** Android 17 blocks a backgrounded app's network (`dumpsys netpolicy`: firewall rule `<uid>-background-default`, blocked reason `APP_BACKGROUND`) a few seconds after the UI leaves, unless a foreground service holds the process. The link's 10-minute idle stop (arch → `LinkHub`: "inside the existing process, no new foreground-service type") therefore holds only while `HidService`'s `connectedDevice` FGS runs. Measured: with the FGS (a paired Mac, even unreachable) the link stayed up until the idle stop closed it; without it (HID disconnected, no paired Mac, Bluetooth off) it dropped `SocketException` 6.6–10 s after the UI left, logged `ui=away`, not retried until the UI returned (up again in ~100 ms).
 - **Context:** In everyday use the HID service is up, so nothing changes. It matters when HID is off and for M7 (remote over Tailscale, Mac out of Bluetooth range: the HID FGS still runs while a Mac is paired). The cost of the gap is a ~100 ms reconnect and a fresh snapshot on return, never a wrong action.
-- **Suggested action:** keep as-built (recommended: the reconnect on return is ~100 ms and the strip will say "connecting…"); revisit at M7 or if dogfooding shows stale tiles after a return. The alternative is for `LinkHub` to hold `HidService`'s FGS (same `connectedDevice` type, so arch's "no new type" stands) while the link is up. Operator question at WP4 Phase 4 verify-human; arch's `LinkHub` line now states the dependency.
+- **Suggested action:** keep as-built (recommended: the reconnect on return is ~100 ms and the strip will say "connecting…"); revisit if dogfooding shows stale tiles after a return. The alternative is for `LinkHub` to hold `HidService`'s FGS (same `connectedDevice` type, so arch's "no new type" stands) while the link is up. Operator question at WP4 Phase 4 verify-human; arch's `LinkHub` line now states the dependency.
 - **Priority:** low
 - **Decided 2026-12-19 (operator, WP4 Phase 4 verify-human): A, keep as built.** The link holds no foreground service of its own.
-- **Status:** deferred: revisit at M7 (remote), or earlier if dogfooding shows stale tiles after a return
+- **Status:** deferred: revisit if dogfooding, including remote use, shows stale tiles after a return (M7 closed 2026-12-24 without a build)
 
 ## SURFACE-2026-12-23-RIGHT-PANEL-NAVIGATION
 - **Source:** feature:verify-human (M5 WP7 Phase 3)
@@ -90,7 +90,8 @@
 - **What to collect:**
   - any tile whose name, order or dot was wrong, and when;
   - moving between home and office with Tailscale off (Wi-Fi with no tap; the office network needs Trust once); off Wi-Fi, the strip offers Use tailnet and never takes it (WBS 10.0);
-  - what was missed or awkward in the button set (for M6), and the Usage view's Copy, which also serves SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT;
+  - any use from another room or building (RC, and Companion after Use tailnet): what worked and what was missing. M7 closed without its one-hour trial;
+  - what was missed or awkward in the button set, and the Usage view's Copy, which also serves SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT;
   - the capture: `bash probes/m5wp10/day.sh stop probes/m5wp10/run-day` (started 2026-12-24 10:52; it dies with a Mac restart). A pass has `tailnet_untapped=0` (and any `tailnet_after_change` read by hand), `refused=0`, `control_errors=0`, and every drop recovered or explained.
 - **Suggested action:** record the report in `probes.md` §M5 acceptance and set the verdict to go, final (or name the fix). Stop the capture.
 - **Priority:** medium

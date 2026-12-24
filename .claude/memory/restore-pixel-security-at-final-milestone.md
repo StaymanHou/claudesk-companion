@@ -14,3 +14,5 @@ On 2026-12-13 (M4 WP2) the operator turned **off** Developer options → *Verify
 2. turn **USB debugging off** (and Wireless debugging, if on).
 
 Don't change either setting yourself: they're the operator's phone-security settings. Until then, expect no Play Protect prompt on adb installs. If one appears, the setting was turned back on; see backlog SURFACE-2026-12-13-RESTORE-PIXEL-DEV-SETTINGS. Related: [[operator-time-lead-with-agent-evidence]].
+
+**2026-12-24:** the last milestone closed (M7, together with M6) and the operator was reminded. Dogfooding fixes may still need adb, so remind them again when they say development is over; done once they confirm both settings.

@@ -6,7 +6,7 @@ updated: 2026-12-24
 
 # Architecture — Claudesk Companion
 
-**Milestone:** M6, Session handoff to the Claude app (design: "Milestone 6 design detail"). M1–M5 are closed: M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT), M5 the Claudesk link (2026-12-24, go, provisional: SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT). Two channels reach the Mac: **Bluetooth HID** (D1) for Keyboard & mouse, Unlock, Launch Claudesk and Companion's shortcut row, and **a mutually authenticated TLS link to Claudesk** (D2) for everything else in Companion (prior `companion-talks-to-claudesk-not-the-os`). M5's design detail stays below, because M6 and M7 build on it; M2–M4's, and each milestone's revision log, are under `archive/<milestone>/`. M7 is not designed here: only its seam is reserved (see "Forward compatibility").
+**Milestone:** none open; M1–M7 are closed (2026-12-24): M1 probes (2026-12-09), M2 keyboard & mouse mode (2026-12-12, go), M3 biometric login key (2026-12-13, go), M4 companion mode over Bluetooth (2026-12-18, go, provisional: SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT), M5 the Claudesk link (2026-12-24, go, provisional: SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT), M6 the RC key (2026-12-24, go), M7 remote use (2026-12-24, closed without a build: M5's tailnet leg and M6 cover it). Two channels reach the Mac: **Bluetooth HID** (D1) for Keyboard & mouse, Unlock, Launch Claudesk and Companion's shortcut row, and **a mutually authenticated TLS link to Claudesk** (D2) for everything else in Companion (prior `companion-talks-to-claudesk-not-the-os`). M5's and M6's design detail stay below, because they describe the app as built; M2–M4's, and each milestone's revision log, are under `archive/<milestone>/`.
 
 ## Tech Stack
 
@@ -222,7 +222,7 @@ Also in the request, with no protocol change: **the filmstrip divider after tile
 
 ## Milestone 6 design detail
 
-Scope: **one key in Companion opens the center-stage workspace's live Claude Code session in the Claude app** (research.md, 2026-12-24). No session content crosses our link, and there is no Session screen or third mode: it is a key.
+Scope: **one key in Companion opens the center-stage workspace's live Claude Code session in the Claude app** (`archive/milestone-6-session-handoff-to-the-claude-app/research.md`, 2026-12-24). No session content crosses our link, and there is no Session screen or third mode: it is a key.
 
 **Flow**
 1. The operator taps **RC** (label: operator, 2026-12-24; beside Focus, Clear and Restore). The phone sends `run_command {workspace_id, command: "remote_session"}`.
@@ -296,7 +296,7 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 
 ## Forward compatibility (reserved, not built)
 
-- **M7 remote:** the tailnet leg *is* M7's transport. M7 adds Tailscale-at-boot on the Mac, out-of-range behaviour and the "disconnected" state, not a new carrier.
+- **Remote use (M7, closed without a build):** the tailnet leg is its transport. Not built: Tailscale starting on the Mac before login.
 
 ## Key Decisions
 

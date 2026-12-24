@@ -2,6 +2,13 @@
 
 Moved word for word from the root `CLAUDE.md` on 2026-12-24 (it was 61k characters against a 40k limit). The rules that still bind every session are summarised there under "Current Milestone"; look here for how something was built or which driver and debug extra to use. Dates are absolute; a file or flag named here may have moved since.
 
+**Milestone 6: session handoff to the Claude app** (closed 2026-12-24, **go**; archive `workflow-system/product/archive/milestone-6-session-handoff-to-the-claude-app/`). The **RC** key: one tap turns on Remote Control in the center-stage workspace and opens that session in the Claude app.
+- Evidence: `probes.md` §M6 Remote Control trial, §M6 WP3 (the real Claudesk). First use in a Claude config opens Claude Code's consent dialog on the Mac; accept it, then tap again.
+- Checks: `probes/m6wp2/drive-rc.sh outcomes|look|away` against the stand-in (`fake-claudesk.py --fault remote-session=…`); needs Tailscale on for the run.
+- After a dictation, Companion's keys go to the Prompt editor: tap the workspace's tile before answering a question in the terminal.
+
+**Milestone 7: remote over Tailscale** (closed 2026-12-24 with M6, **no build of its own**, operator): RC works over the internet, and the tailnet leg carries Companion. Its one-hour trial from another room wasn't run.
+
 **Milestone 5: the Claudesk link (local)** (opened 2026-12-18; **closed 2026-12-24, go, provisional**; archive `workflow-system/product/archive/milestone-5-claudesk-link-local/`). A paired, mutually authenticated link to Claudesk gives:
 - live **name + status dot** on the agent tiles, matching the filmstrip;
 - dictation delivered as text into a named workspace (so **中文** works);

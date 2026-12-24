@@ -87,18 +87,20 @@ The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit 
 - **Built beyond the plan:** 中文 dictation, eight short-reply keys, scrolling both panels, picking in the project picker, the Docs tab after a Send, and finding the Mac by its own name on any trusted Wi-Fi.
 - **Transport:** D2 = hybrid; Tailscale only on a tap (operator, WP9). Archive: `archive/milestone-5-claudesk-link-local/`.
 
-### Milestone 6: Session handoff to the Claude app
+### Milestone 6: Session handoff to the Claude app ✅ go 2026-12-24 (WBS WP1–WP3)
 **Goal:** read and answer one workspace's Claude Code session on the phone, through the official Claude app instead of our own renderer (operator, 2026-12-24).
 **Deliverables:**
 - Claudesk side (requested via inbox): a link request that turns on Remote Control in a chosen workspace's running session (what the operator does by hand with `/rc`) and returns its session ID.
 - Companion side: one control that asks for it, then opens `claude://code/<id>`. Clear states for "turning on", "couldn't turn on" and "Claude app not installed".
 **Limit:** with Remote Control off and a question already open, it can't be turned on (typing `/rc` would answer the question); the phone says so.
 **Exit Criteria:** from Companion, one tap opens the chosen workspace's live session in the Claude app; with it on, the operator answers an `AskUserQuestion` and sends a follow-up prompt entirely from the phone.
+**Outcome (2026-12-24):** met, against the real Claudesk Dev 0.12.2 (`probes.md` §M6 WP3); the operator did the exit check. The release app has the key; the installed Claudesk needs 0.12.2. Archive: `archive/milestone-6-session-handoff-to-the-claude-app/`.
 
 ## Group C — Beyond the room
 
-### Milestone 7: Remote over Tailscale
-**Re-scope before planning:** Remote Control runs over the internet without Tailscale, so M6 may already cover reading, prompting and answering from another room. What would remain is Companion itself (status, focus, dictation) out of the room.
+### Milestone 7: Remote over Tailscale ✅ closed 2026-12-24 without a build of its own (operator)
+**Outcome:** what M5 and M6 shipped already covers it. RC reads, answers and prompts a session over the internet, without Tailscale. Companion's tiles, focus and dictation reach Claudesk over the tailnet after a tap on Use tailnet, and a dropped link is shown and never loses a prompt silently.
+**Not run or built:** the one-hour session from another room (the exit criterion below), and Tailscale starting at boot on the Mac before anyone logs in. If remote use shows a gap, it comes back as a new item.
 **Goal:** the conference-room case: the Mac in another room, the phone the only screen.
 **Deliverables:**
 - The Claudesk link (M5) and session mode (M6) reachable over Tailscale only; Tailscale on the phone; Tailscale on the Mac starting at boot.
@@ -128,3 +130,7 @@ M5's transport is D2 = hybrid (Tailscale always + direct Wi-Fi on trusted networ
 ## Revision 2026-12-24 (M6 goes through the Claude app)
 
 A trial on the Pixel (`probes.md` §M6 Remote Control trial) showed that `/rc` in a running session plus a `claude://code/<id>` link opens that exact session in the Claude app. The operator found it good enough, so M6 drops the Claudesk pane stream and our own renderer (arch D3), and becomes "turn on Remote Control and open the session". The prior `one-interface-no-app-switching` is narrowed to match. M7 is to be re-scoped after M6. Milestone order and count are unchanged.
+
+## Revision 2026-12-24 (M6 and M7 closed together)
+
+Once RC worked end to end, the operator closed M7 with M6: remote use needs no build of its own. **Every milestone on this roadmap is now closed.** M4 and M5 stay provisional until the dogfood reports. What comes next is dogfooding, then a new cycle if it shows a need.

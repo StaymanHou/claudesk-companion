@@ -9,7 +9,7 @@
 2. **Companion** (the core): a control surface inspired by Work Louder's Codex Micro. Agent keys per workspace, plus Prompt, Send, **Dictate** (phone-side speech-to-text), arrows, Enter and Esc. Through Milestone 4 it drives Claudesk purely via its **existing hotkeys** over Bluetooth.
 3. **RC** (Remote Control; Milestone 6, a key in Companion, not a mode): one tap opens a workspace's Claude Code session in the **official Claude app** through Remote Control; we don't build our own session view (operator, 2026-12-24).
 
-Remote use from another room over Tailscale is Milestone 7 (re-scope it after M6). Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
+Remote use from another room needs no build of its own (M7, closed with M6): RC works over the internet, and Companion reaches Claudesk over Tailscale after a tap on Use tailnet. Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
 
 Audience: the single operator. A personal tool, sideloaded, no Play Store. The repo is **private/local** for now, but kept public-ready (see "Repo hygiene").
 
@@ -139,16 +139,19 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**Milestone 6, Session handoff to the Claude app** (WBS WP1–WP3; design: `arch.md` → "Milestone 6 design detail"). An **RC** key in Companion (label: operator, 2026-12-24): Claudesk turns on Remote Control in the chosen workspace and returns the ID; the phone opens `claude://code/<id>` (trial: `probes.md` §M6 Remote Control trial). **The phone half shipped 2026-12-24** (WP2, driver `probes/m6wp2/drive-rc.sh`; debug extra `--ez rcRecordOpen true` records the open instead of doing it). RC shows only when Claudesk offers `remote_session`, released in **v0.12.2**. Its push carries the `req_id` it answers, and the phone ignores any other. **WP3 passed against the real Claudesk 2026-12-24** (`probes.md` §M6 WP3) and the release app is installed; what is left is re-scoping M7 (WBS 3.4) and closing the milestone. Remote Control only on that tap, never for every session (operator, 2026-12-24). **Never type `/rc` over an open question: it is submitted as the answer.** The operator is dogfooding the release app (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT).
+**No milestone is open: M1–M7 are closed (2026-12-24).** The operator is dogfooding the release app; M4 and M5 stay provisional until they report (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). New work starts from that feedback: `/session-start`, or `/product-roadmap` for a new milestone.
 
-**Milestones 1–5 are closed.** Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
+Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
 
+- **The RC key (M6)** (design: `arch.md` → "Milestone 6 design detail"; driver `probes/m6wp2/drive-rc.sh`; debug extra `--ez rcRecordOpen true` records the open instead of doing it)
+  - Claudesk (from **v0.12.2**) turns on Remote Control in the center-stage workspace and pushes its session ID; the phone opens `claude://code/<id>`. The push carries the `req_id` it answers, and the phone ignores any other. RC shows only where Claudesk offers `remote_session`.
+  - Remote Control only on that tap, never for every session (operator, 2026-12-24). **Never type `/rc` over an open question: it is submitted as the answer.** The session ID is never logged.
 - **The Claudesk link (M5)**
   - **Companion talks to Claudesk, not the OS** (prior `companion-talks-to-claudesk-not-the-os`): every Companion key that acts on Claudesk is a link request, disabled with the link down, **never sent as keystrokes**. The one HID exception is the shortcut row (⌘Tab, ⌘Space, ⌃↑, ⌘C/V/Z).
   - **D2 = hybrid:** Claudesk listens on its tailnet address always, and on Wi-Fi only on networks marked trusted there; **never `0.0.0.0`**, for a probe or stand-in either. The phone finds the Mac on Wi-Fi by its `.local` name; **Tailscale only on a tap, never automatically** (prior `tailscale-only-by-choice`), and it stays **off** on the phone day to day: turn it off again after a driver needed it.
   - Pairing = a QR code + Confirm on the Mac, then mutual TLS 1.3 with pinned certificates. Mutual TLS is the real gate.
   - **No addresses, device names, fingerprints, pairing codes or dictated text in logs:** the leg (`tailnet`/`wifi`) and counts only.
-  - The link outlives the UI only while `HidService`'s foreground service runs (Android 17 cuts a background app's network); operator: keep as built, revisit at M7.
+  - The link outlives the UI only while `HidService`'s foreground service runs (Android 17 cuts a background app's network); operator: keep as built.
   - Link and pairing drivers set the operator's real pairing aside and put it back; those that delete the link key need `ALLOW_REPAIR=1`. Real Claudesk checks use `~/Applications/Claudesk Dev.app` (port 47824) with a scratch workspace.
 - **Dictation (M4, M5)**
   - `deliver_text` never sends; `send_prompt` only on a separate press. It goes to the workspace pinned at the tap; a segment with no clear answer says "May have arrived — check the Mac:".

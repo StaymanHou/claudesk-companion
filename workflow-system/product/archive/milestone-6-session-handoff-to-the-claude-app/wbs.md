@@ -53,7 +53,7 @@ updated: 2026-12-24
 - [x] 2.5 Stand-in: scripted outcomes (already on, slow, refused, failed, silent, late); a driver that checks each on the Pixel with the dry run on
 - [x] 2.6 Safe-area check and a screenshot of the row: one more key must not crowd it or clip a label
 
-### WP3: Real Claudesk, end to end, and release
+### WP3: Real Claudesk, end to end, and release ✅ SHIPPED 2026-12-24 (commit 811b7fa)
 **Description:** the two halves together, then the release build.
 **Milestone:** 6
 **Dependencies:** WP2; Claudesk's half shipped
@@ -63,7 +63,7 @@ updated: 2026-12-24
 - [x] 3.1 (2026-12-24, `probes.md` §M6 WP3) Agent checks with Claudesk Dev and a scratch workspace: Remote Control off, already on, busy, after `/clear`, after a disconnect, bypass mode, and an open question refused without being answered
 - [x] 3.2 (operator, 2026-12-24: done) Operator check: tap RC, answer an `AskUserQuestion` and send a prompt from the phone (the exit criterion)
 - [x] 3.3 (2026-12-24: installed; Claude Code 2.1.358; RC appears once the installed Claudesk is updated to 0.12.2) Install the release build; note in `probes.md` which Claude Code version the saved-ID format was checked on
-- [ ] 3.4 Re-scope M7 in `roadmap.md` with the operator
+- [x] 3.4 Re-scope M7 in `roadmap.md` with the operator (2026-12-24: closed together with M6, no separate build)
 
 ---
 
