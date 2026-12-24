@@ -11,7 +11,7 @@
 
 Remote use from another room needs no build of its own (M7, closed with M6): RC works over the internet, and Companion reaches Claudesk over Tailscale after a tap on Use tailnet. Full vision, roadmap, research, architecture and WBS are in `workflow-system/product/`. Lessons: `docs/lessons/`. Design priors are in `workflow-system/product/design-priors.md`: **`input-device-first`** (when the Mac's screen is in view), **`one-interface-no-app-switching`**, **`never-trade-mac-security-for-convenience`**, and (from M5) **`companion-talks-to-claudesk-not-the-os`**.
 
-Audience: the single operator. A personal tool, sideloaded, no Play Store. The repo is **public** since 2026-12-24 (`github.com/StaymanHou/claudesk-companion`), so every push is published: see "Repo hygiene".
+Audience: the single operator. A personal tool, sideloaded, no Play Store. The repo is **public** since 2026-12-24 (GitHub, remote `origin`), so every push is published: see "Repo hygiene".
 
 ## Tech Stack
 
