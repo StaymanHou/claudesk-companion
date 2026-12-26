@@ -1,7 +1,7 @@
 ---
 stage: arch
 state: complete
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Architecture — Claudesk Companion
@@ -138,9 +138,9 @@ Scope: **the Claudesk link (local)**: live status on the agent keys, and **every
 - **The phone asks the Wi-Fi network where the Mac is, every time; else a QR code; the tailnet only on a tap** (operator, 2026-12-24, M5 WP9). The operator's rules: the Mac's address changes "even just between home and office", so moving must need no tap; "making the broadcast the normal way to connect every time. drop the remembered addresses route. just fall back to QR code route"; and "it should NOT switch to Tailscale by itself" (it is off day to day). As built (`LegChoice`, `Mdns`), a round tries, one at a time:
   1. **the Mac looked up by its own `.local` name** (a one-shot multicast DNS question, ~0.1 s; up to ~1.2 s when nobody answers). macOS announces that name itself, so Claudesk isn't involved. The phone learned the name with a reverse question for `hello.lan`'s address while connected. The answer is only a hint: the pinned certificate decides who is there;
   2. **the Wi-Fi address in the last QR code scanned** (2 s): the first connection after pairing, and networks that block the question. It is the only address kept; `hello.lan` is not stored.
-  - **When a round finds nothing**, the strip says `Can't reach Claudesk on Wi-Fi` with **Scan code**, and **Use tailnet** when there is a tailnet address, and Wi-Fi keeps being retried quietly, so the Mac turning up connects without a tap. Off Wi-Fi (cellular) the question comes at once.
+  - **When a round finds nothing**, the strip says `Can't reach Claudesk` with **Retry Wi-Fi**; the Claudesk panel offers **Scan code**, and **Use tailnet** when there is a tailnet address (since M8 WP2). Wi-Fi keeps being retried quietly, so the Mac turning up connects without a tap. Off Wi-Fi (cellular) the question comes at once.
   - **Two kinds of code.** With `code=` it is a full pairing. **Without `code=`** it only updates the addresses: nothing is exchanged, and its `fp` must be the pinned one (else "not for the Claudesk this phone is paired with"). Claudesk shows the second kind behind **Show address code** while a phone is paired (`3b377ea`, in v0.12.1; scanned 2026-12-24, back on Wi-Fi in 0.3 s; not tried on a network that blocks multicast).
-  - **Use tailnet** holds until the phone's own networks change (turning Tailscale on doesn't count). If it doesn't answer: `Can't reach Claudesk on the tailnet. Is Tailscale on?`.
+  - **Use tailnet** holds until the phone's own networks change (turning Tailscale on doesn't count). If it doesn't answer: the strip says `Tailnet didn't answer` with Retry Wi-Fi, and the panel asks whether Tailscale is on.
   - Pins with neither a name nor a Wi-Fi address (paired on an untrusted network) use the tailnet with no question: it is their only way. **Pairing** tries the QR's `lan=` first and its `ts=` only if that fails.
   - Another certificate at a found address is "pair again" only if the round finds nothing better.
   - **Limit:** Claudesk listens on Wi-Fi only where the operator trusted the network.
@@ -256,6 +256,64 @@ Scope: **one key in Companion opens the center-stage workspace's live Claude Cod
 
 **Known limit:** if Remote Control is off and a question is already open, the key can't help: answer it with Companion's keys first. Once it is on, later questions can be answered in the Claude app.
 
+## Milestone 8 design detail
+
+Scope: the six dogfood items of 2026-12-25 (roadmap M8, `research.md`). Protocol stays **v1**, additions only. No new library or permission.
+
+### One target: the ◧/◨ toggle decides where keys land (operator, 2026-12-26)
+- **The toggle is the target** of the scroll strip **and** of every `keys` key (1–5, A–C, ⏎, Esc, arrows, short replies). It lives on the phone, and each request names its panel, so a key lands where the phone shows, whatever has the focus on the Mac.
+
+| Target | Keys |
+|---|---|
+| **◧** Claude Code | all of them, as in the terminal today |
+| **◨**, Prompt in front | all of them, as in the Prompt today (⏎ is a newline, never a send) |
+| **◨**, another tab in front | ↑ ↓ scroll it (the existing `scroll`); the rest are disabled. The operator named Docs; Editor, Diff and Terminal follow the same rule |
+
+- **It moves by itself:** an agent key, a successful Send, a project opened from the phone, or another workspace coming to center stage sets ◧; a dictation starting sets ◨. A tap on it always works, and sends nothing. A refused Send leaves it.
+- **While dictating**, the `keys` keys work only with ◨ and the pinned workspace's Prompt in front (the M5 rule, on the new target).
+- **Picker open on the Mac:** ↑ ↓ ⏎ Esc work it, as now, whatever the toggle says.
+- **Older Claudesk** (no `key_panel` in `hello.features`): the toggle aims only the scroll strip and `keys` go without a panel, as before M8.
+
+### Dictate and Send
+- **Dictate:** when a dictation starts, the phone sends `run_command show_prompt` to the pinned workspace, if its `commands` lists it. It goes beside the keys' queue, like `show_docs`; a refusal is silent and never stops the dictation.
+- **Send:** after a successful `send_prompt`, Claudesk itself moves that workspace's key target to the terminal, and its real focus too if it is at center stage. It neither promotes the workspace nor activates the window. Real focus stays put while the picker, Settings or a dialog has it on the Mac (Claudesk, 2026-12-26); the phone's keys reach the terminal anyway. The Docs tab still opens on the right.
+
+### Projects from the phone
+- **"+" opens a Projects sheet on the phone** where Claudesk lists `projects` in `hello.features`; the Mac's own picker stays closed. On Wi-Fi and the tailnet alike. With an older Claudesk, "+" opens the Mac's picker as before.
+- **The sheet:** Claudesk's projects in the picker's order, each with name, folder hint, and "open" where it is; a tap opens it. Below them, **New folder…** and **Open a folder…**: pick a projects folder (the last one used is preselected), then type or dictate a name (Gboard's own mic), or tap a subfolder that isn't listed yet. Default settings.
+- **Not in it:** filter, model/agent/profile/drive mode, browsing, nested folders, rename, delete, git.
+- **Opening** shows "Opening…" on the row until the outcome arrives; success closes the sheet, and a failure shows Claudesk's words in it. One open at a time. No outcome in 45 s, or the link dropping: "No answer. Check the project list before trying again." Nothing is retried by itself, so a folder is never created twice.
+- **Trust:** Claude Code opens a never-trusted folder on "trust this folder?", whose default is **No, exit**; a blind ⏎ would end the session. Claudesk reports it (`asks_trust`), the phone asks "Trust this folder?" (Trust / Not now), and Claudesk gives the answer. Never answered without that tap.
+
+### Protocol additions
+| Direction | Message | Meaning |
+|---|---|---|
+| C → P | `hello.features` | optional list; M8 adds `projects` and `key_panel`. Absent = an older Claudesk |
+| C → P | `focus.right_tab` | the center-stage workspace's front right tab: `prompt`, `docs`, `editor`, `diff`, `terminal`, `other` |
+| C → P | `commands` may contain `show_prompt` | the phone may ask for the Prompt tab |
+| P → C | `run_command {command: "show_prompt"}` | front the Prompt tab; key target → Prompt. No promotion, no activation |
+| P → C | `keys {…, panel?: left\|right}` | `left` = the CC terminal, `right` = the Prompt, refused with `surface_absent` when the Prompt isn't in front. Absent = today's rule |
+| P → C | `list_projects {}` | `result`, then a push `projects {req_id, items: [{project_id, name, hint, open, remote, note?}], roots: [{root_id, name}], truncated}` |
+| P → C | `list_folders {root_id}` | `result`, then a push `folders {req_id, root_id, items: [{folder_id, name}], truncated}`: direct subfolders not in the project list, no hidden ones |
+| P → C | `open_project {project_id}` · `open_folder {folder_id}` · `create_folder {root_id, name}` | `result` = accepted or refused at once; then exactly one push, `project_open {req_id, state: "opened", workspace_id, asks_trust}` or `{req_id, state: "failed", message}`, within 30 s |
+| P → C | `answer_trust {workspace_id, trust}` | answer Claude Code's folder-trust question, only while it is showing; else `surface_absent` |
+
+- **Ids are opaque** and good until the next list or the end of the connection. The phone never sends or shows a path; `hint` is the parent folder's name.
+- **Claudesk builds every path** from a configured root plus a plain name: 1–100 characters, trimmed, no `/`, `:` or control characters, no leading dot, not already there. Roots are set only in Claudesk, on the Mac.
+- **Logs:** counts and outcomes only, never a project, folder or root name, on either side.
+
+### Link line
+- **One row, like the Bluetooth line** (operator, 2026-12-26; replaces three buttons on a line of their own: "if need to move things into a menu or something, so be it. I don't think this is accessed very often"). The line has one button beside **Claudesk**: **Retry Wi-Fi** while Claudesk can't be reached, or **Allow** in its place with the local-network grant missing, since a retry can't work without it.
+- **Scan code** and **Use tailnet** (the latter only with a tailnet address) come first in the Claudesk panel while Claudesk can't be reached on Wi-Fi.
+
+### Phone side
+- `companion/KeyTargetPolicy` (pure): the toggle's moves and which keys work, unit-tested. `LinkClaudeskActions` turns a key into `keys {panel}` or `scroll`.
+- `companion/ProjectsModel` (pure state machine: list, folders, opening, trust) behind a small port; `ui/companion/ProjectsSheet`. UI never calls `LinkHub` directly.
+- The stand-in `probes/m5wp3/fake-claudesk.py` learns the additions, so the phone side can be built and checked before Claudesk ships.
+
+### Security
+A paired phone could already type into a yolo-mode session, so these commands add no new power, but they are kept narrow: no paths from the phone, no folder outside the configured roots, nothing deleted or renamed, trust only on an explicit tap.
+
 ## Security model
 
 Prior `never-trade-mac-security-for-convenience` and the five grill conditions (vision principle 5):
@@ -334,6 +392,8 @@ The exit criterion's security check runs on every leg (WBS WP9: `probes/m5wp9/ch
 - **M6 opens the Claude app instead of rendering the session** (operator, 2026-12-24, after a trial; closes D3). Rejected: our own pane renderer (a Claudesk stream plus a terminal view, for something the official app already does well enough).
 - **Remote Control on demand, only when the operator taps RC, not for every session** (operator, 2026-12-24). `remoteControlAtStartup: true` would remove the wait and the open-question limit, but would put every session's content through the service.
 - **The result is pushed, not held in the request** (2026-12-24, arch): turning it on can outlast Claudesk's request deadline and would block the ordered queue.
+- **One target, owned by the phone's ◧/◨ toggle, and named in every request** (operator, 2026-12-26, M8; chose the recommended option over "plus the Docs list" and "only the arrows"). Rejected: following Claudesk's focus record, which a click on the Mac can change under the phone.
+- **The phone lists and opens projects itself, by opaque id, rather than mirroring the Mac's picker** (2026-12-26, M8 arch): no dependence on the Mac picker's filter or highlight, and a tap can't open another row than the one shown.
 
 ## Open decisions
 

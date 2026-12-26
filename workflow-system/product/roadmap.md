@@ -1,7 +1,7 @@
 ---
 stage: roadmap
 state: complete
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Roadmap — Claudesk Companion
@@ -13,7 +13,7 @@ Sequencing logic: prove each risky premise on real hardware before building on i
 - `[PRIOR: input-device-first]` agrees with the common-sense order: control surface (M4, M5) before content (M6). Remote (M7) comes after session mode, per the grill.
 - `[PRIOR: never-trade-mac-security-for-convenience]` agrees with putting the stored-password key in its own milestone (M3) with its five conditions as exit criteria, and with M5's pairing/auth landing **before** any phone-to-Claudesk command.
 
-**Cross-repo dependency:** Milestones 5–7 need Claudesk-side work (a network listener). This repo never edits Claudesk. Each need goes as a `feature-request` to `../claudesk/workflow-system/inbox/` when its milestone's arch is settled, and Claudesk schedules it. Milestones 1–4 need nothing from Claudesk.
+**Cross-repo dependency:** Milestones 5–8 need Claudesk-side work (a network listener). This repo never edits Claudesk. Each need goes as a `feature-request` to `../claudesk/workflow-system/inbox/` when its milestone's arch is settled, and Claudesk schedules it. Milestones 1–4 need nothing from Claudesk.
 
 ## Group A — The phone as a keyboard and mouse
 
@@ -107,6 +107,21 @@ The first release run (2026-12-17) fed four follow-up WPs (WP7–WP9). The exit 
 - Graceful behaviour when the link drops (no lost prompt, a visible "disconnected" state).
 **Exit Criteria:** a session driven from another room or building for an hour: status, focus, dictation, and answering a question, with the listener unreachable from outside the tailnet.
 
+## Group D — From daily use
+
+### Milestone 8: Dogfood wave 1 — start work from the phone, keys that land where you expect
+**Goal:** remove what the operator ran into in the first days of real use: no way to start a project while away from the Mac, and keys, tabs and focus that don't follow what they are doing.
+**Deliverables** (each from a backlog item of 2026-12-25):
+- **Retry Wi-Fi** on the link line whenever Claudesk can't be reached on Wi-Fi (`…-LINK-RETRY-WIFI-WHEN-UNREACHABLE`).
+- **Dictate shows the Prompt tab at the tap**, before the first word (`…-DICTATE-TAP-SHOWS-PROMPT-TAB`).
+- **After a Send, the keys go to Claude Code again**, the left panel (`…-SEND-FOCUSES-LEFT-PANEL`).
+- **Existing keys follow the ◧/◨ toggle**, as the scroll strip does (`…-KEYS-FOLLOW-PANEL-TOGGLE`; which keys is the operator's call).
+- **The project picker on the phone**: Claudesk's list, readable and tappable without seeing the Mac (`…-PROJECT-PICKER-ON-PHONE`).
+- **New folder / existing folder from that picker**, the simple form only: a short list of projects folders set on the Mac, default settings, no disk browsing (`…-PICKER-NEW-OR-EXISTING-FOLDER`).
+- One `feature-request` to Claudesk's inbox covering everything the link lacks for these, sent early: Claudesk's build is the critical path.
+**Not in it:** copying the desktop's project sheet (agent, model, profile), rename, delete, git clone; the Docs list and other right-panel tabs unless the toggle decision brings them in. Feedback given after 2026-12-26 goes to the next wave.
+**Exit Criteria:** away from the Mac's screen, over the tailnet, the operator opens a listed project, opens an unlisted existing folder and creates a new one, all from the phone; and a dictate → send → answer round needs no tap whose only purpose is to move focus or switch a tab.
+
 ## Revision 2026-12-07 (research refinement, not a back-loop)
 
 Research found that Bluetooth keyboards are widely reported dead at the Apple-silicon FileVault screen, and that macOS 26+ can unlock FileVault over SSH. M1 gained the SSH probe (plus a conditional dongle bench test) and its exit criterion now ends with the operator choosing M3's unlock path. M3's delivery wording widened to cover the SSH path. Milestone order and count are unchanged.
@@ -134,3 +149,7 @@ A trial on the Pixel (`probes.md` §M6 Remote Control trial) showed that `/rc` i
 ## Revision 2026-12-24 (M6 and M7 closed together)
 
 Once RC worked end to end, the operator closed M7 with M6: remote use needs no build of its own. **Every milestone on this roadmap is now closed.** M4 and M5 stay provisional until the dogfood reports. What comes next is dogfooding, then a new cycle if it shows a need.
+
+## Revision 2026-12-26 (Milestone 8 from dogfood feedback)
+
+The first feedback from daily use (six items, 2026-12-25) opens Milestone 8. Milestones 1–7 are unchanged; M4 and M5 stay provisional until their dogfood day is reported.

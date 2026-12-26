@@ -139,7 +139,10 @@ This repo and Claudesk (`../claudesk`) are **separate workspaces with separate s
 
 ## Current Milestone
 
-**No milestone is open: M1–M7 are closed (2026-12-24).** The operator is dogfooding the release app; M4 and M5 stay provisional until they report (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). New work starts from that feedback: `/session-start`, or `/product-roadmap` for a new milestone.
+**Milestone 8 is open (2026-12-26): dogfood wave 1**, the six SURFACE-2026-12-25 backlog items. Plan: `workflow-system/product/wbs.md`; design: `arch.md` → "Milestone 8 design detail". M1–M7 are closed; M4 and M5 stay provisional until the operator reports a day's use (SURFACE-2026-12-24-M5-DOGFOOD-DAY-VERDICT, SURFACE-2026-12-17-M4-DOGFOOD-DAY-VERDICT). Feedback given after 2026-12-26 goes to the backlog for the next wave.
+- **The ◧/◨ toggle is the one target** for the scroll strip and every key sent into a workspace; each request names its panel. It moves by itself: an agent key or a Send → ◧, Dictate → ◨ (operator).
+- **Projects from the phone stay simple** (operator): list, open, new folder, existing folder, default settings. The phone never sends or shows a path, and Claude Code's folder-trust question (default "No, exit") is answered only on an explicit tap.
+- WP3–WP5 are built against the stand-in; Claudesk's half was asked for in WP1.
 
 Per-WP detail, drivers and debug extras: `docs/reference/closed-milestones.md`; archives: `workflow-system/product/archive/milestone-*/`; evidence: `workflow-system/product/probes.md`. What still binds:
 
