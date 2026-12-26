@@ -8,10 +8,12 @@ import com.claudesk.companion.link.RefuseReason
 data class LinkView(
     val text: String,
     val notice: String?,
-    /** [StripAction.Allow] (the Wi-Fi leg's local-network grant, plan D-c), [StripAction.PairClaudesk] (not paired), or none. */
-    val action: StripAction?,
-    /** A second button: [StripAction.UseTailnet] beside [StripAction.ScanCode] while the link asks. */
-    val action2: StripAction? = null,
+    /**
+     * The line's one button beside "Claudesk", so it stays one row like the HID line (operator, 2026-12-26):
+     * [StripAction.Allow] (the Wi-Fi leg's local-network grant, plan D-c), [StripAction.PairClaudesk] (not paired),
+     * [StripAction.RetryWifi] (can't be reached; the other ways are in the Claudesk panel), or none.
+     */
+    val action: StripAction? = null,
 )
 
 /**
@@ -41,13 +43,14 @@ fun linkView(
                 }
             is LinkState.AskLeg -> if (state.tailnetFailed) LINK_ASK_TAILNET_FAILED else LINK_ASK_LEG
         }
-    // The operator picks: the tailnet is never used on its own (2026-12-24).
+    // The operator picks: the tailnet is never used on its own (2026-12-24); Use tailnet is in the Claudesk panel.
     if (state is LinkState.AskLeg) {
-        val tailnet = StripAction.UseTailnet.takeIf { state.canUseTailnet }
-        return when {
-            state.tailnetFailed -> LinkView(text, null, StripAction.RetryWifi)
-            wifiPermissionNeeded -> LinkView(text, LINK_WIFI_NEEDS_GRANT, StripAction.Allow, tailnet)
-            else -> LinkView(text, null, StripAction.ScanCode, tailnet)
+        // Without the grant a retry can't work, so Allow comes in its place.
+        return if (wifiPermissionNeeded && !state.tailnetFailed) {
+            LinkView(text, LINK_WIFI_NEEDS_GRANT, StripAction.Allow)
+        } else {
+            // Wi-Fi is retried by itself too, but up to 30 s apart (operator, 2026-12-25: a tap tries now).
+            LinkView(text, null, StripAction.RetryWifi)
         }
     }
     val ask = wifiPermissionNeeded && state != LinkState.NotPaired
@@ -68,7 +71,7 @@ const val LINK_REFUSED_PROTOCOL = "Link refused: Claudesk speaks another protoco
 const val LINK_REFUSED_PAIR_AGAIN = "Link refused: pair again"
 const val LINK_REFUSED_KEY_LOCKED = "Link refused: unlock the phone with your PIN"
 const val LINK_WIFI_NEEDS_GRANT = "Direct Wi-Fi to Claudesk needs local network access"
-const val LINK_ASK_LEG = "Can't reach Claudesk on Wi-Fi"
-const val LINK_ASK_TAILNET_FAILED = "Can't reach Claudesk on the tailnet. Is Tailscale on?"
+const val LINK_ASK_LEG = "Can't reach Claudesk"
+const val LINK_ASK_TAILNET_FAILED = "Tailnet didn't answer"
 const val DEV_IDENTITY = "dev"
 const val DEV_SUFFIX = " (dev build)"

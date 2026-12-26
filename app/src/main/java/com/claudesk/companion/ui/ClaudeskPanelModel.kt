@@ -17,6 +17,12 @@ enum class PanelAction(
     Cancel("Cancel"),
     Unpair("Unpair"),
 
+    /** Claudesk can't be reached on Wi-Fi: scan its code for the address (or to pair again). Wi-Fi is retried meanwhile. */
+    ScanCode("Scan code"),
+
+    /** … or switch to the tailnet until the network changes. */
+    UseTailnet("Use tailnet"),
+
     /** A Wi-Fi-only code ended as [PairFailure.LocalNetwork]: ask for `ACCESS_LOCAL_NETWORK`, then scan again. */
     AllowLocalNetwork("Allow local network access"),
 }
@@ -36,7 +42,8 @@ data class ClaudeskPanelView(
  * never inferred from [link]: a first pairing reads `Connecting` with no pins, WP5 review MAJOR). [identity] is the live
  * `hello.identity` (` (dev build)` when `dev`). Pairing in progress offers only Cancel; paired offers Pair again and
  * Unpair (each confirms first in the panel, D-f/D-g); not paired offers Pair; a Wi-Fi-only code that needs the
- * local-network grant offers Allow first.
+ * local-network grant offers Allow first. While Claudesk can't be reached the ways to reach it come first (M8 WP2: the
+ * strip has room for Retry Wi-Fi only).
  */
 fun claudeskPanelView(
     paired: Boolean,
@@ -75,13 +82,20 @@ fun claudeskPanelView(
             needsGrant && !paired -> listOf(PanelAction.AllowLocalNetwork, PanelAction.Pair)
             needsGrant -> listOf(PanelAction.AllowLocalNetwork, PanelAction.PairAgain, PanelAction.Unpair)
             !paired -> listOf(PanelAction.Pair)
+            link is LinkState.AskLeg && !link.tailnetFailed ->
+                listOfNotNull(
+                    PanelAction.ScanCode,
+                    PanelAction.UseTailnet.takeIf { link.canUseTailnet },
+                    PanelAction.PairAgain,
+                    PanelAction.Unpair,
+                )
             else -> listOf(PanelAction.PairAgain, PanelAction.Unpair)
         }
     val hint =
         when {
             busy -> null
             !paired -> PANEL_HINT
-            link is LinkState.AskLeg -> PANEL_SCAN_HINT
+            link is LinkState.AskLeg -> if (link.tailnetFailed) PANEL_TAILNET_HINT else PANEL_SCAN_HINT
             else -> null
         }
     return ClaudeskPanelView(status, step, actions, hint)
@@ -95,6 +109,7 @@ const val PANEL_HINT = "On the Mac, open Pair Phone in Claudesk (⌘⇧M), then 
 const val PANEL_SCAN_HINT =
     "To connect with a code: on the Mac, open Pair Phone in Claudesk (⌘⇧M) and scan it. If no code shows there, " +
         "click Show address code."
+const val PANEL_TAILNET_HINT = "The tailnet didn't answer. Is Tailscale on, on this phone and on the Mac?"
 const val STEP_CONNECTING = "Connecting to Claudesk…"
 const val STEP_CONFIRM = "Click Pair on the Mac to finish."
 const val STEP_ALLOWED = "Allowed. Scan the code again."

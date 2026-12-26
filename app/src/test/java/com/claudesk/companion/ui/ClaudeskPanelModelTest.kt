@@ -123,6 +123,20 @@ class ClaudeskPanelModelTest {
     }
 
     @Test
+    fun `while Claudesk can't be reached the panel offers a code to scan and Use tailnet first (M8 WP2)`() {
+        val rest = listOf(PanelAction.PairAgain, PanelAction.Unpair)
+        assertEquals(listOf(PanelAction.ScanCode, PanelAction.UseTailnet) + rest, view(link = LinkState.AskLeg()).actions)
+        assertEquals(listOf(PanelAction.ScanCode) + rest, view(link = LinkState.AskLeg(canUseTailnet = false)).actions)
+        val failed = view(link = LinkState.AskLeg(tailnetFailed = true))
+        assertEquals(rest, failed.actions, "the strip's Retry Wi-Fi is the way back")
+        assertEquals(PANEL_TAILNET_HINT, failed.hint)
+        // A pairing that is running, or a missing grant, still comes first.
+        assertEquals(listOf(PanelAction.Cancel), view(link = LinkState.AskLeg(), pairing = PairingState.AwaitingConfirm).actions)
+        val needsGrant = PairingState.Ended.Failed(PairFailure.LocalNetwork)
+        assertEquals(PanelAction.AllowLocalNetwork, view(link = LinkState.AskLeg(), pairing = needsGrant).actions.first())
+    }
+
+    @Test
     fun `a paired phone is sent to the address code, not to Unpair (WP10)`() {
         // Claudesk shows no QR while a phone is paired until Show address code is clicked.
         val hint = view(link = LinkState.AskLeg(tailnetFailed = false, canUseTailnet = true)).hint

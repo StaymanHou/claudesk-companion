@@ -98,11 +98,11 @@ relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companio
 if [[ "$leg" == tailnet ]]; then
   # The strip, not the log: the app may have been asking since before this start, and a kept state logs nothing.
   asks=1
-  for _ in 1 2 3; do dump && [[ "$(row strip-link | cut -f3)" == "Can't reach Claudesk on Wi-Fi" ]] && { asks=0; break; }; done
+  for _ in 1 2 3; do dump && [[ "$(row strip-link | cut -f3)" == "Can't reach Claudesk" ]] && { asks=0; break; }; done
   check "off Wi-Fi the strip asks" "$asks"
   if grep -F 'connecting leg=tailnet' <<<"$(since "$m0")" >/dev/null; then false; else true; fi
   check "… and doesn't go to the tailnet by itself" $?
-  tap strip-link-use-tailnet || check "Use tailnet was on screen" 1
+  { open_panel && tap claudesk-panel-usetailnet; } || check "Use tailnet was on screen" 1
 fi
 up="$(wait_line "$m0" "link: state=up leg=$leg" 20)"; check "the link is up on the $leg leg (${up##*leg=})" $?
 [[ -n "$up" ]] || exit 4

@@ -66,27 +66,21 @@ class LinkViewTest {
     }
 
     @Test
-    fun `with the Mac not found on Wi-Fi the line offers a code to scan and Use tailnet`() {
-        val v = linkView(LinkState.AskLeg(), "dev", wifiPermissionNeeded = false)
-        assertEquals("Can't reach Claudesk on Wi-Fi", v.text)
-        assertEquals(StripAction.ScanCode, v.action)
-        assertEquals(StripAction.UseTailnet, v.action2)
-        assertEquals(null, v.notice)
-        assertEquals(null, linkView(LinkState.Up(Leg.Wifi), null, wifiPermissionNeeded = false).action2)
-        val wifiOnly = linkView(LinkState.AskLeg(canUseTailnet = false), null, wifiPermissionNeeded = false)
-        assertEquals(StripAction.ScanCode, wifiOnly.action)
-        assertEquals(null, wifiOnly.action2)
+    fun `with the Mac not found on Wi-Fi the line offers a retry, whether or not there is a tailnet`() {
+        for (tailnet in listOf(true, false)) {
+            val v = linkView(LinkState.AskLeg(canUseTailnet = tailnet), "dev", wifiPermissionNeeded = false)
+            assertEquals(LinkView("Can't reach Claudesk", null, StripAction.RetryWifi), v, "tailnet=$tailnet")
+        }
     }
 
     @Test
-    fun `without the grant it asks for that first, and after a failed tailnet it says to check Tailscale`() {
+    fun `without the grant it asks for that instead of a retry, and after a failed tailnet it offers Wi-Fi again`() {
         val blocked = linkView(LinkState.AskLeg(), null, wifiPermissionNeeded = true)
         assertEquals("Direct Wi-Fi to Claudesk needs local network access", blocked.notice)
         assertEquals(StripAction.Allow, blocked.action)
-        assertEquals(StripAction.UseTailnet, blocked.action2)
-        val v = linkView(LinkState.AskLeg(tailnetFailed = true), null, wifiPermissionNeeded = false)
-        assertEquals("Can't reach Claudesk on the tailnet. Is Tailscale on?", v.text)
-        assertEquals(StripAction.RetryWifi, v.action)
-        assertEquals(null, v.action2)
+        for (grant in listOf(true, false)) {
+            val v = linkView(LinkState.AskLeg(tailnetFailed = true), null, wifiPermissionNeeded = grant)
+            assertEquals(LinkView("Tailnet didn't answer", null, StripAction.RetryWifi), v)
+        }
     }
 }

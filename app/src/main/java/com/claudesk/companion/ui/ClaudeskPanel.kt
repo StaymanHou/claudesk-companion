@@ -12,6 +12,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,10 +64,12 @@ fun ClaudeskPanel(
             scanQr()
         }
     }
-    ModalBottomSheet(onDismissRequest = {
+    val close = {
         LinkHub.clearPairingEnd() // an old "Paired." or failure doesn't greet the next opening (WP5 review MINOR)
         onDismiss()
-    }) {
+    }
+    // Fully open at once: half open, its fourth button (Claudesk out of reach) lay under the gesture bar (M8 WP2).
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -96,6 +99,11 @@ fun ClaudeskPanel(
                         PanelAction.Cancel -> LinkHub.cancelPairing()
                         PanelAction.Unpair -> confirmUnpair = true
                         PanelAction.AllowLocalNetwork -> askLocalNetwork()
+                        PanelAction.ScanCode -> scanQr()
+                        PanelAction.UseTailnet -> {
+                            LinkHub.useTailnet()
+                            close() // the strip shows how it goes
+                        }
                     }
                 }
                 if (i == 0 && a != PanelAction.Unpair) {

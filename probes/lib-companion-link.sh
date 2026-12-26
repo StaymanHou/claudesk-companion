@@ -7,6 +7,7 @@
 #
 #   cl_preflight                      phone checks, install, the exit trap, the phone's certificate, the real pairing saved
 #   standin <name> <fixture> <args…>  start one; link_up <name>: seed the phone with it; stop_standin; next_port
+#   open_panel                        the strip's Claudesk → its panel in nodes.txt (a sheet: the dump then holds only it)
 #   dump / row / state / centre / tap the Companion screen; mark / since / wait_line: the phone's log
 #   requests <name>                   what the stand-in was asked
 #   cl_finish <driver> <mode>         the log and hygiene checks every run ends with; exits
@@ -92,6 +93,19 @@ tap() { # <tag-regex|desc>: dry_tap its centre
   [[ -n "$xy" ]] || return 1
   read -r x y <<<"$xy"
   dry_tap "$pkg" "$x" "$y"
+}
+open_panel() {
+  local _
+  tap 'strip-link-claudesk' || return 1
+  for _ in 1 2 3 4 5; do
+    ash rm -f /sdcard/wp6-ui.xml >/dev/null 2>&1
+    ash uiautomator dump /sdcard/wp6-ui.xml >/dev/null 2>&1
+    adb exec-out cat /sdcard/wp6-ui.xml </dev/null >"$out/ui.xml" 2>/dev/null
+    if python3 -I "$root/probes/m5wp6/nodes.py" "$out/ui.xml" "$pkg" >"$out/nodes.txt" 2>/dev/null &&
+      [[ -n "$(row 'claudesk-panel-status')" ]]; then return 0; fi
+    sleep 1
+  done
+  return 1
 }
 tap2() { # <desc>: two taps within Clear's window
   local xy x y

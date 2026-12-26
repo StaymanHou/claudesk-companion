@@ -32,9 +32,15 @@
 #                 deliver_text; logcat names phrase1…phrase8 only
 #     legs        (Phase 4) one stand-in on the tailnet and Wi-Fi addresses, one connection per phone like Claudesk
 #                 (--one-connection); the phone is seeded with a Wi-Fi address nothing answers on → the strip asks
-#                 "Can't reach Claudesk on Wi-Fi" (Scan code / Use tailnet) and no tailnet connection is opened by
+#                 "Can't reach Claudesk" (Use tailnet is in the Claudesk panel, M8 WP2) and no tailnet connection is opened by
 #                 itself; dry_tap Use tailnet → up on the tailnet; the stand-in restarted (a drop, same network) → back
 #                 on the tailnet with no question. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
+#     retry       (M8 WP2) the phone seeded as in legs, Wi-Fi unanswered → the strip is one row with Retry Wi-Fi, inside the
+#                 safe area, also at the largest font size (screenshots; the operator's font size is put back). The
+#                 Claudesk panel offers Scan code and Use tailnet; a tap on the latter → "Tailnet didn't answer", and
+#                 Retry Wi-Fi goes back. Once the pause between tries is long, the stand-in answers on
+#                 that Wi-Fi address: dry_tap Retry Wi-Fi → a new Wi-Fi try at once, and the link is up.
+#                 Run it with Tailscale off on the phone. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
 #     scroll      (M5 WP7) a drag up the strip → scroll left with positive lines, down → negative; after the ◧/◨ toggle
 #                 → right; the stand-in's lines add up to the app's own count; a drag from the strip's outer edge scrolls
 #                 and the app stays in front (no back gesture). Then with 0.5 s answers: fewer requests than finger steps,
@@ -76,7 +82,7 @@ root="$(cd "$here/../.." && pwd)"
 . "$here/../lib-link-pins.sh"
 # shellcheck source=../lib-companion-link.sh
 . "$here/../lib-companion-link.sh"
-MODES="tiles keys-tiles down surface nine keys target commands picker phrases scroll hold legs"
+MODES="tiles keys-tiles down surface nine keys target commands picker phrases scroll hold legs retry"
 
 mode="${1:-}"; out="${2:-}"
 case " $MODES all " in *" $mode "*) ;; *) mode="" ;; esac
@@ -557,11 +563,11 @@ mode_legs() {
   check "legs: nothing falls back to the tailnet by itself (no tailnet attempt, no stand-in connection)" $?
   [[ "$(grep -cF 'link: connecting leg=wifi' "$out/legs-ask.logcat")" -ge 2 ]]; check "legs: Wi-Fi is retried quietly while it asks (M5 WP9)" $?
   dump
-  [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk on Wi-Fi" && -n "$(row 'strip-link-scan')" && -n "$(row 'strip-link-use-tailnet')" ]]
-  st=$?; check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Scan code and Use tailnet" $st
+  [[ "$(row 'strip-link' | cut -f3)" == "Can't reach Claudesk" && -n "$(row 'strip-link-retry-wifi')" ]]
+  st=$?; check "legs: the strip asks: \"$(row 'strip-link' | cut -f3)\" with Retry Wi-Fi" $st
   shot legs-ask
   mk="$(mark)"
-  tap 'strip-link-use-tailnet' || check "legs: Use tailnet was on screen" 1
+  { open_panel && tap 'claudesk-panel-usetailnet'; } || check "legs: the panel offered Use tailnet" 1
   wait_line "$mk" 'link: state=up leg=tailnet' "$UP_WAIT" >/dev/null; check "legs: Use tailnet → up on the tailnet" $?
   since "$mk" | grep -F 'link: leg choice=use_tailnet' >/dev/null; check "legs: the choice was logged (use_tailnet)" $?
   # A drop on the same network: the stand-in restarts (same dir, key and port), the phone comes back on the tailnet.
@@ -573,6 +579,109 @@ mode_legs() {
   since "$mk" >"$out/legs-after.logcat"
   [[ $r == 0 ]] && ! since "$m2" | grep -F 'link: state=ask_leg' >/dev/null
   check "legs: after a drop on the same network, back on the tailnet with no question" $?
+  stop_standin; next_port
+}
+
+# secs <logcat line>: its time of day in seconds
+secs() { awk '{ split($2, t, ":"); printf "%.3f", t[1] * 3600 + t[2] * 60 + t[3] }' <<<"$1"; }
+font0=""
+font_back() {
+  [[ -n "$font0" ]] || return 0
+  if [[ "$font0" == null ]]; then ash settings delete system font_scale >/dev/null 2>&1
+  else ash settings put system font_scale "$font0" >/dev/null 2>&1; fi
+  font0=""
+}
+retry_look() { # <name> <text>: the link line, and the safe area
+  local tags
+  dump || { check "retry: the screen was dumped ($1)" 1; return; }
+  cp "$out/nodes.txt" "$out/retry-$1.txt"; cp "$out/ui.xml" "$out/retry-$1.xml"
+  tags="$(cut -f1 "$out/nodes.txt" | grep -E '^strip-link-' | tr '\n' ' ')"
+  [[ "$tags" == "strip-link-retry-wifi strip-link-claudesk " && "$(row 'strip-link' | cut -f3)" == "$2" ]]
+  st=$?; check "retry: the strip says \"$(row 'strip-link' | cut -f3)\" with ($1): $tags" $st
+  shot "retry-$1"
+  "$root/scripts/check-ui-safe-area.sh" "$pkg" "Retry Wi-Fi" "$2" >"$out/retry-$1-safe-area.txt" 2>&1
+  check "retry: the line is inside the safe area ($1)" $?
+}
+one_row() { # <name>: the link line is one row, its text as tall as the Bluetooth line's
+  python3 -I - "$out/retry-$1.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+b = {n.get("resource-id"): list(map(int, re.findall(r"-?\d+", n.get("bounds") or ""))) for n in ET.parse(sys.argv[1]).iter("node")}
+hid, link = b["strip-hid"], b["strip-link"]
+rows = [b["strip-link-retry-wifi"], b["strip-link-claudesk"]]
+mid = lambda r: (r[1] + r[3]) / 2
+sys.exit(not (abs((link[3] - link[1]) - (hid[3] - hid[1])) <= 2 and all(abs(mid(r) - mid(link)) <= 3 for r in rows)))
+PY
+  check "retry: one row, like the Bluetooth line ($1)" $?
+}
+mode_retry() {
+  local lan wifi_if dead m mk lines before choice after gap wait_s
+  wifi_if="${MAC_IF:-$(networksetup -listallhardwareports 2>/dev/null | awk '/Hardware Port: Wi-Fi/ { getline; print $2; exit }')}"
+  lan="$(ipconfig getifaddr "${wifi_if:-en1}" 2>/dev/null || true)"
+  [[ -n "$lan" ]] || { check "retry: the Mac has a Wi-Fi address (the phone and the Mac on one network)" 1; return; }
+  ash pm grant "$pkg" "$perm" >/dev/null 2>&1
+  # Wi-Fi only: the tailnet address goes into the seed and is never listened on (Tailscale may be stopped on the Mac).
+  local ts="$addr" addr="$lan"
+  standin retry companion-tiles.json --one-connection
+  dead=$((port + 1))
+  m="$(mark)"
+  relaunch "$pkg" --ez hidDisconnect true --ez hidDryRun true --es uiMode Companion \
+    --es linkSeed "'claudesk-companion://pair?v=1&ts=$ts:$port&lan=$lan:$dead&fp=$fp'" >/dev/null 2>&1
+  wait_line "$m" 'link: state=ask_leg' 20 >/dev/null; check "retry: Wi-Fi unanswered → the link asks (link: state=ask_leg)" $?
+  retry_look usual "Can't reach Claudesk"
+  one_row usual
+  # The other ways are in the Claudesk panel. Use tailnet there, with no Tailscale: it doesn't answer.
+  open_panel; check "retry: Claudesk opens its panel" $?
+  [[ -n "$(row 'claudesk-panel-scancode')" && -n "$(row 'claudesk-panel-usetailnet')" ]]
+  check "retry: the panel offers Scan code and Use tailnet" $?
+  sleep 1; shot retry-panel
+  "$root/scripts/check-ui-safe-area.sh" "$pkg" "Scan code" "Use tailnet" "Pair again" "Unpair" >"$out/retry-panel-safe-area.txt" 2>&1
+  check "retry: the whole panel is inside the safe area" $?
+  ! since "$m" | grep -F 'link: connecting leg=tailnet' >/dev/null
+  check "retry: the tailnet wasn't tried before the tap" $?
+  tap 'claudesk-panel-usetailnet' || check "retry: Use tailnet was on screen" 1
+  wait_line "$m" 'link: leg choice=use_tailnet' 5 >/dev/null; check "retry: the tap was logged (leg choice=use_tailnet)" $?
+  wait_line "$m" 'link: state=ask_leg tailnet=failed' 25 >/dev/null; check "retry: with no Tailscale it asks again (tailnet=failed)" $?
+  retry_look tailnet-failed "Tailnet didn't answer"
+  one_row tailnet-failed
+  tap 'strip-link-retry-wifi' || check "retry: Retry Wi-Fi was on screen (tailnet failed)" 1
+  m="$(mark)"
+  font0="$(ash settings get system font_scale | tr -d '\r')"
+  trap 'font_back; cleanup' EXIT
+  ash settings put system font_scale 2.0 >/dev/null 2>&1
+  sleep 3
+  retry_look largest-font "Can't reach Claudesk"
+  font_back
+  sleep 3
+  dump
+  # The pause doubles (1, 2, 4, 8, 16, 30 s) and starts over when the screen comes back (the font change). Go on right
+  # after a try that came 8 s or more after the one before: the next is then due 15 s or more later.
+  mk="$(mark)"
+  gap=0
+  for _ in $(seq 1 60); do
+    before="$(since "$mk" | grep -F 'link: connecting leg=wifi' | tail -2)"
+    if [[ "$(grep -c . <<<"$before")" == 2 ]]; then
+      gap="$(awk -v a="$(secs "$(sed -n 1p <<<"$before")")" -v b="$(secs "$(sed -n 2p <<<"$before")")" 'BEGIN { printf "%.1f", b - a }')"
+      awk -v g="$gap" 'BEGIN { exit !(g >= 7.5) }' && break
+    fi
+    sleep 0.5
+  done
+  awk -v g="$gap" 'BEGIN { exit !(g >= 7.5) }'; check "retry: Wi-Fi is still tried by itself, the last two ${gap}s apart" $?
+  # Claudesk is back on that Wi-Fi address (same key), and only the tap can reach it this soon.
+  stop_standin
+  port=$dead
+  standin retry companion-tiles.json --one-connection
+  tap 'strip-link-retry-wifi' || check "retry: Retry Wi-Fi was on screen" 1
+  wait_line "$mk" 'link: state=up leg=wifi' 10 >/dev/null; check "retry: a tap → up on Wi-Fi" $?
+  since "$mk" >"$out/retry-tap.logcat"
+  choice="$(grep -F 'link: leg choice=retry_wifi' "$out/retry-tap.logcat" | sed -n 1p)"
+  lines="$(awk '/link: leg choice=retry_wifi/ { exit } /link: connecting leg=wifi/' "$out/retry-tap.logcat" | tail -1)"
+  after="$(awk 'seen && /link: connecting leg=wifi/ { print; exit } /link: leg choice=retry_wifi/ { seen = 1 }' "$out/retry-tap.logcat")"
+  wait_s="$(awk -v a="$(secs "$choice")" -v b="$(secs "$after")" 'BEGIN { printf "%.2f", b - a }')"
+  [[ -n "$choice" && -n "$after" && "$lines" == "$(tail -1 <<<"$before")" ]] && awk -v w="$wait_s" 'BEGIN { exit !(w >= 0 && w < 1) }'
+  check "retry: the new try came ${wait_s}s after the tap, with no background try in between" $?
+  grep -E '^conn open authenticated' "$out/retry.log" >/dev/null; check "retry: the stand-in saw the phone connect" $?
+  ! since "$m" | grep -F 'link: connecting leg=tailnet' >/dev/null
+  check "retry: back on Wi-Fi, the tailnet isn't tried any more" $?
   stop_standin; next_port
 }
 

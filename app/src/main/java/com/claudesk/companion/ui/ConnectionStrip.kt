@@ -82,16 +82,9 @@ fun ConnectionStrip(actions: StripActions) {
                 .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         ) {
             HidRow(view, actions, onPanel = { panel = true })
-            // The Wi-Fi question has three buttons: beside them its text wrapped a word per line at large text sizes and
-            // squeezed the keys above (M5 WP7), so it gets a line of its own.
-            if (link.action2 != null || link.action == StripAction.RetryWifi || link.action == StripAction.ScanCode) {
-                LinkText(link)
-                Row(Modifier.align(Alignment.End)) { LinkButtons(link, actions, onPanel = { claudeskPanel = true }) }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LinkText(link, Modifier.weight(1f))
-                    LinkButtons(link, actions, onPanel = { claudeskPanel = true })
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinkText(link, Modifier.weight(1f))
+                LinkButtons(link, actions, onPanel = { claudeskPanel = true })
             }
         }
     }
@@ -141,19 +134,9 @@ private fun LinkButtons(
                     onPanel()
                     actions.scanQr()
                 }, Modifier.testTag("strip-link-pair")) { Text(a.label) }
-            StripAction.ScanCode ->
-                TextButton(onClick = {
-                    onPanel()
-                    actions.scanQr()
-                }, Modifier.testTag("strip-link-scan")) { Text(a.label) }
             StripAction.RetryWifi ->
                 TextButton(onClick = { LinkHub.retryWifi() }, Modifier.testTag("strip-link-retry-wifi")) { Text(a.label) }
             else -> TextButton(onClick = actions.askLocalNetwork, Modifier.testTag("strip-link-allow")) { Text(a.label) }
-        }
-    }
-    if (link.action2 == StripAction.UseTailnet) {
-        TextButton(onClick = { LinkHub.useTailnet() }, Modifier.testTag("strip-link-use-tailnet")) {
-            Text(StripAction.UseTailnet.label)
         }
     }
     // WP5 (D-a): the Claudesk panel, beside the Mac panel.
@@ -191,7 +174,7 @@ private fun HidRow(
                         onPanel()
                     }
                     // Only on the link line.
-                    StripAction.PairClaudesk, StripAction.ScanCode, StripAction.RetryWifi, StripAction.UseTailnet -> Unit
+                    StripAction.PairClaudesk, StripAction.RetryWifi -> Unit
                 }
             }) { Text(a.label) }
         }

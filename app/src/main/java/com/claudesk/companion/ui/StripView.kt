@@ -17,14 +17,8 @@ enum class StripAction(
     /** The Claudesk link's line while not paired (WP5): opens the scanner. */
     PairClaudesk("Pair"),
 
-    /** The Mac isn't found on Wi-Fi: scan its code for the address (or to pair again). Wi-Fi is retried meanwhile. */
-    ScanCode("Scan code"),
-
-    /** The chosen tailnet doesn't answer: back to Wi-Fi. */
+    /** Try Wi-Fi now: Claudesk isn't reached on it, or the chosen tailnet doesn't answer. */
     RetryWifi("Retry Wi-Fi"),
-
-    /** … or switch to the tailnet until the network changes. */
-    UseTailnet("Use tailnet"),
 }
 
 data class StripView(

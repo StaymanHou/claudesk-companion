@@ -158,8 +158,13 @@ binds="$(grep -oE -- '--bind [^ ]+' <<<"$src" | sort -u)"
 ok "static: the stand-in binds only the Mac's tailnet address and, for legs, its Wi-Fi address (named, never a wildcard)" $?
 grep -F "conn open authenticated" <<<"$src" >/dev/null; ok "static: link_up checks the stand-in saw the phone's authenticated connection" $?
 if grep -E '\$\(link_up' <<<"$src" >/dev/null; then false; else true; fi; ok "static: link_up is never called inside \$(…)" $?
-if grep -E -- '--es linkSeed' <<<"$src" | grep -vF 'ts=$addr:$port' >/dev/null; then false; else true; fi
-ok "static: the seed names only the stand-in's address and port" $?
+retry="$(sed -n '/^mode_retry() {/,/^}/p' "$drv")"
+# retry's stand-in listens on Wi-Fi only; its seed's ts= is the Mac's own tailnet address, kept in $ts.
+if grep -E -- '--es linkSeed' <<<"$src" | grep -vF 'ts=$addr:$port' | grep -vF 'ts=$ts:$port&lan=$lan:$dead' >/dev/null; then false; else true; fi &&
+  [[ "$(grep -cF 'ts=$ts:$port' <<<"$src")" == 1 ]] && grep -F 'local ts="$addr" addr="$lan"' <<<"$retry" >/dev/null
+ok "static: the seed names only the Mac's own address and the stand-in's port" $?
+grep -F "trap 'font_back; cleanup' EXIT" <<<"$retry" >/dev/null && grep -F 'pm grant' <<<"$retry" >/dev/null
+ok "static: retry puts the font size back at exit, before the usual cleanup" $?
 legs="$(sed -n '/^mode_legs() {/,/^}/p' "$drv")"
 grep -F -- '--one-connection' <<<"$legs" >/dev/null && grep -F 'pm grant' <<<"$legs" >/dev/null &&
   grep -E 'grant0.*granted=false.*pm revoke' "$all" >/dev/null
