@@ -30,8 +30,8 @@ data class Subnet(
  * A round asks the network where the Mac is, by its name ([Step.LookUp]), and tries what it answers; then the address
  * from the last QR code, for a network that blocks the question. No address is remembered from place to place. With no
  * local network at all (cellular) nothing on Wi-Fi is tried.
- * Then the round is over ([next] is null): the strip offers a new code or **Use tailnet** ([asksAtEnd]) while Wi-Fi is
- * retried.
+ * Then the round is over ([next] is null): the strip offers a retry, and the Claudesk panel a new code or **Use tailnet**
+ * ([asksAtEnd]), while Wi-Fi is retried.
  *
  * - **Use tailnet** makes every round the tailnet alone, until the phone's networks change or new pins arrive.
  * - Pins with neither a name nor a Wi-Fi address use the tailnet with no question: it is their only way.

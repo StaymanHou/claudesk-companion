@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-26
+
+- **Feature shipped:** M8 WP2, Retry Wi-Fi: whenever Claudesk can't be reached, the phone's link line offers a retry that starts at once, on one row like the Bluetooth line, with Scan code and Use tailnet moved into the Claudesk panel.
+- **Backlog resolved:** SURFACE-2026-12-25-LINK-RETRY-WIFI-WHEN-UNREACHABLE — Retry Wi-Fi is offered as soon as Wi-Fi fails, not only after the tailnet has failed.
+- **Milestone:** M8 WP2: Retry Wi-Fi whenever Claudesk can't be reached
+
 ## 2026-12-24
 
 - **Feature shipped:** M5 WP9, the real Claudesk — an unpaired client gets nothing from Claudesk on any address, and the phone now finds the Mac on Wi-Fi by its own name wherever it is, using Tailscale only when the operator taps it.

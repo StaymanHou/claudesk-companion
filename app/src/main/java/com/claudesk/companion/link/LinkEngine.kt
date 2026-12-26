@@ -15,7 +15,8 @@ import java.util.concurrent.TimeUnit
  * inside the app's process (no new foreground-service type).
  *
  * - **Legs:** one attempt at a time ([LegChoice]; operator, 2026-12-24), on Wi-Fi: the Mac
- *   looked up by its name ([Mdns]) every time, then the last QR code's address. When a round finds nothing the strip offers the tailnet ([LinkState.AskLeg])
+ *   looked up by its name ([Mdns]) every time, then the last QR code's address. When a round finds nothing
+ *   the strip offers a retry and the Claudesk panel the tailnet ([LinkState.AskLeg])
  *   and Wi-Fi keeps being retried; the tailnet is never used unasked. Without `ACCESS_LOCAL_NETWORK`,
  *   [wifiPermissionNeeded] says so. Never two at once: Claudesk keeps one connection per phone, the newest.
  * - **Retry (plan D-d):** while the UI is in front, a network failure retries with [Backoff] (1, 2, 4, 8, 16, 30 s;
@@ -274,7 +275,7 @@ internal class LinkEngine(
             startOver()
         }
 
-    /** The strip's Use tailnet: only the tailnet leg, until the phone's networks change. */
+    /** The Claudesk panel's Use tailnet: only the tailnet leg, until the phone's networks change. */
     fun useTailnet() =
         post {
             log("link: leg choice=use_tailnet")

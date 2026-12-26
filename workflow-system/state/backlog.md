@@ -1,16 +1,6 @@
 # Backlog
 
-**The SURFACE-2026-12-25 items below are Milestone 8** (`workflow-system/product/wbs.md`, WP2–WP5); each is deleted here when it ships.
-
-## SURFACE-2026-12-25-LINK-RETRY-WIFI-WHEN-UNREACHABLE
-- **Source:** operator, dogfooding the release app (2026-12-25)
-- **Target level:** task:plan
-- **Type:** new-work
-- **Summary:** When Claudesk can't be reached on Wi-Fi, the strip should also offer **Retry Wi-Fi**, so a tap tries again at once.
-- **Context:** In that state (`LinkState.AskLeg`, `LINK_ASK_LEG`) `linkView` offers Scan code, plus Use tailnet when there is a tailnet address, while Wi-Fi is retried in the background. Retry Wi-Fi exists (`LinkHub.retryWifi()`) but is shown only after the tailnet has failed.
-- **Suggested action:** offer the existing Retry Wi-Fi in that state too. The line has two button slots (`action`, `action2`) and this makes three choices, so the layout needs a decision.
-- **Priority:** high
-- **Status:** open, planned in Milestone 8
+**The SURFACE-2026-12-25 items below are Milestone 8** (`workflow-system/product/wbs.md`, WP3–WP5); each is deleted here when it ships.
 
 ## SURFACE-2026-12-25-KEYS-FOLLOW-PANEL-TOGGLE
 - **Source:** operator, dogfooding the release app (2026-12-25)
@@ -180,6 +170,12 @@
 - **Suggested action:** only if the operator ever raises the font size: let the screen scroll, or cap the keys' font scale.
 - **Priority:** low
 - **Status:** open
+
+## Code-quality findings — m8-wp2-retry-wifi (2026-12-26)
+- **Pointer:** 1 MINOR: a driver helper copies the screen-dump loop. Body in [`workflow-system/state/backlog-quality-findings.md`](backlog-quality-findings.md)
+- **Priority:** low (all)
+- **Status:** pending
+- **Pickup shape:** task:plan, with the next change to the Companion drivers (WP3), which needs a phone run anyway
 
 ## Buried
 

@@ -89,7 +89,7 @@ object LinkHub {
     /** The strip's Retry Wi-Fi, when the link asks after a failed Wi-Fi leg (WP6 Phase 4). */
     fun retryWifi() = engine.retryWifi()
 
-    /** The strip's Use tailnet: the tailnet leg until the phone's networks change (WP6 Phase 4). */
+    /** The Claudesk panel's Use tailnet: the tailnet leg until the phone's networks change (WP6 Phase 4). */
     fun useTailnet() = engine.useTailnet()
 
     /** The operator cancelled pairing on the phone: close the connection, nothing changes. */

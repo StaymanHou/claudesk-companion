@@ -37,15 +37,15 @@ updated: 2026-12-26
 - [x] 1.2 Put it in `../claudesk/workflow-system/inbox/`, with a copy in `workflow-system/outbox/` (`2026-12-26-claudesk-companion-panel-keys-and-projects.md`, 2026-12-26)
 - [ ] 1.3 Fold Claudesk's reply into `arch.md` and WP3–WP5
 
-### WP2: Retry Wi-Fi whenever Claudesk can't be reached
+### WP2: Retry Wi-Fi whenever Claudesk can't be reached ✅ SHIPPED 2026-12-26 (commit ee2b3b9)
 **Description:** the existing retry, offered on the one-row link line; Scan code and Use tailnet move to the Claudesk panel (operator, 2026-12-26). Phone only.
 **Milestone:** 8
 **Dependencies:** none
 **Size:** XS
 **Tasks:**
-- [ ] 2.1 `linkView` offers one button: Retry Wi-Fi when Claudesk can't be reached, Allow when the grant is missing; the Claudesk panel offers Scan code and Use tailnet; `LinkViewTest`, `ClaudeskPanelModelTest`
-- [ ] 2.2 `ConnectionStrip`: the buttons on their own line, none clipped with the Claudesk button beside them, at large text sizes too; safe-area check and a screenshot
-- [ ] 2.3 Check on the Pixel against an unreachable stand-in: a tap starts a new Wi-Fi round at once
+- [x] 2.1 `linkView` offers one button: Retry Wi-Fi when Claudesk can't be reached, Allow when the grant is missing; the Claudesk panel offers Scan code and Use tailnet; `LinkViewTest`, `ClaudeskPanelModelTest`
+- [x] 2.2 `ConnectionStrip`: the link line on one row like the Bluetooth line (operator, 2026-12-26); safe-area check and a screenshot
+- [x] 2.3 Check on the Pixel against an unreachable stand-in: a tap starts a new Wi-Fi round at once
 
 ### WP3: One target: keys, Dictate and Send
 **Description:** the ◧/◨ toggle aims every key; Dictate shows the Prompt at the tap; a Send puts the keys back on Claude Code.

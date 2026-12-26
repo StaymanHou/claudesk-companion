@@ -40,7 +40,8 @@
 #                 Claudesk panel offers Scan code and Use tailnet; a tap on the latter → "Tailnet didn't answer", and
 #                 Retry Wi-Fi goes back. Once the pause between tries is long, the stand-in answers on
 #                 that Wi-Fi address: dry_tap Retry Wi-Fi → a new Wi-Fi try at once, and the link is up.
-#                 Run it with Tailscale off on the phone. Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
+#                 Nothing listens on the seeded tailnet address, so
+#                 Tailscale may be on or off on the phone (run with it off so far). Grants ACCESS_LOCAL_NETWORK for the run (restored at exit)
 #     scroll      (M5 WP7) a drag up the strip → scroll left with positive lines, down → negative; after the ◧/◨ toggle
 #                 → right; the stand-in's lines add up to the app's own count; a drag from the strip's outer edge scrolls
 #                 and the app stays in front (no back gesture). Then with 0.5 s answers: fewer requests than finger steps,
@@ -646,13 +647,17 @@ mode_retry() {
   tap 'strip-link-retry-wifi' || check "retry: Retry Wi-Fi was on screen (tailnet failed)" 1
   m="$(mark)"
   font0="$(ash settings get system font_scale | tr -d '\r')"
-  trap 'font_back; cleanup' EXIT
-  ash settings put system font_scale 2.0 >/dev/null 2>&1
-  sleep 3
-  retry_look largest-font "Can't reach Claudesk"
-  font_back
-  sleep 3
-  dump
+  if [[ -n "$font0" ]]; then
+    trap 'font_back; cleanup' EXIT
+    ash settings put system font_scale 2.0 >/dev/null 2>&1
+    sleep 3
+    retry_look largest-font "Can't reach Claudesk"
+    font_back
+    sleep 3
+    dump
+  else
+    check "retry: the phone's font size was read (else it couldn't be put back, so it isn't changed)" 1
+  fi
   # The pause doubles (1, 2, 4, 8, 16, 30 s) and starts over when the screen comes back (the font change). Go on right
   # after a try that came 8 s or more after the one before: the next is then due 15 s or more later.
   mk="$(mark)"
