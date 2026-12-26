@@ -101,3 +101,6 @@ updated: 2026-12-26
 - **WP3 → WP4:** WP3 is what the operator meets on every prompt, and it brings the feature list WP4 needs.
 - **WP4 → WP5:** the sheet, the outcome push and the trust question are proven on listed projects before anything creates a folder.
 - **Critical path:** WP1 → Claudesk's build → WP6. **Parallel:** WP2, and WP3 → WP4 → WP5 on the stand-in.
+
+## Session Handoff — 2026-12-26 09:11
+Handed off. See `workflow-system/state/.session.md` to restore.
