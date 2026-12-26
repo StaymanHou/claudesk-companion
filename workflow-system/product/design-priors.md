@@ -1,7 +1,7 @@
 ---
 stage: design-priors
 state: complete
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Design Priors — Claudesk Companion
@@ -116,3 +116,17 @@ Terse, transferable statements of how the operator resolves recurring **product-
 - **inferred-why:** the thumb already knows how a phone scrolls; a strip on the phone that behaves differently has to be relearned each time.
 - **source:** operator, M5 WP7 Phase 3 verify-human (2026-12-23), on the scroll strip that used the trackpad's steps: 2–3× faster, momentum after release, and a press stops it at once; after the change, "all good". Proposed at the M5 close; the operator confirmed recording it (2026-12-24, "record the prior"). It governs scrolling only: the pointer stays laptop-like (arch → "Trackpad, not trackpoint").
 - **date:** 2026-12-24
+
+## rare-controls-in-a-panel
+- **axis:** where a rarely used control lives: always on screen vs. one tap away in a panel
+- **lean:** in a panel. A status line stays one row, with at most the one action most likely wanted; the rest goes into its panel, so the keys keep their height.
+- **inferred-why:** the space is worth more to the keys used all the time.
+- **source:** operator, M8 WP2 verify-human (2026-12-26), on a link line with three buttons that took two extra rows: "adjust the UI to make it fit one row like the bluetooth row. if need to move things into a menu or something, so be it. I don't think this is accessed very often". The operator confirmed recording it with the inferred why as written.
+- **date:** 2026-12-26
+
+## simplified-not-replicated
+- **axis:** a desktop feature brought to the phone: the whole of it vs. a simplified version
+- **lean:** a simplified version that covers the need away from the Mac, with default settings. If it can't be kept simple, it isn't wanted.
+- **inferred-why:** a full copy takes long to build and isn't what the operator needs when away from the Mac.
+- **source:** operator, on starting projects from the phone (2026-12-25): "almost like a full replication … no, I don't want to go that far". The operator confirmed recording it with the inferred why as written (2026-12-26).
+- **date:** 2026-12-26

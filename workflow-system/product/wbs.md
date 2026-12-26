@@ -97,7 +97,7 @@ updated: 2026-12-26
 
 ## Order and dependencies
 - **WP1 → the rest:** Claudesk's build is the longest wait, so it is asked first.
-- **WP2 next:** small, needs nobody, and useful at once; it can reach the release app by itself.
+- **WP2 next:** small, needs nobody, and useful at once; it reaches the release app with the rest of the wave (operator, 2026-12-26: "install after we finish the entire wave").
 - **WP3 → WP4:** WP3 is what the operator meets on every prompt, and it brings the feature list WP4 needs.
 - **WP4 → WP5:** the sheet, the outcome push and the trust question are proven on listed projects before anything creates a folder.
 - **Critical path:** WP1 → Claudesk's build → WP6. **Parallel:** WP2, and WP3 → WP4 → WP5 on the stand-in.
